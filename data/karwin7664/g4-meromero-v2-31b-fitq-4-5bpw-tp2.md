@@ -1,73 +1,93 @@
 # karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2
 
 ## Resumen
-G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 es un checkpoint cuantizado derivado de zerofata/G4-MeroMero-v2-31B, un modelo denso de 31.000 millones de parámetros orientado a generación de texto y conversación. Lo publica el usuario karwin7664 bajo el formato propietario FITQ 1.0 (Fewest-Instruction Trellis Quantization), un esquema de cuantización por red de trellis que busca mantener calidad de inferencia a muy baja tasa de bits. El checkpoint reduce el peso del modelo a 4,50 bits por parámetro (bpw), con un tamaño de repositorio de 19,94 GB, lo que permite ejecutarlo en configuraciones de dos GPUs de 16 GiB (32 GiB totales) con KV cache cuantizada en q8.
 
-La relevancia práctica está en que habilita la inferencia de un modelo de 31B en hardware de consumo o semiprofesional, normalmente inviable en FP16 (que requeriría más de 60 GB). El autor indica que el formato .fitq es portable entre CUDA sm_70+, sm_80+ y Apple Metal, y que el checkpoint fue verificado con `fitq verify PASS`. El modelo base es el 31B de zerofata, con licencia Apache 2.0.
+G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 es un checkpoint cuantizado del modelo zerofata/G4-MeroMero-v2-31B, un transformer denso de 31B parametros. Lo publica karwin7664 en el ecosistema Xceed/CUDAXceed mediante el formato propietario FITQ 1.0 ("Fewest-Instruction Trellis Quantization"), una cuantizacion en trellis orientada a portabilidad entre arquitecturas CUDA y Metal.
 
-## Especificaciones técnicas
+El modelo resuelve el problema de servir un modelo de 31B en un presupuesto de VRAM de 2x16 GiB (32 GiB en total) y preservar el contexto de 128k en formato `.fitq`. La cuantizacion se realiza a 4.50 bits por peso (bpw) y produce un peso de 19.94 GB en disco, de forma que el modelo cabe en dos GPUs de 16 GiB.
 
-| Parámetro | Valor |
+Es relevante ahora porque propone una alternativa al ecosistema GGUF para modelos de este tamano en GPUs consumer y de gama media: el formato declara compatibilidad con los numerosos kernels nativos de CUDAXceed (de Volta a Blackwell) y ejecuta el codigo de la cuantizacion de forma unificada. No obstante, el ecosistema y la licencia `apache-2.0` se han heredado del modelo base y no resuelven el hecho de que el runtime es experimental.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base G4-MeroMero-v2-31B; probable familia Gemma 4 según tags) |
-| Parámetros totales | 31.000 millones (modelo base) |
-| Parámetros activos | no disponible (modelo denso) |
-| Longitud de contexto | 128k (objetivo declarado del checkpoint) |
-| Tipos de cuantización | FITQ 1.0 (trellis quantization), 4,50 bpw; KV cache q8 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | .fitq (FITQ 1.0), portable en CUDA sm_70+ / sm_80+ / Metal |
+| Arquitectura | Transformer denso (según el modelo base; no se detalla) |
+| Parametros totales | 31B (según la denominación del modelo base y la denominación "31B") |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 128k (objetivo de calidad de la conversión) |
+| Tipos de cuantizacion | FITQ 1.0 (trellis quantization, 4.50 bpw) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.fitq` (FITQ 1.0) |
 
 ## Arquitectura y entrenamiento
-No se dispone de detalles sobre la arquitectura interna del modelo base más allá de tratarse de un modelo denso de 31.000 millones de parámetros (no se indica MoE ni se detalla la familia exacta). Los tags del repositorio incluyen "gemma4", lo que sugiere una ascendencia de la familia Gemma 4, pero no se aporta confirmación técnica en la información disponible.
 
-El checkpoint es una cuantización realizada automáticamente con el pipeline FITQ 1.0 (Fewest-Instruction Trellis Quantization) y una "EPYC2 FITQ Model Factory", con verificación de integridad SHA-256. El autor indica que el checkpoint fue validado para calidad "fast" en un objetivo de 128k de contexto. Los detalles de entrenamiento (tokens, composición del dataset, RLHF/DPO) no están disponibles.
+El punto de partida es zerofata/G4-MeroMero-v2-31B, un modelo de 31.000 millones de parametros de arquitectura transformer densa. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similar.
+
+La innovacion tecnica radica en la etapa de cuantizacion: FITQ 1.0 ("Fewest-Instruction Trellis Quantization") convierte los pesos en una representacion en trellis de 4.50 bpw y comprueba su integridad con el comando `fitq verify` (SHA-256 registrado en `SHA256SUMS.txt`). La cuantizacion se acompania de un presupuesto de KV cache en `q8`, con el objetivo de 128k de contexto y `--quality fast`. El formato es portable entre CUDA (`sm_70+`, `sm_80+`) y Metal. Xceed proporciona ejecucion nativa por arquitectura para GPUs de Volta, Turing, Ampere, Ada, Hopper y Blackwell.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno (pipeline text-generation, tags "conversational").
-- Contexto largo: el checkpoint está configurado para un objetivo de 128k tokens, adecuado para tareas que requieren ventana amplia.
-- Capacidad de ejecución portable: el formato .fitq está diseñado para ejecutarse en CUDA sm_70+ (Volta), sm_80+ (Ampere), Ada, Hopper, Blackwell y Metal (Apple).
-- No se documentan capacidades específicas de código, matemáticas, visión, tool calling, agentes ni thinking mode en la información disponible.
-- Multilingüe: no disponible.
+
+- Generacion de texto conversacional multi-turno (`pipeline_tag: text-generation`, orientacion "conversational" segun las etiquetas).
+- Cuantizacion FITQ 1.0 a 4.50 bpw con un presupuesto de 2x16 GiB y contexto objetivo de 128k.
+- Ejecucion portable en CUDA (Volta/Ampere/Turing/Ada/Hopper/Blackwell) y Metal mediante el ecosistema CUDAXceed y sus forks.
+- Verificacion de integridad de pesos con `fitq verify` (SHA-256).
+- Tool calling, function calling, razonamiento multi-paso, capacidades multilingues y capacidades especiales (por ejemplo, vision o audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- **Inferencia local en dos GPUs de 16 GiB**: el checkpoint está optimizado exactamente para 2×16 GiB (32 GiB totales), por lo que se puede desplegar en estaciones de trabajo con dos RTX 4060 Ti 16 GB, dos RTX 4080/5070, etc., con KV en q8.
-- **Chat conversacional de contexto largo**: con 128k de contexto, permite mantener conversaciones extensas o procesar documentos largos por partes en un único prompt.
-- **Prototipado con contexto de hasta 128k en entornos de investigación**: útil para analizar contratos, informes o bases de código sin recortar demasiado el texto.
-- **Pruebas de rendimiento y cuantización**: el checkpoint y la herramienta FITQ (fitq-Volta) permiten validar el impacto de la cuantización a 4,50 bpw respecto al modelo base original.
-- **Despliegue en Apple Silicon vía Metal**: al declarar portabilidad a Metal, puede ejecutarse en equipos Mac con capacidad suficiente para 32 GiB efectivos.
-- **Evaluación comparativa frente al modelo base**: funcionamiento como referencia de calidad para comparar el rendimiento de la versión cuantizada frente al base de 31B.
+
+- **Asistente conversacional autogestionado en dos GPUs de 16 GiB**: el formato de 19.94 GB a 4.50 bpw y los objetivos de KV `q8` y contexto de 128k encajan en un servidor de 2x16 GiB, lo que permite un chatbot de uso interno o privado sin alquiler de GPU de 80 GB.
+- **Prototipado en Apple Silicon**: el formato FITQ declara soporte Metal, por lo que puede usarse para explorar el modelo en un portatil de investigacion antes de moverlo a un servidor CUDA.
+- **Investigacion sobre cuantizacion en trellis**: el checkpoint sirve como caso de estudio reproducible de FITQ 1.0 frente a GGUF o AWQ en un modelo de 31B, con la verificacion SHA-256 incorporada.
+- **Generacion de texto en entornos on-premise**: la licencia Apache 2.0 permite uso comercial, lo que resulta util para desplegar en una intranet de empresa sin depender de API de terceros.
+- **Evaluacion de larga duracion con contexto amplio**: el objetivo de 128k con KV `q8` permite analisis de documentos largos, aunque la calidad debe validarse empiricamente.
+- **Pipeline de desarrollo con CUDAXceed**: los usuarios con un stack CUDAXceed (Volta, Ampere, Hopper, etc.) pueden cargar el `.fitq` directamente y usar los kernels nativos para su arquitectura.
+- **Pruebas de portabilidad cross-GPU**: el checkpoint es util para validar numericos de una misma cuantizacion en `sm_70` a `sm_121a` y comparar frente a otros formatos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta la verificación de integridad (`fitq verify PASS`) y el objetivo de calidad "fast" a 128k; no hay datos de MMLU, HumanEval, GSM8K ni comparativas numéricas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- **VRAM estimada**: 32 GiB totales (2×16 GiB), con KV cache en q8, según el propio autor.
-- **GPU recomendadas**: el checkpoint es portable a CUDA sm_70+ (V100), sm_80/86 (A100, RTX 30), sm_89 (RTX 40, L40S), sm_90a (H100, H200), sm_100+/sm_120a (Blackwell, RTX 50, RTX PRO 6000) y Apple Metal. El requisito clave es disponer de 32 GiB de VRAM efectivos, por ejemplo dos RTX 4060 Ti 16 GB o dos RTX 4080 16 GB.
-- **GPUs de consumo**: sí, en configuraciones de dos GPUs de 16 GB; en una sola GPU de consumo no cabe a 4,50 bpw.
-- **Opciones de despliegue**: el checkpoint está en formato .fitq, por lo que requiere los motores Xceed (CUDAXceed o los forks por arquitectura: AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed, VoltaXceed, TuringXceed) y la herramienta fitq-Volta. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles.
+
+- VRAM estimada: 19.94 GB de pesos; presupuesto objetivo de 2x16 GiB (32 GiB totales) con KV cache en `q8` y contexto de 128k.
+- GPUs recomendadas: el vector `2x16gb` de la tarjeta de la etiqueta y del formato apunta a dos GPUs de 16 GiB; los kernels de la familia Xceed cubren Volta (V100), Ampere (A100, RTX 30), Ada (RTX 40, L40S), Hopper (H100, H200) y Blackwell (B200, RTX 50, DGX Spark).
+- GPU de consumo: si, con un par de GPUs de 16 GiB (por ejemplo, RTX 4060 Ti 16 GB, RTX 5060 Ti 16 GB) o, en su defecto, con una GPU de 24-32 GiB en modo tp=1.
+- Opciones de despliegue: CUDAXceed (hub unificado) y sus forks por arquitectura: VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed; tambien variantes `-Dense`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, ya que el formato es propietario `.fitq`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos alternativos en la información proporcionada, por lo que la comparativa numérica no está disponible. A modo estructural, las alternativas en la misma categoría (modelos densos de 30B cuantizados a ~4-5 bits para inferencia en 32 GiB) serían checkpoints GGUF/AWQ/GPTQ de modelos densos de 30B de la familia Gemma/Mistral/Qwen, pero no hay cifras de calidad, contexto ni licencia comparables en la información disponible.
+
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 | 31B | 128k (objetivo) | FITQ 1.0, 4.50 bpw, 19.94 GB | Apache 2.0 | Hub de Hugging Face + CUDAXceed |
+| zerofata/G4-MeroMero-v2-31B | 31B | no disponible | Pesos de precision completa | Apache 2.0 | Hugging Face |
+| Otros modelos de 31-32B cuantizados en GGUF/AWQ/EXL2 | 27-32B | 32k-128k | GGUF Q4, AWQ, EXL2 | Variable | llama.cpp, vLLM, Ollama, LM Studio |
+
+Los modelos de la ultima fila se agrupan porque la informacion proporcionada no identifica comparaciones concretas. La ventaja diferencial de esta cuantizacion es el presupuesto de 2x16 GiB con 128k de contexto y los kernels nativos del ecosistema Xceed; la desventaja es la falta de soporte de motores de inferencia mainstream.
 
 ## Limitaciones y advertencias
-- No hay datos sobre idiomas soportados ni sobre sesgos del modelo base.
-- La calidad tras la cuantización a 4,50 bpw no está documentada con benchmarks; puede degradarse en tareas de razonamiento, matemáticas o código.
-- El formato .fitq es un formato nuevo y dependiente de un ecosistema propio (CUDAXceed); requiere usar los motores Xceed en lugar de herramientas estándar como llama.cpp, vLLM u Ollama.
-- La licencia es apache-2.0, heredada del modelo base, por lo que el uso comercial está permitido siempre que se respete la licencia del modelo base (zerofata/G4-MeroMero-v2-31B) y la atribución correspondiente.
-- No se documentan capacidades de tool calling, agentes ni thinking mode; no conviene asumirlas.
-- El modelo base es de procedencia poco documentada (zerofata/G4-MeroMero-v2-31B); la falta de model card detallada del base limita la evaluación de riesgos.
-- Riesgo de alucinación: no cuantificado en la información disponible.
+
+- No hay datos publicados sobre sesgos del modelo base.
+- Riesgo de alucinacion propio de LLMs sin evaluacion publica de benchmarks.
+- Contexto de 128k es un "objetivo de calidad" de la conversion; la calidad a 128k no esta documentada.
+- Idiomas soportados no disponibles; no se garantiza un buen comportamiento en castellano.
+- La licencia apache-2.0 heredada cubre los pesos, pero el runtime (`CUDAXceed`, `fitq-*`) es un proyecto independiente con su propio estado de mantenimiento; el formato `.fitq` no es compatible con llama.cpp, vLLM ni Ollama.
+- El repo tiene 0 likes y 377 descargas, por lo que el soporte de la comunidad y la validacion independiente son limitados.
+- La integridad verificada con SHA-256 cubre la cuantizacion, no la calidad numerica frente al modelo base.
+- El README incluye enlaces promocionales a terceros (Vast.ai, RunPod) y un banner de patrocinio; conviene tratarlos como contenido del autor.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2
+
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2
 - Modelo base: https://huggingface.co/zerofata/G4-MeroMero-v2-31B
-- Repositorio principal Xceed: https://github.com/wjsghk7664/CUDAXceed
-- Simulador y setup GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Repositorio principal CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Forks de la familia Xceed: https://github.com/wjsghk7664/VoltaXceed, https://github.com/wjsghk7664/TuringXceed, https://github.com/wjsghk7664/AmpereXceed, https://github.com/wjsghk7664/AdaXceed, https://github.com/wjsghk7664/HopperXceed, https://github.com/wjsghk7664/BlackwellXceed
+- Forks Dense: https://github.com/wjsghk7664/AmpereXceed-Dense, https://github.com/wjsghk7664/VoltaXceed-Dense, https://github.com/wjsghk7664/TuringXceed-Dense, https://github.com/wjsghk7664/AdaXceed-Dense, https://github.com/wjsghk7664/HopperXceed-Dense, https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Herramienta de cuantizacion: https://github.com/wjsghk7664/fitq-Volta
+- Simulador y setup de GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Sponsor: https://github.com/sponsors/wjsghk7664
-- X (Twitter): https://x.com/CudaXceed
-- Especificación FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Herramienta de cuantización: https://github.com/wjsghk7664/fitq-Volta
-- Forks por arquitectura: AmpereXceed-Dense, VoltaXceed-Dense, TuringXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense y los forks completos VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed (en https://github.com/wjsghk7664/).
+- Cuenta de X: https://x.com/CudaXceed
+- Plantilla cloud: https://github.com/wjsghk7664/cudaxceed-cloud
+- Repositorio del paquete FITQ en Python: paquete `fitq` (librería indicada por el campo `library_name`)

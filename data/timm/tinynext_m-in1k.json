@@ -5,7 +5,7 @@
   "author": "timm",
   "url": "https://huggingface.co/timm/tinynext_m.in1k",
   "created_at": "2026-12-01T15:49:15.000Z",
-  "updated_at": "2026-12-01T15:49:18.000Z",
+  "updated_at": "2027-01-01T04:53:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 230,
+  "downloads_30d": 221,
   "trending_score": 0,
   "parameters": 2344472,
   "parameters_human": "2.3M",

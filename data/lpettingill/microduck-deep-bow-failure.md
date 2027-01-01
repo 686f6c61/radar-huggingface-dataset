@@ -2,95 +2,108 @@
 
 ## Resumen
 
-`lpettingill/microduck-deep-bow-failure` es un repositorio de Hugging Face, no un checkpoint de inferencia de texto, que documenta el fallo de una política de aprendizaje por refuerzo destinada a controlar una postura de "reverencia profunda" (deep bow) en un robot con forma de pato llamado microduck. Lo publica el usuario `lpettingill` el 29 de diciembre de 2026 con licencia Apache 2.0 y la etiqueta de librería `microduck`, además de las de robótica, reinforcement learning y mjlab.
+`microduck-deep-bow-failure` es una política de control por aprendizaje por refuerzo desarrollada por el usuario lpettingill para el robot cuadrúpedo MicroDuck, orientada a ejecutar una reverencia profunda («deep bow»). El repositorio no contiene un modelo de lenguaje, sino un artefacto de robótica en formato ONNX que documenta un fallo real: la política funcionó en el 99,6 % de 256 intentos simulados, pero en el robot físico provocó un bloqueo de la articulación del cuello, un chasquido mecánico audible y el sobrecalentamiento del motor de `head_pitch`.
 
-El interés del artefacto es de carácter metodológico: la política obtuvo un 99,6 % de éxito en 256 intentos simulados (unos 100 de 100 en la métrica reportada, expresada como 99,6 % sobre 256 ensayos), pero al ejecutarse en el robot físico la articulación del cuello se atascó a mitad del gesto, cedió con un chasquido audible y el motor de la cabeza se sobrecalentó hasta 51 °C, con una caída adicional de la orientación de la cabeza de 15° a 75°. El autor deja fuera del repositorio a propósito el fichero de política para evitar que alguien lo cargue por error.
+El interés de esta ficha es sobre todo metodológico: el autor publica el fallo junto con el análisis de causa raíz (la simulación no modelaba la colisión del cuello, se exigió una articulación con un rango de 75° frente a los 32° de la reverencia previa, y se ejecutó dos veces antes de revisar el vídeo del primer intento). La política se distribuye explícitamente «solo para inspección», con el aviso de no cargarla en un MicroDuck real.
 
-Su relevancia ahora es la lección sobre la brecha sim-to-real: el entorno de simulación (mjlab) no modelaba colisiones ni atascos mecánicos en el cuello, por lo que la puntuación perfecta no anticipaba nada del comportamiento real. El repositorio funciona como post-mortem técnico con vídeos y mediciones térmicas.
+Es relevante ahora porque ejemplifica un patrón habitual en robótica con simulación: resultados casi perfectos en `mjlab` que no transferen al hardware, y la necesidad de protocolos de despliegue conservadores (un intento, revisión de vídeo y temperaturas de motor antes de repetir).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo para control robótico (familia "microduck", librería microduck); detalles de red no disponibles |
+| Arquitectura | Política de aprendizaje por refuerzo (RL) para control robótico; red neuronal no especificada en detalle, exportada a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; no disponible) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (entrada fija de 65 observaciones, salida de 15 acciones a 50 Hz) |
+| Tipos de cuantizacion | no disponible (artefacto ONNX con normalizador integrado) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible: el fichero de política se excluye expresamente del repositorio |
-| Tamano del repo | 0.0 GB |
-| Pipeline | reinforcement-learning |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-12-29 |
+| Formato de pesos | ONNX (`deep-bow-DO-NOT-RUN.onnx`) |
+| Frecuencia de control | 50 Hz |
+| Comando de entrada | Primer valor de comando: 1 para reverencia, 0 para erguirse |
+| Entrenamiento (simulador) | `mjlab` (entorno de simulación de robótica) |
+| Evaluación en simulación | 99,6 % de éxito en 256 intentos |
 
 ## Arquitectura y entrenamiento
 
-No se publican detalles de la arquitectura de la política (tipo de red, número de parámetros, observaciones ni acciones). La información disponible indica que se entrenó mediante aprendizaje por refuerzo en un entorno de simulación del ecosistema mjlab, con 256 intentos de evaluación en simulación y una tasa de éxito del 99,6 %. La tarea era una reverencia profunda que, en simulación, llevaba la articulación de la cabeza a unos 75°, frente a los 32° de una política anterior ("first bow").
+Se trata de una política entrenada mediante aprendizaje por refuerzo en el simulador `mjlab`, que mapea 65 observaciones del estado del robot a 15 acciones de control a 50 Hz. El paquete ONNX incluye el normalizador de observaciones en el propio archivo, de modo que la inferencia se realiza directamente sobre las observaciones crudas sin preprocesado externo. No se documentan en la información disponible el número de capas, el tamaño de las capas ocultas, el algoritmo de RL empleado (PPO, SAC u otro) ni el volumen de pasos de entrenamiento.
 
-El fallo en el robot real se atribuye a cuatro causas documentadas por el autor: se pidió a la articulación de la cabeza que asumiera la mayor parte del trabajo; la simulación no contenía nada con lo que la cabeza pudiera engancharse, de modo que una puntuación perfecta no informaba sobre ese riesgo; ya en el primer intento real la reverencia se detuvo muy por debajo de la profundidad simulada, señal que se pasó por alto; y se ejecutó dos veces antes de revisar el primer vídeo. No hay datos sobre número de pasos de entrenamiento, composición de datos ni técnicas de optimización.
+La innovación técnica del repositorio no es arquitectónica, sino de documentación de fallos: se publican los vídeos del fracaso, la telemetría térmica del motor (42 °C antes, 51 °C después) y la evolución de la inclinación de la cabeza en reposo (15° antes, 30° tras la primera reverencia, 50° tras la segunda, 75° un minuto o dos después). El autor identifica tres errores de diseño: la política exige ~75° de recorrido en la articulación del cuello frente a los 32° de la reverencia anterior; el simulador no modelaba ningún obstáculo con el que el cuello pudiera engancharse; y la primera reverencia real ya se quedó corta respecto a la profundidad simulada sin que se investigara la causa.
 
 ## Capacidades
 
-- Control motor de una postura concreta ("deep bow") sobre el robot microduck, en simulación con un 99,6 % de acierto en 256 intentos.
-- Ejecución en hardware físico documentada en vídeo: dos reverencias separadas por unos 30 segundos, con chasquido audible en la articulación del cuello.
-- No es un modelo de lenguaje: no tiene generación de texto, razonamiento, código, matemáticas, visión ni capacidades multilingües.
-- No hay información sobre tool calling, function calling ni comportamiento de agente.
-- El artefacto no incluye la política, por lo que no es directamente ejecutable.
+- Ejecución de una política de control de robótica en tiempo real a 50 Hz con 65 observaciones y 15 acciones.
+- Comando binario de tarea: 1 inicia la reverencia, 0 devuelve al robot a la postura erguida.
+- Normalización de observaciones integrada en el archivo ONNX.
+- Reproducción determinista para inspección: los autores verificaron que las salidas coinciden exactamente con el archivo original en 500 entradas aleatorias.
+- Documentación de fallo con evidencia multimedia (tres vídeos: dos reverencias con chasquido audible y el estado posterior de las articulaciones).
+- No dispone de capacidades de generación de texto, visión, audio, tool calling ni razonamiento multilingüe: no es un modelo generativo de lenguaje.
 
 ## Casos de uso
 
-- Estudio de caso de brecha sim-to-real: usar el repositorio para ilustrar cómo una política con 99,6 % de éxito en 256 intentos simulados puede fallar mecánicamente en hardware; es adecuado porque incluye vídeos, temperaturas de motor y una tabla de degradación de la postura (15° a 75° de caída de la cabeza).
-- Diseño de protocolos de validación en robótica: sirve de referencia para justificar reglas como "un intento, revisar el vídeo y leer temperaturas de motor antes de un segundo", adoptada explícitamente por el autor tras el incidente.
-- Modelado de fricción y colisiones en simulación: el caso motiva añadir elementos de contacto en el cuello que el entorno mjlab no representaba, para que la puntuación simulada sea informativa.
-- Monitorización térmica de actuadores: los datos reportados (42 °C antes, 51 °C después, luz roja en el cuello) son un ejemplo concreto de umbrales de seguridad para motores en robótica de bajo coste.
-- Analítica de fallos con telemetría y vídeo: la tabla de ángulos por instante y la comparación entre clips muestran cómo estructurar un post-mortem reproducible.
-- Formación de ingenieros en robótica: material didáctico sobre por qué el éxito en simulación no es condición suficiente de seguridad en hardware real.
+- Análisis de causa raíz en robótica: cargar la política en simulación y estudiar por qué el 99,6 % de éxito en `mjlab` no transfiere al hardware, comparando el rango de 75° solicitado en `head_pitch` con los 32° de la reverencia previa que sí funcionó.
+- Diseño de protocolos de despliegue seguro: usar el fallo como caso de estudio para justificar la regla «un intento, ver el vídeo, leer temperaturas de motor, y solo entonces repetir».
+- Validación de modelos de simulación: comprobar qué colisiones y contactos faltan en el escenario `mjlab` para que el cuello pueda engancharse, y añadirlos antes de volver a entrenar.
+- Investigación sobre sim-to-real en robots de bajo coste: la telemetría publicada (42 °C → 51 °C, inclinación 15° → 75°) sirve como referencia para calibrar umbrales de par y temperatura en políticas de brazos y cuellos.
+- Auditoría de artefactos de modelos: el caso ilustra por qué conviene retirar rutas privadas de los metadatos y verificar la equivalencia de salidas tras editar un ONNX (comprobación sobre 500 entradas aleatorias).
+- Docencia y formación en ingeniería de sistemas de IA: ejemplo real de sobreajuste al simulador y de gestión de fallos en producción con robots físicos.
+- Reproducción del entrenamiento en `mjlab`: el archivo ONNX permite comparar políticas y evaluar variantes más conservadoras (reverencia desde las caderas con el cuello fijo, como propone el autor).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Tasa de exito en simulacion | 99,6 % | 256 intentos simulados |
-| Profundidad de la articulacion de la cabeza (simulacion) | ~75° | Politica anterior ("first bow"): 32° |
-| Caida de la cabeza en posicion estatica (real, a ojo) | 15° antes; 30° tras la primera; 50° tras la segunda; 75° uno o dos minutos despues | Medida visual sobre el robot |
-| Temperatura del motor de la cabeza | 42 °C antes; 51 °C despues | Luz roja encendida en el cuello |
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+Los únicos datos cuantitativos publicados son de evaluación propia en simulación y de telemetría en hardware:
+
+| Métrica | Valor |
+|---|---|
+| Tasa de éxito en simulación (`mjlab`) | 99,6 % de 256 intentos |
+| Ángulo solicitado en `head_pitch` (simulación) | ~75° |
+| Ángulo de la reverencia anterior que sí funcionó | 32° |
+| Inclinación de la cabeza en reposo, antes | 15° (estimación visual) |
+| Inclinación en reposo, tras primera reverencia | 30° |
+| Inclinación en reposo, tras segunda reverencia | 50° |
+| Inclinación en reposo, minuto o dos después | 75° |
+| Motor más caliente (cabeza), antes | 42 °C |
+| Motor más caliente (cabeza), después | 51 °C |
+| Frecuencia de inferencia | 50 Hz (65 observaciones → 15 acciones) |
+| Equivalencia tras limpieza de metadatos | Salidas idénticas en 500 entradas aleatorias |
 
 ## Requisitos de hardware
 
-- No hay modelo utilizable que desplegar: el fichero de política se excluye deliberadamente del repositorio, por lo que no procede estimar VRAM.
-- El caso es de robótica embebida: el actuador implicado es el motor de la articulación de la cabeza del robot microduck, que alcanzó 51 °C durante las pruebas.
-- No se indica GPU utilizada para el entrenamiento ni para la simulación en mjlab.
-- No se proporcionan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI u otras: no aplican a este artefacto).
-- Latencia y throughput no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es 0,0 GB y el artefacto es un ONNX pequeño de política de control, pero no se publica el número de parámetros.
+- GPU recomendadas: no se especifica ninguna; para una política de 65 entradas y 15 salidas a 50 Hz la inferencia en CPU es previsiblemente suficiente, pero no consta en la documentación.
+- GPU de consumo: no disponible.
+- Opciones de despliegue: inferencia ONNX estándar (runtime ONNX o similar), con el integrador que use el robot MicroDuck. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles. El único requisito temporal documentado es el bucle de control a 50 Hz.
+- Nota de despliegue: el autor prohíbe explícitamente cargar `deep-bow-DO-NOT-RUN.onnx` en un robot MicroDuck real.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| lpettingill/microduck-deep-bow-failure | Repositorio de fallo de política RL robótica | no disponible | no aplica | 99,6 % simulado (256 intentos); fallo mecánico real | apache-2.0 | Repo de 0.0 GB, sin fichero de política |
-| "First bow" de microduck (referenciada por el autor) | Política RL previa | no disponible | no aplica | 32° de profundidad; se detuvo muy por debajo en el robot real | no disponible | no disponible |
-| Alternativas de RL robótica en Hugging Face | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han identificado en la información disponible políticas comparables del mismo robot ni alternativas públicas de la misma categoría (control RL de reverencia para MicroDuck).
 
-No hay modelos comparables identificados en la información proporcionada.
+| Modelo | Categoría | Parámetros | Contexto / E-S | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| microduck-deep-bow-failure | Política RL para robótica (ONNX) | no disponible | 65 observaciones / 15 acciones a 50 Hz | apache-2.0 | Hugging Face, repo de 0,0 GB |
+| Alternativas comparables | — | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Advertencia explícita del autor: no ejecutar esta reverencia en un pato real; el motor de la cabeza se sobrecalentó y la articulación falló con un chasquido audible.
-- El fallo se manifestó como atasco a mitad del gesto, salto violento y sobrecalentamiento; la causa exacta no se conoce (enganche mecánico, deslizamiento de la cabeza sobre su motor o motor incapaz de sostener la carga).
-- La simulación no modelaba contacto ni colisiones en el cuello, de modo que la métrica de éxito de 99,6 % no tiene validez predictiva sobre el hardware físico para esta tarea.
-- La política no se distribuye: el repositorio no puede reproducirse tal cual ni verificarse el comportamiento del controlador.
-- Se ejecutó el gesto dos veces antes de revisar el primer vídeo, lo que agravó el daño; el protocolo adoptado después reduce a un solo intento con revisión de vídeo y lectura de temperaturas antes de repetir.
-- Aunque la licencia es Apache 2.0, no hay usabilidad práctica directa para producción al faltar el fichero de pesos; la licencia cubre la documentación y material publicado.
-- No hay información sobre sesgos, idiomas ni riesgos de alucinación por no tratarse de un modelo de lenguaje.
+- La política no debe ejecutarse en un MicroDuck real: provocó bloqueo del cuello, chasquido audible y sobrecalentamiento del motor `head_pitch`, y hay sospecha de engranajes dañados en el motor de cabeceo aparecida al día siguiente durante un paseo.
+- El fallo es de transferencia sim-to-real: la simulación no contenía geometría con la que el cuello pudiera engancharse, por lo que el 99,6 % de éxito en 256 intentos no es indicativo de comportamiento seguro.
+- El fallo se agrava porque se pidió un recorrido de ~75° en `head_pitch` frente a los 32° de la reverencia previa, que ya se había quedado corta en el robot real.
+- No se conoce la causa exacta del daño: puede ser un atasco mecánico, un deslizamiento de la cabeza sobre su motor o un motor demasiado caliente para mantener la posición.
+- Existe un indicador rojo en el cuello que se encendió durante la prueba; su significado no se documenta.
+- No se describen sesgos ni riesgos de alucinación porque no es un modelo de lenguaje; el riesgo relevante es físico (daño mecánico y térmico).
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero ello no exime de su naturaleza experimental y de la recomendación de no ejecutarlo en hardware.
+- No hay información sobre la arquitectura de la red, el número de parámetros, el algoritmo de RL ni las condiciones de entrenamiento, lo que limita la reproducibilidad.
+- Los datos de evaluación en hardware son anecdóticos (una sola unidad, dos repeticiones y observación visual de la inclinación), no un protocolo estadísticamente significativo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lpettingill/microduck-deep-bow-failure
-- Vídeo 1 del fallo: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-click-1.mp4
-- Vídeo 2 del fallo: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-click-2.mp4
-- Vídeo de la caída posterior de la cabeza: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-droop.mp4
-- Resultado de búsqueda web sin relación con el modelo (infraestructura ZK-Rollup de zkLink): https://www.gate.com/learn/articles/zklink-deep-decryption-how-to-find-unity-in-a-multi-chain-world/3060
+- Repositorio en Hugging Face: https://huggingface.co/lpettingill/microduck-deep-bow-failure
+- Política ONNX (solo inspección): https://huggingface.co/lpettingill/microduck-deep-bow-failure/blob/main/deep-bow-DO-NOT-RUN.onnx
+- Vídeo de la primera reverencia: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-click-1.mp4
+- Vídeo de la segunda reverencia: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-click-2.mp4
+- Vídeo del estado posterior del robot: https://huggingface.co/lpettingill/microduck-deep-bow-failure/resolve/main/media/deep-bow-droop.mp4

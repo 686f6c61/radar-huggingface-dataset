@@ -2,120 +2,135 @@
 
 ## Resumen
 
-Ling-3.3-flash-TFQ6-2.65bpw es una cuantización experimental del modelo inclusionAI/Ling-3.3-flash (560.000 millones de parámetros totales, 25.000 millones activos, arquitectura MoE) realizada por el usuario spavl con la herramienta TFQ de TensorFold. El pack está pensado para ejecutar el modelo en un único Mac con 256 GB de memoria unificada, algo inviable con los pesos FP8 originales.
+Ling-3.3-flash-TFQ6-2.65bpw es una cuantización experimental del modelo inclusionAI/Ling-3.3-flash (560.000 millones de parámetros totales, 25.000 millones activos), publicada por spavl (Serhii Pavlenko) en formato TFQ6 para el motor TensorFold. El pack completo ocupa aproximadamente 187 GB en disco y está dimensionado para ejecutarse en un único Mac con 256 GB de memoria unificada, lo que permite inferir un MoE de 560B en hardware Apple Silicon.
 
-La cuantización reduce los expertos enrutados (capas 4 a 71, 512 expertos por capa) a 2,5 bits mediante esquema TFQ6 (172,3 GB), mientras que las 630 matrices restantes se mantienen en 6 bits (11,1 GB) y el router, el indexador de atención dispersa, las normas y los embeddings conservan su precisión BF16 original (3,2 GB). El resultado son unos 2,67 bits por parámetro y un repositorio de 186,7 GB. El modelo es solo de texto: los pesos de visión no están incluidos.
+Se trata de una conversión realizada con la herramienta TFQ desde los pesos FP8 originales: los expertos enrutados usan 2,5 bits por parámetro y las 630 matrices restantes 6 bits, con una media de unos 2,67 bits por parámetro. Es un modelo de solo texto: los pesos de visión del modelo base no están incluidos.
 
-Es relevante ahora porque demuestra una vía práctica de inferencia local de un MoE de 560.000 millones de parámetros en Apple Silicon, con decodificación especulativa mediante el drafter oficial Ling-3.3-flash-dspark. No obstante, su estado es experimental y depende exclusivamente del motor TensorFold: ningún otro runtime puede cargarlo.
+Su relevancia ahora es doble. Por un lado, demuestra que un MoE de 560B puede caber en un equipo de sobremesa de Apple. Por otro, su estado es claramente experimental: la rama `main` de TensorFold ya carga el pack (desde el 27 de diciembre de 2026) y una rama de pruebas (`ling33-tfq6`) lee prompts unas cuatro veces más rápido, pero el pack solo funciona en TensorFold y ningún otro motor puede cargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención dispersa (tipo bailing_moe_v3_vl), transformer |
-| Parametros totales | 560.000 millones (modelo base); 1.599.244.864 en metadatos de pesos del Hub |
+| Arquitectura | MoE transformer con atención dispersa (configuración `bailing_moe_v3_vl`); expertos enrutados en capas 4 a 71, 512 expertos por capa |
+| Parametros totales | 560.000 millones (metadatos del Hub: 1.599.244.864 pesos); 1599 millones en el modelo base indicado |
 | Parametros activos | 25.000 millones |
-| Longitud de contexto | 32.768 tokens en la configuración de referencia (soporta al menos 82.000 en pruebas de lectura) |
-| Tipos de cuantizacion | TFQ6: 2,5 bits en expertos enrutados y 6 bits en el resto de matrices; BF16 en router, indexador, normas y embeddings |
+| Longitud de contexto | 32.768 tokens sugeridos en el comando de lanzamiento (límite máximo del modelo no detallado) |
+| Tipos de cuantizacion | TFQ6: 2,5 bits en expertos enrutados, 6 bits en el resto de matrices, BF16 para router, indexador de atención dispersa, normas y embeddings (~2,67 bpw de media) |
 | Idiomas soportados | Inglés y chino (en, zh) |
 | Licencia | MIT |
-| Formato de pesos | TFQ6 propietario (.tffp6 + tfq6_manifest.json); no compatible con safetensors convencional ni GGUF |
+| Formato de pesos | `.tffp6` con `tfq6_manifest.json`; `config.json` original en FP8; repo en safetensors; cargable solo en TensorFold |
+| Tamano del pack | ~187 GB (repo del Hub: 359,0 GB) |
+| Requisitos de hardware | Un Mac con 256 GB de memoria unificada (probado en Mac Studio con M5 Ultra, 64 núcleos GPU) |
+| Modelo base | inclusionAI/Ling-3.3-flash (relación: quantized) |
+| Drafter compatible | inclusionAI/Ling-3.3-flash-dspark (revisión `75169994` o posterior) |
+| Modo de vision | No incluido (solo texto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts de 560.000 millones de parámetros con 25.000 millones activos por token, y 512 expertos enrutados por capa desde la capa 4 hasta la 71. Incluye atención dispersa con un indexador específico, router, normas y embeddings que en este pack se conservan en BF16 tal como en el original. La cuantización se aplicó directamente desde los pesos FP8 originales con TFQ (commit `b937a2f`), en modo rápido y sin datos de calibración: la relación señal-ruido medida es de 14,08 dB para los expertos y 33,74 dB para las matrices de 6 bits (el modo exacto alcanzó 14,41 dB en los expertos con unas diez veces más tiempo de conversión).
+El modelo base es un MoE de 560B con 25B activos y atención dispersa, identificado en el Hub como `bailing_moe_v3_vl`. El pack cuantizado conserva la estructura original: los expertos enrutados están en las capas 4 a 71 (512 expertos por capa), mientras que el router, el indexador de atención dispersa, las normas y los embeddings se mantienen en BF16 tal y como vienen en el original. Esta separación es la que permite bajar a 2,5 bits solo donde hay más parámetros y preservar precisión en los componentes sensibles.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. La innovación destacable de este pack es el propio esquema TFQ6 combinado con la decodificación especulativa: el modelo acepta el drafter Ling-3.3-flash-dspark (revisión `75169994` o posterior, ya que los ficheros subidos el 25 de diciembre estaban corruptos), lo que casi duplica el rendimiento de escritura (de 22,4–22,6 a 55,7–65,6 tokens por segundo en código). El `config.json` incluido es el original y todavía declara FP8; TensorFold identifica el pack por los ficheros `.tffp6` y `tfq6_manifest.json`.
+La conversión se hizo con TFQ (`b937a2f`, modo rápido) directamente desde los pesos FP8 originales. Las matrices de 6 bits no usan texto de muestra (relación señal-ruido de 33,74 dB). Los expertos sí fueron ajustados con unos 744.000 tokens de texto de muestra (chat, código, matemáticas y llamadas a herramientas recogidos de datasets públicos y de algunos ficheros locales): el proceso identifica qué entradas recibe realmente cada experto y prioriza la precisión en esas entradas. El resultado es una versión "tuned" del 29 de diciembre de 2026 que solo sustituye los 68 ficheros `moe_*.tffp6`; el resto del pack es idéntico. La versión original sigue disponible en la revisión `4da75a71`. No hay información sobre los datos de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO en su desarrollo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés y chino.
-- Razonamiento matemático y resolución de problemas aritméticos (GSM8K).
-- Generación de código en múltiples lenguajes (Python y JavaScript medidos) y con modo de pensamiento activado.
-- Conocimiento general y respuesta a preguntas de cultura general (MMLU).
-- Seguimiento de instrucciones complejas, con 20 de 20 aciertos en la prueba de instruction following.
-- Manejo de contexto largo: 8 de 8 aciertos en pruebas de contexto largo; lectura eficiente de prompts de hasta 82.000 tokens.
-- Soporte de esquemas JSON y llamadas a herramientas (tool calls requeridos) mediante `libtfgrammar`.
-- Modo de pensamiento (thinking) activable, con etiquetas think, y decodificación especulativa mediante drafter.
-- No incluye capacidades de visión: los pesos visuales del modelo base no se han incluido.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento y matemáticas (evaluado con GSM8K y MMLU en el pack cuantizado).
+- Generación de código (evaluado con HumanEval en modo "thinking").
+- Seguimiento de instrucciones y manejo de contexto largo (incluidos en la batería de 228 pruebas).
+- Llamadas a herramientas y salida estructurada: el modo chat funciona sin dependencias adicionales; los esquemas JSON y las llamadas obligatorias a herramientas necesitan `libtfgrammar`, documentado en `docs/claude-code.md`.
+- Decodificación especulativa mediante el drafter `Ling-3.3-flash-dspark`, que multiplica la velocidad de generación (de ~24 a ~65 tokens/s en escritura de código).
+- Modo "thinking" con límite de tokens (usado en las pruebas de HumanEval con límite de 6.000 tokens).
+- Sin capacidades de visión: los pesos de visión no se incluyen en el pack.
+- Experimental: otros motores distintos de TensorFold no pueden cargar este formato.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo genera código Python y JavaScript a 40–65 tokens por segundo con thinking y drafter; encaja en flujos de autocompletado y revisión de parches sobre un único Mac Studio sin enviar código a la nube.
-- Agentes de código con tool calling: gracias al soporte de esquemas JSON y llamadas a herramientas mediante `libtfgrammar`, puede integrarse en agentes que ejecutan comandos o editan archivos, como se documenta para Claude Code en el repositorio de TensorFold.
-- Atención al cliente multilingüe (inglés y chino): conversaciones multi-turno con 32.768 tokens de contexto, con reutilización del prompt cacheado entre mensajes de seguimiento para reducir latencia perceptual.
-- Análisis de documentos largos en local: la lectura de prompts de 16K a 82K tokens a 730–790 tokens por segundo permite resumir o extraer información de contratos o informes sin conexión externa.
-- Razonamiento matemático y tutoring: los resultados de GSM8K (94/100) y el modo thinking lo hacen adecuado para asistencia educativa offline en entornos con requisitos de privacidad.
-- Investigación en cuantización de MoE: el pack y su proceso de conversión (TFQ, sin calibración, SNR medido) sirven como referencia reproducible para estudiar el impacto de 2,5 bits en expertos sobre calidad de salida.
-- Inferencia privada on-premise en hardware Apple: organizaciones que ya disponen de Mac con 256 GB (M5 Ultra) pueden desplegar un modelo de 560.000 millones sin GPUs dedicadas ni costes de API.
+- Inferencia local de un MoE de gran escala en un único Mac: el pack está dimensionado para un Mac con 256 GB de memoria unificada (probado en M5 Ultra), lo que permite trabajo con un modelo de 560B sin clúster ni GPU de datacenter; es el caso de uso principal del autor.
+- Escritura de código asistida en local con el drafter activado: los ~65 tokens/s en temperatura 0 y ~55-58 tokens/s con muestreo recomendado en HumanEval son suficientes para flujos de autocompletado y revisión de código, aunque el modo experimental del motor implica validar antes en producción.
+- Chat y asistencia conversacional offline: el repositorio está pensado para chat interactivo (menciona `docs/claude-code.md`), y los ~45-47 tokens/s con muestreo recomendado permiten conversaciones fluidas en una sola petición simultánea.
+- Procesamiento de documentos de hasta 32.000 tokens: el comando de lanzamiento fija `--context 32768` y la lectura de prompts de 8.192 y 32.000 tokens está medida (188-205 tokens/s), por lo que es adecuado para resumir, extraer información o responder preguntas sobre documentos largos.
+- Investigación sobre cuantización extrema: el pack es material reproducible para estudiar la pérdida de calidad de un MoE al bajar a 2,67 bits/parámetro (métricas KL, coincidencia de token más probable y error de salida de expertos, con y sin ajuste de expertos).
+- Evaluación de cadenas de herramientas (tool calling) en local: si se instala `libtfgrammar`, el modelo puede hacer llamadas a herramientas con esquemas JSON, útil para prototipar agentes que nunca salen del equipo.
+- Ingeniería de síntomas de hardware: sirve como referencia para dimensionar memoria (187 GB de pack frente a 256 GB de RAM) y estimar cuánto deja el sistema para KV-cache y caché de prompts (`--prompt-cache-gib 8` en el ejemplo).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un Mac Studio con M5 Ultra (64 núcleos GPU, 256 GB), contexto de 32.768 tokens, una petición a la vez y temperatura 0:
+El autor no publica números de benchmarks comparativos con modelos de terceros; sí publica resultados de dos versiones del pack (original y "tuned") medidos en un Mac Studio M5 Ultra.
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K, 100 preguntas | 94/100 |
-| MMLU, 100 preguntas | 88/100 |
-| Instruction following | 20/20 |
-| Contexto largo | 8/8 |
-| HumanEval, thinking activado, límite de 6.000 tokens | 157/164 |
+| Comparación con el original (9.727 tokens, 14 documentos no usados en el ajuste) | Primera versión | Ajustada |
+|---|---:|---:|
+| Distancia al original (KL, menor es mejor) | 0,250 | 0,205 |
+| Misma siguiente token más probable que el original | 85,1 % | 87,2 % |
+| Error en la salida de los expertos (media de 68 capas) | 8,77 % | 5,34 % |
 
-Los 7 fallos de HumanEval alcanzaron el límite de 6.000 tokens; reintentados con 16.000 tokens pasaron 5 de 7. Las tareas 47 y 116 fallaron siempre (los ejemplos contradicen el enunciado). En una build más reciente del test branch: 209/228 en los cuatro primeros tests (frente a 210); HumanEval detenido en la tarea 116 con 109 aprobadas, y 34/40 en cuatro repeticiones de las 10 tareas fallidas (31/40 en una build anterior).
+| Batería cuantizada (temperatura 0, con drafter) | Primera versión | Ajustada |
+|---|---:|---:|
+| GSM8K, MMLU, seguimiento de instrucciones y contexto largo | 210 / 228 | 209 / 228 |
+| HumanEval, thinking activado, límite 6.000 tokens | 158 / 164 | 157 / 164 |
 
-Velocidad en tokens por segundo (escritura de 512 tokens tras prompt corto, thinking desactivado, dos ejecuciones):
+El propio autor advierte que diferencias de 1 prueba no indican superioridad de una versión.
 
-| Prueba | `main` | PR #12217 |
-|---|---|---|
-| Código, drafter, temperatura 0 | 55,7 | 65,6 |
-| Código, drafter, muestreo recomendado | 47–49 | 55–58 |
-| Chat, drafter, temperatura 0 | 38,4 | 45,4 |
-| Chat, drafter, muestreo recomendado | 39 | 46–47 |
-| Escritura sin drafter | 22,4–22,6 | 24,1–24,4 |
+| Velocidad (tokens/s), temperatura 0 salvo indicación | `main` | PR #12217 |
+|---|---:|---:|
+| Escritura de código, con drafter | 55,7 | 65,6 |
+| Escritura de código, con drafter, muestreo recomendado | 47-49 | 55-58 |
+| Chat, con drafter | 38,4 | 45,4 |
+| Chat, con drafter, muestreo recomendado | 39 | 46-47 |
+| Escritura sin drafter | 22,4-22,6 | 24,1-24,4 |
 | Lectura de prompt de 8.192 tokens | 188 | 205 |
 | Lectura de prompt de 32.000 tokens | 184 | 201 |
 
-En el test branch actual: lectura de prompt a ~790 tok/s por servidor (16K), 840 tok/s en prueba de motor a 8K, 782 a 32K y 730 a 82K; escritura de 51 tok/s de media en 40 respuestas de HumanEval con thinking y muestreo recomendado; 28–33 tok/s sin drafter en una build anterior.
+No se han publicado resultados de benchmarks en la información disponible para comparar con modelos externos de la misma categoría.
 
 ## Requisitos de hardware
 
-- Un único Mac con 256 GB de memoria unificada (referencia: Mac Studio M5 Ultra, 64 núcleos GPU); con el drafter cargado queda aproximadamente un 22 % de los 256 GB libre y sin swap.
-- No cabe en GPUs de consumo (RTX 4090, etc.) por tamaño del pack (186,7 GB) y por dependencia exclusiva de TensorFold en Apple Silicon.
-- Motor de inferencia: TensorFold (rama `main`, build con Zig 0.17.0) o el test branch `ling33-tfq6`; el test branch lee prompts unas cuatro veces más rápido según el autor, pero solo debe usarse con Ling.
-- Decodificación especulativa: drafter Ling-3.3-flash-dspark en revisión `75169994` o posterior.
-- Llamadas a herramientas y JSON: requiere `libtfgrammar`.
-- Latencia estimada: hasta 65,6 tokens por segundo generando código con drafter y 201–205 tokens por segundo leyendo prompts de 32K; los prompts de seguimiento reutilizan lo ya leído.
-- Opciones de despliegue: servidor `tensorfold-native serve` con flags `--context 32768 --parallel 1 --prompt-cache-gib 8 --loop-guard`; no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM / memoria: unos 187 GB de pack; el autor indica que cabe en un Mac con 256 GB de memoria unificada. `--prompt-cache-gib 8` reserva 8 GB para caché de prompts.
+- GPU: probado en Mac Studio con M5 Ultra (64 núcleos GPU) y 256 GB.
+- GPU de consumo: el pack no cabe en ninguna GPU de consumo (incluida una RTX 4090 con 24 GB); está orientado a Apple Silicon.
+- Despliegue: solo TensorFold. El comando del autor usa `tensorfold-native serve` y requiere compilar desde la rama `ling33-tfq6` con Zig 0.17.0, o usar `main` de TensorFold. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Drafter: usar el drafter para la decodificación especulativa; sin él, la escritura cae a ~24 tokens/s.
+- Latencia y rendimiento: ~65,6 tokens/s en escritura de código con drafter y temperatura 0; ~45,4 tokens/s en chat; ~201-205 tokens/s de lectura de prompt en el PR #12217. Allí donde se comparó, #12217 y `main` dieron las mismas respuestas.
+- Dependencias: `libtfgrammar` para esquemas JSON y llamadas obligatorias a herramientas.
+- Limitación de memoria: el original no cabe en memoria, por lo que la comparación de calidad se hizo capa por capa con código propio no validado contra el de inclusionAI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (total / activos) | Contexto | Licencia | Runtime | Disponibilidad |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Compatibilidad de motor |
 |---|---|---|---|---|---|
-| Ling-3.3-flash-TFQ6-2.65bpw (este pack) | 560.000 M / 25.000 M | 32.768 (pruebas hasta 82K) | MIT | Solo TensorFold (experimental) | 89 descargas, 0 likes; creado 26-12-2026 |
-| inclusionAI/Ling-3.3-flash (original FP8) | 560.000 M / 25.000 M | No disponible | No disponible en esta ficha | No especificado | Modelo base oficial de inclusionAI |
-| inclusionAI/Ling-3.3-flash-dspark (drafter) | No disponible | No disponible | No disponible en esta ficha | TensorFold | Complemento oficial para decodificación especulativa |
+| Ling-3.3-flash-TFQ6-2.65bpw (este) | 560B / 25B | 32.768 tokens en el comando de uso (máximo no disponible) | MIT | `.tffp6` + `tfq6_manifest.json` | Solo TensorFold |
+| inclusionAI/Ling-3.3-flash | 560B / 25B | no disponible | no disponible | pesos originales FP8 | capa por capa en la comparación; no cabe en memoria del Mac |
+| Ling-3.3-flash-dspark | drafter del modelo base, no un modelo general | no disponible | no disponible | no disponible | TensorFold, revisión `75169994` o posterior |
 
-No se dispone de datos de benchmarks ni especificaciones de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita al linaje del propio modelo.
+No se han identificado en la información un segundo o tercer modelo comparable para esta tabla; no disponible.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: ninguna versión publicada de TensorFold carga este pack; solo `main` tras el PR #12153 (27 de diciembre de 2026) y el test branch del autor, que modifica código TFQ6 compartido con otros modelos y no está probado con ellos.
-- Exclusividad de motor: incompatible con vLLM, llama.cpp, Ollama, TGI y cualquier runtime que no sea TensorFold.
-- El `config.json` conserva la configuración FP8 del original; no debe usarse como fuente fiable de dtype.
-- Pensamiento en bucle: el autor documenta que una build anterior se quedaba atascada en dos tareas de HumanEval a temperatura 0; de ahí la recomendación de `--loop-guard`.
-- Sin visión: los pesos visuales del modelo base están excluidos; no sirve para tareas multimodales pese al sufijo `_vl` de la arquitectura.
-- Idiomas limitados a inglés y chino; rendimiento en otros idiomas no evaluado.
-- Riesgo de alucinación y sesgos inherentes al modelo base: no se han publicado evaluaciones de seguridad, sesgo o toxicidad en la información disponible.
-- Dependencia de revisiones concretas del drafter: las revisiones hasta `209b980d` (25 de diciembre) estaban corruptas.
-- El README no documenta restricciones adicionales más allá de la licencia MIT, que permite uso comercial, pero combinada con la dependencia de un runtime experimental sin garantías de estabilidad.
+- Estado experimental: ningún release de TensorFold carga todavía este pack; hace falta `main` o la rama de pruebas `ling33-tfq6`, que cambia con frecuencia y modifica código TFQ6 compartido con otros modelos no probados con ellos.
+- Solo TensorFold: `config.json` sigue indicando FP8; el pack se reconoce por los `.tffp6` y `tfq6_manifest.json` y no puede cargarse en ningún otro motor (vLLM, llama.cpp, Ollama, TGI, etc.).
+- Solo texto: los pesos de visión del modelo base no están incluidos.
+- Solo inglés y chino: no hay soporte declarado para castellano ni otros idiomas.
+- Cobertura parcial de calidad: la comparación con el original se limitó a los primeros 704 tokens de 14 documentos y a 9.727 tokens, así que los prompts largos no están cubiertos.
+- Comparación no validada: el modelo original se ejecutó capa por capa con código separado no comprobado contra el de inclusionAI.
+- Cambios recientes en el formato: el 29 de diciembre de 2026 se sustituyeron los 68 ficheros `moe_*.tffp6` por la versión ajustada; quien descargó la primera debe reemplazarlos (la primera versión sigue en la revisión `4da75a71`).
+- Versiones corruptas del drafter: las subidas el 25 de diciembre (hasta `209b980d`) estaban corruptas; usar la revisión `75169994` o posterior.
+- Concurrencia y velocidad: las mediciones son con una sola petición a la vez (`--parallel 1`) y sin drafter la velocidad cae a ~24 tokens/s. Con drafter y temperaturas 0 las pruebas arrojaron las mismas respuestas que sin él, pero no hay datos de latencia bajo carga.
+- Riesgo de alucinación: al ser el mismo modelo base que el original con pérdida de calidad (87,2 % de coincidencia de token más probable), persiste el riesgo del modelo original, agravado por la cuantización a 2,67 bits/parámetro.
+- Sesgos: no hay información sobre sesgos en la documentación disponible; en un modelo de 560B entrenado solo en inglés y chino, cabe esperar sesgos propios de esos corpus.
+- Uso comercial: la licencia del pack es MIT, pero la del modelo base aparece como "no disponible" en la información proporcionada; conviene verificar la de inclusionAI/Ling-3.3-flash antes de un despliegue comercial.
+- La rama de pruebas `ling33-tfq6` solo debe usarse para Ling: también toca código TFQ6 compartido con otros modelos, no probado con ellos.
+- El modo de evaluación del pack cuantizado no supera al original en precisión según sus propias cifras: la ganancia es de memoria y, sobre todo, de velocidad.
 
 ## Enlaces
 
-- Repositorio del pack en Hugging Face: https://huggingface.co/spavl/Ling-3.3-flash-TFQ6-2.65bpw
+- Página del modelo en Hugging Face: https://huggingface.co/spavl/Ling-3.3-flash-TFQ6-2.65bpw
+- Perfil del autor: https://huggingface.co/spavl
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
 - Drafter: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
-- Motor TensorFold: https://github.com/ashhart/TensorFold
-- Herramienta de cuantización TFQ: https://github.com/ashhart/TFQ
-- PR de soporte en main: https://github.com/ashhart/TensorFold/pull/12153
-- PR de optimización de escritura: https://github.com/ashhart/TensorFold/pull/12217
-- Test branch del autor: https://github.com/spavlenko/TensorFold/tree/ling33-tfq6
+- TensorFold: https://github.com/ashhart/TensorFold
+- PR #12153 (soporte del pack en `main`): https://github.com/ashhart/TensorFold/pull/12153
+- PR #12217 (velocidad de escritura): https://github.com/ashhart/TensorFold/pull/12217
+- PR #12474 (velocidad en respuestas con muestreo): https://github.com/ashhart/TensorFold/pull/12474
+- Rama de pruebas `ling33-tfq6`: https://github.com/spavlenko/TensorFold/tree/ling33-tfq6
+- Herramienta TFQ: https://github.com/ashhart/TFQ
+- Documentación de chat y `libtfgrammar`: `docs/claude-code.md` en el repositorio de TensorFold (enlace directo no disponible)

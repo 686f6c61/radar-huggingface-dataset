@@ -2,97 +2,85 @@
 
 ## Resumen
 
-Zen 7 Base 35B-A3B MLX 8-bit es un paquete cuantizado a 8 bits en formato MLX del modelo base zenlm/zen7-35b-a3b, distribuido por la organizacion zenlm (Hanzo AI, Inc. y Zoo Labs Foundation). El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 40 capas y enrutado de 8 expertos por token sobre un total de 256 expertos, lo que da lugar a la denominacion 35B-A3B: aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. El objetivo declarado del autor es la generacion de texto y la programacion agentica (etiquetas "agentic-coding" y "mcp").
+Zen 7 Base 35B-A3B · MLX 8-bit es el paquete cuantizado en 8 bits para Apple Silicon del modelo Zen 7 Base, un transformer de arquitectura híbrida MoE (mixture of experts) desarrollado por Zen LM en colaboración con Hanzo AI y Zoo Labs Foundation. El modelo base cuenta con 40 capas y 256 expertos enrutados, de los que se activan 8 por token, y una ventana de contexto configurada de hasta 1.048.576 posiciones.
 
-La relevancia de este paquete radica en su orientacion a Apple Silicon: la cuantizacion MLX a 8 bits reduce la huella frente al modelo base en BF16, permitiendo ejecutar un MoE de esta escala en equipos con memoria unificada, algo que no es viable en BF16 en la mayoria de estaciones de trabajo de gama alta. La model card declara una ventana de hasta 1.048.576 posiciones en la configuracion Qwen4 MoE, aunque el propio autor advierte que ese limite de posicion no garantiza la calidad de recuperacion sobre longitudes de contexto tan grandes.
+Esta variante MLX está pensada para ejecutar el modelo en hardware de Apple Silicon (chips M-series) mediante el framework MLX de Apple. El paquete incluye 12 shards de safetensors con 2.271 tensores mapeados y pesos de recurrencia adicionales (loop weights) que añaden unos 24,5 MB. El repositorio ocupa 158,1 GB e incluye un manifiesto de empaquetado, listas de checksums SHA256 y una licencia Apache-2.0 permisiva para uso comercial.
 
-El repositorio se publico el 7 de diciembre de 2026 y se actualizo el 28 de diciembre de 2026. No se acompana de ningun informe de benchmarks y el autor senala que la certificacion de formato emparejado ("paired-format certification") sigue sin verificar.
+Su relevancia actual radica en que ofrece una alternativa de despliegue local en Mac para un modelo de escala 35B con arquitectura MoE y contexto de un millón de posiciones, orientado a cargas agenticas y codificación (etiquetas del autor: agentic-coding, mcp). No obstante, el propio autor indica que no acompaña a este paquete ningún informe de benchmarks ni certificación de formato emparejado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4 MoE), 40 capas, 8 expertos enrutados por token de 256 |
-| Parametros totales | Aproximadamente 35.000 millones (según la denominación 35B-A3B; recuento no verificado en el paquete cuantizado) |
-| Parametros activos | Aproximadamente 3.000 millones (según la denominación A3B; recuento no verificado) |
-| Longitud de contexto | Hasta 1.048.576 posiciones según config.json; calidad de recuperación no verificada |
-| Tipos de cuantizacion | 8-bit MLX (formato de este paquete); el modelo base puede publicarse en BF16 |
-| Idiomas soportados | Ingles (en), chino (zh) y multilingue |
+| Arquitectura | Transformer híbrido MoE (40 capas, 8 expertos enrutados de 256 por token) |
+| Parametros totales | 35B (según nomenclatura del modelo; no verificado en la información disponible) |
+| Parametros activos | No especificado en la información disponible (A3B sugiere ~3B activos) |
+| Longitud de contexto | 1.048.576 posiciones (límite de posición declarado en config.json) |
+| Tipos de cuantizacion | 8-bit (MLX); pesos BF16 en tensores no cuantizados (16 tensores BF16 actualizados) |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en 12 shards (59.009.432.378 bytes) con index JSON; pesos auxiliares en safetensors (extras/zen7_loop_weights.safetensors, 24.549.787 bytes) |
-| Biblioteca | MLX (library_name: mlx) |
-| Fecha de creacion | 2026-12-07 |
-| Ultima actualizacion | 2026-12-28 |
-| Version de release | v20261218-v2g-enso-v2-hardortho-a085 |
-| Suma de verificacion | SHA256SUMS (59.033.982.165 bytes totales en 13 archivos) |
+| Formato de pesos | safetensors (MLX, 12 shards; 2.271 tensores) + safetensors de pesos de recurrencia |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE de 40 capas con 256 expertos enrutados y activacion top-8 por token, además del campo de configuracion `ple_layer_ids = [2]` y 1.048.576 posiciones maximas. Se incluyen pesos de recurrencia o bucle (zen7_loop_weights.safetensors, 24,5 MB) y el paquete declara 76 tensores cuantizados actualizados y 16 tensores BF16 actualizados en la release v20261218-v2g-enso-v2-hardortho-a085.
+Zen 7 Base emplea un transformer de arquitectura híbrida MoE con 40 capas, 256 expertos enrutados y 8 expertos activos por token. La configuración incluye `ple_layer_ids = [2]` (una capa con embeddings posicionales aprendidos o PLE) y un límite de posición de 1.048.576 tokens. El paquete MLX 8-bit cuantiza el modelo base: el manifiesto de empaquetado indica 76 tensores cuantizados actualizados y 16 tensores BF16 actualizados, correspondientes a la release `v20261218-v2g-enso-v2-hardortho-a085`. Además, se incluyen pesos de recurrencia (`zen7_loop_weights.safetensors`, 24.549.787 bytes) que sugieren un mecanismo de iteración o bucle sobre ciertas capas.
 
-La model card disponible no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO o alguna fase de ajuste por preferencias. Tampoco se detalla si hay decodificacion especulativa, atencion lineal o metodos de atencion dispersa. No hay informacion publica en el material proporcionado sobre la innovacion tecnica de los pesos de recurrencia ni sobre el papel de `ple_layer_ids`.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. El autor tampoco publica innovaciones técnicas adicionales más allá de la arquitectura híbrida MoE y los pesos de recurrencia. La etiqueta "hardortho" en el identificador de release podría referirse a una técnica de ortogonalización, pero no hay documentación que lo confirme en el material disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo multi-turno.
-- Programacion agentica: el autor etiqueta el paquete como "agentic-coding", indicando soporte previsto para flujos de desarrollo asistido por agente.
-- Soporte de MCP (Model Context Protocol) segun etiqueta de la model card; el nivel de implementacion no se especifica.
-- Razonamiento y generacion de codigo en el contexto de tareas de ingenieria de software.
-- Capacidades multilingues declaradas para ingles, chino y otros idiomas.
-- Formato MLX optimizado para ejecucion en Apple Silicon (memoria unificada).
-
-No se documentan en la informacion disponible capacidades de vision, audio, tool calling detallado (esquema de funciones), ni un modo de razonamiento explicito o etiquetas think.
+- Generación de texto conversacional en inglés, chino y multilingüe.
+- Codificación agéntica ("agentic-coding" según etiquetas del autor).
+- Soporte de MCP (Model Context Protocol), según etiquetas del repositorio.
+- Razonamiento multi-paso orientado a agentes (etiqueta "agentic-coding").
+- Capacidad de contexto largo declarada (hasta 1.048.576 posiciones configuradas), si bien el autor advierte que "el límite de posición por sí solo no establece calidad de recuperación sobre esa longitud".
+- No se documentan capacidades de visión, audio ni tool calling específico en la model card.
 
 ## Casos de uso
 
-- Asistente de programacion en macOS: el modelo se puede cargar con MLX en un Mac Studio o MacBook Pro de gama alta y usarse como copiloto local para autocompletado, explicacion de codigo y generacion de funcionalidades sin enviar datos a la nube, gracias a las etiquetas "agentic-coding" y al formato MLX.
-- Flujos de agentes con MCP: al declarar soporte de MCP, el modelo puede conectarse a servidores de herramientas locales (sistemas de archivos, git, terminal) y coordinar tareas de varios pasos; su licencia Apache-2.0 permite integrarlo en productos internos sin restricciones copyleft.
-- Analisis de repositorios grandes: la ventana nominal de hasta 1.048.576 posiciones permite pasar codigo de repositorios completos, aunque el autor advierte que la recuperacion real sobre contextos tan largos no esta garantizada, por lo que su uso mas fiable es con contextos de decenas de miles de tokens.
-- Generacion de documentacion y traduccion tecnica: al cubrir ingles, chino y multilingue, se puede usar en documentacion multilingue y localizacion de contenido tecnico dentro de equipos con presencia en Asia y Occidente.
-- Despliegue en entornos con memoria unificada limitada: la cuantizacion 8-bit MLX reduce el peso a aproximadamente 59 GB de archivos en disco, lo que permite ejecutar un MoE de 35B en equipos Apple de gran capacidad donde BF16 no cabria.
-- Procesos batch de generacion de codigo en CI local: puede integrarse en scripts de revision automatica de parches o generacion de tests ejecutando el modelo en MLX sobre un runner macOS con memoria suficiente.
-- Prototipado de chatbots multilingues: la combinacion de licencia Apache-2.0, formato safetensors verificable por SHA256 y soporte zh/en lo hace adecuado para prototipos en produccion sin restricciones de redistribucion, siempre que se verifique la integridad de los archivos.
+- Asistentes de programación en local sobre Mac: el paquete MLX 8-bit permite ejecutar un modelo de escala 35B directamente en Apple Silicon sin GPU dedicada, útil para autocompletado, refactorización y explicación de código en entornos de desarrollo con privacidad de datos.
+- Agentes autónomos con MCP: la etiqueta "mcp" sugiere compatibilidad con el Model Context Protocol, lo que permitiría integrar el modelo en flujos agénticos que invocan herramientas externas (ficheros, terminal, APIs) desde un Mac.
+- Procesamiento de documentos largos: con una ventana configurada de hasta 1M de posiciones, el modelo puede abordar resúmenes y preguntas sobre repositorios completos o libros técnicos, aunque el autor advierte que la calidad de recuperación a esa longitud no está garantizada.
+- Atención al cliente multi-turno en inglés y chino: el soporte bilingüe y multilingüe permite gestionar conversaciones en mercados asiáticos y anglosajones con contexto amplio.
+- Prototipado rápido en investigación: investigadores en ML pueden experimentar con un MoE de 35B en hardware de consumo Apple sin depender de servicios en la nube.
+- Evaluación de cuantización 8-bit: útil para medir la degradación de calidad frente al modelo base BF16 en tareas de generación y razonamiento, dado que el paquete está cuantizado.
+- Generación de código en pipelines locales: integrable mediante librerías MLX o `mlx-lm` en scripts de automatización en Mac.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no acompana al paquete ningun informe de benchmarks.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que "no acompaña a este paquete ningún informe de benchmarks" y que la certificación de formato emparejado permanece sin verificar.
 
 ## Requisitos de hardware
 
-- Inferencia en Apple Silicon: la model card esta pensada para Apple Silicon (etiqueta "apple-silicon"). El paquete 8-bit MLX ocupa aproximadamente 59 GB en disco (12 shards de safetensors mas pesos auxiliares), por lo que el equipo debe disponer de suficiente memoria unificada para cargar los pesos, por encima de los 60 GB de RAM recomendables.
-- GPU compatibles: MLX requiere Apple Silicon (series M1, M2, M3 o M4, preferiblemente variantes Max, Ultra o Studio). No es un formato para GPU NVIDIA o AMD directamente; para estas se necesitarian formatos GGUF, safetensors BF16 o cuantizaciones con vLLM/llama.cpp/TGI.
-- GPU de consumo: en tarjetas graficas de consumo (RTX 4090 de 24 GB, etc.) el paquete MLX no se puede cargar; el modelo base en BF16 o cuantizaciones GGUF serian la via correcta para esos entornos.
-- Opciones de despliegue: MLX (libreria nativa usada en este repo), potencialmente converters desde MLX a GGUF para llama.cpp u Ollama; la model card solo enlaza el paquete MLX y no documenta despliegue en vLLM ni TGI.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad ni de memoria pico en la informacion proporcionada.
-- Verificacion de archivos: se recomienda descargar en un directorio limpio y validar con `shasum -a 256 -c SHA256SUMS`, como indica la model card.
+- VRAM/unified memory estimada: el repositorio ocupa 158,1 GB totales, con 59.009.432.378 bytes en los 12 shards de safetensors. No se explicita el tamaño real de los pesos tras cuantización en la información proporcionada; el autor advierte no inferir tamaño de pesos ni VRAM del recuento de parámetros sin verificar.
+- Hardware objetivo: Apple Silicon (etiqueta "apple-silicon"), típicamente Mac con chip M-series y memoria unificada amplia (Mac Studio / MacBook Pro con 64 GB o más, según el tamaño real de pesos; dato no confirmado).
+- No se indica compatibilidad con GPUs NVIDIA (A100, H100, RTX 4090), ya que el formato es MLX, específico de Apple.
+- Opciones de despliegue: librería MLX (`library_name: mlx`), descarga mediante `hf download`, verificación con SHA256SUMS. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones completas de modelos comparables. Una comparativa basada en caracteristicas verificables requiere contrastar con otros MoE cuantizados en MLX de tamano similar, pero no se han aportado datos de esos modelos en el material. Por tanto, se indica "no disponible" para los valores comparativos.
-
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| zen7-35b-a3b-mlx-8bit | ~35B (A3B) | 1.048.576 nominal | Apache-2.0 | Hugging Face, MLX |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye referencias a modelos comparables de la misma categoría (MoE de ~35B con activación ~3B en formato MLX). El modelo base `zenlm/zen7-35b-a3b` es su única referencia directa.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a modelos comparables; cualquier evaluacion de rendimiento debe realizarse con un conjunto de pruebas propio.
-- Contexto nominal de 1.048.576 posiciones no implica recuperacion efectiva a esa longitud; la propia model card advierte de esto.
-- El recuento de parametros (35B totales, ~3B activos) figura en la denominacion y en las etiquetas, pero el alcance del recuento no esta verificado.
-- La certificacion de formato emparejado ("paired-format certification") sigue sin verificar segun la model card, lo que deja abierta la comparabilidad frente a otros formatos del mismo base model.
-- Sesgos y ruido: no hay informacion sobre sesgos de genero, origen o idioma en el material proporcionado; al cubrir chino e ingles, los sesgos culturales pueden diferir entre idiomas.
-- Riesgo de alucinacion: no evaluado por el autor; al ser un modelo de generacion sin benchmarking, el riesgo debe asumirse en produccion.
-- Licencia Apache-2.0 permite uso comercial y redistribucion; se debe respetar la atribucion del NOTICE y mantener la mencion a Hanzo AI, Zoo Labs Foundation y Zen LM.
-- El paquete esta orientado exclusivamente a MLX/Apple Silicon; en otros entornos es necesario convertir o usar otro formato, con posible perdida de fidelidad de la cuantizacion.
+- No hay benchmarks ni informe de calidad publicado para este paquete; el rendimiento real no está documentado.
+- La "certificación de formato emparejado" permanece sin verificar según el autor.
+- El límite de contexto de 1.048.576 posiciones no garantiza calidad de recuperación a esa longitud; el propio autor lo advierte.
+- Es un paquete cuantizado en 8-bit: previsible degradación de calidad respecto al modelo base BF16, sin datos que la cuantifiquen.
+- Formato MLX exclusivo para Apple Silicon: no ejecutable directamente en GPUs NVIDIA ni en la mayoría de stacks de inferencia habituales (vLLM, TGI).
+- El repositorio ocupa 158,1 GB totales, lo que exige espacio en disco considerable y memoria unificada amplia en Mac.
+- Licencia Apache-2.0: permite uso comercial con atribución; consultar NOTICE para atribuciones requeridas.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información proporcionada; aplican los habituales de modelos generativos sin alineamiento documentado.
+- No se documentan capacidades de visión, audio ni tool calling nativo más allá de la etiqueta "mcp".
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
+- Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
-- SHA256SUMS del paquete: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/SHA256SUMS
-- Licencia Apache-2.0: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/LICENSE
-- Nota de atribuciones: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/NOTICE
+- Checksums: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/SHA256SUMS
+- Licencia: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/LICENSE
+- Atribuciones: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit/raw/main/NOTICE
 - Zen LM: https://zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo

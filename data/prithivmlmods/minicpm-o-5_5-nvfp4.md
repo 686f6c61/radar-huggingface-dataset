@@ -2,91 +2,87 @@
 
 ## Resumen
 
-MiniCPM-o-5_5-NVFP4 es una version cuantizada en NVFP4 del modelo openbmb/MiniCPM-o-5_5, un modelo agente omni-modal nativo full-duplex de arquitectura MoE con 35B de parametros totales y 3B activos (35B-A3B), desarrollado por OpenBMB. La cuantizacion la ha realizado prithivMLmods mediante un proceso data-free y weight-only en formato NVFP4A16 con compressed-tensors, reduciendo el peso en BF16 de 66,95 GiB a 23,29 GiB (aproximadamente un 65% menos, una reduccion de 2,87x).
+MiniCPM-o-5_5-NVFP4 es una build cuantizada en NVFP4 de MiniCPM-o-5_5, el modelo agente omni-modal nativo full-duplex de OpenBMB con arquitectura MoE de 35B de parámetros totales y 3B activos (35B-A3B). La cuantización la ha realizado prithivMLmods y convierte los pesos del modelo base a formato NVFP4A16 con `compressed-tensors` (`nvfp4-pack-quantized`, `group_size=16`, escalado simétrico `tensor_group`), reduciendo el payload de pesos de 66,95 GiB en BF16 a 23,29 GiB, aproximadamente un 65 % menos (factor de reducción de 2,87x).
 
-El modelo base combina atencion lineal Gated DeltaNet con capas de atencion completa, e integra codificadores de vision y audio, un decodificador TTS y un pipeline de agente omni-modal que procesa y genera texto, imagen, audio y voz en tiempo real. Esta variante NVFP4 esta disenada para inferencia local en GPU NVIDIA Blackwell (sm120, GB202, B200, B300 y RTX Pro 6000), donde los kernels NVFP4 de cuarta generacion permiten ejecutar un modelo de 35B con un peso de 23,29 GiB en una unica GPU profesional.
-
-Es relevante ahora porque permite desplegar un modelo omni-modal de 35B en hardware local Blackwell sin renunciar a las capacidades de percepcion en tiempo real: los codificadores de audio y vision, el TTS, los routers MoE y las capas Gated DeltaNet se mantienen en BF16 para preservar la fidelidad de la percepcion y la estabilidad del streaming.
+El modelo es relevante ahora porque habilita la inferencia local de un agente multimodal completo (texto, visión, audio y síntesis de voz a 24 kHz) en GPUs NVIDIA de arquitectura Blackwell (RTX Pro 6000, GB202, B200, B300, SM120), donde los kernels NVFP4 de cuarta generación permiten aprovechar el formato de 4 bits con activaciones en BF16. La cuantización se aplicó únicamente a los pesos de los expertos MoE enrutados y a las proyecciones densas de atención, manteniendo en BF16 los codificadores de audio y visión, el decodificador TTS, las capas de atención lineal Gated DeltaNet y los routers, para preservar la percepción en tiempo real y la fidelidad de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: capas Gated DeltaNet (atencion lineal) y capas de atencion completa; multimodal omni-agent (vision, audio, TTS) |
-| Parametros totales | 35B (35B-A3B segun el modelo base) |
-| Parametros activos | 3B |
+| Arquitectura | MoE híbrida (transformer con capas de atención completa + Gated DeltaNet linear attention), multimodal omni (visión, audio, TTS) |
+| Parametros totales | 35B (35B-A3B según la model card del modelo base) |
+| Parametros activos | 3B (según denominación 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (NVFP4A16, `nvfp4-pack-quantized`, `group_size=16`, escalado simetrico `tensor_group`); pesos cuantizados a 4 bits, activaciones y KV cache en BF16 |
+| Tipos de cuantizacion | NVFP4 (W4A16, `nvfp4-pack-quantized`, group_size=16, simétrico); activaciones y KV cache en BF16 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 shards, 23,29 GiB) + scripts de codigo remoto y assets |
+| Formato de pesos | safetensors (16 shards) + ONNX; 94.121 tensores exportados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-o-5_5 usa una arquitectura MoE de 40 capas con 256 expertos enrutados por capa, mas un experto compartido por capa, con un tamano oculto del LLM de 2048. Combina 30 capas de atencion lineal Gated DeltaNet con 10 capas de atencion completa (capas 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39). Ademas integra un codificador de audio de 24 capas (`apm.*` y `audio_projection_layer.*`), un codificador de vision de 27 capas (`vpm.*` y `resampler.*`) y un decodificador TTS con vocoder (`tts.*`) para sintesis de voz a 24 kHz. El pipeline es any-to-any y soporta modo full-duplex para conversacion en tiempo real.
+El modelo base es un MoE de 35B parámetros totales con 3B activos, con 40 capas en el LLM (hidden size 2048) que combinan 30 capas de atención lineal Gated DeltaNet (`linear_attn.*`) con 10 capas de atención completa (`self_attn`, en las capas 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39). Cada capa MoE contiene 256 expertos enrutados más un experto compartido. La parte multimodal incluye un codificador de audio de 24 capas (`apm.*`), un codificador de visión de 27 capas (`vpm.*`) con resampler, y un decodificador TTS con vocoder de 20 capas. El pipeline es `any-to-any` con soporte full-duplex y protocolo de agente omni.
 
-La variante NVFP4 se ha generado mediante cuantizacion data-free y weight-only shard a shard sobre los 16 ficheros safetensors. Se cuantizaron 30.720 matrices de expertos enrutados (40 capas x 256 expertos x 3 proyecciones gate/up/down), 120 matrices de expertos compartidos y 40 proyecciones de atencion completa (`q,k,v,o`), sumando 30.880 claves `weight_packed`. Se mantuvieron intactos 1.481 tensores en BF16: codificadores de audio y vision, TTS, las 30 capas Gated DeltaNet, routers MoE, LayerNorms, embeddings y `lm_head`. El error relativo de Frobenius en la comprobacion de `llm.model.layers.0.mlp.shared_expert.down_proj.weight` es de 0,0939. No hay datos disponibles en la informacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en el modelo base.
+La cuantización NVFP4 se aplicó de forma data-free y weight-only: 30.720 matrices de expertos enrutados y 160 proyecciones densas (expertos compartidos y `self_attn` de las 10 capas de atención completa) quedaron empaquetadas en NVFP4 con grupo de 16, lo que da 30.880 claves `weight_packed`. Los 1.481 tensores restantes permanecen en BF16: codificadores de audio y visión, proyección de audio, resampler, TTS, todas las capas `linear_attn.*`, routers MoE, LayerNorms, `embed_tokens` y `lm_head`. La model card reporta un error de Frobenius relativo de 0,0939 en la comprobación de `llm.model.layers.0.mlp.shared_expert.down_proj.weight`. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y codigo con arquitectura MoE de 3B parametros activos.
-- Percepcion multimodal de imagen y audio mediante codificadores dedicados en BF16.
-- Sintesis de voz (TTS) a 24 kHz con decodificador y vocoder incluidos.
-- Modo full-duplex: percepcion y generacion simultaneas en tiempo real para conversacion por voz.
-- Pipeline any-to-any: acepta y produce combinaciones de texto, imagen y audio.
-- Comportamiento de agente omni-modal (etiqueta `omni-agent`), orientado a interaccion multi-turno y multi-paso.
-- Capacidades multilingues limitadas a ingles y chino.
-- Ejecucion local en GPU NVIDIA Blackwell con kernels NVFP4 (`sm120`, `GB202`, `B200`, `B300`, `RTX Pro 6000`).
+- Generación de texto y razonamiento en inglés y chino.
+- Capacidades omni-modales: entrada de visión (imágenes), audio y texto; salida de texto y voz mediante TTS a 24 kHz.
+- Interacción full-duplex nativa (conversación simultánea escucha/habla), con scripts `cap_duplex.py`, `cap_fc_duplex.py` y `cap_simplex.py` incluidos.
+- Funcionamiento como agente omni (`omni-agent`) con protocolos de agente y tool calling a través de `fc_protocol.py`.
+- Procesamiento de audio en streaming con codificador de audio de 24 capas.
+- Síntesis de voz (TTS) con vocoder incluido en el checkpoint y assets de voz en `assets/`.
+- Atención lineal Gated DeltaNet en 30 de las 40 capas, orientada a eficiencia en secuencias largas y streaming.
+- Soporte de `feature-extraction` y `text-generation-inference` según los tags del repositorio.
 
 ## Casos de uso
 
-- Asistentes de voz full-duplex en tiempo real: el modelo puede mantener conversaciones de voz con percepcion y sintesis simultaneas por su arquitectura full-duplex y el decodificador TTS a 24 kHz incluido. Adecuado para atencion al cliente o asistentes personales en local.
-- Agente multimodal en escritorio: procesamiento de capturas de pantalla, imagenes y audio del usuario con respuesta de texto o voz, ejecutado en una workstation con RTX Pro 6000 Blackwell sin envio de datos a la nube.
-- Analisis de audio y transcripcion en flujo continuo: el codificador de audio de 24 capas en BF16 permite procesar audio entrante con fidelidad preservada, apto para resumenes de reuniones o monitorizacion en tiempo real.
-- Copiloto de codigo con contexto visual: el modelo combina generacion de codigo con entrada de imagenes (diagramas, capturas de errores) y soporte de razonamiento multi-paso, integrable en entornos de desarrollo.
-- Atencion al cliente automatizada: gestion de conversaciones multi-turno con entrada de imagen y voz, usando el pipeline any-to-any y la sintesis de voz para respuestas habladas.
-- Despliegue local de un modelo de 35B en un unico nodo Blackwell: gracias a los 23,29 GiB de pesos NVFP4, es viable ejecutar un modelo omni-modal de 35B en una sola GPU profesional, util para entornos con requisitos de privacidad.
-- Sistemas de clasificacion e indexacion multimodal: con `feature-extraction` como tarea declarada y capacidades de vision y audio, puede usarse para generar representaciones de contenido multi-modo en pipelines de busqueda.
+- Agente de voz en tiempo real local: el modelo soporta full-duplex nativo (escucha y habla simultáneamente) y TTS a 24 kHz incluido, adecuado para asistentes conversacionales desplegados en una GPU Blackwell sin depender de APIs externas.
+- Atención al cliente multimodal: con 3B parámetros activos y 256 expertos por capa, puede gestionar conversaciones de texto y voz en inglés y chino en producción, manteniendo latencia baja al activar solo una fracción del modelo por token.
+- Descripción de imágenes y OCR en pipelines documentales: el codificador visual de 27 capas permanece en BF16, lo que preserva la calidad de percepción necesaria para tareas de imagen a texto.
+- Transcripción y traducción en streaming: el codificador de audio en BF16 y el protocolo full-duplex permiten alimentar audio continuo y generar texto en inglés o chino en paralelo.
+- Agente automatizado con tool calling: el protocolo `fc_protocol.py` y el pipeline `any-to-any` permiten integrar el modelo como agente que invoca herramientas en flujos multi-paso.
+- Inferencia en estación de trabajo local: los 23,29 GiB de pesos NVFP4 permiten cargar el modelo en una RTX Pro 6000 (memoria GDDR7 de gran capacidad con soporte SM120) para investigación y desarrollo sin clúster.
+- Evaluación de cuantización a 4 bits: útil como caso de estudio para comparar la degradación de un MoE multimodal cuantizado respecto al modelo base en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica de calidad reportada es el error de Frobenius relativo de 0,0939 en una matriz de pesos concreta tras la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos comprimidos ocupan 23,29 GiB; las activaciones y la KV cache permanecen en BF16, por lo que la VRAM total depende del contexto y el batch. Con un contexto moderado se situa en torno a 24-28 GiB, aunque la cifra exacta no esta disponible.
-- GPU recomendadas: NVIDIA Blackwell (`sm120`, `GB202`), B200, B300 y RTX Pro 6000, segun las etiquetas del modelo y las notas de ejecucion. Los kernels NVFP4 portables por hardware estan orientados a estas GPU.
-- Compatibilidad con GPU consumer: no disponible. El modelo esta etiquetado especificamente para hardware profesional Blackwell y requiere el kernel Marlin MoE de `compressed-tensors` para NVFP4A16.
-- Opciones de despliegue: vLLM o vLLM-Omni con soporte de `MiniCPM-o 5.5` y kernel Marlin MoE NVFP4A16; SGLang-Omni (cookbook disponible); `minicpmo-utils[all]>=2.0.5` y `torchaudio` para sintesis de voz. La configuracion de cuantizacion se carga desde `config.json["quantization_config"]`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos NVFP4 ocupan 23,29 GiB, más activaciones y KV cache en BF16; el total no está cuantificado en la información disponible.
+- GPU recomendadas: NVIDIA Blackwell con soporte SM120 (RTX Pro 6000, GB202, B200, B300), requeridas por el kernel Marlin MoE NVFP4A16 de `compressed-tensors`.
+- ¿Cabe en consumer GPU? No hay datos de soporte para GPUs de consumo en la información disponible; los tags apuntan exclusivamente a Blackwell.
+- Opciones de despliegue: vLLM / vLLM-Omni con soporte de MiniCPM-o 5.5 y el kernel Marlin MoE NVFP4A16; SGLang-Omni (cookbook disponible); `config.json` ya incluye `quantization_config`.
+- Dependencias de ejecución: `minicpmo-utils[all]>=2.0.5` y `torchaudio` para la síntesis de voz.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Cuantización | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-o-5_5-NVFP4 | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | safetensors NVFP4 en HF |
-| openbmb/MiniCPM-o-5_5 | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | safetensors BF16 en HF |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Unica alternativa identificable en la informacion proporcionada: el modelo base sin cuantizar. La ventaja de la variante NVFP4 es el peso (23,29 GiB frente a 66,95 GiB), a cambio de depender de kernels NVFP4 en Blackwell.
+| MiniCPM-o-5_5-NVFP4 (este) | 35B-A3B | no disponible | Apache 2.0 | NVFP4A16 (4 bits) | HF, 16 shards safetensors |
+| openbmb/MiniCPM-o-5_5 (base) | 35B-A3B | no disponible | Apache 2.0 | BF16 (66,95 GiB) | HF |
+| Otros modelos omni de 35B-A3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce error: la comprobacion de `shared_expert.down_proj` muestra un error relativo de Frobenius de 0,0939, por lo que puede haber degradacion en tareas sensibles.
-- Requiere GPU NVIDIA Blackwell con soporte NVFP4 y un kernel Marlin MoE de `compressed-tensors`; no es ejecutable en GPUs anteriores sin esas condiciones.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
-- La cuantizacion es weight-only con activaciones en BF16: no reduce el coste de la KV cache, que sigue en precision completa.
-- Riesgo de alucinacion estandar en modelos de lenguaje y en sintesis de voz o percepcion multimodal; no se han publicado evaluaciones especificas del modelo cuantizado.
-- Al ser un modelo con codigo remoto (`custom_code`), depende de scripts incluidos en el repo (`modeling_minicpmo.py`, `processing_minicpmo.py`, etc.) que deben cargarse con confianza en el codigo.
-- Licencia Apache 2.0 permite uso comercial, pero las responsabilidades sobre el comportamiento del modelo y los datos de entrada recaen en el desplegador.
-- En la fecha de consulta el modelo tiene 0 descargas y 1 like, por lo que la madurez y validacion comunitaria de esta variante concreta es practicamente nula.
+- Solo soporta inglés y chino (`en`, `zh`); no hay idiomas adicionales declarados.
+- La cuantización NVFP4 es data-free y weight-only: puede degradar tareas sensibles a precisión de pesos de expertos MoE; el error de Frobenius de 0,0939 en la matriz comprobada indica una desviación no despreciable.
+- Dependencia de kernels NVFP4A16 (Marlin MoE) para vLLM: sin la build adecuada el modelo no se carga correctamente.
+- La versión de 4 bits se limita a GPUs Blackwell; no es portable a generaciones anteriores sin recompresión.
+- Riesgo de alucinación no cuantificado públicamente; no hay benchmarks publicados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la cuantización requiere mantener los avisos de licencia y la procedencia declarada por el autor de la conversión.
+- Los pesos de audio y visión permanecen en BF16, por lo que el ahorro de memoria se concentra en el LLM y no en las partes multimodales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prithivMLmods/MiniCPM-o-5_5-NVFP4
-- Modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5
-- Repositorio OpenBMB/MiniCPM-o: https://github.com/OpenBMB/MiniCPM-o
-- Guia de despliegue vLLM-Omni: https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/minicpm_o5dot5/vllm.md
-- Cookbook SGLang-Omni: https://github.com/sgl-project/sglang-omni/blob/main/docs/cookbook/minicpm_o_5_5.md
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Referencias arXiv declaradas en las etiquetas: arXiv:2604.27393, arXiv:2509.18154, arXiv:2408.01800
+- https://huggingface.co/prithivMLmods/MiniCPM-o-5_5-NVFP4
+- https://huggingface.co/openbmb/MiniCPM-o-5_5
+- https://github.com/OpenBMB/MiniCPM-o
+- https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/minicpm_o5dot5/vllm.md
+- https://github.com/sgl-project/sglang-omni/blob/main/docs/cookbook/minicpm_o_5_5.md
+- https://www.apache.org/licenses/LICENSE-2.0
+- arXiv:2604.27393, arXiv:2509.18154, arXiv:2408.01800 (tags del repositorio)

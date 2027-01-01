@@ -2,75 +2,98 @@
 
 ## Resumen
 
-`rikai-ai/chanel_p02_auth_22092026` es un modelo publicado en Hugging Face por el usuario `rikai-ai` bajo licencia Apache 2.0. El repositorio tiene un tamano de 0,9 GB y fue creado el 22 de septiembre de 2026, con ultima actualizacion el 4 de noviembre de 2026. La model card publicada por el autor se limita a declarar la licencia Apache 2.0 y no incluye ninguna descripcion funcional, arquitectonica ni de uso previsto.
+CHANEL P02 (Real / Fake) es un paquete de modelos de visión por computador publicado por rikai-ai en Hugging Face, orientado a la detección automática de productos falsificados de la marca Chanel. No es un modelo de lenguaje ni un transformer generativo: combina un detector de objetos YOLO (Ultralytics) para localizar logotipos y una cabeza de clasificación binaria (real frente a falsificado) construida sobre características extraídas de DINOv2 ViT-B/14 reg4 mediante PCA más regresión logística y SVM, junto con una versión legacy basada en MaxViT.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni pipeline de inferencia. El identificador del repositorio sugiere un modelo derivado o ajustado dentro de una serie interna del autor (`chanel_p02_auth`), posiblemente vinculado a un caso de uso de autenticacion, pero esta interpretacion no puede confirmarse con los datos disponibles.
+El paquete pesa aproximadamente 0,9 GB e incluye los pesos en formatos `.pt` (PyTorch), `.npz` (NumPy) y `.pth`. La clasificación final se resuelve con una etiqueta binaria (0 = fake, 1 = real) y un umbral de probabilidad de fake mayor o igual a 0,5. El entrenamiento del clasificador más reciente se realizó el 30 de diciembre de 2026 sobre 363 imágenes recortadas (123 falsificadas de 10 productos y 240 reales de 38 productos).
 
-Dado el caracter minimalista de la publicacion (cero descargas, cero likes en el momento de la consulta, sin README descriptivo), el modelo debe considerarse experimental o de uso interno. Cualquier evaluacion tecnica requerira inspeccion directa de los pesos y la configuracion del repositorio.
+Es relevante porque muestra un patrón creciente de modelos de inspección visual de marca empaquetados como artefactos ligeros con licencia Apache 2.0, reutilizables en pipelines de verificación antifalsificación. Sin embargo, el modelo card está mayoritariamente en vietnamita y no documenta parámetros, contexto ni idiomas, por lo que la información disponible es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Detector YOLO (Ultralytics) + clasificador PCA + regresión logística / SVM sobre DINOv2 ViT-B/14 reg4; versión legacy con MaxViT |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no gestiona texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0,9 GB) |
+| Formato de pesos | `.pt` (PyTorch), `.npz` (NumPy), `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no contiene seccion tecnica alguna mas alla de la declaracion de licencia.
+El paquete contiene tres artefactos diferenciados. Primero, `chanel_p02_v3yolo_best.pt`, un detector YOLO de Ultralytics para localizar logotipos con umbral de confianza 0,25, compartido por ambas versiones del sistema. Segundo, `chanel_p02_dinov2b_head_20261230.npz`, la versión nueva: extrae características con DINOv2 ViT-B/14 reg4 (`timm/vit_base_patch14_reg4_dinov2.lvd142m`, cuyo backbone no está incluido en el repositorio) y aplica una cabeza de clasificación compuesta por PCA, regresión logística y SVM. Tercero, `chanel_p02_maxvit_20261103_042933.pth`, la versión anterior basada en MaxViT, entrenada el 3 de noviembre de 2026.
 
-El tamano del repositorio (0,9 GB) es compatible con pesos en precision reducida de un modelo de escala pequena o media, o con un adaptador (LoRA u similar) sobre una base no declarada, pero no es posible determinar cual de estos escenarios aplica sin acceso a los archivos del repositorio.
+El preprocesado de la versión nueva recorta según la detección YOLO con un margen del 6 %, rota imágenes verticales a horizontal, redimensiona a 392×392, procesa tanto imágenes en color como en escala de grises y aplica normalización ImageNet. La versión antigua redimensiona a 512×512, hace padding cuadrado con color (85, 85, 85) y aplica también normalización ImageNet. El conjunto de entrenamiento de la versión nueva tiene 363 imágenes recortadas (123 falsificadas de 10 productos, 240 reales de 38 productos), y el fichero final se entrenó sobre el total. No se informa de número de tokens, composición adicional del dataset ni técnicas de RLHF/DPO, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking mode, vision, audio).
+- Detección de objetos: localización de logotipos Chanel mediante YOLO con confianza mínima 0,25.
+- Clasificación binaria: discriminación real frente a falsificado con etiquetas 0 = fake, 1 = real.
+- Umbral de decisión calibrado: p(fake) ≥ 0,5 implica clasificación como Fake.
+- Procesamiento de imagen color y escala de grises.
+- Manejo de orientación: rotación automática de imágenes verticales a horizontal.
+- Recorte guiado por detección con margen del 6 % para la versión DINOv2.
+- Clasificación mediante ensemble PCA + LR + SVM sobre características congeladas de DINOv2 ViT-B/14 reg4.
+- Soporte alternativo con backbone MaxViT para la versión antigua.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de texto o audio.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos: el modelo puede inspeccionarse directamente en el repositorio para determinar su arquitectura y comportamiento antes de cualquier uso.
-- Prototipado experimental: dado su tamano de 0,9 GB, puede cargarse en entornos de desarrollo con recursos limitados para pruebas iniciales.
-- Investigacion de adaptadores o fine-tunes: si los pesos corresponden a un ajuste sobre una base, puede servir para estudiar tecnicas de adaptacion aplicadas por el autor.
-- Reproduccion de pipelines del autor: util para equipos que ya trabajen con la serie `chanel_p02` de `rikai-ai` y necesiten el artefacto concreto.
-- Pruebas de integracion en infraestructura propia: al ser Apache 2.0, puede desplegarse en entornos internos sin restricciones de licencia adicionales.
-- Benchmarking comparativo: puede incluirse en conjuntos de evaluacion para contrastar con modelos de la misma escala una vez caracterizado.
+- Verificación antifalsificación en plataformas de comercio electrónico: el sistema detecta el logotipo con YOLO y clasifica real frente a fake con el clasificador DINOv2; adecuado porque se probó con productos ocultos en entrenamiento, lo que refleja generalización a productos no vistos.
+- Moderación de marketplaces de segunda mano: integrable en pipelines de publicación de anuncios para rechazar automáticamente artículos con alta probabilidad de falsificación antes de listarlos.
+- Auditoría pericial asistida: ayuda a peritos a priorizar revisiones sobre imágenes de producto, con umbral ajustable a p(fake) ≥ 0,5.
+- Clasificación masiva de catálogos: la cabeza PCA + LR + SVM es muy ligera y permite procesar lotes grandes de imágenes a coste computacional bajo una vez extraídas las características.
+- Control de aduanas y decomisos: análisis rápido de artículos incautados mediante fotografía, usando el detector YOLO para localizar logotipos aunque aparezcan en recortes y orientaciones variables.
+- Sistemas de reventa de lujo certificado: verificación previa de producto antes de publicarlo en plataformas de segunda mano verificadas.
+- Investigación sobre detección de fraude visual: base metodológica reproducible (YOLO + características congeladas de DINOv2 + clasificador clásico) para comparar con enfoques end-to-end.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandard en la informacion disponible. El model card reporta dos evaluaciones internas:
+
+| Evaluación | Resultado |
+|---|---|
+| Versión nueva, productos completamente ocultos en entrenamiento (4 particiones) | 8/10 productos Fake detectados de forma estable; 34/38 productos Real clasificados correctamente |
+| Versión antigua (división por imágenes 70/15/15) | Real 247/251; Fake 266/271 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura y el numero de parametros, que no se han publicado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales; el tamano del repositorio (0,9 GB) sugiere que, en caso de ser un modelo completo, cabria en GPU de consumo con cuantizacion, pero es una hipotesis no verificada.
-- Opciones de despliegue: no disponible; requeriria confirmar el formato de pesos (safetensors, GGUF, etc.) antes de elegir vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; el paquete pesa 0,9 GB en disco, pero la cabeza de clasificación PCA + LR + SVM es muy pequeña.
+- Backbone DINOv2 ViT-B/14 reg4 (~86 M de parámetros) debe descargarse por separado desde `timm`; su inferencia típica consume entre 1 y 3 GB de VRAM según tamaño de lote y si se ejecuta en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB en adelante, RTX 4090) es suficiente; A100 o H100 no son necesarias pero aceleran el procesamiento en lote.
+- Cabe en GPU consumer y también en inferencia sobre CPU para lotes pequeños (ViT-B/14 a 392×392 es asumible en CPU, con mayor latencia).
+- Opciones de despliegue: PyTorch y Ultralytics para el detector; el clasificador `.npz` se carga con NumPy/scikit-learn o reimplementando LR/SVM; MaxViT requiere PyTorch. No se documentan integraciones con vLLM, Ollama o TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponible; dependen del backbone y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre parametros, contexto o rendimiento para establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CHANEL P02 (Real/Fake) | Detector YOLO + clasificador DINOv2/MaxViT | no disponible | no aplica | Apache 2.0 | Hugging Face, repo 0,9 GB |
+| DINOv2 ViT-B/14 (backbone base) | Vision transformer auto-supervisado | ~86 M | no aplica | Apache 2.0 | torch.hub / timm |
+| Ultralytics YOLOv8/v11 | Detector de objetos | variable según variante (n, s, m, l, x) | no aplica | AGPL-3.0 / Enterprise | Ultralytics, PyPI |
+| MaxViT (timm) | Vision transformer híbrido | variable según variante | no aplica | Apache 2.0 | timm |
+
+No se han identificado en la información proporcionada modelos directamente comparables especializados en autenticación de productos Chanel; la comparativa se limita a los componentes y backbones que el propio paquete utiliza.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no es posible evaluar sesgos, calidad o adecuacion para produccion.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni descripcion de entrenamiento.
-- Idiomas soportados desconocidos: no se puede garantizar cobertura del castellano ni de otros idiomas.
-- Longitud de contexto desconocida: impide planificar casos de uso con conversaciones largas o documentos extensos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Cero adopcion registrada (0 descargas, 0 likes): no hay evidencia de uso en la comunidad ni validacion externa.
-- El nombre del repositorio sugiere un posible uso vinculado a autenticacion; no debe asumirse ninguna garantia de seguridad sin auditoria independiente.
-- Fecha de creacion futura respecto a la fecha habitual de consulta: conviene verificar la integridad y procedencia del repositorio antes de desplegarlo.
+- El model card está redactado en vietnamita; la documentación en castellano o inglés no está disponible.
+- El backbone DINOv2 ViT-B/14 reg4 (`timm/vit_base_patch14_reg4_dinov2.lvd142m`) no está incluido en el repositorio y debe descargarse por separado.
+- Los conjuntos de entrenamiento son muy reducidos (363 imágenes recortadas en la versión nueva), lo que limita la generalización a nuevos productos, ángulos e iluminación.
+- La evaluación de la versión nueva se hizo con productos ocultos, pero sobre 10 productos Fake y 38 Real; 2 de 10 productos Fake no se detectan de forma estable y 4 de 38 Real fallan.
+- Riesgo de falsos positivos en productos reales con logotipos atípicos, dañados o en condiciones de imagen no representativas.
+- No hay datos de sesgos por etnia, color de piel ni demográficos, pero al tratarse de un clasificador de productos es poco relevante.
+- No hay información sobre idiomas, cuantizaciones ni benchmarks externos.
+- La licencia Apache 2.0 permite uso comercial, pero el detector YOLO (Ultralytics) puede tener restricciones adicionales (AGPL-3.0 o licencia enterprise) que el autor no detalla; conviene verificar antes de producción.
+- El model card no especifica pipeline, tags de idioma ni compatibilidad con frameworks estándar de inferencia, lo que dificulta su integración automatizada.
+- No se especifica ningún aviso sobre decodificación, tokenización ni generación textual porque no aplica al modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rikai-ai/chanel_p02_auth_22092026
+- Modelo en Hugging Face: https://huggingface.co/rikai-ai/chanel_p02_auth_22092026
+- Backbone DINOv2 ViT-B/14 reg4 en timm: `timm/vit_base_patch14_reg4_dinov2.lvd142m` (no disponible como enlace directo desde la información proporcionada)
+- Ultralytics YOLO: no disponible (referenciado en el model card sin enlace)
+- Repositorios, papers, blogs o demos adicionales: no disponibles en la información proporcionada

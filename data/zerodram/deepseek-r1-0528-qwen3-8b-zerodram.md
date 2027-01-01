@@ -2,97 +2,109 @@
 
 ## Resumen
 
-DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM es una reempaquetado comprimido del modelo deepseek-ai/DeepSeek-R1-0528-Qwen3-8B, publicado por el usuario zerodram el 24 de diciembre de 2026. No contiene los pesos originales: los pesos han sido redondeados y reajustados por el compresor de ZeroDRAM para reducir el tamaño del repositorio de 16,4 GB a 3,6 GB en un unico fichero `.zdram`.
+DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM es una version recomprimida del modelo de razonamiento deepseek-ai/DeepSeek-R1-0528-Qwen3-8B, distribuida por el proyecto zerodram para su propio runtime. El modelo original destila 8.000 millones de pesos con capacidades de razonamiento paso a paso, matematicas, logica y programacion, y esta variante reduce el fichero de pesos de 16,4 GB a 3,6 GB mediante el compresor propio de ZeroDRAM, que redondea y reajusta los pesos en lugar de aplicar una cuantizacion convencional.
 
-El modelo conserva la naturaleza de razonamiento del original (matematicas, logica y codigo) con 8.000 millones de parametros, y esta pensado para ejecutarse en equipos sin GPU con aproximadamente 4 GB de memoria. La utilidad practica depende del runtime propietario ZeroDRAM (version 2.1 o superior): el fichero no es compatible con llama.cpp, Transformers ni otros motores de inferencia.
+La motivacion es permitir la inferencia en equipos sin GPU dedicada: el autor indica que el modelo se ejecuta en unos 4 GB de memoria RAM en un ordenador convencional. Es relevante ahora porque ofrece un modelo de razonamiento de 8B con una huella de disco y memoria muy reducida, a costa de una divergencia medible respecto a las probabilidades del modelo original y de quedar ligado exclusivamente al runtime ZeroDRAM (version 2.1 o superior).
 
-La relevancia es doble: demuestra un metodo de compresion con perdida que reduce el almacenamiento un 78 % manteniendo una precision equivalente en MMLU (69,2 % frente a 68,9 % del original sobre 979 preguntas), y ofrece una alternativa de despliegue en local para portatiles y servidores sin acelerador grafico. La licencia MIT permite uso comercial, aunque el modelo no ha sido fabricado ni verificado por DeepSeek.
+El repo ocupa 3,6 GB en un unico fichero (`deepseek-r1-8b.zdram`) y la ficha no proporciona detalles propios de la arquitectura del modelo original, como longitud de contexto o composicion exacta del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de DeepSeek-R1-0528-Qwen3-8B) |
-| Parametros totales | 8.000 millones |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer derivado de DeepSeek-R1-0528-Qwen3-8B (detalles de la arquitectura del base no disponible en la informacion) |
+| Parametros totales | 8.000 millones (segun el modelo base DeepSeek-R1-0528-Qwen3-8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Compresion propietaria ZeroDRAM (fichero `.zdram` de 3,6 GB); no se detallan esquemas de bits por peso |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Tipos de cuantizacion | Formato propietario ZeroDRAM (fichero `.zdram` de 3,6 GB, compresion por redondeo y reajuste de pesos); no usa GGUF ni safetensors |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | `.zdram` (propietario, solo ZeroDRAM >= 2.1); no compatible con safetensors, GGUF ni otros |
+| Formato de pesos | `.zdram` (propietario, solo ZeroDRAM >= 2.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, DeepSeek-R1-0528-Qwen3-8B, es un transformer denso de 8.000 millones de parametros ajustado en la familia Qwen3 y orientado a razonamiento explicito antes de responder. Sobre ese base, zerodram aplica el compresor de su proyecto ZeroDRAM: los pesos se redondean y se reajustan para caber en un unico fichero de 3,6 GB, lo que introduce una divergencia medible de 0,096 respecto a las probabilidades del modelo original en textos no usados durante la compresion.
+El modelo es una redistribucion comprimida de DeepSeek-R1-0528-Qwen3-8B, un modelo de 8.000 millones de parametros orientado a razonamiento, con capacidad de "pensar antes de responder" en matematicas, logica y codigo. El autor aclara explicitamente que los pesos no son los originales: el compresor de ZeroDRAM (ubicado en el directorio `large` del repositorio) redondea y reajusta los pesos, por lo que las respuestas difieren respecto al modelo de DeepSeek.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO u otro ajuste por preferencias en el modelo base; esos datos quedan fuera de la informacion proporcionada. La innovacion destacable del empaquetado es doble: por un lado, el ahorro de almacenamiento y memoria, que permite ejecutar el modelo en unos 4 GB de RAM; por otro, la preservacion de la precision en tareas de razonamiento, con un resultado en MMLU ligeramente superior al reportado por el modelo original (69,2 % frente a 68,9 %), medida que, segun el autor, se realizo sobre las mismas 979 preguntas.
+No se incluye en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens, ni si el modelo original utilizo RLHF o DPO. Tampoco se especifican innovaciones tecnicas del modelo base. La innovacion de esta ficha es el propio algoritmo de compresion de ZeroDRAM, cuyo efecto se mide con dos metricas: la divergencia respecto a las probabilidades del modelo original (0,096 sobre textos no usados para construir el fichero) y el resultado en 979 preguntas de MMLU (69,2 % frente a 68,9 % del original).
+
+Esta versión solo funciona con ZeroDRAM, no con llama.cpp, Transformers ni otros programas, y no ha sido revisada ni respaldada por DeepSeek.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento explicito en modo chat con etiquetas think, heredado del modelo base.
-- Resolucion de problemas de matematicas y logica.
-- Generacion y asistencia en programacion.
-- Conversacion multi-turno en formato chat.
-- Soporte bilingue en ingles y chino.
-- Ejecucion en CPU sin tarjeta grafica, con un limite de memoria configurable (`--memory` en MB) que afecta a la velocidad pero no a la respuesta.
-- Modo servidor con interfaz estilo OpenAI (`serve --open`) para integrarse en otros programas.
-- Aplicacion de escritorio para macOS que descarga el fichero automaticamente.
-- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente; no disponible.
+- Generacion de texto, razonamiento paso a paso (etiquetas think), matematicas, logica y codigo.
+- Modos de chat y de servidor compatible con la interfaz de OpenAI (`serve deepseek-r1-8b`).
+- Ejecucion en CPU mediante el runtime ZeroDRAM, con limite de memoria configurable via `--memory`.
+- Capacidades multilingues limitadas a ingles y chino.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni thinking mode adicional en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia en resolucion de problemas matematicos en local: el modelo razona antes de responder y puede ejecutarse en portatiles sin GPU, util para estudiantes y profesionales que trabajan con datos sensibles y no quieren depender de la nube.
-- Generacion de codigo en entornos aislados: al correr en CPU con 4 GB de RAM, puede desplegarse en contenedores o estaciones sin acelerador para autocompletar y revisar snippets, siempre dentro del runtime ZeroDRAM.
-- Chat de atencion interna en ingles o chino: la interfaz estilo OpenAI (`serve --open`) permite integrar el modelo en aplicaciones de empresa que ya hablan ese protocolo, con la restriccion de idiomas en y zh.
-- Prototipado academico de tecnicas de compresion: el fichero `.zdram` y las mediciones de divergencia y MMLU permiten reproducir experimentos de compresion con perdida frente al modelo original.
-- Despliegue en equipos sin tarjeta grafica: como servidor de pruebas en una maquina de desarrollo con un Intel Xeon de 8 hilos y 2,2 GHz, donde el autor mide 8,7 tokens por segundo.
-- Integracion en aplicaciones de escritorio para macOS: la aplicacion distribuida descarga y ejecuta el modelo sin configuracion manual, adecuada para herramientas de escritorio con IA embebida en entornos sin GPU.
+- Inferencia en equipos sin GPU: el fichero de 3,6 GB y la ejecucion en unos 4 GB de RAM permiten usar un modelo de razonamiento de 8B en portatiles o ordenadores de escritorio sin tarjeta grafica.
+- Prototipado de asistentes locales de razonamiento: se puede ejecutar el modelo en modo chat via la aplicacion de escritorio o la CLI (`zerodram chat`) para iterar prompts de razonamiento antes de desplegar en produccion.
+- Asistencia de razonamiento matemático y logico en entornos aislados: al no requerir conexion a servicios externos, es adecuado para pruebas y tareas de analisis en entornos con restricciones de red.
+- Exposición de una API compatible OpenAI a aplicaciones internas: `zerodram serve` expone al modelo de forma local y puede integrarse con herramientas que hablan el protocolo de OpenAI.
+- Evaluacion y comparacion frente a la cuantizacion GGUF: el propio autor publica mediciones comparativas frente a ficheros para llama.cpp (docs/results.md), lo que permite evaluar la calidad a menor tamaño.
+- Desarrollo de entornos de memoria restringida: con `--memory` por debajo de 4 GB el modelo sigue funcionando a la velocidad de lectura de disco, lo que sirve para pruebas de degradacion controlada en sistemas muy limitados.
+- Escenarios de investigacion sobre compresion de modelos: la divergencia KL-esque (0,096) y el examen MMLU (69,2 %) permiten estudiar el efecto de la compression propietaria de ZeroDRAM frente al modelo original.
 
 ## Benchmarks y rendimiento
 
-| Metric a | Original (16,4 GB) | Este fichero (3,6 GB) |
-|---|---|---|
-| Divergencia de probabilidades | 0 | 0,096 |
-| MMLU (979 preguntas) | 68,9 % | 69,2 % |
+| Modelo | Tamano del fichero | Divergencia vs original | MMLU (979 preguntas) |
+|---|---|---|---|
+| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B original | 16,4 GB | 0 | 68,9 % |
+| DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM (esta version) | 3,6 GB | 0,096 | 69,2 % |
 
-No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El rendimiento medido en el autor es de 8,7 tokens por segundo con 8 hilos de un Intel Xeon a 2,2 GHz y de 77 tokens por segundo con una NVIDIA A100 (`--gpu`).
+Rendimiento de generacion reportado por el autor:
+
+- 8 hilos de una Intel Xeon a 2,2 GHz: 8,7 tokens por segundo.
+- Con `--gpu` en una NVIDIA A100: no se indica una cifra concreta en la informacion disponible.
+
+El autor aclara que la velocidad depende del limite `--memory`, no de la respuesta: por debajo de unos 4 GB el modelo funciona aproximadamente a la velocidad de lectura del fichero por cada token. Si hay poca memoria, el propio autor sugiere como alternativa Qwen3 30B-A3B-Instruct-2507-ZeroDRAM, que necesita solo una parte del modelo por token.
+
+No se han publicado resultados de otros benchmarks (HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 4 GB para un rendimiento adecuado; por debajo de ese limite el modelo sigue funcionando pero la velocidad cae al ritmo de lectura del fichero desde disco en cada token.
-- GPU recomendadas: NVIDIA A100 (el autor reporta 77 tokens por segundo). No se documentan pruebas en RTX 4090, H100 ni otras GPU.
-- Compatibilidad con GPU de consumo: no disponible; el modelo esta disenado para CPU, y no se indica compatibilidad con tarjetas de consumo.
-- Opciones de despliegue: exclusivamente ZeroDRAM (version 2.1 o superior), en macOS y Linux, en modo `chat` o `serve`; no funciona con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput estimados: 8,7 tokens por segundo en CPU (Intel Xeon de 8 hilos a 2,2 GHz) y 77 tokens por segundo con A100; para memoria inferior a 4 GB, la velocidad esta limitada por el ancho de banda de lectura del disco.
+- Memoria RAM recomendada: aproximadamente 4 GB (`--memory 4000`), o sin limite, para velocidad normal.
+- Con menos de 4 GB funciona, pero a la velocidad de lectura de disco por cada token.
+- CPU: sin requisitos de GPU; el autor mide 8,7 tok/s con 8 hilos de una Intel Xeon a 2,2 GHz.
+- GPU: opcion `--gpu` documentada; el autor cita una NVIDIA A100 aunque sin cifra de throughput en la informacion disponible.
+- Descarga y almacenamiento: fichero unico de 3,6 GB (repo de 3,6 GB), frente a los 16,4 GB del original.
+- Despliegue: aplicacion de escritorio para macOS, Windows 10/11 y Linux (x86-64 y arm64), o CLI (`zerodram get`, `zerodram chat`, `zerodram serve`) y compilacion desde fuente.
+- Compatibilidad: requiere ZeroDRAM version 2.1 o superior; no compatible con llama.cpp, Transformers ni Ollama.
+- Latencia y throughput: solo se reporta 8,7 tok/s en CPU Xeon 8 hilos; el resto no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-R1-0528-Qwen3-8B (original) | 8.000 millones | no disponible | 68,9 % | MIT | Hugging Face, compatible con Transformers y llama.cpp |
-| DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM (este) | 8.000 millones | no disponible | 69,2 % (979 preguntas) | MIT | Solo runtime ZeroDRAM |
-| Qwen3-30B-A3B-Instruct-2507-ZeroDRAM (sugerido por el autor) | 30.000 millones totales, MoE | no disponible | no disponible | no disponible | Solo runtime ZeroDRAM |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / runtime | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM | 8B | no disponible | MMLU 69,2 % (979 preguntas); 8,7 tok/s en Xeon 8 hilos | MIT | `.zdram` / solo ZeroDRAM >= 2.1 | Repo en HF, 0 descargas |
+| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B (original) | 8B | no disponible en la informacion | MMLU 68,9 % (979 preguntas) | MIT | Pesos originales (16,4 GB); ejecutable en runtimes estandar | Hugging Face oficial |
+| Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | 30B (A3B MoE segun nombre) | no disponible | no disponible | no disponible | `.zdram` / ZeroDRAM | Repo de zerodram en HF |
+| Cuantizaciones GGUF del base para llama.cpp | 8B | no disponible | Comparativa publicada en docs/results.md, sin datos extraidos | MIT (heredada del base) | GGUF / llama.cpp | Repos comunitarios de cuantizacion |
 
-El autor recomienda Qwen3-30B-A3B-Instruct-2507-ZeroDRAM si el equipo tiene poca memoria, porque al ser un modelo MoE solo necesita activar una fraccion de sus pesos por token; no se proporcionan cifras de rendimiento comparativas para justificar la recomendacion.
+La comparativa directa frente al original es la que mejor cierra: mismo modelo base, misma licencia y MMLU practicamente identico en el conjunto de 979 preguntas, a menos de una cuarta parte del tamaño.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son los originales: son redondeados y reajustados por el compresor de ZeroDRAM, por lo que las respuestas difieren de las del modelo de DeepSeek (divergencia reportada de 0,096).
-- El fichero solo funciona con ZeroDRAM 2.1 o superior; no es compatible con llama.cpp, Transformers ni otros programas, lo que limita su portabilidad.
-- No ha sido fabricado ni verificado por DeepSeek; la model card lo indica explicitamente.
-- No se documenta la longitud de contexto, el dataset de entrenamiento ni el numero de tokens; no es posible evaluar riesgos de alucinacion o sesgos con esos datos.
-- El soporte idiomatico se limita a ingles y chino; el espanol no figura entre los idiomas listados.
-- Por debajo de 4 GB de memoria el rendimiento cae drasticamente, con la velocidad ligada a la lectura del fichero por cada token.
-- La licencia MIT permite uso comercial, pero al no existir benchmarks publicos adicionales (HumanEval, GSM8K) no se puede garantizar su calidad en tareas de codigo o matemeticas mas alla de MMLU.
-- El fichero se distribuye con un SHA-256 verificable; conviene comprobar la integridad antes de desplegarlo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay senales de validacion comunitaria.
+- Los pesos no son los originales de DeepSeek; son una recombinacion tras compresion, de modo que las respuestas pueden divergir respecto al modelo oficial (divergencia de 0,096).
+- Requiere exclusivamente ZeroDRAM 2.1 o superior; no es utilizable con llama.cpp, Transformers, vLLM, Ollama ni otros runtimes, lo que limita la portabilidad y el despliegue en produccion.
+- Soporte de idiomas limitado: solo ingles y chino, segun la model card.
+- El autor advierte de que el modelo no ha sido creado ni revisado por DeepSeek.
+- Con menos de unos 4 GB de memoria disponible el rendimiento cae a la velocidad de lectura del disco por token.
+- No se documenta informacion sobre sesgos, alucinacion, longitud de contexto ni comportamiento en produccion en la informacion disponible.
+- Licencia MIT: permite uso comercial, pero se hereda del modelo base y conviene revisar los terminos de la distribucion original.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y es un proyecto muy reciente (creado el 24 de diciembre de 2026), por lo que carece de validacion comunitaria amplia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- Compresor ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
-- Resultados y mediciones: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md#large-models
-- Aplicacion para macOS: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- Alternativa MoE citada por el autor: https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM
+- [Hugging Face: zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM](https://huggingface.co/zerodram/DeepSeek-R1-0528-Qwen3-8B-ZeroDRAM)
+- [Repositorio del modelo base](https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B)
+- [Repositorio ZeroDRAM (GitHub)](https://github.com/zerodram/zerodram)
+- [Compresor de ZeroDRAM (directorio large)](https://github.com/zerodram/zerodram/tree/main/large)
+- [Documentacion de resultados y comparativa](https://github.com/zerodram/zerodram/blob/main/docs/results.md)
+- [Alternativa sugerida: Qwen3-30B-A3B-Instruct-2507-ZeroDRAM](https://huggingface.co/zerodram/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM)
+- [Descarga para macOS](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip)
+- [Descarga para Windows](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip)
+- [Descarga para Linux x86-64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz)
+- [Descarga para Linux arm64](https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz)

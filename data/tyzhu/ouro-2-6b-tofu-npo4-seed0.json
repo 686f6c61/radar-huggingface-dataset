@@ -5,7 +5,7 @@
   "author": "tyzhu",
   "url": "https://huggingface.co/tyzhu/Ouro-2.6B-TOFU-NPO4-seed0",
   "created_at": "2026-12-31T06:34:22.000Z",
-  "updated_at": "2026-12-31T06:37:33.000Z",
+  "updated_at": "2026-12-31T10:13:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 2667974657,
   "parameters_human": "2.67B",

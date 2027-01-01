@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "zkLink: Achieve Unity in a Multi-Chain World | Gate Learn",
-      "url": "https://www.gate.com/learn/articles/zklink-deep-decryption-how-to-find-unity-in-a-multi-chain-world/3060",
-      "snippet": "Nov 4, 2026 · zkLink is a multi-chain ZK-Rollup infrastructure that aggregates liquidity across Ethereum L1, L2, and other blockchains …"
-    }
-  ]
+  "sources": []
 }

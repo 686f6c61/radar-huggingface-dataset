@@ -2,106 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Faithful-GGUF es una coleccion de builds GGUF de Qwen4-35B-A3B-Faithful, un modelo derivado de Qwen/Qwen4-35B-A3B al que Abacus.AI ha fusionado una DIAL (Dynamic Inference-Time Activation Levels) directamente en los pesos. La DIAL es un fichero pequeno de niveles de activacion que modifica el comportamiento del modelo sin necesidad de fine-tuning, adaptador ni prompt de sistema. El resultado principal que reporta el autor es una reduccion del 96,5 % en la tasa de alucinacion medida con HHEM sobre el conjunto publico de Vectara: de 5,49 % a 0,60 %.
+Smaug-Qwen4-35B-A3B-Faithful-GGUF es la versión cuantizada en formato GGUF de Smaug-Qwen4-35B-A3B-Faithful, un modelo de tipo imagen-texto-a-texto derivado de Qwen/Qwen4-35B-A3B al que Abacus.AI ha fusionado en sus pesos un DIAL (Dynamic Inference-Time Activation Levels), un pequeño fichero de niveles de activación que modifica el comportamiento del modelo sin necesidad de un ajuste fino, un adaptador o un prompt de sistema. Lo distribuye abacusai y está pensado para su uso en llama.cpp, Ollama y LM Studio.
 
-La relevancia de esta publicacion reside en que traslada esa mejora a formatos ejecutables en local (llama.cpp, Ollama, LM Studio) con cuantizaciones desde IQ4_XS hasta Q8_0, incluyendo matriz de importancia, proyector multimodal F16 y cabezas de prediccion multi-token para decodificacion especulativa. El modelo base es de tipo MoE con 35B parametros activos sobre un total de 55.518.065.792 parametros segun los metadatos del Hub, y la ventana de contexto operativa documentada en los comandos de ejemplo es de 32.768 tokens.
+La propuesta de valor principal es la reducción de la tasa de alucinación medida con HHEM sobre el conjunto público de Vectara, que pasa del 5,49 % al 0,60 % con el modo de razonamiento desactivado (etiquetas think desactivadas). El repositorio incluye, además de los pesos cuantizados, una matriz de importancia (imatrix), un proyector multimodal para imágenes y dos cabezales de predicción multi-token (MTP) para decodificación especulativa.
 
-La ficha se publica con informacion limitada: algunos datos (idiomas, benchmarks detallados) no estan disponibles en el material proporcionado y se indican como tales.
+Por arquitectura de nombres, el modelo sigue el patrón de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos, y el repositorio declara 55,5 mil millones de parámetros en los metadatos del Hub, una cifra que conviene contrastar antes de planificar despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo Qwen4 (35B activos); transformer con atencion por capas no detallada; capacidades multimodales via proyector |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | no disponible (la denominacion "35B-A3B" sugiere ~35B totales y ~3B activos, dato no confirmado en la informacion disponible) |
-| Longitud de contexto | 32.768 tokens (contexto usado en los comandos de ejemplo y en las cifras de VRAM de la model card) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector F16; MTP draft en Q4_K_M y Q8_0 |
-| Idiomas soportados | no disponible (no listados en el repositorio) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) segun la denominacion Qwen4-35B-A3B; detalles internos no disponibles |
+| Parametros totales | ~35B segun nombre del modelo; 55.518.065.792 en metadatos del Hub (dato no coincidente, ver advertencias) |
+| Parametros activos | ~3B segun nombre del modelo (MoE); no confirmado en informacion disponible |
+| Longitud de contexto | 32.768 tokens en los ejemplos y mediciones de memoria de la model card; contexto nativo maximo no disponible |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; tambien ficheros F16 para proyector y MTP en Q4_K_M y Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal F16 en GGUF; cabezas MTP en GGUF |
-| Tamano del repo | 222,9 GB (incluye todos los niveles de cuantizacion) |
-| Modelo base | abacusai/Qwen4-35B-A3B-Faithful (relacion: quantized) |
-| Libreria | gguf |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen4-35B-A3B, un transformer con capas de mezcla de expertos (MoE). Sobre el, Abacus.AI aplica una modificacion DIAL (Dynamic Inference-Time Activation Levels): un conjunto de niveles de activacion que altera el comportamiento interno del modelo sin reentrenamiento, adaptador ni instrucciones en el prompt. La DIAL queda fusionada en los pesos del repositorio principal, y los GGUF aqui publicados son cuantizaciones de esos pesos en bf16.
+La model card no detalla la arquitectura interna del modelo base Qwen/Qwen4-35B-A3B ni sus datos de entrenamiento (tokens, composición del dataset, RLHF, DPO, etc.). La información disponible indica que Smaug-Qwen4-35B-A3B-Faithful se obtiene fusionando un DIAL en los pesos de Qwen/Qwen4-35B-A3B, sin ajuste fino ni adaptadores.
 
-La generacion de los ficheros se realizo con llama.cpp b12969 a partir de los pesos bf16, empleando una matriz de importancia (imatrix.gguf, 0,39 GB) para minimizar el error de cuantizacion. Se incluye ademas el proyector multimodal `mmproj-Qwen4-35B-A3B-Faithful-F16.gguf` (0,90 GB) para entrada de imagenes y dos cabezas de prediccion multi-token (MTP) que actuan como modelos borrador para decodificacion especulativa (`mtp-...-Q4_K_M.gguf`, 1,29 GB; `mtp-...-Q8_0.gguf`, 2,02 GB). El repositorio con la version sin DIAL, a los mismos niveles de cuantizacion, esta en abacusai/Qwen4-35B-A3B-GGUF. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO.
+La innovación destacada, DIAL (Dynamic Inference-Time Activation Levels), consiste en un fichero reducido de niveles de activación que altera el comportamiento del modelo en tiempo de inferencia. Los GGUF se construyeron con llama.cpp b12969 a partir de los pesos bf16 del repositorio principal, usando una matriz de importancia (imatrix.gguf incluida). El repositorio incorpora además un proyector multimodal (`mmproj`, F16, 0,90 GB) y cabezales de predicción multi-token (`mtp-`, 1,29 GB en Q4_K_M y 2,02 GB en Q8_0) que actúan como modelos borrador para decodificación especulativa con la opción `-md`. El modo de razonamiento (etiquetas think) desactivado es el ajuste con el que se obtuvieron las cifras principales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas no especificados.
-- Razonamiento con modo "thinking" activable o desactivable: la model card indica `{"enable_thinking": false}` y senala que las cifras de cabecera se obtuvieron con el modo desactivado. Las etiquetas think no se muestran como literal en la configuracion recomendada.
-- Entrada de imagenes mediante el proyector multimodal F16 (`--mmproj`).
-- Llamada a herramientas (tool calling): el repositorio incluye pruebas de carga con una solicitud de tool call en todos los ficheros.
-- Decodificacion especulativa con las cabezas MTP proporcionadas (`-md mtp-...`).
-- Uso en modo servidor compatible con endpoints (tag `endpoints_compatible`), operativo en llama.cpp, Ollama y LM Studio.
-- Reduccion de alucinaciones medida con HHEM: 0,60 % frente al 5,49 % del modelo base sin DIAL (medido en bf16, no en GGUF).
+- Generación de texto conversacional y de tipo instructivo (etiqueta `conversational`).
+- Entrada multimodal de imagen y texto a texto (pipeline `image-text-to-text`), mediante el proyector `mmproj` en F16.
+- Modo de razonamiento activable o desactivable: se recomienda desactivar las etiquetas think (`enable_thinking: false`) para obtener la tasa de alucinación publicada.
+- Inferencia con decodificación especulativa mediante los cabezales MTP incluidos.
+- Compatible con endpoints (`endpoints_compatible`) y con plantilla de chat Jinja (`--jinja`).
+- Soporte de llamadas a herramientas (tool calling): la model card indica que los ficheros fueron probados con una llamada a herramienta en llama-server.
+- Capacidades multilingües: no disponibles (los idiomas no se detallan).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada con respuestas verificables: el descenso de la tasa de alucinacion en HHEM (5,49 % -> 0,60 %) hace al modelo adecuado para asistentes que generan respuestas sobre documentacion de producto, donde la probabilidad de inventar hechos debe ser baja. Con 32.768 tokens de contexto puede atender conversaciones multi-turno con el historial completo y el articulo de base.
-- Generacion de documentacion tecnica con auditoria de contenido: en pipelines de documentacion interna, el modelo puede redactar resumenes y fichas y luego molerse mediante otro modelo juez; la DIAL reduce la tasa de afirmaciones no respaldadas sin cambiar el prompt.
-- Asistentes RAG en local: instalado con llama-server (Q4_K_M) o Ollama, el modelo consume 21,8 GiB de VRAM a 32K, de modo que un bucle de recuperacion aumentada con contexto de 32K cabe en una GPU de 24 GB como la RTX 4090. Es aplicable a legal, soporte tecnico y consulta de manuales dentro de la red local.
-- Analisis de imagenes con instrucciones de texto: el proyector multimodal permite extraer campos de capturas, formularios escaneados o diagramas, con el modelo generando resumenes en texto. Los ficheros de prueba cubren solicitudes con imagen.
-- Procesamiento de llamadas a herramientas (function calling): el modelo puede integrarse como agente que decide que funcion invocar en APIs internas; el repositorio verifica la carga con al menos una solicitud de tool call.
-- Generacion asistida en editor de codigo y refactoring: por su naturaleza MoE y el modo thinking desactivable, la inferencia en local con Q4_K_M puede emplearse para completar y revisar codigo; con las cabezas MTP se acelera la decodificacion en escritorio.
-- Extraccion de informacion estructurada de informes largos: con 32.768 tokens de contexto, permite cargar un articulo o expediente completo y devolver un resumen o campo JSON; la reduccion de alucinacion reportada en HHEM hace mas fiable la salida.
-- Comparativa A/B con el modelo base: el repositorio paralelo abacusai/Qwen4-35B-A3B-GGUF permita evaluar el efecto de la DIAL a niveles de cuantizacion identicos, util en experimentos de investigacion interna.
+- Atención al cliente automatizada: el modelo admite conversaciones multi-turno con plantilla de chat Jinja y una ventana de hasta 32.768 tokens, lo que permite mantener historial de conversación y documentación de soporte en contexto.
+- Generación de respuestas verificables con baja alucinación: su atractivo principal es la reducción de la tasa de alucinación HHEM del 5,49 % al 0,60 %, adecuado para resúmenes o QA sobre documentos donde la fidelidad factual es crítica.
+- Análisis de imágenes y documentos escaneados: al cargar el proyector `--mmproj`, el modelo acepta imagen y texto, útil para extracción de información de capturas, recibos o formularios.
+- Asistentes locales en equipos de sobremesa: la variante IQ4_XS ocupa 19,5 GiB de memoria de GPU a 32K de contexto, lo que permite ejecutarlo en una RTX 4090 de 24 GB con llama.cpp, Ollama o LM Studio.
+- Pipelines de agentes con tool calling: el soporte verificado de llamadas a herramientas y la decodificación especulativa con MTP permiten integrarlo en flujos de agentes con latencia reducida.
+- Comparación A/B de comportamiento sin reentrenamiento: el repositorio base sin DIAL (abacusai/Qwen4-35B-A3B-GGUF) permite evaluar el efecto de los niveles de activación manteniendo la misma cuantización.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Qwen4-35B-A3B-Faithful (bf16) | Modelo base sin DIAL |
+| Benchmark | Smaug-Qwen4-35B-A3B-Faithful | Qwen4-35B-A3B (base) |
 |---|---|---|
-| Tasa de alucinacion HHEM (conjunto publico de Vectara) | 0,60 % | 5,49 % |
+| HHEM hallucination rate (Vectara, conjunto público) | 0,60 % | 5,49 % |
 
-Los datos anteriores se midieron sobre los pesos bf16 del repositorio principal, no sobre los ficheros GGUF. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las cifras proceden de ejecuciones propias de Abacus.AI sobre los pesos bf16 del repositorio principal, no sobre los GGUF; la model card advierte de que los ficheros cuantizados pueden comportarse de forma ligeramente distinta. No se han publicado en la información disponible resultados de benchmarks como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-| Fichero | Cuantizacion | Tamano | VRAM a 32K (todos los layers en GPU, sin proyector) |
-|---|---|---:|---:|
-| Qwen4-35B-A3B-Faithful-IQ4_XS.gguf | IQ4_XS | 31,02 GB | 19,5 GiB |
-| Qwen4-35B-A3B-Faithful-Q4_K_M.gguf | Q4_K_M | 36,01 GB | 21,8 GiB |
-| Qwen4-35B-A3B-Faithful-Q5_K_M.gguf | Q5_K_M | 40,84 GB | 25,0 GiB |
-| Qwen4-35B-A3B-Faithful-Q6_K.gguf | Q6_K | 51,01 GB | 28,5 GiB |
-| Qwen4-35B-A3B-Faithful-Q8_0.gguf | Q8_0 | 59,40 GB | 36,2 GiB |
-
-- VRAM adicional: el proyector F16 ocupa ~0,90 GB; las cabezas MTP ocupan 1,29 GB (Q4_K_M) y 2,02 GB (Q8_0); la matriz de importancia (0,39 GB) se usa en cuantizacion, no inferencia.
-- GPU recomendadas: para Q4_K_M a 32K, una GPU con 24 GB (RTX 4090, RTX 3090) es el minimo recomendado; IQ4_XS cabe en una RTX 4090 con margen. Para Q5_K_M y superiores son necesarias GPUs de 32-48 GB (A6000, L40S, A100 40 GB). Q8_0 a 32K requiere 36,2 GiB, apto para A100 80 GB, H100 o dos GPU consumer de 24 GB.
-- Despliegue: llama.cpp (`llama-server -hf abacusai/...:Q4_K_M --jinja -c 32768 --temp 0 --chat-template-kwargs '{"enable_thinking": false}'`), Ollama (`ollama run hf.co/abacusai/...:Q4_K_M`) y LM Studio. El flag `--jinja` es obligatorio para el chat template; el `--mmproj` activa la entrada de imagenes y `-md` selecciona la cabeza MTP como borrador para decodificacion especulativa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria de GPU según cuantización, a 32.768 tokens de contexto, una ranura y todas las capas en GPU, sin proyector: IQ4_XS 19,5 GiB (31,02 GB de fichero), Q4_K_M 21,8 GiB (36,01 GB), Q5_K_M 25,0 GiB (40,84 GB), Q6_K 28,5 GiB (51,01 GB), Q8_0 36,2 GiB (59,40 GB).
+- GPU recomendadas: una RTX 4090 de 24 GB puede ejecutar IQ4_XS y Q4_K_M a 32K de contexto; Q5_K_M, Q6_K y Q8_0 requieren GPU con 32 GB o más (por ejemplo, A100 40/80 GB, H100 o RTX A6000 en el rango inferior). Para Q8_0 en una sola tarjeta hacen falta al menos 40 GB.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama y LM Studio, con plantilla Jinja y, opcionalmente, proyector multimodal y borrador MTP.
+- Latencia y throughput: no disponibles; la model card solo indica que los cabezales MTP aceleran la decodificación con `-md`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Formato / disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| abacusai/Qwen4-35B-A3B-Faithful-GGUF | 55.518.065.792 totales (35B activos, MoE) | 32.768 tokens | HHEM 0,60 % | Apache 2.0 | GGUF en llama.cpp, Ollama, LM Studio |
-| abacusai/Qwen4-35B-A3B-GGUF (base sin DIAL) | 55.518.065.792 totales (35B activos, MoE) | 32.768 tokens | HHEM 5,49 % | Apache 2.0 | GGUF en llama.cpp, Ollama, LM Studio |
-| Qwen/Qwen4-35B-A3B (modelo original) | ~35B（no confirmado en el repo） | no disponible | no disponible | no disponible | pesos originales en Hugging Face |
-| Otros modelos MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Smaug-Qwen4-35B-A3B-Faithful-GGUF | ~35B (MoE ~3B activos, según nombre); 55,5B en metadatos | 32K (en ejemplos/mediciones) | HHEM 0,60 % | Apache 2.0 | GGUF en HF |
+| abacusai/Qwen4-35B-A3B-GGUF (base sin DIAL) | Idénticos al anterior | Idéntico | HHEM 5,49 % (versión sin DIAL) | Apache 2.0 | GGUF en HF |
+| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de benchmarks comparativos con otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
+La única alternativa documentada en la información proporcionada es la versión base sin DIAL, que sirve precisamente como referencia de comparación. No se dispone de datos de otros modelos de la misma categoría o tamaño.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente que la cifra de HHEM (0,60 %) se midio sobre pesos bf16 del repositorio principal; los ficheros GGUF cuantizados "pueden comportarse ligeramente distinto".
-- La cuantizacion tiene impacto variable segun el fichero: IQ4_XS y Q4_K_M son los mas reducidos (31-36 GB), con mas derivacion que Q6_K y Q8_0.
-- La mejora reportada es especifica de la tarea de fidelidad (HHEM sobre el conjunto de Vectara); no se presentan resultados en razonamiento, codigo, matematicas u otros dominios que permitan extrapolar.
-- El modo thinking debe desactivarse para reproducir las cifras de cabecera; con thinking activado el comportamiento puede diferir.
-- La ventana operativa documentada en los comandos de ejemplo es de 32.768 tokens; no se aportan datos de extension de contexto ni de degradacion a contextos mayores.
-- Los idiomas soportados no estan listados en el repositorio; no es posible afirmar cobertura multilingue sin verificacion.
-- El tag `dial` en el nombre corresponde a Dynamic Inference-Time Activation Levels y no a un mecanismo diferente; el repositorio depende de llama.cpp b12969 o posterior para las funcionalidades MTP y proyector descritas.
-- Licencia Apache 2.0: uso comercial permitido con atribucion y avisos segun los terminos; debe revisarse `LICENSE` y `NOTICE` del repositorio principal.
-- No hay informacion sobre sesgos conocidos, ni sobre volumen de datos de entrenamiento o alineacion del modelo original.
-- Riesgo de alucinacion residual: la propia model card indica que la DIAL reduce la tasa HHEM, no que la elimine; no existe garantia de fidelidad fuera del dominio medido.
+- Riesgo de alucinación: aunque se reduce al 0,60 % en HHEM con el razonamiento desactivado, no es nulo; las cifras se midieron en bf16 y los GGUF pueden diferir.
+- Discrepancia de parámetros: el nombre sugiere 35B totales y 3B activos, pero los metadatos del Hub declaran 55,5B; verificar antes de dimensionar hardware.
+- Idiomas: no disponibles; no se documenta cobertura multilingüe.
+- Longitud de contexto: 32.768 tokens es la cifra usada en ejemplos y mediciones, pero no se especifica si es el máximo nativo.
+- Licencia Apache 2.0, permisiva para uso comercial; consultar `LICENSE` y `NOTICE` del repositorio principal para avisos adicionales.
+- El DIAL modifica el comportamiento del modelo; los resultados pueden variar según plantilla de chat y parámetros de muestreo (`--temp 0` y `enable_thinking: false` son los recomendados por el autor para las cifras publicadas).
+- Los ficheros MTP son borradores para decodificación especulativa y no son modelos autónomos.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful-GGUF
-- Hugging Face (modelo principal): https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful
-- Hugging Face (GGUF base sin DIAL): https://huggingface.co/abacusai/Qwen4-35B-A3B-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- DIAL (Abacus.AI): https://abacus.ai
+- Modelo GGUF: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful-GGUF
+- Modelo base (bf16): https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Faithful
+- Versión base sin DIAL: https://huggingface.co/abacusai/Qwen4-35B-A3B-GGUF
+- Entrada de blog DIAL: https://blog.abacus.ai/blog/2027/01/01/introducing-dial-dynamic-inference-time-activation-levels
+- Colección DIAL: https://huggingface.co/collections/abacusai/dial-6b353c2f974cf8ff5e4c7860
+- Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Abacus.AI: https://abacus.ai/

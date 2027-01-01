@@ -1,95 +1,102 @@
 # Huage001/MAGI-2-INT4-G64
 
 ## Resumen
-MAGI-2-INT4-G64 es una conversion cuantizada a INT4 del modelo de generacion de video a partir de texto MAGI-2, desarrollado por Sand AI (SANDAI PTE. LIMITED). La publica el usuario Huage001 en Hugging Face como modificacion independiente del modelo base sand-ai/MAGI-2 y aplica cuantizacion post-entrenamiento directa a los expertos enrutados de su arquitectura MoE.
 
-El checkpoint completo ocupa 283,80 GB repartidos en 4.650 ficheros safetensors, e incluye las estadisticas latentes de audio. Los pesos de los expertos enrutados se almacenan en INT4 con tamano de grupo 64, lo que permite tres modos de inferencia (W4A4, W4A8 y W4A16) reutilizando los mismos pesos empaquetados sin descargar de nuevo ni reconvertir. Es relevante porque reduce el peso de los expertos de un modelo MoE de generacion de video de gran escala y ofrece flexibilidad de precision de activaciones en tiempo de ejecucion, aunque la validacion publicada se limita a pruebas de proyeccion y de una capa completa en Ascend 910B3.
+MAGI-2-INT4-G64 es una version cuantizada a 4 bits del modelo de generacion de video texto-a-video MAGI-2, desarrollado por Sand AI y publicado en el repositorio de Huage001 bajo el nombre de proyecto Economic-MAGI-2. Se trata de una modificacion independiente del modelo base `sand-ai/MAGI-2` que reduce el peso en disco de la variante original a aproximadamente 265 GiB mediante cuantizacion de los expertos enrutados de sus 36 capas MoE, manteniendo el resto de componentes en precision original.
 
-La licencia es la MAGI Model Community License Agreement v1.0, que impone restricciones de uso comercial y prohibe emplear el modelo o sus derivados para desarrollar otros modelos de IA.
+La cuantizacion emplea INT4 con signo, grupos de 64 elementos y rango 0, combinada con tecnicas de SmoothQuant y ajuste por error cuadratico medio (MSE fitting) para preservar la calidad numerica de los pesos calibrados. El checkpoint esta pensado para inferencia W4A4 nativa en GPUs NVIDIA A100 y tambien soporta W4A16 sobre Ascend 910B, lo que lo convierte en una alternativa de despliegue para entornos con memoria limitada respecto al modelo BF16 original.
+
+La relevancia actual reside en que permite ejecutar un modelo generativo de video de arquitectura MoE de gran escala en hardware de una sola generacion, con menores requisitos de VRAM, aunque la licencia comunitaria de MAGI impone restricciones relevantes para uso comercial y para el desarrollo de modelos derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con expertos enrutados en las capas 2 a 37; 16 cabezas de enrutamiento y 256 expertos por cabeza |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (W4A4, W4A8 y W4A16) con tamano de grupo 64 en los expertos enrutados; resto de pesos del transformer en su precision original (BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | MAGI Model Community License Agreement v1.0 (otra) |
-| Formato de pesos | safetensors (4.650 ficheros, 283,80 GB) + manifiesto denso de indices y manifiesto INT4 de expertos |
+| Arquitectura | Mixture-of-Experts (36 capas MoE con expertos enrutados cuantizados + 41 shards densos) |
+| Parametros totales | No disponible (modelo base MoE; el recuento del repo no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 (W4A4 nativo en A100, W4A16 en Ascend 910B), MXFP4, NVFP4; grupos de 64 (INT4-G64), 32 (MXFP4) y 16 (NVFP4) |
+| Idiomas soportados | No disponible |
+| Licencia | MAGI Model Community License Agreement v1.0 (propietaria, con restricciones de uso comercial y de desarrollo de modelos derivados) |
+| Formato de pesos | safetensors (1.152 shards de expertos + 41 shards densos, mas estadisticas de latentes de audio y dos indices JSON) |
 
-| Parametro adicional | Valor |
-|---|---|
-| Modo de cuantizacion de pesos | INT4 con signo, escala BF16 por grupo de 64 caracteristicas de entrada; la caracteristica par ocupa el seminiable bajo (low nibble) |
-| Proyecciones cuantizadas | `W_gate_up` y `W_down` de los expertos enrutados |
-| Modos de activacion | W4A4 (activaciones dinamicas 4 bits), W4A8 (activaciones dinamicas INT8, predeterminado en el runtime Ascend probado), W4A16 (activaciones BF16) |
-| Formato de conversion | RedRoman s4-g64-v1 |
-| Dependencias separadas | Codificador de texto y VAE de audio y video, procedentes del modelo base |
-| Tarea (pipeline) | text-to-video |
-| Repo | 283,80 GB, 0 descargas, 1 like, creado el 2026-12-29 |
+Detalles adicionales del checkpoint: tamano en disco de 265,01 GiB para INT4-G64; el repositorio completo ocupa 1.076,5 GB; los ficheros auxiliares de descarga suman 55,34 GiB adicionales; se incluye `SHA256.json` para verificar los 1.196 archivos.
 
 ## Arquitectura y entrenamiento
-El modelo base es MAGI-2, de Sand AI, un generador de video a partir de texto con arquitectura transformer de mezcla de expertos. En esta conversion se cuantizan unicamente los expertos enrutados: las capas 2 a 37 (indice desde cero), cada una con 16 cabezas de enrutamiento y 256 expertos por cabeza. Las proyecciones `W_gate_up` y `W_down` de esos expertos se almacenan con valores de 4 bits con signo y una escala BF16 por grupo de 64 caracteristicas de entrada, ocupando la caracteristica par el seminiable bajo.
 
-La conversion aplica cuantizacion post-entrenamiento directa sobre los expertos enrutados, sin correccion de bajo rango, sin suavizado, sin transformaciones de entrada aprendidas y sin calibracion multi-step. Todos los demas pesos del transformer conservan la precision original de almacenamiento. La conversion sigue el formato RedRoman s4-g64-v1 y requiere tanto el manifiesto denso de indices como el manifiesto INT4 de expertos. En W4A4 y W4A8, el runtime calcula una escala de activacion por token y por grupo de 64 caracteristicas de entrada. No consta informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre fases de RLHF o DPO.
+El modelo sigue una arquitectura Mixture-of-Experts aplicada a generacion de video. En esta version cuantizada solo se cuantizan los expertos enrutados de las 36 capas MoE; las proyecciones densas y el resto de componentes mantienen la precision original del modelo base. La receta de calibracion, documentada como receta RedRoman, combina SmoothQuant para equilibrar escalas de activacion y pesos, y ajuste por MSE para elegir los parametros de cuantizacion por grupo. El checkpoint INT4-G64 preserva byte a byte los pesos calibrados originales, mientras que MXFP4 y NVFP4 emplean layouts distintos (rotacion H32, grupos de 32 y 16 respectivamente) y dejan sin suavizar la proyeccion Down.
+
+El modelo base MAGI-2 fue desarrollado por Sand AI y su model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset en la informacion disponible. La generacion base del pipeline reutiliza modelos auxiliares externos: Qwen3.5-27B como encoder de texto, Wan 2.2 VAE, EAR VAE y TurboVAED. Las etapas opcionales de superresolucion emplean conversions UniLatent para LTX-2.5 y Wan 2.1, y FlashVSR v1.1 como decodificador en el flujo de mayor resolucion.
 
 ## Capacidades
-- Generacion de video a partir de texto (text-to-video), su proposito principal.
-- Generacion basada en arquitectura MoE con 16 cabezas de enrutamiento y 256 expertos por cabeza en las capas 2 a 37.
-- Tres modos de precision de activacion intercambiables (W4A4, W4A8, W4A16) sobre los mismos pesos empaquetados.
-- Uso de estadisticas latentes de audio incluidas en el checkpoint, orientadas a componentes de audio del pipeline del modelo base.
-- No consta soporte de tool calling, function calling, agentes, modo razonamiento ni capacidades multilingues explicitas.
-- No consta soporte de vision como entrada; la modalidad declarada es text-to-video.
+
+- Generacion de video texto-a-video a partir de descripciones en lenguaje natural.
+- Generacion de video con componentes auxiliares de audio y video (VAE de audio y video integrados en el pipeline).
+- Superresolucion opcional en dos rutas: LTX-2.5 (via UniLatent) y Wan 2.1 con FlashVSR v1.1.
+- Ejecucion en precision INT4 con kernels nativos W4A4 en A100 y W4A16 en Ascend 910B, mas rutas MXFP4 y NVFP4 para hardware NVIDIA SM100/SM120 y Ascend 950DT.
+- Flujo de descarga e inferencia orquestado con `prepare_base.py` y `prepare_quant.py`, con verificacion por checksums SHA256.
+- Soporte de cuantizacion mixta: solo los expertos enrutados se cuantizan, manteniendo el resto de pesos en su formato original.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingueismo en la informacion disponible.
 
 ## Casos de uso
-- Generacion de clips de video a partir de texto en I+D: el modelo se usaria como checkpoint cuantizado para experimentar con un MoE de video en hardware Ascend 910B3, aprovechando que W4A8 es el modo predeterminado en el runtime probado. Adecuado porque es el unico runtime con validacion publicada.
-- Evaluacion de precision W4A4 frente a W4A8 y W4A16: al compartir el mismo empaquetado INT4, un equipo puede medir el impacto de la precision de activaciones en la calidad final sin reconvertir pesos. Adecuado porque el propio autor senala que la calidad de video extremo a extremo no esta evaluada.
-- Integracion en pipelines de video con codificador de texto y VAE separados: el checkpoint se desplegaria junto a las dependencias del modelo base (codificador de texto, VAE de audio y video), cargando el manifiesto denso y el manifiesto INT4 de expertos con un cargador compatible con el formato RedRoman.
-- Prototipado de demos text-to-video en entorno Ascend: para equipos con aceleradores Ascend 910B3, es la ruta con pruebas de proyeccion y de una capa completa completadas.
-- Investigacion sobre ahorro de memoria en MoE de gran escala: el checkpoint sirve como referencia practica de cuantizacion por grupo de 64 sin tecnicas correctivas, para comparar frente a metodos con suavizado o calibracion.
-- Verificacion de integridad de checkpoints grandes: el repositorio incluye `SHA256.json` y 4.650 safetensors, util para pipelines de descarga y comprobacion en infraestructura de entrenamiento o serve.
-- No se recomienda su uso en produccion comercial sin autorizacion escrita previa, segun la seccion III de la licencia, por lo que los casos anteriores quedan acotados a entornos con ese permiso o de investigacion.
+
+- Generacion de video publicitario a partir de guiones textuales: el modelo recibe una descripcion y produce clips, con las etapas opcionales de superresolucion para entregas en mayor resolucion.
+- Creacion de prototipos de video para previsualizacion de escenas: util en estudios que necesitan iterar sobre ideas visuales antes de rodar, reduciendo coste frente a produccion real.
+- Investigacion academica en generacion de video: la disponibilidad de checkpoints INT4 con kernels W4A4 permite estudiar tecnicas de cuantizacion extrema en modelos MoE de video sobre GPUs A100 o Ascend.
+- Evaluacion de pipelines de inferencia cuantizada: el repositorio incluye manifiestos, indices y verificacion SHA256, lo que facilita reproducir experimentos de compresion y comparar INT4, MXFP4 y NVFP4.
+- Fine-tuning o destilacion supervisada sobre dominios especificos (si la licencia lo permite) partiendo de los pesos cuantizados o del modelo base BF16.
+- Despliegue en entornos con limitaciones de memoria: al reducir el modelo a 265 GiB en disco y habilitar W4A4, se puede servir en nodos con menos VRAM que los requeridos por BF16, aunque sigue siendo un despliegue de gran escala.
+- Generacion de video con audio en pipelines mixtos que integren los VAE auxiliares (Wan 2.2 VAE, EAR VAE, TurboVAED) para video con pista sonora.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que, en Ascend 910B3, los tres modos pasaron pruebas de proyeccion con pesos reales de expertos y activaciones sinteticas, y que W4A8 paso ademas una prueba de capa completa del transformer con las 16 cabezas de enrutamiento. No se proporcionan cifras de calidad perceptual, FVD, latencia ni throughput.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El repositorio pesa 283,80 GB en 4.650 safetensors; el almacenamiento debe dimensionarse a partir de esa cifra, ya que no se dispone del recuento verificado de parametros.
-- La validacion se realizo en Ascend 910B3, en los modos W4A4, W4A8 y W4A16. Es el unico acelerador mencionado en la informacion disponible.
-- VRAM estimada para inferencia: no disponible; el recuento de parametros del repo no esta verificado.
-- GPU recomendadas: no disponibles salvo Ascend 910B3; no consta compatibilidad con A100, H100 ni RTX 4090.
-- No consta que quepa en GPU de consumo.
-- Opciones de despliegue: runtime compatible con el formato RedRoman s4-g64-v1; requiere el manifiesto denso de indices y el manifiesto INT4 de expertos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint INT4-G64 ocupa 265,01 GiB en disco, por lo que la huella en VRAM sera del mismo orden mas los buffers de activacion del pipeline (VAE, encoder de texto y etapas de superresolucion).
+- GPU recomendadas: NVIDIA A100 para W4A4 nativo (rama `main`), NVIDIA SM100 y SM120 para kernels NVFP4 nativos (A100 usa implementacion de referencia para NVFP4), y Ascend 910B (W4A16) o Ascend 950DT (W4A4 con MXFP4) para hardware Huawei Ascend.
+- Cabe en GPU consumer: no disponible; con 265 GiB de pesos no es viable en GPUs consumer de 24-48 GB sin tecnicas adicionales de offload o sharding, no documentadas en la informacion.
+- Opciones de despliegue: el repositorio incluye codigo de inferencia propio (`prepare_base.py`, `prepare_quant.py`, ramas `main` y `Ascend910B`/`Ascend950`), ademas de integracion con `huggingface_hub` para la descarga. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible (el pipeline tag es text-to-video de difusion/MoE, no de LLM textual).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MAGI-2-INT4-G64 | no disponible | no disponible | INT4 grupo 64, W4A4/W4A8/W4A16 en expertos enrutados | MAGI Model Community License v1.0 | Hugging Face, 283,80 GB, repo de Huage001 |
-| sand-ai/MAGI-2 (modelo base) | no disponible | no disponible | precision original (BF16) | MAGI Model Community License v1.0 | Hugging Face, modelo base de Sand AI |
-| Otros modelos text-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La informacion proporcionada no incluye otros modelos comparables con datos verificables de parametros o rendimiento.
+No disponible. La informacion proporcionada no describe modelos comparables en la misma categoria con datos suficientes para construir una comparativa fiable. Como referencia interna, el modelo base `sand-ai/MAGI-2` en BF16 seria el punto de comparacion natural, pero no se aportan sus especificaciones numericas.
 
 ## Limitaciones y advertencias
-- La calidad de video extremo a extremo y el rendimiento de esta conversion no han sido evaluados segun la propia model card; la validacion publicada se limita a pruebas de proyeccion con activaciones sinteticas y a una capa completa en W4A8 sobre Ascend 910B3.
-- La cuantizacion es directa, sin correccion de bajo rango, sin suavizado, sin transformaciones de entrada aprendidas y sin calibracion multi-step, lo que puede degradar la salida de los expertos enrutados.
-- La licencia MAGI Model Community License Agreement v1.0 restringe el uso comercial de modelo, derivados y salidas a autorizacion escrita previa (seccion III) y prohibe emplear modelo, derivados y salidas para desarrollar o mejorar otros modelos de IA (seccion V.2), con una excepcion para derivados MAGI no comerciales.
-- Es obligatorio revisar el archivo LICENSE, el Anexo 1 (Acceptable Use Policy) y el NOTICE antes de la descarga o el uso.
-- Se necesita un cargador compatible con el formato RedRoman; el manifiesto denso de indices y el manifiesto INT4 de expertos son ambos obligatorios.
-- El codificador de texto y los VAE de audio y video no forman parte de la cuantizacion y son dependencias separadas del modelo base.
-- La disponibilidad de los modos de activacion depende del cargador y de los kernels del runtime.
-- No constan idiomas soportados ni metricas de sesgo o alucinacion; el pipeline declarado es text-to-video, por lo que las alucinaciones se manifestarian como contenido generado no fiel al prompt.
-- El repo tiene 0 descargas y 1 like en el momento de la consulta, lo que refleja ausencia de validacion comunitaria.
+
+- Licencia restrictiva: la MAGI Model Community License Agreement v1.0 impide el uso comercial de modelos, derivados o salidas sin autorizacion previa por escrito, y restringe el uso para desarrollar o mejorar otros modelos de IA (seccion V.2).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a modelos generativos de video; no se aportan tasas de fallo.
+- Soporte de idiomas: no disponible; no se documenta en que idiomas acepta prompts.
+- El modelo cuantizado INT4 puede degradar la fidelidad visual y temporal respecto al BF16 original; el autor no publica evaluaciones comparativas.
+- La verificacion de integridad depende de `SHA256.json`; los 1.196 archivos deben comprobarse antes de usar.
+- El repositorio completo ocupa 1.076,5 GB, por lo que la descarga requiere espacio considerable y gestion cuidadosa de patrones.
+- Las etapas de superresolucion con LTX-2.5 y FlashVSR v1.1 dependen de licencias de terceros y de descargas directas con cuenta autorizada; no estan incluidas en el checkpoint principal.
+- Componentes auxiliares (Qwen3.5-27B, Wan 2.2 VAE, EAR VAE, TurboVAED) tienen sus propias licencias y deben revisarse por separado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Huage001/MAGI-2-INT4-G64
+
+- Repositorio Hugging Face: https://huggingface.co/Huage001/MAGI-2-INT4-G64
 - Modelo base: https://huggingface.co/sand-ai/MAGI-2
-- Formato de conversion RedRoman s4-g64-v1: https://github.com/RedRoman/MAGI-2-INT4/tree/88c2559b1a4320e51fa6c5e2f0655c798dbc14ca
-- Licencia (LICENSE en el repo): https://huggingface.co/Huage001/MAGI-2-INT4-G64/blob/main/LICENSE
-- Aviso legal (NOTICE en el repo): https://huggingface.co/Huage001/MAGI-2-INT4-G64/blob/main/NOTICE
-- Detalle de modificaciones (MODIFICATIONS.md en el repo): https://huggingface.co/Huage001/MAGI-2-INT4-G64/blob/main/MODIFICATIONS.md
-- Sumas de verificacion (SHA256.json en el repo): https://huggingface.co/Huage001/MAGI-2-INT4-G64/blob/main/SHA256.json
+- Repositorio del proyecto Economic-MAGI-2: https://huggingface.co/Huage001/Economic-MAGI-2
+- README en chino: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/README_zh.md
+- Licencia: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/NOTICE
+- Modificaciones: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/MODIFICATIONS.md
+- Receta RedRoman MAGI-2-INT4: https://github.com/RedRoman/MAGI-2-INT4
+- Guia MXFP4: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/MXFP4/README.md
+- Guia NVFP4: https://huggingface.co/Huage001/Economic-MAGI-2/blob/main/NVFP4/README.md
+- Qwen3.5-27B: https://huggingface.co/Qwen/Qwen3.5-27B
+- Wan 2.2 TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- EAR VAE: https://huggingface.co/earlab/EAR_VAE
+- MAGI-2-TurboVAED: https://huggingface.co/sand-ai/MAGI-2-TurboVAED
+- UniLatent support profiles: https://huggingface.co/RedRoman/UniLatent/tree/main/support_profiles
+- Wan 2.1 T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
+- Upsampler_LTX25: https://huggingface.co/Huage001/Economic-MAGI-2/tree/main/Upsampler_LTX25
+- Upsampler_Wan21: https://huggingface.co/Huage001/Economic-MAGI-2/tree/main/Upsampler_Wan21
+- FlashVSR v1.1: https://huggingface.co/JunhaoZhuang/FlashVSR-v1.1
+- FlashVSR v1.1 fixed conditioning: https://huggingface.co/deAPI-ai/flashvsr-v1-1

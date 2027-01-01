@@ -4,8 +4,8 @@
   "slug": "senbonzakura-ai-qwen3-1-7b-senbonzakura-abliterated-gguf",
   "author": "senbonzakura-ai",
   "url": "https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated-GGUF",
-  "created_at": "2026-12-25T22:39:15.000Z",
-  "updated_at": "2026-12-25T22:41:55.000Z",
+  "created_at": "2026-12-31T17:54:20.000Z",
+  "updated_at": "2026-12-31T17:54:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 701,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",
@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Senbonzakura (song) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Senbonzakura_(song)",
-      "snippet": "\"Senbonzakura\" (Japanese: 千本桜; lit. 'a thousand blossom cherry trees') is a 2011 song written by Japanese music producer …Read more"
-    },
-    {
-      "title": "[1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry ... - YouTube",
-      "url": "https://www.youtube.com/watch?v=Mqps4anhz0Q",
-      "snippet": "Apr 11, 2015 · [1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry Trees\"- 初音ミク Hatsune Miku DIVA English Romaji …Read more"
-    },
-    {
-      "title": "Senbonzakura (Esprit Zanpakutō) | Bleach Wiki | Fandom",
-      "url": "https://bleach.fandom.com/fr/wiki/Senbonzakura_(Esprit_Zanpakut%C5%8D)",
-      "snippet": "Senbonzakura apparaît et explique à Ichigo et Rukia comment Byakuya l'a libéré plus tôt du lavage de cerveau de Muramasa, résolu …Read more"
-    },
-    {
-      "title": "千本桜 (Senbonzakura) | Vocaloid Wiki | Fandom",
-      "url": "https://vocaloid.fandom.com/wiki/%E5%8D%83%E6%9C%AC%E6%A1%9C_(Senbonzakura)",
-      "snippet": "\"Senbonzakura\" is a hard oriental styled J-pop folk rock song composed and written by Kurousa-P, featuring Hatsune Miku. It has …Read more"
-    },
-    {
-      "title": "Senbonzakura (Zanpakutō spirit) | Bleach Wiki | Fandom",
-      "url": "https://bleach.fandom.com/wiki/Senbonzakura_(Zanpakut%C5%8D_spirit)",
-      "snippet": "Senbonzakura features in the sixth and final volume of the Bleach Breathless Collection, where Daisuke Hirakawa sings \" Blossom \" …Read more"
-    }
-  ]
+  "sources": []
 }

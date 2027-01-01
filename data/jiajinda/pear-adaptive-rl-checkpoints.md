@@ -2,117 +2,120 @@
 
 ## Resumen
 
-`jiajinda/pear-adaptive-rl-checkpoints` es un repositorio de checkpoints de adaptadores LoRA resultantes de una serie de experimentos de aprendizaje por refuerzo (RL) sobre el modelo base `mit-han-lab/Qwen3.8-27B-PEAR`, un modelo de 27.000 millones de parametros orientado a tareas de robotica y razonamiento con imagenes. El autor, `jiajinda`, lo publica como copia de seguridad de sus propios experimentos, con 23 carpetas de adaptadores correspondientes a distintas variantes de entrenamiento (metodos 1 y 2, controles, entrenamiento supervisado y ramas de exploracion).
+`jiajinda/pear-adaptive-rl-checkpoints` es un repositorio de adaptadores LoRA publicados como respaldo de una serie de experimentos de aprendizaje por refuerzo (RL) sobre el modelo base `mit-han-lab/Qwen3.8-27B-PEAR`. No contiene pesos base: son checkpoints intermedios de adaptadores PEFT (rango 64, alpha 128, float32) destinados a tareas de manipulación robótica evaluadas en los entornos libero (liberation), con metricas de exito y tiempo de ejecucion por episodio.
 
-Los adaptadores se han entrenado con LoRA de rango 64 y alpha 128 en precision float32 y no incluyen los pesos base: es necesario descargar el modelo `mit-han-lab/Qwen3.8-27B-PEAR` por separado. El objetivo de los experimentos es reducir el tiempo de ejecucion de episodios robotizados (evaluados sobre los entornos `libero_spatial` y las cuatro suites de LIBERO) manteniendo la tasa de exito, mediante tecnicas de RL adaptativo con ramas de parada/continuacion, borradores en movimiento del brazo y creditos temporales.
+El interes tecnico del repositorio no reside en un modelo nuevo, sino en la evidencia experimental que documenta: metodos de RL con ramas de parada/continuacion, creditos temporales proporcionales al exito del grupo, borradores de accion mientras el brazo se mueve (drafting) y correccion posterior con nuevos fotogramas. Los resultados muestran mejoras de velocidad de entre el 36% y el 50% frente a PEAR original en algunos checkpoints, con ligeras perdidas de tasa de exito.
 
-Es relevante ahora porque documenta, con cifras concretas de exito y tiempo por checkpoint y con hashes SHA-256 por carpeta, una linea de investigacion reciente sobre RL aplicado a modelos de lenguaje con vision para control robotico, un area donde la mayoria de los repositorios publicos no ofrecen trazabilidad de cada paso de entrenamiento. El repositorio ocupa 61,6 GB y tiene licencia Apache 2.0.
+El repositorio tiene 0 descargas y 0 likes, y su model card indica explicitamente que es un respaldo personal ("backup for ourselves") con notas de experimentos privados. Es, por tanto, material de investigacion reproducible mas que un modelo listo para produccion. Ocupa 66,2 GB en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre modelo base transformer con vision; arquitectura exacta del base no disponible |
-| Parametros totales | No disponible para los adaptadores; el modelo base es de 27.000 millones de parametros (indicado en el nombre) |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (PEFT) sobre el modelo base:mit-han-lab/Qwen3.8-27B-PEAR (arquitectura del base: no disponible) |
+| Parametros totales | No disponible (repo de 66,2 GB con multiples checkpoints; el base Qwen3.8-27B-PEAR seria de ~27B segun su nombre) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los adaptadores se almacenan en float32 con rango 64 y alpha 128) |
+| Tipos de cuantizacion | No disponible (adaptadores en float32; no se documentan cuantizaciones) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores PEFT; sin pesos base) |
-
-Metadatos adicionales del repositorio: biblioteca `peft`, tamano 61,6 GB, creado el 2026-12-23 y actualizado el 2026-12-29, 0 descargas y 0 likes, region `us`.
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA PEFT) |
+| Rango LoRA | 64 |
+| Alpha LoRA | 128 |
+| Libreria | peft |
+| Modelo base | mit-han-lab/Qwen3.8-27B-PEAR |
+| Region | us |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA de rango 64 y alpha 128 en float32 entrenados sobre `mit-han-lab/Qwen3.8-27B-PEAR`. No se incluyen los pesos base ni los estados del optimizador. Los adaptadores corresponden a varios metodos de RL y a controles:
+El repositorio no define un modelo propio, sino una coleccion de adaptadores LoRA de rango 64 y alpha 128 con pesos en float32, aplicados sobre el modelo base `mit-han-lab/Qwen3.8-27B-PEAR`. No se incluyen los pesos base ni los estados del optimizador. La libreria declarada es PEFT y el formato de los pesos es safetensors.
 
-- **Metodo 1**: grupos que arrancan en mitad de un episodio (`run2`, `control`), y en todas las 40 tareas (`full40`, `full40_long`). Incluye ramas de parada o continuacion con distintos pesos (200 y 5) y credito temporal proporcional al exito del grupo.
-- **Metodo 2**: borradores generados mientras el brazo se mueve, con dos variantes: `revise` (siempre mirar y corregir el borrador con fotogramas nuevos) y `ready10` (READY/LOOK: actuar sobre el borrador o mirar y volver a pensar).
-- **Entrenamiento supervisado**: checkpoints `teach10` y `teach11`, con respuestas y borradores generados por el modelo o por `teach6`.
-- **Controles sin borradores**: `more`, con 12 pasos adicionales y optimizador nuevo partiendo de `run2/step12`.
-
-Las evaluaciones citadas usan estados retenidos de `libero_spatial` (58 estados por defecto, una o dos intentos por estado) y, en las ramas `full40`, 180 o 200 estados de las cuatro suites LIBERO. Los resultados comparan tiempos de resolucion frente a PEAR original y tasas de exito, con rangos de confianza del 95 % en algunos casos. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
+El entrenamiento documentado corresponde a multiples ejecuciones de RL (denominadas "method 1" y "method 2") sobre tareas de manipulacion robotica del conjunto libero, evaluadas en 58 estados retenidos (held-out) en las ejecuciones mas pequenas y en 180 o 200 estados de las cuatro suites en las ejecuciones `full40` y `full40_long`. Se exploran variantes como: ramas de parada o continuacion con peso 200 o 5; grupos que comienzan en medio de un episodio; grupos que comienzan desde el inicio del episodio; creditos temporales proporcionales al exito del grupo; y metodos de tipo "draft" (escribir tokens mientras el brazo se mueve y corregir despues con nuevos fotogramas). Tambien hay checkpoints supervisados (`teach10`, `teach11`) que ensenan borradores y respuestas imitando salidas del propio modelo base. El numero de tokens de entrenamiento y la composicion del dataset no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento integrados en un modelo con vision, orientado a tareas robotizadas.
-- Control de episodios de manipulacion: los adaptadores modifican el comportamiento del modelo base para decidir cuando detener o continuar una tarea.
-- Borradores anticipados mientras el brazo robotico se desplaza, con correccion posterior mediante fotogramas nuevos en las variantes `revise`.
-- Seleccion de acciones en modo READY/LOOK en la variante `ready10`.
-- Evaluacion en las cuatro suites de LIBERO y en `libero_spatial`.
-- No se documenta soporte de tool calling, function calling, agentes multietapa, capacidades multilingues ni modo de razonamiento extendido de forma explicita en la informacion disponible.
+- Generacion de acciones/decisiones para tareas de manipulacion robotica en entornos libero (liberation), evaluadas en cuatro suites.
+- Aprendizaje por refuerzo con ramas de parada/continuacion y creditos temporales por grupo.
+- Mecanismo de "drafting": generacion de tokens mientras el brazo robotico se mueve, con correccion posterior a partir de nuevos fotogramas.
+- Modo supervisado de destilacion de borradores y respuestas del propio modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas de forma explicita; las variantes "READY/LOOK" implican decision de actuar o mirar y pensar de nuevo.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: variantes de evaluacion con una o dos intentos por estado; metricas de exito y tiempo por episodio.
 
 ## Casos de uso
 
-- **Investigacion en RL para robotica**: reproducir o extender los experimentos de PEAR adaptativo cargando cada carpeta de adaptador sobre `mit-han-lab/Qwen3.8-27B-PEAR` y evaluando sobre LIBERO con la misma configuracion de estados retenidos.
-- **Reduccion de latencia en politicas de control**: la variante `run2/step12` logra un 47 % menos de tiempo que PEAR original (32,3 s frente a 17,0 s) con exito 55/58, adecuada para escenarios donde el tiempo por episodio es el cuello de botella.
-- **Planificacion con borradores anticipados**: `revise/step06` genera tokens mientras el brazo se mueve, con 15,2 s frente a 16,3 s y exito 53/58, util en tareas donde el coste de computo durante el desplazamiento no penaliza el tiempo total.
-- **Estudio de compromiso exito-tiempo**: `full40/step48` supera ligeramente al original en exito (121 frente a 120 sobre 180 estados) con 23,3 s frente a 38,3 s en los 101 estados resueltos por ambos, util para analizar curvas de compromiso en RL.
-- **Entrenamiento supervisado de borradores**: las ramas `teach10` y `teach11` permiten estudiar como el modelo aprende borradores cortos (mediana de 26 tokens) a partir de ejemplos generados por el propio modelo, relevante para destilacion y arranque en frio de RL.
-- **Ablaciones controladas**: los checkpoints `control`, `more` y `nest` ofrecen puntos de comparacion para aislar el efecto de las ramas de parada/continuacion, los borradores y los optimizadores, utiles en articulos y revisiones metodologicas.
+- Reproduccion de experimentos de RL para robotica: los checkpoints permiten reproducir los resultados reportados en la model card (exito y tiempo por episodio en estados retenidos) y comparar variantes de metodo (`run2`, `full40`, `revise`, `teach`).
+- Investigacion en politicas de velocidad frente a exito: checkpoints como `run2/step12` (47% mas rapido que PEAR original, exito 55/58) o `full40/step48` (121/180 frente a 120/180 del original) sirven para estudiar el compromiso entre latencia y tasa de exito.
+- Estudio de tecnicas de drafting en control robotico: las variantes `revise` y `ready10` documentan el efecto de escribir tokens mientras el brazo se mueve y corregir despues; utiles para investigar paradigmas de prediccion y correccion.
+- Evaluacion comparativa de metodos de RL: la estructura del repositorio (carpetas por run y step, con hashes sha256 y numeros de registro RT) permite auditar y comparar metodos de forma trazable.
+- Linea base para destilacion supervisada: los checkpoints `teach10` y `teach11` muestran como el modelo base aprende borradores y respuestas propias; utiles para disenar pipelines de imitacion.
+- Investigacion academica en manipulacion: el conjunto libero y la metrica de exito por estado retenido son un banco de pruebas estandar para politicas guiadas por modelos de lenguaje.
+- Referencia para ingenieria de checkpoints PEFT: el repositorio sirve como ejemplo de organizacion de adaptadores LoRA por ejecucion y paso, con hashes para verificacion.
 
 ## Benchmarks y rendimiento
 
-Los resultados de la model card se refieren a entrenamiento y evaluacion en robotica, no a benchmarks de lenguaje (MMLU, HumanEval, GSM8K no disponibles). La tabla siguiente resume las cifras publicadas.
+Los datos de la model card corresponden a evaluaciones en estados libero (exito y tiempo de ejecucion). No son benchmarks de texto (MMLU, HumanEval, GSM8K), por lo que no se dispone de esas metricas.
 
-| Carpeta | Metodo o variante | Resultado | Referencia |
+| Carpeta / paso | Metodo | Resultado | Registro |
 |---|---|---|---|
-| `run2/step06` | Metodo 1, grupos en mitad de episodio | 36 % mas rapido; exito 52/58 (original 55/58) | RT-33 |
-| `run2/step12` | Metodo 1, grupos en mitad de episodio | 47 % mas rapido (32,3 s a 17,0 s); exito 55/58 | RT-33 |
-| `control/step06` | Control, todos los grupos desde el inicio | 36 % mas rapido; exito 53/58 (original 55/58) | RT-33 |
-| `control/step12` | Control, todos los grupos desde el inicio | 50 % mas rapido (30,6 s a 15,4 s); exito 53/58 | RT-33 |
-| `a19/step12` | Ramas parada/continuacion, peso 200 | 13 % mas rapido (rango 95 % incluye cero); exito 53/58 | RT-36 |
-| `a19b/step12` | Ramas parada/continuacion, peso 5 | 39 % mas rapido; exito 55/58 | RT-36 |
-| `full40/step24` | Metodo 1, 40 tareas | Exito 113/180 (original 120); 23,9 s frente a 35,7 s en 97 estados | RT-42 |
-| `full40/step36` | Metodo 1, 40 tareas | Exito 114/180 (original 120); 23,5 s frente a 38,6 s en 98 estados | RT-42 |
-| `full40/step48` | Metodo 1, 40 tareas | Exito 121/180 (original 120); 23,3 s frente a 38,3 s en 101 estados | RT-42 |
-| `full40_long/step54` | Metodo 1 prolongado | Exito 140 y 143 (step48: 141, 143, 137); -0,4 s (95 %: -1,8 a +1,2) en 149 estados | RT-42 |
-| `full40_long/step60` | Metodo 1 prolongado | Exito 141 y 140; -0,8 s (95 %: -2,6 a +1,3) en 149 estados | RT-42 |
-| `more/step04` | Control sin borradores | Exito 52/58; 0,71 s por parada tras la primera | RT-46 |
-| `more/step08` | Control sin borradores | Exito 54/58; 0,59 s por parada tras la primera | RT-46 |
-| `more/step12` | Control sin borradores | Exito 104/116 | RT-46 |
-| `revise/step06` | Metodo 2, siempre mirar | 15,2 s frente a 16,3 s en 52 estados; exito 53/58 (run2/step12 55/58) | RT-41 |
-| `revise/step12` | Metodo 2, siempre mirar | 14,1 s frente a 16,2 s en 48 estados; exito 48/58 | RT-41 |
-| `teach10/step158` | Supervisado | Exito 52 y 52/58; 0,69 s por parada (teach9 0,29 s) | RT-46 |
-| `teach11/step158` | Supervisado | Exito 46 y 44/58; 0,35 s por parada | RT-46 |
+| a19/step12 | Ramas parada/continuacion, peso 200 | 13% mas rapido (IC 95% incluye sin cambio), exito 53/58 | RT-36 |
+| a19b/step12 | Ramas parada/continuacion, peso 5, ventaja por tiempos | 39% mas rapido, exito 55/58 | RT-36 |
+| control/step06 | Control metodo 1, grupos desde inicio de episodio | 36% mas rapido que PEAR original, exito 53/58 (original 55/58) | RT-33 |
+| control/step12 | Control metodo 1, grupos desde inicio de episodio | 50% mas rapido que PEAR original (30,6 a 15,4 s), exito 53/58 (original 55/58) | RT-33 |
+| full40/step24 | Metodo 1 en las 40 tareas | 113/180 de exito (original 120), 23,9 s frente a 35,7 s en 97 estados resueltos por ambos | RT-42 |
+| full40/step36 | Metodo 1 en las 40 tareas | 114/180 (original 120), 23,5 s frente a 38,6 s en 98 estados resueltos por ambos | RT-42 |
+| full40/step48 | Metodo 1 en las 40 tareas | 121/180 (original 120), 23,3 s frente a 38,3 s en 101 estados resueltos por ambos | RT-42 |
+| full40_long/step54 | Metodo 1 + credito temporal proporcional al exito | 140 y 143/200 en dos intentos (full40/step48: 141, 143, 137); -0,4 s en 149 estados resueltos por ambos (IC 95% -1,8 a +1,2) | RT-42 |
+| full40_long/step60 | Metodo 1 + credito temporal proporcional al exito | 141 y 140/200 en dos intentos; -0,8 s en 149 estados (IC 95% -2,6 a +1,3) | RT-42 |
+| more/step08 | Control sin drafts, 12 pasos extra | 54/58 de exito; 0,59 s por parada tras la primera de episodios resueltos | RT-46 |
+| more/step12 | Control sin drafts, 12 pasos extra | 104/116 en dos intentos; 0,64 s por parada frente a 0,70 s del inicio (107/116) | RT-46 |
+| revise/step06 | Metodo 2, siempre mirar | 15,2 s frente a 16,3 s de run2/step12 en 52 estados resueltos por ambos; exito 53/58 (run2/step12: 55/58) | RT-41 |
+| revise/step12 | Metodo 2, siempre mirar | 14,1 s frente a 16,2 s de run2/step12 en 48 estados resueltos por ambos; exito 48/58 (run2/step12: 55/58) | RT-41 |
+| run2/step06 | Metodo 1, grupos iniciados en mitad de episodio | 36% mas rapido que PEAR original, exito 52/58 (original 55/58) | RT-33 |
+| run2/step12 | Metodo 1, grupos iniciados en mitad de episodio | 47% mas rapido que PEAR original (32,3 a 17,0 s), exito 55/58 (original 55/58) | RT-33 |
+| teach10/step158 | Supervisado, respuestas y borradores del modelo base | 52 y 52/58 en dos intentos; 0,69 s por parada tras la primera (teach9: 0,29 s, 98/116); ahorro de borrador 0,02 s frente a nada (teach9: 0,15 s) | RT-46 |
+| teach11/step158 | Supervisado sobre ejemplos de teach9 | 46 y 44/58 en dos intentos; 0,35 s por parada tras la primera | RT-46 |
 
-Las variantes `nest/step05`, `ready10/step06` y `run3a/step12` no tienen evaluacion en estados retenidos, solo cifras de entrenamiento.
+Nota: el texto de la model card no esta completo en la informacion proporcionada; las filas `full40/step08`, `full40/step16`, `nest/step05`, `ready10/step06` y `run3a/step12` remiten a registros o no tienen evaluacion retenida.
 
 ## Requisitos de hardware
 
-- VRAM para adaptadores: pequena, ya que los LoRA de rango 64 sobre un modelo de 27.000 millones de parametros suponen una fraccion pequena del total; el cuello de botella es el modelo base.
-- El modelo base de 27.000 millones de parametros en bf16 requiere aproximadamente 54 GB de VRAM solo para pesos, mas cache KV y activaciones; cabe en una A100 80 GB o H100 80 GB, y en configuraciones multi-GPU consumer como dos RTX 4090.
-- En consumer GPU individual: no cabe en una RTX 4090 de 24 GB sin cuantizacion; con cuantizacion de 4 bits el base podria situarse en torno a 14-15 GB mas overhead, aunque no hay datos confirmados en la informacion disponible.
-- Los adaptadores se almacenan en float32, lo que requiere convertir o cargar con PEFT al fusionar con el base.
-- Opciones de despliegue: PEFT con transformers para cargar adaptadores; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no disponible).
-- Latencia y throughput del modelo no disponibles; los tiempos publicados son de ejecucion de tareas robotizadas, no de inferencia token a token.
-- No es posible ejecutar estos adaptadores de forma aislada: hay que descargar el modelo base `mit-han-lab/Qwen3.8-27B-PEAR` por separado, y el repositorio propio ya ocupa 61,6 GB.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Orientativamente, el modelo base tiene 27B parametros segun su nombre; en precision float16 requeriria del orden de 54-60 GB de VRAM solo para pesos, y en cuantizaciones de 8/4 bits aproximadamente 27/15 GB. Estas cifras son estimaciones basadas en el tamano del base, no datos confirmados en el repositorio.
+- Los adaptadores LoRA (r 64, alpha 128, float32) anaden una fraccion pequena de memoria sobre los pesos base; el adaptador debe cargarse junto con el modelo base `mit-han-lab/Qwen3.8-27B-PEAR`.
+- GPU recomendadas: no disponibles. Los modelos de 27B suelen requerir A100 80 GB, H100 80 GB o multi-GPU para inferencia en precision completa; no se documenta soporte en GPUs de consumo.
+- El repositorio ocupa 66,2 GB y contiene multiples checkpoints; para ejecutar uno de ellos se necesita el base mas el adaptador seleccionado, no el repositorio completo.
+- Opciones de despliegue: la libreria declarada es PEFT; vLLM, llama.cpp, Ollama o TGI no estan documentados para este repositorio.
+- Latencia y throughput: la model card reporta tiempos por episodio (por ejemplo, 17,0 s frente a 32,3 s en `run2/step12`, o 15,2 s frente a 16,3 s en `revise/step06`), no throughput de tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `jiajinda/pear-adaptive-rl-checkpoints` | Adaptadores LoRA sobre base de 27B | No disponible | Checkpoints RL con vision y robotica | Apache 2.0 | Publico |
-| `mit-han-lab/Qwen3.8-27B-PEAR` | 27B (indicado en el nombre) | No disponible | Modelo base con vision y robotica | No disponible | Publico |
-| `teach6` y `teach9` (referencias internas de la model card) | No disponible | No disponible | Checkpoints previos de la misma linea | No disponible | Solo referenciados en la model card |
+No hay modelos comparables documentados en la informacion proporcionada. Como referencia dentro del mismo repositorio, se pueden comparar las propias variantes:
 
-No se dispone de informacion suficiente para comparar con alternativas externas de la misma categoria; el resto de campos queda como no disponible.
+| Variante | Exito | Tiempo por episodio | Metodo |
+|---|---|---|---|
+| PEAR original | 55/58 | 30,6-32,3 s (segun suite) | Base de comparacion |
+| control/step12 | 53/58 | 15,4 s | Metodo 1, grupos desde inicio de episodio |
+| run2/step12 | 55/58 | 17,0 s | Metodo 1, grupos en mitad de episodio |
+| full40/step48 | 121/180 | 23,3 s frente a 38,3 s | Metodo 1 en 40 tareas |
+| revise/step06 | 53/58 | 15,2 s frente a 16,3 s | Metodo 2, siempre mirar |
+| teach11/step158 | 44-46/58 | 0,35 s por parada | Supervisado |
 
 ## Limitaciones y advertencias
 
-- El repositorio es una copia de seguridad personal del autor, segun la propia model card, sin promesa de mantenimiento ni de estabilidad de las carpetas.
-- No contiene los pesos base: los adaptadores solo son utiles cargandolos sobre `mit-han-lab/Qwen3.8-27B-PEAR`.
-- No incluye estados del optimizador; no es posible reanudar el entrenamiento tal cual.
-- La evaluacion se ha hecho con muestras limitadas (58, 180 o 200 estados, uno o dos intentos), por lo que las diferencias pequenas (por ejemplo 13 % de aceleracion en `a19/step12`, con rango 95 % que incluye cero) no son concluyentes.
-- Varias ramas (`nest/step05`, `ready10/step06`, `run3a/step12`) no tienen evaluacion en estados retenidos y sus cifras son solo de entrenamiento.
-- Los datos sobre idiomas, contexto, cuantizacion y sesgos no estan disponibles; no se puede garantizar un comportamiento multilingue ni evaluar riesgos de alucinacion del modelo base a partir de esta ficha.
-- Licencia Apache 2.0 permite uso comercial de los adaptadores, pero conviene verificar la licencia del modelo base antes de produccion.
-- Los resultados son especificos de entornos LIBERO y de tareas robotizadas; extrapolar su rendimiento a otros dominios no esta justificado.
-- La rama `full40_long` muestra tiempos ligeramente inferiores o sin cambio claro respecto a `step48` con rangos de confianza que cruzan cero; no se documenta una mejora estructural.
-- El repositorio ocupa 61,6 GB, lo que implica costes de almacenamiento y descarga considerables para un uso puntual.
+- Repositorio de respaldo personal: la propia model card indica "backup for ourselves" y que los numeros de registro remiten a notas de experimentos privados; la trazabilidad externa es limitada.
+- No contiene pesos base: solo adaptadores LoRA; no es un modelo autonomo y necesita el base `mit-han-lab/Qwen3.8-27B-PEAR`.
+- Evaluacion con una sola intento en la mayoria de filas: varias cifras (por ejemplo, `full40/step24`, `step36`, `step48`) son de un unico intento, lo que reduce la fiabilidad estadistica.
+- Intervalos de confianza amplios: en varias comparaciones (por ejemplo, `full40_long/step54`, -0,4 s con IC 95% -1,8 a +1,2) el efecto de tiempo no es concluyente.
+- Compromiso exito-velocidad: los checkpoints mas rapidos suelen perder exito (por ejemplo, `control/step12` pasa de 55/58 a 53/58; `revise/step12` de 55/58 a 48/58).
+- Algunos checkpoints no tienen evaluacion retenida (`nest/step05`, `ready10/step06`, `run3a/step12`).
+- Sin informacion sobre idiomas, sesgos, riesgo de alucinacion ni limitaciones de contexto: no disponibles.
+- Licencia apache-2.0: permite uso comercial segun la licencia, pero conviene verificar las condiciones del modelo base `mit-han-lab/Qwen3.8-27B-PEAR`, que no se detallan aqui.
+- Uso en produccion: no recomendado como modelo generico; es material de investigacion en robotica y RL, con resultados y configuraciones experimentales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jiajinda/pear-adaptive-rl-checkpoints
+- Hugging Face: https://huggingface.co/jiajinda/pear-adaptive-rl-checkpoints
 - Modelo base: https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR
+- Papers, blogs, repositorios y demos: no disponibles en la informacion proporcionada.

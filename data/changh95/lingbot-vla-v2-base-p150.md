@@ -2,107 +2,115 @@
 
 ## Resumen
 
-lingbot-vla-v2-base-p150 es un paquete de megakernels persistentes de tipo Sparse-MoE para el chip Tenstorrent Blackhole (p150 y QuietBox 2 p300c, con una rejilla Tensix escalable de 11×10) que implementa el modelo de visión-lenguaje-acción LingBot-VLA v2. El modelo base, lerobot/lingbot_vla_v2_robotwin, combina un backbone Qwen3-VL-4B de 36 capas (6,38B parámetros) con un experto de acción Sparse-MoE de 32 expertos con enrutamiento Top-4 y AdaRMS, y genera acciones mediante flow matching.
+lingbot-vla-v2-base-p150 es un paquete de megakernel persistente para el modelo de vision-lenguaje-accion (VLA) LingBot-VLA v2, portado a hardware Tenstorrent Blackhole (chips `p150` y QuietBox 2 `p300c`, con una rejilla escalable de Tensix de 11×10). El modelo subyacente es un VLA de 6,38B parametros y 36 capas que combina un backbone Qwen3-VL-4B con un expert de accion Sparse-MoE de 32 expertos y Top-4 con AdaRMS, pensado para control robotico de extremo a extremo en manipulado bimanual y tareas de mesa.
 
-El propósito del paquete es ofrecer una inferencia de baja latencia en hardware de Tenstorrent: tres etapas persistentes ttnn.generic_op (VISION, PREFIX y EXPERT) con omisión dinámica de expertos inactivos en DRAM, de modo que el kernel solo transfiere los expertos efectivamente enrutados. Está orientado a robótica bimanual y manipulación en bucle cerrado, con soporte de hasta tres cámaras.
+El problema que resuelve es la inferencia de baja latencia de un VLA grande en placas aceleradoras que no son GPU: el paquete organiza la ejecucion en tres etapas persistentes con `ttnn.generic_op` (vision, prefijo de lenguaje y expert de accion) y una tecnica de omision dinamica de expertos activos en DRAM, de modo que solo se leen de memoria los expertos enrutados en cada paso. Con un chip Blackhole se obtienen latencias de 39,99 ms (N=1) a 144,69 ms (N=10), con una aceleracion de 70,1× respecto a la CPU en el preset por defecto.
 
-Su relevancia radica en la combinación de un VLA de 6,38B con un megakernel especializado que logra latencias de 141-147 ms en simuladores cerrados (LIBERO-Spatial 20/20, RoboTwin 2.0 12/16) con paridad numérica muy alta frente a FP32 (PCC ≥ 0,999948), lo que lo hace útil como referencia de despliegue en aceleradores Tenstorrent. El autor es changh95 y el repositorio del port es changh95/tt-lerobot.
+Es relevante ahora porque demuestra que un VLA de 6B con razonamiento visual y control continuo puede ejecutarse en bucle cerrado sobre silicio Tenstorrent con paridad numerica casi exacta frente a FP32 (PCC de 0,999995 en RoboTwin 2.0 y 0,999948 en LIBERO-Spatial). El repositorio pesa 1,0 GB y se distribuye como imagen OCI y servidor FastAPI sobre la libreria `tt-lerobot`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: Qwen3-VL-4B (36 capas) como backbone + experto de acción Sparse-MoE (32 expertos, Top-4, AdaRMS) con flow matching por pasos Euler |
+| Arquitectura | VLA hibrida: Qwen3-VL-4B (tower de vision + LM de 36 capas) + expert de accion Sparse-MoE de 32 expertos Top-4 con AdaRMS; inferencia por flow matching (Euler, 1..16 pasos) |
 | Parametros totales | 6,38B |
-| Parametros activos | Top-4 de 32 expertos en el experto de acción (número exacto de activos no disponible) |
-| Longitud de contexto | No disponible (buckets de prompt compilados: 320, 384 y 512) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | No disponible (paquete de megakernel para tt-metal/ttnn; pesos en lerobot/lingbot_vla_v2_robotwin) |
+| Parametros activos | Top-4 de 32 expertos en la etapa de accion; parametros activos no disponibles |
+| Longitud de contexto | Buckets de prompt compilados de 320, 384 y 512 tokens |
+| Tipos de cuantizacion | No disponible (la paridad se reporta frente a FP32; no se documentan formatos cuantizados) |
+| Idiomas soportados | No disponible (modelo de robótica; no se publica lista de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos cargados desde Hugging Face Hub en cache local (paquete OCI `tt-model/lingbot-vla-v2-base-p150:fbf6bb1dea2f`); formato de fichero no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de visión-lenguaje-acción compuesto por tres bloques. El primero es una torre de visión Qwen3-VL-4B que procesa hasta tres cámaras (etapa VISION, 6,90 ms). El segundo es el LM Qwen3-VL-4B de 36 capas (etapa PREFIX, 21,34 ms a 180,4 GB/s). El tercero es un experto de acción de 32 expertos con enrutamiento Top-4 y AdaRMS que genera la acción mediante flow matching con un número de pasos Euler configurable en tiempo de ejecución (de 1 a 16, por defecto 10), sin recaptura del kernel (etapa EXPERT, 116,53 ms con N=10).
+El modelo consta de tres bloques ejecutados como etapas persistentes en una rejilla Tensix de 11×10: una tower de vision Qwen3-VL-4B que procesa hasta tres camaras (6,90 ms), un prefijo de lenguaje de 36 capas (21,34 ms a 180,4 GB/s) y un expert de accion de 36 capas con Sparse-MoE de 32 expertos y enrutado Top-4 (50×14 y 55D, con N=1..16 en tiempo de ejecucion sin recaptura). El kernel compilado usa anillos de 5 RISC ELF de 63,9, 59,3 y 99,7 KiB, por debajo del limite de 128 KiB por nucleo, con digest de codigo `f8d000a3b952a7b2`.
 
-El paquete en sí no entrena un modelo nuevo: es un port a Tenstorrent Blackhole del checkpoint lerobot/lingbot_vla_v2_robotwin, con kernels persistentes identificados por un digest (f8d000a3b952a7b2) y cinco anillos ELF de RISC con tamaños de 63,9, 59,3 y 99,7 KiB (todos por debajo de 128 KiB). La innovación técnica destacable es la omisión dinámica de expertos activos en DRAM y la reconfiguración en tiempo de ejecución de N=1..16 sin recaptura. No se han documentado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica principal es el saltado dinamico de expertos activos en DRAM: en lugar de mantener todos los expertos residiendo en memoria, la etapa de accion transmite solo los expertos enrutados seleccionados para cada token, lo que reduce el trafico de memoria en un MoE disperso. El control de los pasos de integracion Euler (`num_steps` de 1 a 16, con 10 por defecto) se realiza en un buffer de control en tiempo de ejecucion, sin recaptura de grafo. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si se aplico RLHF o DPO; el paquete es un port de inferencia sobre los checkpoints `lerobot/lingbot_vla_v2_robotwin` y `openroboto-ai/lingbot-vla-v2-6b-libero`.
 
 ## Capacidades
 
-- Generación de acciones robóticas en bucle cerrado a partir de observaciones visuales (hasta 3 cámaras) y de instrucción textual.
-- Manipulación bimanual de doble brazo, evaluada en RoboTwin 2.0 con tareas AgileX.
-- Manipulación de un solo brazo y tareas espaciales, evaluada en LIBERO-Spatial.
-- Razonamiento visual-lenguaje heredado del backbone Qwen3-VL-4B (etapa PREFIX).
-- Generación de acciones con flow matching configurable en pasos Euler (1..16 en runtime).
-- Ejecución de inferencia en acelerador Tenstorrent Blackhole con rejilla Tensix 11×10.
-- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada.
+- Control robotico de extremo a extremo: genera acciones continuas de 7D y 55D a partir de observaciones visuales y el estado del robot, mediante flow matching con hasta 16 pasos Euler.
+- Manipulacion bimanual: validado en 8 tareas de doble brazo AgileX en RoboTwin 2.0 (`beat_block_hammer`, `place_empty_cup`, `pick_dual_bottles`, `adjust_bottle`, `click_bell`, `stack_blocks_two`, entre otras).
+- Percepcion visual multi-camara: la tower de vision acepta hasta 3 camaras simultaneas en la configuracion `c3`.
+- Razonamiento visual-lenguaje a traves del prefijo Qwen3-VL-4B de 36 capas.
+- Ejecucion en bucle cerrado: soporta rollouts cerrados en simuladores SAPIEN 3 y MuJoCo EGL.
+- Inferencia con N variable: la etapa de expertos admite N de 1 a 16 sin recaptura de kernel, lo que permite ajustar latencia frente a precision.
+- Despliegue como servicio: servidor FastAPI con endpoints `/health` e `/info` en el puerto 20000, e imagen OCI con `tt-model-manager`.
+- No se documenta tool calling, function calling, soporte de agentes ni capacidades de audio. El soporte multilingue no esta especificado.
 
 ## Casos de uso
 
-- Manipulación bimanual en simulación: desplegar el modelo sobre SAPIEN 3 con el checkpoint lerobot/lingbot_vla_v2_robotwin para tareas de doble brazo como apilar bloques o colocar tazas, aprovechando la inferencia de 147 ms por paso con paridad PCC 0,999995 frente a FP32.
-- Evaluación de algoritmos espaciales en MuJoCo: ejecutar LIBERO-Spatial con el checkpoint openroboto-ai/lingbot-vla-v2-6b-libero, donde se obtiene un 100% de éxito (20/20) con latencia E2E de 142,57 ms, útil como línea base reproducible para comparar políticas.
-- Servir el modelo como endpoint HTTP: el repositorio tt-lerobot incluye una API FastAPI en code/server/app.py con endpoints /health, /info y /predict, lo que permite integrar la política en un orquestador de robots o en un bucle de control remoto.
-- Prototipado de control a diferentes frecuencias: los presets c3_p320_s64_n1 (39,99 ms, 25,01 Hz) y c3_p320_s64_n5 (86,64 ms, 11,54 Hz) permiten elegir el compromiso entre frecuencia de control y pasos de preparación de la acción.
-- Investigación en aceleradores Tenstorrent: usar el paquete como referencia de megakernel Sparse-MoE con omisión de expertos en DRAM para medir rendimiento y paridad numérica frente a implementaciones CPU FP32 (aceleración documentada de 58,7× a 70,1×).
-- Validación de precisión numérica en robótica: la paridad PCC de 0,999948 (7D) y 0,999963 (55D) permite verificar que el despliegue en Blackhole no degrada la política frente a la referencia FP32 antes de llevarlo a hardware físico.
+- Manipulacion bimanual en simulacion: ejecutar politicas entrenadas en RoboTwin 2.0 sobre SAPIEN 3 con 75,0% de exito y 147,18 ms por paso, lo que permite validar checkpoints antes de transferir a hardware real.
+- Evaluacion de politicas en LIBERO-Spatial: usar el checkpoint de LIBERO para repetir tareas de mesa en MuJoCo con 100% de exito (20/20) y 141,48 ms de latencia, util como test de regresion en integracion continua de modelos roboticos.
+- Servicio de inferencia remoto para robots: exponer el modelo por HTTP en el puerto 20000 para que un controlador externo envie imagenes y estado y reciba acciones, con RTT de 182,86 ms en la prueba de humo.
+- Aceleracion de bucles de control a bordo: con N=1 se alcanzan 39,99 ms (25 Hz) y con N=5 86,64 ms (11,54 Hz), suficiente para tareas de frecuencia de control moderada sin GPU.
+- Prototipado en hardware Tenstorrent: el paquete demuestra el port de un VLA de 6B a `p150` y `p300c`, util para equipos que evaluan Blackhole como alternativa a GPU en robotica de borde.
+- Investigacion en MoE disperso para robotica: comparar el efecto del numero de pasos Euler (1..16) y del saltado de expertos activos en DRAM sobre la tasa de exito y la latencia.
+- Generacion de datos sinteticos en simulador: rollouts cerrados con 70,1× de aceleracion frente a CPU reducen el coste de recolectar trayectorias exitosas para reentrenamiento o evaluacion de politicas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Simulador | Checkpoint | Tasa de éxito | Latencia dispositivo / E2E | PCC vs FP32 |
+| Benchmark | Simulador | Checkpoint | Tasa de exito | Latencia dispositivo / E2E | Paridad PCC vs FP32 |
 |---|---|---|---|---|---|
-| RoboTwin 2.0 (8 tareas bimanuales) | SAPIEN 3 | lerobot/lingbot_vla_v2_robotwin | 12/16 (75,0%) | 147,18 ms / 150,04 ms (68,1× CPU) | 0,999995 |
-| LIBERO-Spatial (10 tareas × 2 episodios) | MuJoCo EGL | openroboto-ai/lingbot-vla-v2-6b-libero | 20/20 (100,0%) | 141,48 ms / 142,57 ms (58,7× CPU) | 0,999948 (55D: 0,999963) |
+| RoboTwin 2.0 (8 tareas bimanuales) | SAPIEN 3 | `lerobot/lingbot_vla_v2_robotwin` | 12/16 (75,0%) | 147,18 ms / 150,04 ms (68,1× CPU) | 0,999995 |
+| LIBERO-Spatial (10 tareas × 2 episodios) | MuJoCo EGL | `openroboto-ai/lingbot-vla-v2-6b-libero` | 20/20 (100,0%; IC Wilson 95%: 83,9%-100,0%) | 141,48 ms / 142,57 ms (58,7× CPU) | 0,999948 (7D) / 0,999963 (55D) |
 
-| Preset (3 cámaras, tensix) | Mediana | p10 | p90 | Rendimiento |
+Rendimiento por preset en un chip Blackhole (3 camaras, `tensix`):
+
+| Preset | Mediana | p10 | p90 | Rendimiento |
 |---|---|---|---|---|
-| c3_p320_s64_n1 | 39,99 ms | 39,92 ms | 40,02 ms | 25,01 Hz |
-| c3_p320_s64_n5 | 86,64 ms | 86,56 ms | 86,67 ms | 11,54 Hz |
-| c3_p320_s64_n10 (por defecto) | 144,69 ms (E2E 145,62 ms) | 144,62 ms | 144,78 ms | 70,1× vs CPU (10.208,5 ms) |
-| c3_p384_s64_n10 | 147,2 ms | — | — | 6,79 Hz |
+| `c3_p320_s64_n1` | 39,99 ms | 39,92 ms | 40,02 ms | 25,01 Hz |
+| `c3_p320_s64_n5` | 86,64 ms | 86,56 ms | 86,67 ms | 11,54 Hz |
+| `c3_p320_s64_n10` (por defecto) | 144,69 ms (145,62 ms E2E) | 144,62 ms | 144,78 ms | 70,1× frente a CPU (10.208,5 ms) |
+| `c3_p384_s64_n10` | 147,2 ms | no disponible | no disponible | 6,79 Hz |
 
-No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores corresponden a evaluaciones de simulación robótica en bucle cerrado y a mediciones de latencia del paquete.
+Desglose por etapas en el preset por defecto: vision 6,90 ms, prefijo 21,34 ms (180,4 GB/s) y expert de accion 116,53 ms con N=10. No se han publicado resultados de benchmarks estandar de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: un chip Tenstorrent Blackhole (p150 o QuietBox 2 p300c) con rejilla Tensix de 11×10; el paquete no está pensado para GPU NVIDIA en su forma actual.
-- VRAM de GPU: no aplica al paquete de megakernel; no se indica el tamaño exacto de pesos en disco (el repositorio ocupa 0,0 GB y los pesos se descargan de lerobot/lingbot_vla_v2_robotwin).
-- GPU recomendadas: no disponible; el paquete requiere tt-metal/ttnn sobre Blackhole.
-- GPU de consumo: no disponible; no hay soporte documentado para RTX 4090 u otras tarjetas de consumo.
-- Opciones de despliegue: servidor FastAPI incluido en changh95/tt-lerobot (app.py en el puerto 20000), más el entorno scripts/tt_env.sh con el modo 1chip; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: 39,99 ms (25,01 Hz) con N=1, 144,69 ms (70,1× frente a CPU) con N=10 por defecto, y 147,2 ms con prompt de 384 en la configuración de tres cámaras.
-- Memoria del kernel: cinco anillos ELF de RISC con tamaños de 63,9, 59,3 y 99,7 KiB, todos por debajo de 128 KiB.
-- Parámetros de compilación: worker_grid 11×10 y prompt_buckets (320, 384, 512) se fijan en compilación; num_steps (1..16) es runtime sin recaptura.
+- VRAM: no aplica; el modelo se ejecuta sobre memoria DRAM y memorias de los chips Tenstorrent, no sobre VRAM de GPU. El peso del repositorio es de 1,0 GB.
+- Hardware objetivo: un chip Tenstorrent Blackhole con rejilla Tensix de 11×10, en placa `p150` o QuietBox 2 `p300c`. No se comercializa ni documenta version para GPU NVIDIA o AMD.
+- No cabe en GPU de consumo: el paquete esta compilado para `ttnn`/`tt-metal` y el grafo y los kernels son especificos de Blackhole.
+- Despliegue: imagen OCI `tt-model/lingbot-vla-v2-base-p150:fbf6bb1dea2f` lanzada con `tt-model serve changh95/lingbot-vla-v2-base-p150` o `docker run` con `/dev/tenstorrent/0`, `--ipc host` y montaje de hugepages de 1G; alternativa directa en Python con `tt-lerobot` y `uvicorn` en el puerto 20000.
+- Requisitos del contenedor: variables `TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES=0`, `PI05_DISPATCH=tensix` y `HF_MODEL=lerobot/lingbot_vla_v2_robotwin`; volumenes para la cache de Hugging Face y de `tt-metal`.
+- Latencia: 39,99 ms en N=1, 144,69 ms en N=10 y 141,48 ms en LIBERO-Spatial; prueba de humo con arranque en frio y captura de traza en 77,26 s, 141,58 ms de dispositivo y 182,86 ms de RTT HTTP.
+- No se dispone de estimaciones de VRAM, latencia ni throughput para GPU (vLLM, llama.cpp, Ollama o TGI) porque el modelo no se distribuye en esos formatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmark | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lingbot-vla-v2-base-p150 | 6,38B (Sparse-MoE Top-4) | No disponible (buckets 320/384/512) | RoboTwin 2.0 75,0%; LIBERO-Spatial 100,0% | Apache-2.0 | HF (changh95) |
-| lerobot/lingbot_vla_v2_robotwin | Base de 6,38B (arquitectura equivalente) | No disponible | Mismo checkpoint base; usado en RoboTwin 2.0 | No disponible | HF (lerobot) |
-| openroboto-ai/lingbot-vla-v2-6b-libero | 6B (checkpoint afinado) | No disponible | LIBERO-Spatial 100,0% | No disponible | HF (openroboto-ai) |
+| lingbot-vla-v2-base-p150 | 6,38B (Top-4 de 32 expertos en accion) | 320/384/512 tokens | RoboTwin 2.0: 75,0%; LIBERO-Spatial: 100,0%; 144,69 ms en 1 chip Blackhole | Apache 2.0 | Paquete OCI y `tt-lerobot` para Tenstorrent; pesos en `lerobot/lingbot_vla_v2_robotwin` |
+| lingbot_vla_v2_robotwin (modelo base) | 6,38B | No disponible | Referencia de los pesos portados; rendimiento en el mismo hardware no disponible | No disponible | Hugging Face (`lerobot/lingbot_vla_v2_robotwin`) |
+| lingbot-vla-v2-6b-libero | 6B | No disponible | 20/20 en LIBERO-Spatial en este port | No disponible | Hugging Face (`openroboto-ai/lingbot-vla-v2-6b-libero`) |
+| Otros VLA comparables (no documentados en la informacion disponible) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La información disponible no permite comparar con políticas VLA de otros fabricantes (por ejemplo, de la familia π0 o similares) porque no se aportan datos de esos modelos en la búsqueda; la comparativa se limita a los tres checkpoints de LingBot-VLA v2 documentados.
+No se incluyen en la informacion proporcionada benchmarks de modelos VLA alternativos para una comparacion numerica directa.
 
 ## Limitaciones y advertencias
 
-- El paquete está acoplado a Tenstorrent Blackhole (ttnn/tt-metal); no se documenta portabilidad a GPU NVIDIA, Apple u otros aceleradores.
-- worker_grid (11×10) y los buckets de prompt (320, 384, 512) se fijan en compilación, por lo que cambiar de rejilla o de longitud de prompt exige recompilar; solo num_steps es runtime.
-- El resultado de RoboTwin 2.0 es de 12/16 (75,0%) y el intervalo de confianza al 95% de LIBERO-Spatial es [83,9%, 100,0%] con 20 episodios, una muestra pequeña que no garantiza generalización a condiciones reales.
-- Los pesos se descargan del hub al arrancar el servidor; el repositorio del paquete pesa 0,0 GB y no incluye los pesos.
-- No se documentan los idiomas soportados, la cuantización, ni los datos de entrenamiento (tokens, dataset, si hubo RLHF/DPO), lo que limita el análisis de sesgos y de alucinación.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La licencia Apache-2.0 del paquete no aclara si cubre también los pesos del checkpoint base lerobot/lingbot_vla_v2_robotwin ni el checkpoint de LIBERO, cuya licencia no se indica; conviene comprobarlo antes de un uso comercial.
-- El digest del kernel (f8d000a3b952a7b2) identifica una compilación concreta; cambios de versión de tt-metal o del firmware podrían invalidar los resultados de paridad y latencia reportados.
-- No se documenta la latencia de extremo a extremo en hardware físico, solo en simuladores cerrados (SAPIEN 3 y MuJoCo).
+- Dependencia total de hardware Tenstorrent Blackhole: no hay soporte documentado para GPU, CPU de produccion ni formatos GGUF o safetensors estandar, lo que limita la portabilidad.
+- Longitud de prompt restringida a buckets de 320, 384 o 512 tokens; prompts mas largos no estan contemplados en la compilacion.
+- La tasa de exito en RoboTwin 2.0 es del 75,0% (12/16), con 4 episodios fallidos; en LIBERO-Spatial la muestra es de 20 episodios, con un intervalo de confianza del 95% que llega hasta el 100% pero parte del 83,9%, por lo que no debe extrapolarse sin repeticiones.
+- La paridad de 0,999995 y 0,999948 es frente a FP32 en el mismo hardware; no informa sobre la precision absoluta de las acciones ni sobre la transferencia a robot real.
+- No se documentan sesgos, comportamiento fuera de distribucion, idiomas soportados ni rendimiento en entornos no simulados; el riesgo de alucinacion en la salida de lenguaje no se ha evaluado.
+- Las pruebas se han realizado en simuladores (SAPIEN 3 y MuJoCo EGL); no se ha validado en robot fisico.
+- Licencia Apache 2.0 en el paquete; la licencia de los checkpoints base (`lerobot/lingbot_vla_v2_robotwin` y `openroboto-ai/lingbot-vla-v2-6b-libero`) no se detalla y debe verificarse antes de uso comercial.
+- El repositorio registra 0 descargas y 0 likes en la fecha de consulta, por lo que la comunidad de usuarios y el mantenimiento son inexistentes.
+- Requiere montaje de hugepages de 1G y permisos sobre `/dev/tenstorrent/0`; la cache de memoria fijada debe desactivarse para evitar errores de asignacion.
+- El ejemplo de Quickstart que lanza `uvicorn` aparece truncado en la model card (`...lingbot_vla_v2.serv`), por lo que el comando exacto del servidor Python no esta completo.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/changh95/lingbot-vla-v2-base-p150
-- Checkpoint base: https://huggingface.co/lerobot/lingbot_vla_v2_robotwin
+- Hugging Face: https://huggingface.co/changh95/lingbot-vla-v2-base-p150
+- Pesos base: https://huggingface.co/lerobot/lingbot_vla_v2_robotwin
 - Checkpoint LIBERO: https://huggingface.co/openroboto-ai/lingbot-vla-v2-6b-libero
 - Repositorio del port: https://github.com/changh95/tt-lerobot
-- Demo RoboTwin 2.0 (vídeo): https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/robotwin2/lingbot_vla_v2_robotwin2_showcase.mp4
-- Demo LIBERO-Spatial (vídeo): https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/lingbot_vla_v2_libero_spatial.mp4
-- Manifiesto RoboTwin 2.0: demo/robotwin2/manifest.json (en el repositorio del paquete)
-- Manifiesto LIBERO: demo/manifest.json (en el repositorio del paquete)
-- Documentación de servicio y presets: SERVING.md y PERF_PRESETS.md (en el repositorio del paquete)
+- Demo RoboTwin 2.0: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/robotwin2/README.md
+- Manifiesto RoboTwin 2.0: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/robotwin2/manifest.json
+- Demo LIBERO-Spatial: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/README.md
+- Manifiesto LIBERO: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/manifest.json
+- Resultado de la prueba de humo: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/smoke_result.json
+- Manifiesto de kernel: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/tt_kernel_manifest.json
+- Video RoboTwin 2.0: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/robotwin2/lingbot_vla_v2_robotwin2_showcase.mp4
+- Video LIBERO-Spatial: https://huggingface.co/changh95/lingbot-vla-v2-base-p150/resolve/main/demo/lingbot_vla_v2_libero_spatial.mp4

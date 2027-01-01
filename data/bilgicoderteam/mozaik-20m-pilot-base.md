@@ -1,84 +1,74 @@
 # bilgicoderteam/Mozaik-20M-Pilot-Base
 
 ## Resumen
-Mozaik-20M-Pilot-Base es el modelo piloto del proyecto Mozaik, un desarrollo de bilgicoderteam que explora una arquitectura de lenguaje *sin tokenizer*, operando directamente sobre bytes UTF-8. Con 22,74 millones de parámetros, es una versión reducida del futuro Mozaik-300M y sirve como prueba de concepto integral (pipeline de datos, entrenamiento, checkpoints e inferencia) antes del entrenamiento a gran escala.
+Mozaik-20M Pilot (Base) v2 es un modelo de lenguaje de 24,12 millones de parámetros entrenado desde cero por bilgicoderteam. Su rasgo diferencial es que prescinde por completo del tokenizador: procesa el texto como bytes UTF-8 crudos mediante una arquitectura jerárquica en tres niveles (byte, unidad y bloque), lo que elimina los problemas derivados de los vocabularios fijos y permite cubrir cualquier cadena de texto sin tokens fuera de vocabulario.
 
-El modelo es bilingüe turco-inglés, con una mezcla de datos aproximadamente 50/50, y está entrenado desde cero sobre un corpus piloto de unos 2 GB procedente de más de quince datasets públicos y sintéticos. Su innovación principal es un codificador jerárquico de bytes que comprime la secuencia en dos etapas (4 bytes → 1 unidad, 4 unidades → 1 bloque), de modo que el transformer global opera sobre secuencias 16 veces más cortas que el texto original, mientras un decodificador local expansivo reconstruye la salida atributo a atributo.
+Se trata de un modelo base bilingüe turco-inglés (aproximadamente 50/50) concebido como piloto de investigación: replica la arquitectura del futuro Mozaik-150M a menor anchura y profundidad para validar de extremo a extremo el pipeline de datos, entrenamiento, checkpoints e inferencia antes de la ejecución a gran escala. No es un asistente útil ni está ajustado para instrucciones o chat; su valor reside en demostrar que un transformador sin tokenizador puede entrenarse de forma estable y causal con un presupuesto de cómputo muy reducido.
 
-Es relevante ahora porque demuestra que un modelo de lenguaje puede prescindir por completo del tokenizer y mantener una causalidad estricta, con una ventana de 16.384 bytes (1.024 bloques) y una caché KV limitada solo a bloques. No obstante, el propio autor lo describe como un artefacto de investigación, no como un asistente útil.
+Con 24.576 posiciones de contexto distribuidas en 1.024 bloques (unos 20.500 bytes de texto), una validación de 2,077 BPB y una licencia Apache 2.0, el modelo es relevante ahora como referencia reproducible para investigadores interesados en tokenización libre, modelos byte-level jerárquicos y arquitecturas eficientes en contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer jerárquico byte-level sin tokenizer (encoder de bytes, transformer global sobre bloques, decoder expansivo; convoluciones causales depthwise con kernels 7 y 5) |
-| Parametros totales | 22.736.640 (22,74 M), en fp32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 bytes = 1.024 bloques (4.096 unidades) |
-| Tipos de cuantizacion | no disponible (pesos en fp32; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | Turco y inglés (~50% / 50%) |
+| Arquitectura | Transformador jerárquico byte-level sin tokenizador (encoder local byte/unidad, transformador global sobre bloques, decoder local) |
+| Parametros totales | 24.120.704 (24,12 M), fp32 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 24.576 posiciones = 1.024 bloques (aproximadamente 20.500 bytes) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; no se documentan cuantizaciones) |
+| Idiomas soportados | Turco (tr) e inglés (en), aproximadamente 50 % / 50 % |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `mozaik-20m-base.pt` (config + pesos) y `model.safetensors`; `config.json`; `samples.json` |
+| Formato de pesos | safetensors (`model.safetensors`) y PyTorch (`mozaik-20m-base.pt`) |
 
 ## Arquitectura y entrenamiento
-Mozaik no utiliza tokenizer. Un pequeño encoder a nivel de byte comprime el texto en dos etapas: cada 4 bytes se convierten en 1 unidad y cada 4 unidades en 1 bloque, logrando una compresión total de 16×. El transformer global —de 6 capas, con atención GQA de 8 cabezas de query y 2 de KV, anchura 512 y ventana de 1.024 bloques— procesa la secuencia comprimida. A continuación, un decoder local autoregresivo expande cada bloque en unidades y estas en bytes. Todo el sistema es estrictamente causal, de forma que ninguna parte ve los bytes que está prediciendo.
+El modelo sustituye el tokenizador por un encoder byte-level que comprime en dos etapas: 4 bytes se agrupan en 1 unidad y 6 unidades en 1 bloque. El transformador global opera sobre una secuencia de bloques unas 20 veces más corta que la del texto original, y un decoder local expande cada bloque de vuelta a unidades y a bytes de forma autorregresiva. Todo el cómputo es estrictamente causal: el modelo nunca ve los bytes que está prediciendo.
 
-Otros detalles técnicos: RMSNorm, SwiGLU, RoPE y convoluciones causales depthwise con estado en el encoder y decoder locales (kernels de tamaño 7 y 5). El ancho por nivel es de 192 (byte), 320 (unidad) y 512 (global); el encoder y el decoder tienen 2+2 capas para byte y unidad. El vocabulario es de 272 entradas (256 bytes + tokens especiales). El entrenamiento consta de 7.630 pasos sobre una mezcla piloto de ~2 GB (cada byte visto una vez), usando 1 GPU NVIDIA L4 en bf16. El corpus procede de FineWeb2-HQ, BILGE-Wiki-Tr-Plus, finepdfs-edu, Havadis, ForumSohbetleri, OzenliDerlem, Wikisource, BILGE-Synthetic-Stories, BILGE-Synthetic-Math, Turkish-Recipe-Corpus, fineweb-edu, cosmopedia, Wikipedia, Project Gutenberg y finemath. No se documenta RLHF, DPO ni ajuste de instrucciones: es un modelo base.
+Los bloques emplean una regla "word-bounded": cada bloque ocupa una ranura de 24 posiciones que se cierra en el primer espacio, tabulador o salto de línea una vez acumula al menos 16 bytes (o cuando la ranura se llena), y el resto se rellena con padding. Esta regla solo consulta bytes ya observados, por lo que es causal, y el padding se reconstruye automáticamente durante la generación sin aparecer en la salida. El vocabulario de entrada es de 272 entradas (256 bytes más tokens especiales). La configuración por defecto es: anchuras byte/unidad/global de 192/320/512, 2+2 capas en encoder y decoder locales, 6 capas en el transformador global, 8 cabezas de consulta y 2 de clave/valor (GQA), RMSNorm, SwiGLU, QK-norm, RoPE (θ = 100.000), convoluciones depthwise causales en encoder y decoder (kernels 7 y 5), proyecciones de decoder específicas por posición, cabeza de salida sin atar y document masking para que los documentos empaquetados no se contaminen entre sí. La caché KV solo se mantiene a nivel de bloque, de modo que permanece pequeña incluso a fondo de contexto.
+
+El piloto se entrenó 6.242 pasos sobre una mezcla de aproximadamente 2 GB (cada byte visto una sola vez), con un dataset compuesto por FineWeb2-HQ, BILGE-Wiki-Tr-Plus, finepdfs-edu, Havadis, ForumSohbetleri, OzenliDerlem, Wikisource, BILGE-Synthetic-Stories, BILGE-Synthetic-Math, Turkish-Recipe-Corpus, fineweb-edu, cosmopedia, Wikipedia, Project Gutenberg y finemath. No se documenta RLHF, DPO ni ajuste por instrucciones: es un modelo exclusivamente de preentrenamiento.
 
 ## Capacidades
-- Generación de texto autoregresiva a nivel de byte, sin dependencia de tokenizer.
-- Continuación de texto en turco e inglés a partir de prompts en language natural.
-- Representación de cualquier secuencia UTF-8, incluyendo bytes fuera del vocabulario habitual de un tokenizer.
-- Procesamiento con ventana de 16.384 bytes (1.024 bloques) y caché KV solo para bloques.
-- No dispone de soporte de tool calling ni de function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de modo de pensamiento ni etiquetas think.
-- No dispone de visión, audio ni multimodalidad.
+- Generación de texto autorregresiva en turco e inglés, a partir de prefijos en bytes UTF-8.
+- Modelado de lenguaje base: continuación coherente de documentos genéricos, sin seguimiento de instrucciones.
+- Codificación libre de tokenizador: admite cualquier secuencia de bytes, incluidos alfabetos, símbolos y cadenas no cubiertas por vocabularios estándar.
+- Contexto de hasta 24.576 posiciones (aproximadamente 20.500 bytes), adecuado para documentos largos en modelos de este tamaño.
+- Causalidad estricta garantizada por diseño (document masking y regla de bloques causal).
+- No se documentan capacidades de visón, audio, tool calling, function calling ni razonamiento en modo "thinking"; no es un modelo de chat.
 
 ## Casos de uso
-- Investigación sobre modelos sin tokenizer: permite reproducir y estudiar el diseño jerárquico de bytes a bloques para validar la viabilidad del enfoque antes del Mozaik-300M en un entorno de menor coste computacional.
-- Pruebas de compresión y reconstrucción: como piloto de un encoder/decoder de 16×, sirve para medir la fidelidad de reconstrucción de bytes y el comportamiento de la expansión jerárquica en turco e inglés.
-- Análisis de causalidad estricta: los investigadores pueden verificar que ninguna parte del modelo accede a bytes futuros, útil para estudiar sesgos de fuga de información en arquitecturas byte-level.
-- Generación de datos sintéticos de baja escala: con los parámetros de muestreo del propio autor (temperatura 0,7, top-p 0,9, penalización de repetición 1,1), puede producir continuaciones para estudiar variabilidad léxica, aunque con calidad limitada.
-- Pruebas de pipeline end-to-end: sirve para validar el flujo de datos, checkpoints, exportación a safetensors e inferencia en CPU antes de desplegar el modelo grande.
-- Benchmarking de arquitecturas alternativas: útil como línea base de 22,7 M de parámetros para comparar el enfoque jerárquico frente a transformers byte-level convencionales en tareas de modelado de lenguaje.
+- Investigación en tokenización libre: el modelo sirve de base para estudiar cómo afectan los esquemas byte-level jerárquicos a la perplejidad y a la transferencia entre idiomas, al compararlo contra modelos con BPE o SentencePiece del mismo tamaño.
+- Validación de pipelines de datos bilingües: como los encoders byte-level consumen cada byte, puede emplearse para auditar la calidad de corpus turco-inglés intercalados y detectar problemas de normalización o de bytes corruptos sin depender del tokenizador.
+- Generación de texto en entornos sin GPU: con 24 millones de parámetros en fp32 (alrededor de 0,4 GB en el repositorio) el modelo se ejecuta en CPU, lo que facilita prototipos educativos, demostraciones y pruebas de regresión en integración continua.
+- Estudio de robustez multilingüe: la combinación turco-inglés cubre dos tipologías morfológicas muy distintas, útil para analizar morfología aglutinante en modelos byte-level.
+- Referencia para escalado de arquitectura: los resultados del piloto ayudan a estimar el coste y el rendimiento esperados del Mozaik-150M antes de invertir en el entrenamiento completo.
+- Benchmarking reproducible de contexto largo: su caché KV por bloques permite estudiar consumo de memoria y latencia con secuencias completas en entornos muy limitados.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo muestra continuaciones cualitativas de muestra con temperatura 0,7, top-p 0,9 y penalización de repetición 1,1 en CPU, sin métricas cuantitativas (como perplejidad, MMLU, HumanEval o GSM8K).
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la validación de bits por byte (BPB): 2,077 global, con 2,158 en turco y 1,866 en inglés.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,1 GB en fp32 (22,74 M de parámetros); menor si se convierte a bf16 o fp16.
-- GPU recomendadas: una NVIDIA L4 (usada en el entrenamiento en bf16) es suficiente; el modelo cabe holgadamente en cualquier GPU consumer, incluida una RTX 4090, RTX 3090, RTX 3060 o incluso modelos con 4 GB de VRAM.
-- Cabe en GPU consumer y en CPU: la model card muestra salidas de 200 bytes generadas en CPU.
-- Opciones de despliegue: no es compatible con `transformers`; requiere el paquete `mozaik` del repositorio de GitHub (clonación, instalación con `pip install -e ".[hf]"` y descarga del `.pt`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La caché KV solo se guarda para bloques, lo que reduce el coste en ventanas largas (16.384 bytes), pero no se publican cifras de velocidad.
+- VRAM estimada: no disponible en la documentación; por tamaño (24,12 M en fp32, ~96 MB de pesos) cabe con holgura en cualquier GPU con al menos 1 GB de memoria, e incluso en CPU.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecutarse en CPU y el uso de GPU es opcional.
+- Cabida en GPU de consumo: sí, en cualquier tarjeta actual; incluso se ejecuta en CPU sin requisitos especiales.
+- Opciones de despliegue: no es compatible con `transformers`, llama.cpp, vLLM ni Ollama; requiere el paquete `mozaik` desde GitHub (`pip install "mozaik[hf] @ git+https://github.com/nulyx/mozaik"`) y la función `mozaik.inference.Generator.load`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No se han encontrado comparativas publicadas por el autor entre Mozaik-20M y modelos de tamaño o enfoque similares. Como referencia estructural, destacan:
-
-| Aspecto | Mozaik-20M-Pilot-Base | Byte-level borrowers (referencia) | Transformer con tokenizer de ~22M (referencia) |
-|---|---|---|---|
-| Parámetros | 22,74 M | no disponible | no disponible |
-| Contexto | 16.384 bytes | no disponible | no disponible |
-| Tokenizer | Ninguno (bytes UTF-8) | Varía | Sí |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-| Rendimiento | Sin benchmarks publicados | no disponible | no disponible |
-
-Cualquier comparativa numérica adicional: no disponible.
+No disponible: la información proporcionada no incluye benchmarks ni comparativas con modelos de la misma categoría (tokenizador libre, byte-level jerárquico o bilingüe turco-inglés de tamaño similar).
 
 ## Limitaciones y advertencias
-- Es un modelo base de pretraining, sin ajuste de instrucciones ni conversación: no debe usarse como asistente.
-- El propio autor lo califica como artefacto de investigación y no como un modelo útil para producción.
-- Las continuaciones de muestra indican coherencia limitada y tendencia a divagar, propias de 22,7 M de parámetros y ~2 GB de datos.
-- Riesgo de alucinación elevado: sin datos de evaluaci ón, el modelo no presenta fiabilidad factual.
-- Limitaciones de idioma: entrenado solo con turco e inglés, y no se documenta cobertura gramatical ni ortográfica fuera de esos idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo carece de garantías y su calidad es experimental.
-- No es compatible con `transformers`; cualquier despliegue requiere el código específico del repositorio `nulyx/mozaik`.
-- La información sobre cuantizaciones, latencia y throughput no está disponible, lo que dificulta planificar despliegues reales.
+- Es un artefacto de investigación, no un asistente: no está ajustado para instrucciones, chat ni seguimiento de comandos.
+- Riesgos de alucinación y de generación incoherente en contextos largos, propias de un modelo base de 24 millones de parámetros con 6.242 pasos de entrenamiento.
+- Sesgo de corpus: la mezcla de datos proviene de fuentes web y sintéticas bilingües (turco-inglés); los sesgos presentes en esas fuentes se trasladan al modelo.
+- Cobertura lingüística restringida a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- Soporte de herramientas limitado: no es compatible con `transformers` y requiere el paquete `mozaik`; tampoco se documentan runtimes cuantizados ni despliegues en producción.
+- La versión v1 (22,7 millones de parámetros, bloques fijos de 16 bytes) es incompatible con el código actual y no debe cargarse con la versión v0.8.35+; los ficheros v1 solo están en el historial del repositorio (revisión `2a16180`).
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y avisos correspondientes; aun así, el modelo no es apto para producción sin ajuste posterior.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/bilgicoderteam/Mozaik-20M-Pilot-Base
+- Hugging Face: https://huggingface.co/bilgicoderteam/Mozaik-20M-Pilot-Base
 - Repositorio GitHub: https://github.com/nulyx/mozaik
-- Release del modelo: https://github.com/nulyx/mozaik/releases/tag/mozaik-20m-v1
-- Documentación de arquitectura (en turco): https://github.com/nulyx/mozaik/blob/main/docs/tasarim/mimari.md
-- Datasets citados: epfml/FineWeb2-HQ, BILGEM-AI/BILGE-Wiki-Tr-Plus, HuggingFaceFW/finepdfs-edu, turkish-nlp-suite/Havadis, turkish-nlp-suite/ForumSohbetleri, turkish-nlp-suite/OzenliDerlem, wikimedia/wikisource, BILGEM-AI/BILGE-Synthetic-Stories, BILGEM-AI/BILGE-Synthetic-Math, Ethosoft/Turkish-Recipe-Corpus, HuggingFaceFW/fineweb-edu, HuggingFaceTB/cosmopedia, wikimedia/wikipedia, manu/project_gutenberg, HuggingFaceTB/finemath.
+- Release v2: https://github.com/nulyx/mozaik/releases/tag/mozaik-20m-v2
+- Configuración de entrenamiento: https://github.com/nulyx/mozaik/blob/main/configs/pilot.toml
+- Notas de diseño (turco): https://github.com/nulyx/mozaik/blob/main/docs/tasarim/mimari.md
+- Revisión v1: https://huggingface.co/bilgicoderteam/Mozaik-20M-Pilot-Base/tree/2a16180d791af5186fbf8b3ecdf2e46b46168dd0

@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`pruna-test/test-save-tiny-stable-diffusion-pipe-smashed` es un pipeline de generacion de imagenes a partir de texto (text-to-image) publicado por la organizacion `pruna-test` y empaquetado con la libreria de optimizacion Pruna, desarrollada por Pruna AI. El identificador del repositorio indica que se trata de una variante de prueba ("test-save-tiny") de un `StableDiffusionPipeline` de Diffusers, por lo que debe interpretarse como un artefacto de validacion del flujo de guardado y carga de modelos optimizados con Pruna, no como un modelo listo para produccion.
+`pruna-test/test-save-tiny-stable-diffusion-pipe-smashed` es un pipeline de generacion de imagenes texto-a-imagen (text-to-image) distribuido en Hugging Face con la libreria `diffusers` y pesos en `safetensors`. Lo publica la cuenta `pruna-test`, vinculada al framework de optimizacion de modelos Pruna (PrunaAI), y su nombre indica que deriva de un pipeline de tipo Stable Diffusion "tiny" procesado con la herramienta de "smash" (compresion y optimizacion) de Pruna.
 
-El modelo se distribuye en formato safetensors y se puede cargar directamente mediante la libreria `diffusers` o a traves de `PrunaModel.from_pretrained`, que aplica las optimizaciones registradas en el fichero `smash_config.json`. En la configuracion publicada, todas las tecnicas de compresion y aceleracion de Pruna estan desactivadas, `batch_size` es 1 y `device` es `cpu`, lo que refuerza su caracter de ejemplo o test de integracion.
+El modelo resuelve la tarea de sintetizar imagenes a partir de una descripcion textual, en el mismo espacio de uso que otras variantes de Stable Diffusion, pero el interes practico de esta publicacion no esta en la calidad de generacion, sino en servir como artefacto de prueba del flujo de guardado y recarga de Pruna. El `smash_config.json` incluido muestra que todas las tecnicas de optimizacion (AWQ, GPTQ, HQQ, deepcache, distillation LoRA, torch.compile, etc.) estan desactivadas, con `batch_size` 1 y `device` "cpu", y `load_fns` limitado a `diffusers`.
 
-Su relevancia es de tipo practico para desarrolladores: sirve para verificar que el pipeline de guardado/carga de Pruna funciona con un pipeline de Diffusers antes de aplicar tecnicas como cuantizacion AWQ, GPTQ, HQQ, destilacion de texto a imagen, token merging o `torch.compile` sobre modelos reales.
+Se trata, por tanto, de un repositorio de validacion tecnica: no hay informacion sobre calidad de imagen, dataset de entrenamiento ni evaluaciones. Su relevancia radica en documentar el formato de configuracion que genera Pruna y en ofrecer un ejemplo minimo reproducible de un `StableDiffusionPipeline` optimizado y serializado con esa libreria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion (pipeline text-to-image de Diffusers, `StableDiffusionPipeline`); variante "tiny" de prueba |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el prompt textual depende del codificador de texto del pipeline, no detallado en la model card) |
-| Tipos de cuantizacion | no disponible en los pesos publicados; la configuracion Pruna incluye soporte para AWQ, GPTQ, HQQ, HQQ Diffusers, Diffusers INT8, LLM INT8, Quanto, FP8 estatico y FP8 time-aware, todos desactivados (`false`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Pipeline de difusion texto-a-imagen (`diffusers:StableDiffusionPipeline`) segun los metadatos de Hugging Face; el detalle de componentes (UNet, VAE, text encoder) no esta disponible |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado y no debe inferirse del tamano del repo) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el `smash_config.json` muestra todas las opciones de cuantizacion (`awq`, `gptq`, `hqq`, `hqq_diffusers`, `diffusers_int8`, `llm_int8`, `quanto`, `torchao`, `static_fp8_diffusers`, `time_aware_fp8_diffusers`) como `false` |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `diffusers`) |
+| Formato de pesos | `safetensors`, cargable con `diffusers` y con `pruna` (`PrunaModel.from_pretrained`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un `StableDiffusionPipeline` de la libreria Diffusers, es decir, un pipeline de difusion latente para generacion de imagenes a partir de texto. No se dispone en la informacion proporcionada de detalles sobre el codificador de texto, el autoencoder o el UNet interno, ni sobre el numero de parametros o la resolucion de salida. El sufijo "tiny" del identificador sugiere una configuracion reducida orientada a pruebas, pero no se especifican dimensiones concretas.
+Los metadatos declaran un `StableDiffusionPipeline` de `diffusers`, es decir, un pipeline de difusion latente con denoise iterativo, aunque la model card no detalla la composicion interna ni los parametros de cada submodulo. El repositorio aplica el proceso "smash" de Pruna: la configuracion almacenada en `smash_config.json` registra el estado de decenas de metodos de optimizacion (cuantizacion, cache de atencion, poda estructurada y no estructurada, destilacion LoRA para texto-a-imagen, compilacion con `torch.compile`, atencion sage y flash, etc.), y en esta publicacion todos aparecen desactivados.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, ya que el artefacto no documenta un entrenamiento propio. La model card se centra exclusivamente en el proceso de optimizacion con Pruna: el fichero `smash_config.json` registra el estado de los metodos de compresion y aceleracion, con todas las banderas en `false`, `load_fns` establecido en `["diffusers"]`, `save_fns` vacio, `batch_size` 1 y `device` en `cpu`.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni sobre procesos de ajuste por refuerzo o preferencias, algo esperable en un pipeline de difusion. El valor tecnico de la publicacion es la verificacion del ciclo completo de guardado y carga mediante `save_fns` y `load_fns`, con `diffusers` como unico cargador registrado y sin artefactos adicionales que reaplicar (`reapply_after_load` vacio).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (pipeline text-to-image).
-- Carga mediante `PrunaModel.from_pretrained` con aplicacion de las optimizaciones registradas en `smash_config.json`.
-- Carga alternativa como pipeline de Diffusers (`StableDiffusionPipeline`), aunque el autor advierte que puede no incluir todas las optimizaciones por defecto.
-- Compatible con `endpoints_compatible`, segun los tags del repositorio.
-- No se documentan capacidades de razonamiento textual, generacion de codigo, tool calling, agentes, vision de entrada ni multilingueismo, al ser un modelo de difusion text-to-image.
+- Generacion de imagenes a partir de texto (pipeline `text-to-image`).
+- Compatibilidad con los endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- Carga via libreria `pruna` para recuperar la configuracion de optimizacion completa, o via `diffusers` directamente (sin garantia de aplicar todas las optimizaciones).
+- No se describe soporte de control de imagen, inpainting, img2img ni otras tareas derivadas.
+- No se describe soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje: es un modelo de difusion, no un modelo conversacional.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Validacion del pipeline de serializacion de Pruna: usar el repositorio como caso de prueba para comprobar que `PrunaModel.from_pretrained` carga correctamente un `StableDiffusionPipeline` antes de entrenar o comprimir modelos reales.
-- Test de integracion en CI/CD: incorporar este modelo ligero en pruebas automatizadas que verifiquen que los cambios en la libreria Pruna no rompen el flujo de guardado y carga de artefactos safetensors.
-- Pruebas de humo de despliegue en CPU: al estar configurado con `device: cpu` y `batch_size: 1`, permite verificar instalaciones de `pruna` y `diffusers` en entornos sin GPU.
-- Referencia de esquema de `smash_config.json`: utilizar la configuracion publicada como plantilla para entender que banderas de optimizacion existen y como se estructuran en un pipeline text-to-image.
-- Integracion con Diffusers en prototipos: cargar el pipeline con la libreria `diffusers` para comprobar la interoperabilidad entre el formato de guardado de Pruna y el ecosistema estandar de Diffusers.
-- Base para experimentos de compresion: partir de este artefacto y activar metodos como `deepcache`, `token_merging` o `torch_compile` en `smash_config.json` para medir su efecto antes de aplicarlos a modelos de mayores dimensiones.
+- Validacion de pipelines de compresion: usar el modelo como artefacto de prueba para comprobar que `PrunaModel.from_pretrained` recarga correctamente un pipeline guardado con el formato `smash_config.json`.
+- Pruebas de integracion en CI/CD: ejecutar inferencia de texto-a-imagen con `batch_size` 1 en CPU para verificar que los cambios en `diffusers` o en Pruna no rompen la serializacion de pipelines.
+- Desarrollo de nuevas tecnicas de optimizacion: partir de este repositorio como caso base ("sin optimizaciones activas") y comparar metricas al activar flags como `deepcache`, `sage_attn`, `torch_compile` o `hqq_diffusers`.
+- Pruebas de compatibilidad con los endpoints de Hugging Face: el tag `endpoints_compatible` permite desplegar el pipeline como endpoint gestionado para validar el flujo de inferencia remota en un entorno de staging.
+- Educacion y documentacion: ejemplo minimo de un `StableDiffusionPipeline` empaquetado con Pruna, util para articulos y talleres sobre despliegue eficiente de modelos generativos.
+- Baseline de consumo de recursos: al ejecutarse en CPU con `batch_size` 1 y sin optimizaciones activas, sirve para medir el coste base antes de aplicar tecnicas de aceleracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de imagen (FID, CLIP score, etc.), latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de imagen (FID, CLIP score), ni tiempos de inferencia, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es 0.0 GB y el recuento de parametros no esta verificado, por lo que no se puede inferir el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: `PrunaModel.from_pretrained` (libreria `pruna`) y carga como `StableDiffusionPipeline` de Diffusers; el tag `endpoints_compatible` indica compatibilidad con endpoints gestionados. La configuracion publicada usa `device: cpu` y `batch_size: 1`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El recuento de parametros no esta verificado y la model card no publica el consumo de memoria; no debe inferirse del tamano del repositorio.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no determinable con los datos disponibles. La configuracion de prueba usa `device: "cpu"`, lo que sugiere que el artefacto esta pensado para ejecucion en CPU mas que como modelo de produccion.
+- Opciones de despliegue: carga con `pruna` (`PrunaModel.from_pretrained`), con `diffusers` (cargador registrado en `load_fns`) y como endpoint gestionado en Hugging Face (`endpoints_compatible`). No hay evidencia de soporte de vLLM, Ollama, llama.cpp o TGI, que de hecho no aplican a un pipeline de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `pruna-test/test-save-tiny-stable-diffusion-pipe-smashed` | Pipeline text-to-image de prueba (Stable Diffusion, Diffusers) | no disponible | no disponible | Apache 2.0 | Hugging Face, 213 descargas |
-| Stable Diffusion 1.5 / 2.1 | Pipeline text-to-image de Diffusers | no disponible en esta ficha | no disponible | CreativeML OpenRAIL-M (no Apache 2.0) | Hugging Face |
-| SDXL | Pipeline text-to-image de Diffusers | no disponible en esta ficha | no disponible | CreativeML OpenRAIL++-M | Hugging Face |
+No hay datos de rendimiento ni parametros verificados para este modelo, por lo que no es posible una comparacion cuantitativa con alternativas. La tabla siguiente resume la equivalencia funcional segun la informacion publicada por cada proyecto, sin valores de rendimiento.
 
-Los modelos comparables son referencias genericas del ecosistema Diffusers; no se dispone en la informacion proporcionada de datos verificados de parametros, contexto ni rendimiento de los mismos para esta ficha. El artefacto analizado no es un modelo de proposito general, sino un test de guardado/carga de Pruna, por lo que la comparativa de rendimiento no es aplicable.
+| Modelo | Tipo | Licencia | Disponibilidad | Datos que permiten la comparacion |
+|---|---|---|---|---|
+| `pruna-test/test-save-tiny-stable-diffusion-pipe-smashed` | Pipeline `StableDiffusionPipeline` (text-to-image) | Apache 2.0 | Hugging Face, cargador `diffusers`/`pruna` | Optimizaciones de Pruna desactivadas en `smash_config.json`, `batch_size` 1, `device` CPU |
+| Variantes de Stable Diffusion (p. ej. `stable-diffusion-2-1`) | Pipeline de difusion latente | OpenRAIL-M (varia segun version) | Hugging Face, `diffusers` | Model card oficial con detalles de arquitectura y datos; no disponible aqui como comparacion numerica |
+| Otros repositorios de la organizacion `pruna-test` | Pipelines de prueba serializados con Pruna | Apache 2.0 (segun la licencia de este repositorio) | Hugging Face | Mismo proposito de validacion del formato `smash_config.json`; no disponible datos de rendimiento |
 
 ## Limitaciones y advertencias
 
-- Naturaleza de prueba: el nombre del repositorio ("test-save-tiny") y la organizacion ("pruna-test") indican que es un artefacto de test; no debe usarse en produccion ni como modelo generativo de calidad.
-- Sin optimizaciones activas: todas las banderas de `smash_config.json` estan en `false`, por lo que el sufijo "smashed" no implica compresion o aceleracion efectiva en esta version.
-- Dispositivo por defecto en CPU: con `device: cpu` y `batch_size: 1`, la inferencia en entornos reales puede ser lenta.
-- Carga con Diffusers incompleta: el autor advierte que cargar con `library_name` puede no aplicar todas las optimizaciones; se recomienda usar `pruna`.
-- Ausencia de datos de calidad: no hay benchmarks, no hay informacion de sesgos, alucinaciones ni fidelidad de generacion de imagen.
-- Idiomas no documentados: el tag de idiomas aparece como no disponible; no se garantiza el soporte de prompts en castellano u otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un artefacto de prueba no se recomienda su despliegue; verificar tambien las licencias de los componentes subyacentes del pipeline (codificador de texto, UNet, VAE) si se reutiliza parcialmente.
+- No hay informacion sobre la calidad de las imagenes generadas ni sobre el dataset de entrenamiento; el nombre del repositorio ("test", "tiny") apunta a un artefacto de prueba, no a un modelo listo para produccion.
+- El `smash_config.json` confirma que no se aplico ninguna optimizacion: no debe asumirse ningun ahorro de memoria, latencia o precision al usar este repositorio.
+- Todos los metodos de cuantizacion aparecen desactivados, de modo que sus posibles efectos sobre la fidelidad de la imagen no estan caracterizados.
+- Los parametros y el consumo de memoria no estan verificados; cualquier calculo de VRAM debe hacerse midiendo directamente sobre el artefacto.
+- La configuracion de `batch_size` 1 y `device` CPU limita el uso a escenarios de validacion; el comportamiento con lotes mayores o en GPU no esta documentado.
+- La licencia Apache 2.0 permite uso comercial y modificacion, pero no existe informacion sobre los datos de entrenamiento del pipeline base, por lo que las garantias sobre derechos de terceros no se pueden evaluar con este repositorio.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad, algo relevante si se pretendiera usar en entornos publicos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-stable-diffusion-pipe-smashed
-- Repositorio de Pruna en GitHub: https://github.com/PrunaAI/pruna
+- Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-stable-diffusion-pipe-smashed
+- Repositorio de Pruna: https://github.com/PrunaAI/pruna
 - Documentacion de Pruna: https://docs.pruna.ai/en/stable/
-- Twitter de Pruna AI: https://twitter.com/PrunaAI
-- GitHub de Pruna AI: https://github.com/PrunaAI
-- LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/
-- Discord de Pruna AI: https://discord.gg/JFQmtFKCjd
-- Reddit de Pruna AI: https://www.reddit.com/r/PrunaAI/
+- Organizacion PrunaAI en GitHub: https://github.com/PrunaAI
+- Twitter de PrunaAI: https://twitter.com/PrunaAI
+- LinkedIn de PrunaAI: https://www.linkedin.com/company/93832878/
+- Comunidad en Discord: https://discord.gg/JFQmtFKCjd
+- Subreddit de PrunaAI: https://www.reddit.com/r/PrunaAI/

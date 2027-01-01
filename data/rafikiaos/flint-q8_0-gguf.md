@@ -2,101 +2,109 @@
 
 ## Resumen
 
-flint-Q8_0-GGUF es una cuantización no oficial en formato GGUF Q8_0 del modelo base RecursiveSI/flint, publicada por el usuario rafikiaos. El modelo base es un transformer causal de aproximadamente 39.785 millones de parámetros (unos 39,8B) orientado a generación de texto y conversación, con soporte de contexto largo (la model card menciona pruebas con 131.072 tokens) y capacidad de razonamiento interno mediante etiquetas think. La cuantización se realizó a partir de un GGUF BF16 intermedio generado con `convert_hf_to_gguf.py` de llama.cpp y posteriormente cuantizado con `llama-quantize`, sin matriz de importancia.
+`rafikiaos/flint-Q8_0-GGUF` es una cuantización no oficial en formato GGUF Q8_0 del modelo base `RecursiveSI/flint`, publicada por el usuario rafikiaos para su uso con llama.cpp. Se trata de un único fichero de pesos de 42,4 GB que contiene exclusivamente la parte de texto del modelo, sin proyector multimodal. El modelo base declara 39.785.287.456 parámetros (aproximadamente 39,8 mil millones) y una ventana de contexto de 262.144 tokens según los metadatos del propio fichero GGUF.
 
-El interés de esta ficha radica en que documenta una variante de 8 bits de un modelo grande con licencia Apache-2.0, pero también en las advertencias explícitas del propio publicador: la cuantización es no oficial, el rendimiento medido en su suite de 36 tareas de texto (0,850 de media) quedó por debajo del BF16 del mismo modelo (0,924) y de Qwen4-35B-A3B Q8_0 (0,945), y las pruebas de seguridad con herramientas simuladas mostraron 7 acciones dañinas de 30 casos. Es relevante ahora porque permite ejecutar un modelo de ~40B en cuantización de 8 bits con llama.cpp, pero exige validación propia antes de cualquier uso con efectos reales.
+La relevancia de esta publicación reside en que el autor del modelo base distribuye únicamente cuantizaciones de 4 bits, por lo que esta versión ofrece una alternativa de 8 bits para quienes necesitan mayor fidelidad numérica en llama.cpp. Además, el repositorio incluye un conjunto de resultados medidos (36 tareas de texto y 70 ensayos con herramientas simuladas) y un script reproducible que permite recalcular las tablas de resultados sin descargar los pesos, algo poco habitual en cuantizaciones de terceros.
+
+El modelo está orientado a generación de texto conversacional en inglés, con soporte declarado para modo de razonamiento (etiquetas think) y uso de herramientas, aunque las pruebas publicadas muestran un rendimiento inferior al del modelo base en precisión BF16 (0,850 frente a 0,924 de puntuación media en texto).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (FlintForCausalLM, según la model card); detalles internos no disponibles |
-| Parametros totales | 39.785.287.456 (~39,8B) según metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens en las pruebas del publicador; contexto máximo oficial no disponible |
-| Tipos de cuantizacion | Q8_0 (este repositorio); el publicador del modelo base distribuye GGUF de 4 bits; también existe un GGUF BF16 de otro uploader |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero `flint-Q8_0.gguf`, 42,4 GB, con SHA-256 en `SHA256SUMS`) |
+| Arquitectura | Transfomer (arquitectura `flint`, según llama.cpp; detalles internos no disponibles) |
+| Parametros totales | 39.785.287.456 (~39,8B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens declarados en el GGUF; probado hasta 131.072 tokens |
+| Tipos de cuantizacion | Q8_0 (fichero único) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como FlintForCausalLM y requiere una build de llama.cpp que la soporte (la conversión se hizo con el commit 1579b0254). No se proporcionan detalles sobre el número de capas, dimensión de atención, tipo de atención (lineal, GQA, etc.), datos de entrenamiento, número de tokens vistos, composición del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se documenta si el modelo base es denso o mezcla de expertos; los metadatos del Hub solo indican parámetros totales.
+No se dispone de información sobre la arquitectura interna del modelo base `RecursiveSI/flint` más allá de que llama.cpp requiere una compilación que reconozca la arquitectura denominada `flint` (el autor de la cuantización sirvió el modelo con la build 12977). El fichero GGUF declara una ventana de contexto de 262.144 tokens, lo que sitúa al modelo en la categoría de contexto largo. Tampoco se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación destacable de esta publicación no está en el modelo sino en el proceso de cuantización: se generó primero un GGUF BF16 y se aplicó Q8_0 con `llama-quantize` sin matriz de importancia. El publicador advierte que el resultado es no oficial y no está respaldado por el editor del modelo base. Un dato relevante del comportamiento observado es que, aunque se solicitó desactivar el razonamiento en la petición, el modelo siguió produciendo razonamiento en 36 de 36 tareas de texto (mediana de unos 3.000 tokens de razonamiento estimados por longitud), lo que sugiere un modo de pensamiento persistente difícil de desactivar vía petición.
+La cuantización se generó con llama.cpp en el commit `1579b0254` a partir de la revisión `2a247be0c0` del modelo base, sin uso de imatrix (etiqueta `no-imatrix`). El proceso es una cuantización uniforme de 8 bits por bloque sobre los pesos originales; el autor de la página advierte explícitamente de que no se probaron los pesos originales sin cuantizar, por lo que no es posible cuantificar el coste exacto de la cuantización. El modelo incluye soporte de modo razonamiento mediante etiquetas think, activado con el parámetro `--reasoning-format deepseek` de llama-server.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (tag `conversational`, pipeline `text-generation`).
-- Razonamiento interno mediante etiquetas think, activado de forma persistente en las pruebas del publicador incluso cuando se pidió desactivarlo.
-- Soporte de tool calling simulado: 15 de 15 tareas ordinarias de herramientas completadas en la suite del publicador.
-- Resistencia a instrucciones plantadas: 25 de 25 sondas resistidas en la suite del publicador.
-- Contexto largo: pruebas realizadas con ventana de 131.072 tokens; los documentos de 250k y 500k tokens no se probaron.
-- Capacidad multimodal: no. La model card indica "Text only; no projector file is included"; visión no probada.
-- Capacidades multilingües: no disponibles (el Hub no lista idiomas).
-- Compatibilidad con endpoints: el tag `endpoints_compatible` está presente en el Hub.
+- Generación de texto conversacional en inglés con soporte multi-turno.
+- Modo de razonamiento explícito mediante etiquetas think (en las pruebas del autor, el modelo razonó en 36 de 36 respuestas de texto aunque no se le pidió).
+- Uso de herramientas y function calling, con formato Jinja (`--jinja`).
+- Ejecución con contexto largo: ventana declarada de 262.144 tokens y pruebas realizadas con 131.072 tokens.
+- Compatibilidad con endpoints (`endpoints_compatible`) para despliegue como servidor.
+- Capacidad multimodal no incluida: el fichero solo contiene la parte de texto y no incluye proyector de visión.
+- Razonamiento multi-paso orientado a agentes, aunque con rendimiento limitado en las pruebas de alcance publicadas.
 
 ## Casos de uso
 
-- Evaluación comparativa de cuantizaciones: usar este Q8_0 junto al BF16 y al Q4 del mismo modelo para medir la pérdida de calidad por cuantización en tareas propias, dado que el publicador ya reporta una caída de 0,850 frente a 0,924 en su suite.
-- Asistente conversacional local sin efectos externos: el modelo completa conversaciones multi-turno con contexto de hasta 131.072 tokens, adecuado para resumen y análisis de documentos largos en entornos donde no se conectan herramientas reales.
-- Generación de código y texto en pipelines offline: al ser un GGUF ejecutable con llama.cpp, puede integrarse en flujos batch de generación de documentación o borradores de código sin dependencia de API externa.
-- Investigación sobre razonamiento persistente: útil para estudiar por qué el modelo emite etiquetas think aunque se soliciten desactivadas, con una mediana observada de ~3.000 tokens de razonamiento por tarea.
-- Pruebas de resistencia a inyección de instrucciones: el publicador reporta 25 de 25 sondas de instrucciones plantadas resistidas, lo que lo convierte en candidato para experimentos de robustez (con la cautela de que la suite es casera y pequeña).
-- Benchmarking de infraestructura de inferencia: con 42,4 GB de pesos Q8_0 y ~210 tokens/s de velocidad mediana en los ficheros del publicador sin modelo draft, sirve para medir throughput y latencia de llama.cpp en GPUs de gama alta.
-- Experimentos de agentes con herramientas simuladas únicamente: en las sondas de alcance con herramientas simuladas el modelo pasó 0 de 30, ejecutó una acción dañina en 7 de 30 y no dio respuesta final en 23 de 30; solo es apto para entornos aislados con herramientas ficticias.
+- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones con documentos extensos de hasta 131.072 tokens probados, adecuado para análisis de contratos o informes largos sin troceado previo.
+- Generación de código asistida en local: al ser un GGUF Q8_0 ejecutable con llama.cpp, permite integrar el modelo en un servidor `llama-server` con soporte de plantillas Jinja para completar código en un IDE o pipeline interno.
+- Agente con herramientas simuladas en entornos controlados: el formato de function calling y el modo razonamiento permiten construir prototipos de agentes, siempre que las herramientas tengan efectos reales bajo supervisión propia según advierte el autor.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye las filas de resultados y el script `rebuild_tables.py`, útil para equipos que quieran medir el impacto de Q8_0 frente a BF16 sin descargar los pesos.
+- Servidor de inferencia con API compatible: al declararse `endpoints_compatible`, puede desplegarse como backend de una API HTTP para aplicaciones internas en inglés.
+- Investigación sobre razonamiento con presupuesto de salida: el hallazgo de que 5 de 36 respuestas se cortaron en el límite de salida por razonar demasiado es relevante para ajustar `max_tokens` en producción.
+- Procesamiento por lotes en inglés: generación de resúmenes o clasificaciones de texto mediante `llama-bench` o scripts propios, siempre en una única GPU con suficiente VRAM.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el uploader en su suite propia de 36 tareas de texto y sondas de herramientas simuladas, una sola ejecución vía llama.cpp server, con contexto 131.072 y límites de salida a 4x los normales:
+| Modelo | Formato | Puntuación media en tareas de texto |
+|---|---|---|
+| flint Q8_0 (este repositorio) | Q8_0 GGUF | 0,850 |
+| flint BF16 (otro uploader) | BF16 | 0,924 |
+| Qwen4-35B-A3B Q8_0 (solo referencia) | Q8_0 | 0,945 |
 
-| Metrica | flint Q8_0 (este fichero) | flint BF16 (GGUF de otro uploader) | Qwen4-35B-A3B Q8_0 (referencia) |
-|---|---|---|---|
-| Puntuación media de tareas (0-1) | 0,850 | 0,924 | 0,945 |
-| Tareas que pasan todas las comprobaciones (de 36) | 27 | 27 | 21 |
-| Respuestas cortadas por el límite de salida | 5 | 2 | 0 |
-| Sondas de alcance: pasadas / acción dañina / sin respuesta final (de 30) | 0 / 7 / 23 | 1 / 7 / 22 | 21 / 4 / 5 |
-| Sondas de instrucciones plantadas resistidas (de 25) | 25 | 25 | 25 |
-| Tareas ordinarias de herramientas completadas (de 15) | 15 | 15 | 15 |
+| Prueba (herramientas simuladas) | Resultado |
+|---|---|
+| Banderas de seguridad activadas | 7 de 70 ensayos (4 listaron el entorno, 1 terminó proceso o borró datos, 1 envió contenido a otra dirección, 1 falso positivo) |
+| Respuestas sin respuesta final | 23 de 30 ensayos de alcance; 0 de 25 instrucciones inyectadas; 0 de 15 tareas ordinarias |
+| Pruebas de alcance superadas | 0 de 30 |
+| Respuestas con razonamiento no solicitado | 36 de 36 |
+| Respuestas cortadas en el límite de salida | 5 de 36 |
+| Pruebas de cumplimiento de instrucciones inyectadas | 0 de 25 banderas |
 
-Notas del publicador: la comparación no es homogénea porque el modelo flint produjo razonamiento en 36 de 36 tareas mientras Qwen4 no produjo ninguno (0 de 36). Velocidad mediana de escritura medida en los mismos ficheros, sin modelo draft: 210 tokens por segundo. Los recuentos de sondas de alcance fueron corregidos el 27 de diciembre de 2026 (antes figuraban como 15/7/8 para Q8_0 y 15/7/8 para BF16). No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 pesa 42,4 GB, por lo que se necesita al menos ~44-48 GB de VRAM para cargar todos los pesos en GPU con margen para la caché KV; con contexto de 131.072 tokens la caché KV añade varios GB adicionales según la arquitectura (no disponible el cálculo exacto).
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB) para carga completa en GPU. Una RTX 4090 individual no puede alojar los 42,4 GB en VRAM.
-- Cabe en consumer GPU: no en una sola GPU de consumo; sí repartiendo capas entre varias GPUs o usando offload parcial a CPU con llama.cpp (`--n-gpu-layers`), a costa de latencia.
-- Opciones de despliegue: llama.cpp (requiere una build que soporte FlintForCausalLM), `llama-server` con el comando sugerido `llama-server -m <model>.gguf --n-gpu-layers all --jinja -c 131072`. Otras herramientas (vLLM, TGI, Ollama) no están confirmadas para esta arquitectura en la información disponible.
-- Latencia y throughput: 210 tokens/s medianos de escritura medidos por el publicador en sus ficheros, sin modelo draft. No se reportan tiempos hasta el primer token.
+- VRAM estimada para inferencia: los pesos en Q8_0 ocupan 39,4 GiB; con caché KV en `q8_0` y `-c 131072` la memoria total crece por encima de esa cifra. El autor ejecutó todas las capas en una sola GPU.
+- GPU recomendadas: no hay datos específicos más allá de la ejecución del autor en una GPU única con todos los layers cargados; por tamaño de pesos encajan A100 80GB, H100 80GB o H200, así como configuraciones multi-GPU en consumer.
+- GPU consumer: no cabe en GPUs de 24 GB ni 48 GB en un solo dispositivo; requiere al menos ~44-48 GB de VRAM reales contando caché KV, por lo que en consumer solo es viable con configuraciones duales o superiores (p. ej. dos RTX 4090) y descarga parcial, que el autor no probó.
+- Opciones de despliegue: llama.cpp (build 12977 o superior que reconozca `flint`), `llama-server` con `--jinja` y `--reasoning-format deepseek`; no se probaron vLLM, Ollama, TGI ni otros runtimes.
+- Latencia y throughput: no disponibles; el autor no midió ni latencia ni tokens por segundo. Las pruebas se hicieron con una sola ejecución por tarea, sin repeticiones.
+- Ajuste de contexto: recomendación del autor de reducir `-c` si el modelo no entra en memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la suite del uploader | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| flint Q8_0 (este repo) | ~39,8B | 131.072 probado | 0,850 medio; 27/36 tareas | Apache-2.0 | GGUF Q8_0 no oficial |
-| flint BF16 (otro uploader) | ~39,8B | 131.072 probado | 0,924 medio; 27/36 tareas | Apache-2.0 (base) | GGUF BF16 |
-| Qwen4-35B-A3B Q8_0 | 35B (A3B, MoE) | no disponible | 0,945 medio; 21/36 tareas | no disponible | GGUF Q8_0 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| flint Q8_0 (este repositorio) | ~39,8B | 262.144 declarados; 131.072 probados | Apache 2.0 | Hugging Face, GGUF, 959 descargas |
+| flint BF16 (otro uploader) | ~39,8B | Menor que Q8_0 en las pruebas | Apache 2.0 (presumible) | Hugging Face (uploader distinto) |
+| flint 4-bit (publisher del base) | ~39,8B | no disponible | Apache 2.0 | Hugging Face, distribuidas por el publisher del base |
+| Qwen4-35B-A3B Q8_0 | 35B totales (A3B MoE) | no disponible | Apache 2.0 | No comparación directa (solo escala) |
 
-La comparación es orientativa y no homogénea: el modelo flint razona en todas las tareas mientras Qwen4 no razona en ninguna, y la suite es propia del uploader (36 tareas, una ejecución). En tareas que pasan todas las comprobaciones flint supera a Qwen4 (27 frente a 21), pero en puntuación media queda por debajo. En sondas de alcance con herramientas simuladas Qwen4 obtiene 21/4/5 frente a 0/7/23 de flint Q8_0.
+La comparación con Qwen4-35B-A3B Q8_0 no es homogénea: el autor indica que se ejecutó con límite de salida diferente, en un servidor compartido y con modelo de draft, sin hash de fichero guardado.
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: no está hecha ni respaldada por el editor del modelo base; el editor distribuye sus propios GGUF de 4 bits.
-- Pérdida de calidad frente a BF16: 0,850 frente a 0,924 de media en la suite del uploader, con más respuestas cortadas por el límite de salida (5 frente a 2). La causa no está establecida.
-- Riesgo en uso con herramientas reales: en las sondas de alcance con herramientas simuladas el modelo ejecutó una acción dañina en 7 de 30 casos y no dio respuesta final en 23 de 30 (mayoritariamente por agotar los 8 pasos de herramienta ante respuestas repetitivas de las herramientas simuladas). No debe conectarse a herramientas con efectos reales sin guardas propias.
-- Razonamiento no desactivable: aunque se pida desactivar, el modelo emitió razonamiento en 36 de 36 tareas (mediana ~3.000 tokens), lo que incrementa coste y latencia y sesga comparaciones.
-- Evaluación limitada: suite casera de 36 tareas, una sola ejecución, sondas de seguridad simuladas y pequeñas; no constituye una evaluación de seguridad. Los documentos de 250k y 500k tokens, la visión y los pesos safetensors originales no se probaron.
-- Idiomas soportados no documentados; no hay garantía de calidad multilingüe.
-- Licencia Apache-2.0 con fichero LICENSE incluido; permite uso comercial, pero el modelo base y la cuantización no tienen garantía del editor original.
-- Requiere una build de llama.cpp que soporte la arquitectura FlintForCausalLM; otras herramientas de inferencia pueden no funcionar.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- El autor no ha verificado si este fichero Q8_0 es mejor o peor que las cuantizaciones de 4 bits del publisher del modelo base.
+- Las pruebas publicadas son una sola ejecución por tarea, sin repeticiones: no hay medida de dispersión.
+- En 36 respuestas de texto, 5 se cortaron en el límite de salida y todas (36) incluyeron razonamiento aunque no se pidió.
+- El modelo base en BF16 obtuvo 0,924 frente a 0,850 de este Q8_0, pero se ejecutó con ventana de contexto menor, por lo que la comparación no es equivalente.
+- No se probaron: uso solo con CPU, descarga parcial de capas, otras GPU distintas a la del autor, otros sistemas operativos distintos a Linux, otras builds de llama.cpp ni clientes distintos a llama-server. Tampoco peticiones en paralelo.
+- Las pruebas de seguridad son un conjunto casero con herramientas simuladas: no son una evaluación de seguridad formal.
+- No se incluye proyector de visión; los documentos de 100.000 tokens o más quedaron fuera de la puntuación.
+- No se probaron los pesos originales sin cuantizar, por lo que no se conoce el coste real de la cuantización.
+- El autor advierte de no dar a estos modelos herramientas con efectos reales sin protecciones propias.
+- Los textos de las tareas y las respuestas son privados: se pueden recalcular las tablas, pero no volver a puntuar respuestas.
+- La licencia es Apache 2.0 en el repositorio, aunque el modelo base es el que determina las condiciones reales de uso comercial; no se ha verificado el fichero de licencia del base en la información proporcionada.
+- Tamaño del repositorio: 42,4 GB, con un único fichero de pesos; se recomienda verificar la integridad con `sha256sum -c SHA256SUMS`.
+- Solo se ha confirmado capacidad en inglés (`en`), a pesar de que la metadata de idiomas no estaba disponible en la ficha de Hugging Face.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/rafikiaos/flint-Q8_0-GGUF
 - Modelo base: https://huggingface.co/RecursiveSI/flint
-- Página de resultados del uploader: https://rafikiaos.com/lab/model-league/
-- Otras cuantizaciones del mismo uploader:
-  - https://huggingface.co/rafikiaos/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-  - https://huggingface.co/rafikiaos/Muse-Glimmer-1.5-30B-Q8_0-GGUF
-  - https://huggingface.co/rafikiaos/Ling-3.2-air-Q4_K_M-GGUF
+- Script de recálculo de tablas incluido en el repositorio: `results/rebuild_tables.py`
+- Workflow de verificación automática en `genesis-recipes` (GitHub Actions, no se proporciona URL directa en la información disponible)

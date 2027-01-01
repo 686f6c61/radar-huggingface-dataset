@@ -2,90 +2,85 @@
 
 ## Resumen
 
-`DimQ1/sam2.1-hiera-tiny-onnx` es una conversión a ONNX del modelo SAM 2.1 (Segment Anything Model 2.1) en su variante Hiera Tiny, desarrollado originalmente por Meta AI y reempaquetado por el usuario DimQ1. Se trata de una copia sin modificaciones de exportaciones ONNX existentes, distribuida como dos ficheros separados: un codificador de imagen (`encoder.onnx`, 109,47 MB) y un decodificador de prompts (`decoder.onnx`, 16,52 MB).
+`DimQ1/sam2.1-hiera-tiny-onnx` es una exportación a ONNX del modelo Segment Anything 2.1 (SAM 2.1) en su variante Hiera Tiny, originalmente desarrollado por Meta AI. El repositorio, mantenido por el usuario DimQ1, distribuye el modelo como dos ficheros ONNX separados: un codificador de imagen (`encoder.onnx`, 134 MB) y un decodificador de prompts (`decoder.onnx`, 20,5 MB). La tarea principal es la generación de máscaras de segmentación a partir de imágenes y prompts de punto.
 
-El modelo resuelve tareas de segmentación de imágenes y vídeo (mask generation) a partir de prompts visuales como puntos, cajas o máscaras. Su relevancia radica en que permite ejecutar SAM 2.1 en aplicaciones de escritorio locales sin necesidad de PyTorch ni GPU dedicada, facilitando la integración en herramientas de usuario final que procesan imágenes en el propio dispositivo.
+La exportación no es oficial del proyecto original, sino una versión modificada de exportaciones existentes. La principal innovación de esta versión (v2.0.0) es el plegado de formas estáticas mediante el script `fold_onnx.py`, que precalcula todo lo independiente de la imagen y reduce el tiempo de apertura del codificador de 1,8 s a 0,2 s en ONNX Runtime 1.32 sobre un portátil. Los pesos son idénticos al modelo base.
 
-La arquitectura subyacente es un transformer de visión Hiera (jerárquico) combinado con un módulo de memoria para seguimiento temporal en vídeo, heredado del modelo base `facebook/sam2.1-hiera-tiny`. El repositorio ocupa 0,1 GB y se publica bajo licencia Apache-2.0.
+Es relevante para desarrolladores que necesiten integrar segmentación de imágenes SAM 2.1 en aplicaciones de escritorio o entornos sin PyTorch, con requisitos de arranque rápido y despliegue ligero. La licencia Apache-2.0 cubre código, pesos y exportaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de vision Hiera (jerarquico) con modulo de memoria de SAM 2 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | ONNX (exportacion estandar; no se especifican niveles de cuantizacion) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Arquitectura | Segment Anything 2.1 con backbone Hiera Tiny (transformer jerárquico para visión) |
+| Parametros totales | No disponible (repo de 0,3 GB; encoder 134.223.220 bytes, decoder 20.548.743 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | No disponible (exportación ONNX; no se documenta cuantización adicional) |
+| Idiomas soportados | No disponible (modelo de visión, sin idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder.onnx`, `decoder.onnx`) |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | mask-generation |
-| Modelo base | facebook/sam2.1-hiera-tiny |
+| Formato de pesos | ONNX (`encoder.onnx` y `decoder.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de SAM 2.1 de Meta AI, presentado en el articulo arXiv:2408.00714. SAM 2 utiliza un codificador de imagen basado en Hiera, un transformer jerárquico de visión que procesa la imagen en múltiples resoluciones, junto con un decodificador de prompts que genera máscaras de segmentación a partir de puntos, cajas o máscaras de entrada. Para vídeo, incorpora un módulo de memoria que propaga información entre fotogramas.
+SAM 2.1 es la evolución del modelo Segment Anything de Meta, diseñado para segmentación de imágenes y vídeo con prompts. La variante Hiera Tiny emplea un backbone Hiera, un transformer jerárquico con atención local y global, y un decodificador de prompts que produce máscaras a partir de puntos, cajas o máscaras de entrada. En esta exportación concreta, el decodificador está modificado para aceptar exactamente cuatro prompts de un solo punto cada uno: `point_coords` con forma 4x1x2, `point_labels` 4x1, `mask_input` 4x1x256x256 y `has_mask_input` 4. Para prompts de otro tipo debe usarse la versión v1.0.0.
 
-Esta distribución concreta no incluye información sobre el entrenamiento: no se detallan el número de tokens de imagen, la composición del dataset ni si se aplicaron técnicas de ajuste fino o RLHF. Se trata de una exportación a ONNX de los pesos del modelo base `facebook/sam2.1-hiera-tiny`, sin cambios en los pesos según indica la model card. Los ficheros se publican con hashes SHA-256 verificables y versionado por tags inmutables (v1.0.0), lo que permite fijar una versión concreta y comprobar la integridad de los bytes.
+El modelo base `facebook/sam2.1-hiera-tiny` fue entrenado por Meta AI con el conjunto de datos SA-V y datos de imágenes de Segment Anything. No se documentan en la información disponible el número exacto de tokens, la composición detallada del dataset ni si hubo RLHF o DPO. La innovación técnica de esta exportación es el plegado de formas mediante `fold_onnx.py`, que elimina cálculos dependientes solo de la forma de entrada; las salidas del codificador difieren como máximo 5,2e-6 y las del decodificador 2,9e-5 respecto al origen.
 
 ## Capacidades
 
-- Segmentación de imágenes a partir de prompts: puntos positivos y negativos, cajas delimitadoras y máscaras previas.
-- Generación automática de máscaras (mask generation) sin prompts explícitos, mediante muestreo de puntos.
-- Seguimiento de objetos en vídeo gracias al módulo de memoria heredado de SAM 2.
-- Segmentación interactiva multi-turno: el decodificador acepta refinamientos sucesivos del prompt.
-- Ejecución en local mediante ONNX Runtime, sin dependencia de PyTorch.
-- No dispone de capacidades de generación de texto, razonamiento, código ni tool calling.
-- No dispone de capacidades multilingües (es un modelo exclusivamente visual).
+- Segmentación de imágenes a partir de prompts de punto (exactamente cuatro puntos en esta versión).
+- Generación de máscaras de segmentación para objetos en imágenes.
+- Entrada opcional de máscara previa (`mask_input`) y flag `has_mask_input`.
+- Ejecución en ONNX Runtime, compatible con CPU y GPU según el proveedor configurado.
+- Pensado para integrarse en aplicaciones de escritorio que descargan el modelo y ejecutan inferencia local.
+- No soporta prompts de caja, texto ni máscara de múltiples puntos en esta versión (usar v1.0.0 para esos casos).
+- No es un modelo de lenguaje: no genera texto ni soporta tool calling ni agentes.
 
 ## Casos de uso
 
-- **Edición fotográfica en escritorio**: una aplicación de escritorio descarga `encoder.onnx` y `decoder.onnx` y segmenta objetos en la imagen del usuario en local, sin enviar datos a la nube. Es el caso de uso declarado por el autor en la model card.
-- **Recorte y eliminación de fondos**: el decodificador acepta un punto o una caja sobre el objeto de interés y devuelve la máscara, que se usa para recortar o aplicar transparencia en herramientas de diseño.
-- **Anotación asistida de datasets**: en pipelines de etiquetado, el modelo genera máscaras preliminares que un anotador humano revisa y corrige, reduciendo el tiempo de etiquetado por imagen.
-- **Seguimiento de objetos en vídeo**: el módulo de memoria de SAM 2 permite propagar una máscara inicial a lo largo de los fotogramas, útil en herramientas de postproducción o análisis de vídeo.
-- **Aplicaciones móviles o web offline**: al ser ONNX y ocupar 0,1 GB en total, el modelo puede empaquetarse en aplicaciones que requieren inferencia sin conexión y sin GPU dedicada.
-- **Segmentación interactiva en asistentes de imagen**: integrado en un editor, el usuario hace clic sobre una región y el modelo refina la máscara en sucesivas iteraciones con prompts adicionales.
-- **Preprocesado para visión por computador**: las máscaras generadas sirven como entrada para modelos posteriores de clasificación, detección o análisis de imágenes médicas o de satélite.
+- **Aplicación de escritorio de recorte de objetos**: la app descarga los dos ficheros ONNX y ejecuta el codificador y el decodificador en local para segmentar objetos seleccionados por el usuario con puntos, sin depender de la nube.
+- **Edición fotográfica local**: integrar el modelo en un editor de imágenes para generar máscaras de selección rápida a partir de clics del usuario, aprovechando el arranque de 0,2 s del codificador plegado.
+- **Procesamiento por lotes en entornos sin PyTorch**: usar ONNX Runtime en servidores ligeros para segmentar imágenes con cuatro puntos fijos por objeto, evitando la dependencia del stack de PyTorch.
+- **Etiquetado asistido de datasets**: acelerar la anotación de imágenes en herramientas internas generando máscaras iniciales a partir de puntos y refinándolas manualmente.
+- **Segmentación en dispositivos con recursos limitados**: el tamaño total del repo (0,3 GB) y la ejecución ONNX permiten desplegar en portátiles o estaciones sin GPU dedicada.
+- **Prototipado de pipelines de visión**: validar flujos de segmentación con SAM 2.1 en ONNX antes de migrar a la versión oficial de PyTorch o a variantes mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de segmentación (como mIoU o J&F en los conjuntos de SA-V o MOSE) ni comparativas con el modelo base en formato PyTorch.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma explícita. El codificador pesa 109,47 MB y el decodificador 16,52 MB en disco; en memoria, la inferencia en ONNX Runtime suele requerir entre 1 y 3 GB de RAM/VRAM según la resolución de entrada, aunque este dato no está confirmado en la información proporcionada.
-- **GPU recomendadas**: no disponible. Al ser un modelo ONNX de tamaño reducido (variante Tiny), es apto para ejecución en CPU mediante ONNX Runtime.
-- **Compatibilidad con GPU de consumo**: previsiblemente sí, dado el tamaño de los ficheros, pero no se especifican modelos concretos (RTX 4090, etc.) en la información disponible.
-- **Opciones de despliegue**: ONNX Runtime (CPU o GPU), integración en aplicaciones de escritorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de segmentación.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el encoder ocupa 134 MB en disco y el decoder 20,5 MB, por lo que la huella en memoria es reducida (del orden de cientos de MB en FP32, no confirmado).
+- GPU recomendadas: no disponible; al ser ONNX Runtime, funciona en CPU y en GPU compatibles con los proveedores de ONNX Runtime (CUDA, DirectML, etc.).
+- Cabe en GPU consumer: previsiblemente sí en cualquier GPU con al menos 1-2 GB de VRAM, aunque no se documenta oficialmente.
+- Opciones de despliegue: ONNX Runtime (versión de referencia 1.32), integración en aplicaciones de escritorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: el codificador abre en 0,2 s frente a 1,8 s de la versión sin plegar (ONNX Runtime 1.32, un portátil). No se documentan latencias de inferencia completas ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DimQ1/sam2.1-hiera-tiny-onnx | no disponible (variante Tiny) | no aplica | Segmentacion de imagen y video | Apache-2.0 | ONNX |
-| facebook/sam2.1-hiera-tiny | no disponible (variante Tiny) | no aplica | Segmentacion de imagen y video | Apache-2.0 | PyTorch (safetensors/checkpoint) |
-| SAM 2 (variantes mayores, p. ej. Hiera Large) | no disponible en esta ficha | no aplica | Segmentacion de imagen y video | Apache-2.0 | PyTorch |
-| SAM (v1) original de Meta | no disponible en esta ficha | no aplica | Segmentacion de imagen | Apache-2.0 | PyTorch |
+| DimQ1/sam2.1-hiera-tiny-onnx | No disponible (repo 0,3 GB) | No aplica (visión) | Sin benchmarks publicados; diferencias numéricas ≤5,2e-6 en encoder | Apache-2.0 | Hugging Face, ONNX |
+| facebook/sam2.1-hiera-tiny (original) | No disponible | No aplica (visión) | Rendimiento oficial de SAM 2.1 | Apache-2.0 | Hugging Face, PyTorch |
+| SAM 2.1 variantes mayores (base/large) de Meta | No disponible | No aplica (visión) | Mayor precisión a mayor coste | Apache-2.0 | Hugging Face, PyTorch |
 
-La diferencia principal frente al modelo base `facebook/sam2.1-hiera-tiny` es el formato: esta distribución ofrece ficheros ONNX listos para ONNX Runtime, mientras que el original se distribuye en formato PyTorch. No se dispone de datos de rendimiento comparativo entre ambos formatos en la información proporcionada.
+No se dispone de datos cuantitativos de rendimiento para establecer una comparativa numérica fiable.
 
 ## Limitaciones y advertencias
 
-- **No es una release oficial**: la model card indica explícitamente que se trata de una copia sin cambios de exportaciones existentes y no de una publicación oficial del proyecto SAM 2 de Meta.
-- **Riesgo de alucinación en máscaras**: como todo modelo de segmentación, puede producir máscaras imprecisas o fragmentadas en objetos ambiguos, oclusión parcial o imágenes de baja calidad; no se han publicado métricas que cuantifiquen este riesgo.
-- **Sin datos de entrenamiento ni evaluación**: no se detalla el dataset de entrenamiento ni resultados de benchmarks, lo que dificulta evaluar su comportamiento en dominios específicos (médico, satelital, etc.).
-- **Limitaciones de resolución y dominio**: no se especifica la resolución máxima de entrada ni el comportamiento en dominios fuera de distribución.
-- **Licencia Apache-2.0**: permite uso comercial, pero se recomienda citar el artículo de SAM 2 (arXiv:2408.00714) según indica la model card.
-- **Integridad de los ficheros**: se recomienda fijar una versión con tag o hash de commit y verificar los SHA-256 publicados antes de su uso en producción.
-- **Sin soporte de texto ni idiomas**: no es aplicable a tareas de NLP; cualquier expectativa de generación de texto o razonamiento queda fuera de su alcance.
+- El decodificador acepta exactamente cuatro prompts de un solo punto; con menos puntos hay que repetir el último e ignorar su respuesta. Para otros formatos de prompt debe usarse la versión v1.0.0.
+- No es una release oficial del proyecto SAM 2.1 de Meta; es una exportación modificada por un tercero (ver `NOTICE.md`).
+- Riesgo de alucinación de máscaras en objetos ambiguos o poco contrastados, inherente a los modelos de segmentación.
+- Sin soporte de prompts de texto, caja o máscara múltiple en la versión v2.0.0.
+- No se documentan sesgos específicos más allá de los del modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda citar el paper de SAM 2.
+- Fijar siempre una etiqueta o hash de commit y verificar el SHA-256 de los ficheros, ya que el autor indica que las etiquetas publicadas no se mueven pero conviene comprobar la integridad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DimQ1/sam2.1-hiera-tiny-onnx
+- Hugging Face: https://huggingface.co/DimQ1/sam2.1-hiera-tiny-onnx
 - Modelo base: https://huggingface.co/facebook/sam2.1-hiera-tiny
-- Articulo SAM 2 (arXiv): https://arxiv.org/abs/2408.00714
-- Fichero encoder (tag v1.0.0): https://huggingface.co/DimQ1/sam2.1-hiera-tiny-onnx/resolve/v1.0.0/encoder.onnx
+- Paper SAM 2: https://arxiv.org/abs/2408.00714
+- Fichero versionado v2.0.0: https://huggingface.co/DimQ1/sam2.1-hiera-tiny-onnx/resolve/v2.0.0/encoder.onnx

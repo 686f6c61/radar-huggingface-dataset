@@ -2,114 +2,96 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF es la version en formato GGUF (para llama.cpp) de Dory2.0-4B, un modelo de lenguaje de 4.116.202.816 parametros desarrollado por NVIDIA Labs bajo la familia Nemotron. Su rasgo diferencial es la arquitectura "looped hybrid gated delta product (GDP)": un bloque compartido de capas que se aplica repetidamente (de 1 a 4 veces, k=1..4) en tiempo de inferencia, de modo que un mismo checkpoint puede escalar su computo por token sin anadir parametros. El modelo fue publicado el 22 de diciembre de 2026 y esta disponible tambien en BF16 y NVFP4.
+NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF es la version cuantizada en formato GGUF (BF16) del modelo Dory2.0-4B de NVIDIA, un modelo de lenguaje de 4.116 millones de parametros disenado para razonamiento general con huella reducida. Su rasgo diferencial es una arquitectura hibrida de Gated Delta Product (GDP) y atencion con recurrencia latente elastica ("Elastic Latent Recurrence"): un bloque compartido de capas se aplica repetidamente k veces (de 1 a 4) en tiempo de inferencia, de modo que un unico checkpoint puede servir distintos presupuestos de computo y precision sin reentrenar ni cambiar de modelo.
 
-La propuesta resuelve el compromiso habitual entre tamano del modelo y capacidad de razonamiento: en lugar de recurrir a un modelo mayor, Dory2.0 gasta mas computo por token "pensando" en espacio latente, lo que segun el autor reduce el numero de tokens generados y el coste por tarea resuelta. Soporta hasta 256K tokens de contexto, solo ingles y uso comercial bajo licencia OpenMDW-1.1. En el momento de redactar esta ficha acumula 173.946 descargas y 579 likes en Hugging Face.
-
-Su relevancia practica para desarrolladores es doble: el bucle es configurable por peticion (ajuste de precision frente a coste con un unico checkpoint) y el propio modelo actua como borrador en decodificacion autoespeculativa (un bucle para draft, varios para verificacion), ademas de soportar cache KV de solo ultimo bucle para no multiplicar el consumo de memoria de atencion.
+La relevancia de Dory2.0 radica en que el computo adicional por token se invierte en razonamiento en espacio latente en lugar de en secuencias de salida mas largas, lo que reduce el coste por tarea resuelta y permite competir con modelos de mayor tamano en tareas de agentes y matematicas. Incluye tecnicas como cache KV de ultimo bucle, decodificacion autoespeculativa (el mismo checkpoint redacta con k=1 y verifica con k mayor) y una ventana de contexto de hasta 256K tokens. Esta disponible en BF16, NVFP4 y GGUF, y su uso esta permitido tanto comercial como no comercial bajo licencia OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped hybrid gated delta product (GDP) + atencion, con recurrencia latente elastica |
-| Parametros totales | 4.116.202.816 (~4B) |
-| Parametros activos | No aplica (no es MoE; el bloque compartido se reutiliza k veces) |
+| Arquitectura | Modelo de lenguaje hibrido con Gated Delta Product (GDP) y atencion, con recurrencia latente elastica (bloque compartido ejecutado k veces) |
+| Parametros totales | 4.116.202.816 (aproximadamente 4B) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | Hasta 256K tokens |
-| Tipos de cuantizacion | GGUF (esta repo, precision de referencia BF16; la model card no detalla las variantes de cuantizacion incluidas en el repo) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW-1.1 (openmdw-1.1) |
-| Formato de pesos | GGUF para llama.cpp (variantes BF16 y NVFP4 disponibles en otros repos de NVIDIA) |
+| Tipos de cuantizacion | GGUF en BF16; el modelo base esta disponible tambien en BF16 y NVFP4 |
+| Idiomas soportados | Ingles |
+| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/) |
+| Formato de pesos | GGUF (via llama.cpp); disponibles BF16 y NVFP4 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-Dory2.0 combina un bloque de entrada de 14 capas, un bloque recurrente compartido de 24 capas que se ejecuta k veces (k de 1 a 4, elegido por peticion) y un bloque de salida de 14 capas, seguido de la cabeza de lenguaje. En cada bucle se vuelve a sumar la salida del bloque de entrada (h^in) y se inyecta una condicion de bucle c_i que codifica la posicion del bucle y el presupuesto de bucles. La parte recurrente hibrida mecanismos GDP (gated delta product) con atencion, y el modelo admite "last-loop KV caching": un unico cache por capa de atencion recurrente, de modo que la memoria KV de atencion se mantiene en el tamano de un bucle independientemente de k. El entrenamiento emplea "Elastic Latent Recurrence", que segun el autor permite que el modelo aprenda a operar con distintos numeros de bucles sin reentrenar.
+Dory2.0-4B emplea una arquitectura hibrida que combina Gated Delta Product (GDP) con capas de atencion y una estructura de recurrencia latente elastica: un bloque de entrada de 14 capas, un bloque compartido de 24 capas que se ejecuta k veces (k de 1 a 4, elegido por peticion) y un bloque de salida de 14 capas antes de la cabeza LM. En cada iteracion se reinyecta la salida del bloque de entrada (h^in) y se recibe una condicion de bucle (c_i) que codifica la posicion y el presupuesto de iteraciones. El modelo fue entrenado con datos de preentrenamiento de `nvidia/nemotron-pre-training-datasets` y postentrenamiento con `nvidia/nemotron-post-training-v3`; la model card no detalla el numero de tokens ni si se emplearon tecnicas concretas de RLHF o DPO. Si se documenta el entrenamiento con Elastic Latent Recurrence y el ajuste del numero de bucles en inferencia.
 
-El autor cita como conjuntos de datos de entrenamiento nvidia/nemotron-pre-training-datasets y nvidia/nemotron-post-training-v3 (etiquetados en el Hub), sin detallar numero de tokens, composicion ni fechas de corte (la model card deja esos campos como "TODO"). No hay informacion sobre la fase de post-entrenamiento (RLHF/DPO) en los datos disponibles. Como innovaciones operativas destacan la decodificacion autoespeculativa (el mismo checkpoint genera el borrador con 1 bucle y se verifica con un numero mayor) y el ajuste del bucle por peticion como perilla de precision/computo.
+Entre las innovaciones tecnicas destacan el cache KV de ultimo bucle (mantiene una unica cache por capa de atencion recurrente, de modo que la memoria de KV de atencion se queda en la huella de un solo bucle independientemente de k), la decodificacion autoespeculativa (el checkpoint redacta tokens con k=1 y los verifica con un k mayor, sin modelo borrador separado) y la eficiencia de tokens en razonamiento, que traslada el computo extra al espacio latente en lugar de alargar las salidas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento de varios pasos mediante computo latente adicional (mas bucles, no mas tokens).
-- Resolucion de problemas matematicos y de competicion (AIME25, AIME26, IMO-AnswerBench reportados por el autor).
-- Ingenieria de software y reparacion de issues (SWE-bench Verified reportado por el autor).
-- Uso de herramientas en escenarios de agentes (tau³-Banking reportado por el autor).
-- Contexto largo hasta 256K tokens (AA-LCR reportado por el autor).
-- Modo de razonamiento controlable: el numero de bucles k se ajusta por peticion.
+- Generacion de texto y razonamiento general en ingles.
+- Razonamiento matematico avanzado (AIME25, AIME26, IMO-AnswerBench) y razonamiento de codigo/ingenieria (SWE-bench Verified).
+- Razonamiento agente y de multiples pasos (evaluado en τ³-Banking y GDPval).
+- Ajuste elastico del computo de razonamiento por peticion (k entre 1 y 4) para equilibrar precision y coste.
 - Decodificacion autoespeculativa integrada para acelerar la generacion.
-- Soporte de llama.cpp (formato GGUF) y de endpoints compatibles.
-- No se documentan capacidades de vision, audio ni salidas estructuradas especificas.
-- Multilinguismo: solo ingles.
+- Cache KV de ultimo bucle para controlar la memoria de atencion a contexto largo (hasta 256K tokens).
+- Formato conversacional y compatible con endpoints; ejecutable con llama.cpp.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Agentes de atencion al cliente en banca o servicios financieros: el escenario tau³-Banking sugiere uso en tareas de agente con reglas de negocio; se lanzaria con k=4 para maximizar acierto y con k=1 o 2 cuando el coste por peticion es critico, cambiando solo un parametro de inferencia.
-- Reparacion automatica de issues en CI/CD: con SWE-bench Verified reportado entre 47,1 (k=1) y 65,5 (k=4), puede integrarse como generador de parches en un pipeline que ejecute tests; el bucle extra mejora la tasa de exito a cambio de mas computo por token.
-- Resolucion de problemas matematicos con presupuesto variable: AIME25 pasa de 74,8 a 94,6 segun el numero de bucles; en un servicio por lotes se podria asignar k=4 a problemas dificiles y k=1 a los triviales.
-- Analisis de documentos largos de hasta 256K tokens: actas, contratos o informes tecnicos en ingles; el cache KV de ultimo bucle mantiene la memoria de atencion constante aunque se suba k.
-- Despliegue local en portatiles o equipos de sobremesa con llama.cpp: al ser un 4B en GGUF, cabe en GPU de consumo; util para prototipado, asistentes de codigo locales o evaluacion de razonamiento sin servidor.
-- Generacion acelerada con autoespeculacion en un unico modelo: en despliegues con latencia sensible se usa k=1 como borrador y k=2..4 como verificador, sin cargar un modelo auxiliar.
-- Evaluacion comparativa de razonamiento en investigacion: la perilla de bucles permite estudiar la relacion entre computo latente y precision con un unico checkpoint, reproducible en llama.cpp.
+- Razonamiento matematico asistido: el modelo puede resolver problemas competitivos (AIME, IMO) y activar k=4 para maximizar precision cuando la latencia no es critica, o k=1–2 en modo interactivo, con un unico checkpoint.
+- Agentes financieros y de gestion de tareas (τ³-Banking): soporta razonamiento multi-paso y llamadas a herramientas en flujos de atencion al cliente con contexto largo gracias a su ventana de hasta 256K tokens.
+- Asistencia de ingenieria de software: con el modo de alto bucle (k=4) alcanza 65.5 en SWE-bench Verified, adecuado para generacion y correccion de codigo en pipelines de CI/CD donde se prima la tasa de exito sobre el coste por token.
+- Despliegue en local o en el borde: en formato GGUF y con 4B de parametros cabe en GPUs de consumo, por lo que sirve para asistentes de escritorio ejecutados con llama.cpp u Ollama.
+- Razonamiento de documentos largos (AA-LCR): la ventana de 256K tokens y el cache KV de ultimo bucle permiten analizar documentos extensos sin disparar la memoria de atencion.
+- Optimizacion de coste por tarea resuelta: en produccion de alto volumen se puede fijar k=2, que segun NVIDIA reduce el coste por tarea resuelta en la mayoria de benchmarks frente a k=1.
+- Autoservicio de razonamiento con presupuesto variable: un mismo servicio puede ofrecer niveles de "esfuerzo" (1 a 4 bucles) al usuario final sin desplegar varios modelos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor para Dory2.0-4B (el resto de la tabla comparativa de la model card no ha podido recuperarse completo en la informacion disponible; se indican solo los valores citados explicitamente):
+| Benchmark | Dory2.0-4B (K=1) | K=2 | K=3 | K=4 |
+|---|---|---|---|---|
+| AIME25 | 74.8 | no disponible | no disponible | 94.6 |
+| SWE-bench Verified | 47.1 | no disponible | no disponible | 65.5 |
 
-| Benchmark | K=1 | K=4 | Comparativa con otros modelos |
-|---|---|---|---|
-| AIME25 | 74,8 | 94,6 | El autor afirma el mejor resultado a k=4 frente a Qwen3.5 4B, Qwen3.5 9B, Gemma4 12B, Gemma4 26B-A4B y Qwen3.6 35B-A3B; no se muestran los valores de esos modelos en la informacion disponible |
-| SWE-bench Verified | 47,1 | 65,5 | Igual: mejor a k=4 segun el autor, sin valores numericos de los comparadores disponibles |
-| tau³-Banking | No disponible | Mejor segun el autor | Sin numeros en la informacion disponible |
-| AIME26 | No disponible | Mejor segun el autor | Sin numeros en la informacion disponible |
-| IMO-AnswerBench | No disponible | Mejor segun el autor | Sin numeros en la informacion disponible |
-| AA-LCR | No disponible | Mejor segun el autor | Sin numeros en la informacion disponible |
-
-No hay datos numericos de MMLU, HumanEval ni GSM8K en la informacion proporcionada. El autor menciona ademas que, con dos bucles, se reduce el coste por tarea resuelta en la mayoria de benchmarks frente a un bucle, sin cifras concretas disponibles.
+La model card indica que, con cuatro bucles, Dory2.0-4B obtiene la puntuacion mas alta entre los modelos comparados en τ³-Banking, AIME25, AIME26, IMO-AnswerBench y AA-LCR, y lo contrasta con Qwen3.5 4B, Qwen3.5 9B, Gemma4 12B, Gemma4 26B-A4B y Qwen3.6 35B-A3B. No obstante, los valores completos de esa tabla no aparecen en la informacion disponible (la tabla de la model card aparece truncada en GDPval), por lo que no se pueden reproducir aqui mas cifras. No se han publicado resultados de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no hay cifras oficiales en la informacion proporcionada. Como referencia orientativa, un modelo de ~4,1B en GGUF BF16 ronda los 8,2 GB de pesos; en cuantizaciones de 8 bits, ~4,3 GB; en 4 bits, ~2,3 GB, mas la memoria del cache KV por el contexto elegido.
-- GPU recomendadas: no se indica una lista oficial. Por tamano de pesos, una RTX 4090 (24 GB) o una A100/H100 son sobradas para BF16; una RTX 3060/4060 con 8 GB es suficiente para cuantizaciones 4-6 bits en contextos moderados.
-- Cabe en GPU de consumo: si, con cuantizacion y contextos moderados (dato derivado del tamano, no un requisito publicado).
-- Opciones de despliegue: llama.cpp (esta repo GGUF); la model card indica "endpoints_compatible"; los formatos BF16 y NVFP4 de NVIDIA estan en otros repos (p. ej. NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16). No se documentan guias para vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponible. El autor indica que la autoespeculacion acelera la decodificacion y que el cache KV de ultimo bucle no crece con k, pero sin numeros de tokens/s.
+- VRAM estimada: al tratarse de un modelo de 4.116 millones de parametros en BF16 (aproximadamente 8,2 GB de pesos), con cuantizacion GGUF de menos bits (Q4/Q5/Q8) la huella puede reducirse a unos 2,5–5 GB; la model card no publica cifras exactas de VRAM por cuantizacion.
+- GPU recomendadas: para BF16, GPUs con al menos 12–16 GB (RTX 4090, L4, A10); para cuantizaciones reducidas cabe en GPUs de consumo de gama media.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion GGUF reducida (el repositorio GGUF suministrado es BF16, por lo que la cuantizacion adicional debe generarse).
+- Opciones de despliegue: llama.cpp (libreria principal declarada), Ollama y otros runners compatibles con GGUF; el modelo base ofrece BF16 y NVFP4 para vLLM/TGI en GPUs NVIDIA.
+- Latencia y throughput: no disponible en la informacion proporcionada; si se documenta que la decodificacion autoespeculativa acelera la generacion y que k=2 reduce el coste por tarea resuelta en la mayoria de benchmarks.
+- Memoria: el cache KV de ultimo bucle mantiene la huella de atencion en la de un solo bucle aunque se usen mas iteraciones.
 
 ## Comparativa con modelos similares
 
-Los comparadores que el autor incluye en su figura de benchmarks, cuyos valores numericos completos no estan disponibles en la informacion proporcionada:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dory2.0-4B | 4B | 256K | OpenMDW-1.1 | Hugging Face (BF16, NVFP4, GGUF) | Looped hybrid GDP; computo ajustable con k=1..4 |
-| Qwen3.5 4B | No disponible | No disponible | No disponible | No disponible | Comparador de la model card |
-| Qwen3.5 9B | No disponible | No disponible | No disponible | No disponible | Comparador de la model card |
-| Gemma4 12B | No disponible | No disponible | No disponible | No disponible | Comparador de la model card |
-| Gemma4 26B-A4B | No disponible (MoE, 4B activos?) | No disponible | No disponible | No disponible | Comparador de la model card |
-| Qwen3.6 35B-A3B | 35B (A3B=3B activos?) | No disponible | No disponible | No disponible | Comparador de la model card |
-
-Segun el autor, a k=4 Dory2.0-4B obtiene la puntuacion mas alta entre estos modelos en tau³-Banking, AIME25, AIME26, IMO-AnswerBench y AA-LCR, pero no se dispone de la tabla completa con las cifras para verificarlo en esta ficha.
+| Dory2.0-4B | 4,1B | 256K | AIME25 94,6 y SWE-bench Verified 65,5 con K=4 | OpenMDW-1.1 | GGUF, BF16, NVFP4 |
+| Qwen3.5 4B | no disponible | no disponible | Inferior a Dory2.0-4B (K=4) segun la model card | no disponible | no disponible |
+| Gemma4 12B | 12B (aprox.) | no disponible | Inferior a Dory2.0-4B (K=4) segun la model card | no disponible | no disponible |
+| Qwen3.6 35B-A3B | 35B (MoE, A3B) | no disponible | Comparado en la model card; Dory2.0-4B (K=4) gana en AIME25, AIME26, IMO-AnswerBench, τ³-Banking y AA-LCR | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al estar entrenado solo en ingles, los sesgos y sesgos culturales se limitan al dominio angloparlante.
-- Riesgo de alucinacion: inherente a un modelo de 4B; el refuerzo con mas bucles mejora resultados en benchmarks, pero no elimina el riesgo. No se documentan tasas de alucinacion.
-- Contexto e idioma: ventana de hasta 256K tokens, pero solo ingles. No se garantiza rendimiento en castellano ni en otros idiomas.
-- Licencia: OpenMDW-1.1 permite uso comercial segun la propia model card ("ready for commercial or non-commercial use"); revisar los terminos completos en https://openmdw.ai/license/1-1/ antes de desplegar. El tag de Hugging Face indica "license: other" con license_name openmdw-1.1.
-- Datos de entrenamiento no verificables: la model card deja las fechas de corte como "TODO" y solo enlaza los datasets de pre y post-entrenamiento sin composicion.
-- Ajuste del bucle: mas bucles cuestan mas computo por token; el beneficio en coste por tarea depende de k y del benchmark, y el autor solo afirma que k=2 es mejor en coste que k=1 en la mayoria de los casos, sin numeros.
-- Formato GGUF: la model card no lista las variantes de cuantizacion incluidas ni recomienda configuraciones; para llama.cpp conviene verificar el repo y las notas de uso antes de despliegues con contextos de 256K.
-- Benchmarks propios: los datos publicados corresponden al autor del modelo y estan parcialmente expuestos como imagen en la model card; no se han podido recuperar completos.
-- Repositorio de 16,5 GB: implica descarga considerable para un modelo de 4B (probablemente por incluir varias variantes); revisar el contenido antes de clonar.
+- Solo soporta ingles; no se indica cobertura multilingue.
+- Es un modelo pequeno (4B): el rendimiento en tareas generales fuera de los benchmarks declarados puede ser inferior al de modelos mucho mas grandes, especialmente en contextos largos y con k bajo.
+- Riesgo de alucinacion inherente a modelos de lenguaje de este tamano; no se documentan tasas concretas.
+- El GGUF del repositorio es BF16 (24,7 GB de tamano de repo en total, no de un unico archivo de pesos), por lo que para uso en GPU de consumo hay que generar cuantizaciones menores.
+- La licencia OpenMDW-1.1 permite uso comercial y no comercial, pero conviene revisar sus terminos completos para casos de redistribucion o uso en productos derivados.
+- El rendimiento escala con el numero de bucles: k=4 mejora precision a costa de mas computo por token; no hay cifras publicadas de latencia real en produccion.
+- Los datos de corte (cutoff) de preentrenamiento y postentrenamiento figuran como pendientes ("TODO") en la model card.
+- La compatibilidad con tool calling y function calling no se detalla explicitamente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face (este repositorio GGUF): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- Repositorio BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Blog de NVIDIA Research ("Dory2.0 4B: A Looped Language Model That Teaches Itself"): https://research.nvidia.com/labs/nemotron/dory2.0/
-- Paper ("One Model to Loop Them All: Elastic Latent Recurrence for Language Models"): https://arxiv.org/abs/2610.12582
-- Pagina para desarrolladores de Nemotron: https://developer.nvidia.com/nemotron
-- Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
+- Modelo Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.47240
+- Segundo articulo referenciado (arXiv): https://arxiv.org/abs/2610.12582
+- Blog post: https://research.nvidia.com/labs/nemotron/dory2.0/
+- Pagina de desarrollador Nemotron: https://developer.nvidia.com/nemotron
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Texto de la licencia OpenMDW-1.1 (GitHub): https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Dataset de pre-entrenamiento: https://huggingface.co/datasets/nvidia/nemotron-pre-training-datasets
-- Dataset de post-entrenamiento: https://huggingface.co/datasets/nvidia/nemotron-post-training-v3
+- Texto de la licencia: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
+- Discord NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk

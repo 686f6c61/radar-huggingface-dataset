@@ -2,105 +2,108 @@
 
 ## Resumen
 
-GLiNER2.5 swe historical NER ONNX es una adaptacion en formato ONNX de `fastino/gliner2.5-multi-v1` (Apache 2.0), afinada para extraer entidades nombradas en sueco historico mediante un esquema de NER de marcado libre (zero-shot) con etiquetas definidas por el usuario. La publica el usuario Gabriel como modelo experimental (0 descargas, 0 likes en el momento de la consulta) sobre el pipeline `token-classification`, con pesos cuantizados a 4 bits y un repositorio de 0,1 GB pensado para ejecutarse en el navegador con WebGPU.
+`Gabriel/gliner2.5-swe-historical-ner-onnx` es una exportación a ONNX de un modelo de reconocimiento de entidades nombradas (NER) en modo zero-shot, especializado en sueco histórico. Se obtiene afinando `fastino/gliner2.5-multi-v1` (licencia Apache 2.0) sobre corpus diacrónicos y documentación de archivo, y se distribuye en un único grafo de 125 MB con pesos cuantizados a 4 bits que puede ejecutarse tanto en CPU como en WebGPU dentro del navegador. El proyecto nace de las necesidades de RA-ATR, la herramienta de etiquetado asistido del Archivo Nacional de Suecia (Riksarkivet), para sugerir anotaciones sobre transcripciones de documentos entre los siglos XVI y XIX.
 
-El modelo identifica personas, lugares, fechas, oficios, organizaciones y sumas de dinero, y permite anadir tipos adicionales describiendolos en el prompt (por ejemplo, *ship* o *time of day*). Su caso de uso principal declarado es el proyecto RA-ATR de Riksarkivet, que lo emplea para sugerir etiquetas en archivos historicos digitalizados. Por su tamano (125 MB el fichero `model_q4.onnx`) y su licencia permisiva, resulta relevante para labores de etiquetado asistido en corpus diplomaticos y archivisticos suecos sin infraestructura GPU dedicada.
+El modelo está pensado para seis tipos cerrados (persona, lugar, fecha, ocupación, organización y suma de dinero) y admite además tipos nuevos definidos mediante una descripción textual en el prompt, lo que lo convierte en un NER configurable sin reentrenamiento. Su interés práctico es doble: cubre un dominio poco atendido (sueco de los siglos XVI a XIX, con variación ortográfica y tipográfica) y lo hace con una huella de 0,4 GB en el repositorio, apta para despliegue local o en cliente.
 
-La arquitectura subyacente es la de GLiNER2.5 (familia de modelos de extraccion de entidades basada en transformer codificador con una cabeza de puntuacion por span y tipo), pero la model card no detalla el numero de parametros ni la longitud de contexto del modelo base; la adaptacion reescribe el grafo sin la busqueda de nombres de la libreria `gliner2`.
+La versión actual, publicada el 30 de diciembre de 2026, añade entrenamiento sobre páginas de archivo transcritas; conserva los mismos nombres y formas de entrada y salida que la versión anterior. El modelo se evalúa oficialmente sobre el split de evaluación de SWENER-1800, con F1 exacto entre 0,65 y 0,81 según el tipo de entidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer codificador con cabeza de clasificacion por span y tipo (GLiNER2.5); grafo ONNX propio |
+| Arquitectura | Codificador tipo transformer (familia GLiNER 2.5) con cabecera de puntuación de spans y de límites de entidad (begins/ends); grafo ONNX propio, sin la búsqueda de nombres de la librería `gliner2` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; la inferencia evalua spans de hasta 24 palabras |
-| Tipos de cuantizacion | pesos 4 bits (`model_q4.onnx`) |
-| Idiomas soportados | sueco (`sv`), orientado a sueco historico |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; en la práctica, RA-ATR consulta spans de hasta 24 palabras |
+| Tipos de cuantizacion | 4 bits (fichero `model_q4.onnx`, 125 MB) |
+| Idiomas soportados | sueco (`sv`), con foco en sueco histórico (siglos XVI-XIX) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_q4.onnx`) |
-| Tamano del fichero | 125 MB (repositorio de 0,1 GB) |
-| Libreria | `onnx` (no compatible con `gliner2`) |
-| Modelo base | `fastino/gliner2.5-multi-v1` |
-| Entradas | `ids`/`ids_mask`, `words`/`words_mask`, `kinds`/`kinds_mask`, `spans` (todos int64) |
-| Salida | `out` float32 `[c, q]` (logits; sigmoid = confianza) |
-| Pipeline HF | token-classification |
+| Formato de pesos | ONNX (`model_q4.onnx`), `vocabulary.json`, `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `fastino/gliner2.5-multi-v1` y se reentrena para NER zero-shot sobre texto sueco historico. La inferencia recibe los tokens (`ids`), los inicios de palabra (`words`), las posiciones de las etiquetas del prompt (`kinds`) y los spans candidatos (`spans`), y devuelve una matriz `[c, q]` con una puntuacion por span y tipo. El grafo ONNX es propio del autor y omite la busqueda interna de nombres de la libreria `gliner2`; las entradas son todas int64 y pueden rellenarse hasta un tamano fijo para acelerar WebGPU (las mascaras indican que entradas son reales). Un `vocabulary.json` recortado elimina piezas no usadas en sueco e ingles.
+El modelo parte de `fastino/gliner2.5-multi-v1`, un codificador multilingüe de la familia GLiNER 2.5 que puntúa, por cada span candidato y cada tipo de entidad, una probabilidad (salida `out` de forma `[c, q]` tras sigmoide) y, en paralelo, estima la probabilidad de que una entidad comience o termine en cada posición (`begins` y `ends`, forma `[l+1, q]`). La exportación no estándar del autor elimina la búsqueda de spans de la librería `gliner2`: el consumidor debe restringir la evaluación a los tramos situados entre los 32 puntos de inicio y los 32 puntos de final más probables, y aplicar NMS por solapamiento, tal como hace RA-ATR.
 
-El entrenamiento combina varios corpus: SWENER-1800 (Riksarkivet/Språkbanken, CC BY 4.0), SUCX 3.0 NER (KBLab, CC BY 4.0), cartas suecas antiguas de 1380 a 1382 etiquetadas manualmente para la tesis de master *Old Swedish Entities* (Linnaeus University, 2026) y textos suecos diacronicos de Riksarkivet (MIT). En estos ultimos, las seis categorias principales se etiquetaron con un modelo entrenado sobre SWENER-1800 y otras categorias con Gemma 4 31B; tambien se anotaron categorias adicionales en parte del conjunto de entrenamiento de SWENER-1800. El texto se corto en fragmentos, se variaron las redacciones y el orden de las etiquetas, y se mantuvieron las mayusculas. Los umbrales publicados por categoria (person 0.30, place 0.40, date 0.40, occupation 0.75, organisation 0.55, money 0.80) se seleccionaron sobre validacion retenida.
+El entrenamiento adicional se realizó sobre SWENER-1800 (CC BY 4.0), SUCX 3.0 NER (CC BY 4.0), cartas medievales suecas de 1380-1382 etiquetadas por Pontus Henningsson, textos suecos diacrónicos de Riksarkivet (MIT) con etiquetas generadas en parte por Gemma 4 31B, 12 000 pasajes de registros manuscritos transcritos y 2 514 pasajes de registros con anotación humana. Los textos se trocearon, las consignas de tipos se variaron en redacción y orden y se preservaron las mayúsculas. El vocabulario se recortó eliminando unidades léxicas no usadas por sueco y sueco-inglés. No se documenta uso de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion zero-shot de entidades con etiquetas definidas en el prompt (`E` vector), incluyendo nuevas categorias no vistas en entrenamiento.
-- Entidades cubiertas de serie: persona (con cargo u oficio), lugar (paises, ciudades, parroquias, granjas, calles y aguas), fecha, oficio, organizacion y cantidad monetaria.
-- Evaluacion de spans candidatos mediante puntuacion sigmoidal por span y tipo.
-- Ejecucion en navegador con ONNX Runtime sobre CPU o WebGPU (sin dependencia de `gliner2`).
-- Preserva mayusculas del texto original para el reconocimiento.
-- No incluye capacidades generativas, de razonamiento, vision ni tool calling.
+- NER zero-shot en sueco histórico para personas, lugares, fechas, ocupaciones, organizaciones y sumas de dinero.
+- NER configurable: el usuario describe un tipo nuevo en el prompt (por ejemplo, "ship" o "time of day") y el modelo lo puntúa. El rendimiento cae en tipos no vistos (F1 parcial de 0,52 en horas del día y 0,12 en síntomas en evaluaciones previas a la cuantización, con umbral 0,3).
+- Detección de límites de entidad mediante las salidas `begins` y `ends`, útil para filtrar spans candidatos antes de inferir.
+- Ejecución en navegador con ONNX Runtime y WebGPU, o en CPU.
+- Integración en herramientas de etiquetado asistido: RA-ATR lo usa para proponer etiquetas sobre transcripciones de archivo.
+- Idiomas: sueco. No se ha medido su rendimiento en otros idiomas ni en sueco moderno.
+- No ofrece generación de texto, visión, audio, matemáticas ni razonamiento general.
 
 ## Casos de uso
 
-- Etiquetado asistido en RA-ATR: el modelo sugiere automaticamente etiquetas de personas y lugares en transcripciones archivisticas antes de la revision humana, reduciendo el coste de anotacion manual en archivos digitales suecos.
-- Busqueda y recuperacion sobre corpus diplomaticos historicos: al extraer entidades limitadas por fecha y lugar, permite indexar documentos medievales y facilitar consultas tipo "documentos que nombran X parroquia en 1380-1382".
-- Enriquecimiento de catálogos de bibliotecas y archivos: detectar oficios, organizaciones y montos monetarios en boletines historicos permite construir campos estructurados para registros catalograficos.
-- Analisis economico de fuentes historicas: la extraccion de sumas monetarias (con F1 exacto 0.77) facilita estudios cuantitativos de precios y transacciones en documentos antiguos.
-- Pipelines de transcripcion asistida: al ejecutarse en navegador y ser ligeros, pueden integrarse en herramientas web para revisar entidades sobre los textos devueltos por modelos de transcripcion manual.
-- Prototipado de NER zero-shot en sueco moderno: aunque no medido en sueco moderno, las mismas etiquetas pueden probarse como linea base para nuevas categorias especificas antes de reentrenar.
-- Extraccion de nuevas categorias bajo demanda: mediante prompts como *ship* o *time of day*, el mismo modelo admite ampliar el conjunto de tipos sin reentrenamiento.
+- Etiquetado asistido de transcripciones de archivo: RA-ATR lo emplea para sugerir spans de persona, lugar, fecha, ocupación, organización y dinero en transcripciones manuscritas de los siglos XVI-XIX, reduciendo el tiempo de revisión humana.
+- Indexación y búsqueda de documentos históricos: extracción automática de personas y lugares sobre digitalizaciones de parish records, certificates y registros municipales para construir índices navegables.
+- Enriquecimiento de corpus de investigación: generación de capas de anotación sobre corpus diacrónicos de Riksarkivet (mini_cleaned_diachronic_swe) para estudios lingüísticos o cartografía de entidades.
+- Onomástica y demografía histórica: detección de personas (con título o profesión) y sumas de dinero en cuentas y libros de cuentas para extraer estructuras de propiedad y precios.
+- Procesamiento en cliente en archivos personales: el modelo cabe en 125 MB y puede correr con WebGPU en el navegador de un investigador para anonimizar o indexar localmente un lote de digitalizaciones, sin enviar datos a un servidor.
+- Búsqueda con tipos definidos por el usuario: la API de GLiNER permite consultar la misma transcripción con consignas como "ship" o "time of day" para tareas de minería documental ad hoc.
+- Integración en pipelines de gestión documental: servicio ONNX en microservicio para enriquecer metadatos de documentos históricos digitalizados a escala de archivo.
 
 ## Benchmarks y rendimiento
 
-Metricas declaradas por el autor sobre la particion de evaluacion de SWENER-1800 (exacto = limites coinciden exactamente con los expertos; touching = comparte una palabra):
+Evaluación sobre el split de evaluación de SWENER-1800 (prensa del siglo XIX). F1 exacto (el inicio y el final coinciden con la anotación del experto) y F1 "touching" (comparte al menos una palabra con la anotación del experto):
 
 | Tipo | F1 exacto | F1 touching |
 |---|---|---|
-| person | 0.82 | 0.96 |
-| place | 0.72 | 0.87 |
-| date | 0.75 | 0.88 |
-| occupation | 0.83 | 0.86 |
-| organisation | 0.68 | 0.74 |
-| money | 0.77 | 0.89 |
+| persona | 0,81 | 0,96 |
+| lugar | 0,72 | 0,88 |
+| fecha | 0,74 | 0,87 |
+| ocupación | 0,80 | 0,84 |
+| organización | 0,65 | 0,73 |
+| dinero | 0,77 | 0,90 |
 
-En 75 cartas medievales etiquetadas por expertos no vistas en entrenamiento, el modelo antes de cuantizar obtuvo F1 exacto 0.95 / touching 0.98 para personas y 0.95 / 0.97 para lugares. Para categorias no aprendidas: 0.61 touching en *times of the day* y 0.15 en *symptoms* (umbral 0.3, modelo previo a la cuantizacion). No hay comparativas publicadas frente a modelos de la misma categoría.
+Otras mediciones del autor:
+
+- Sobre 75 cartas medievales anotadas por expertos y no usadas en entrenamiento, la versión previa a la cuantización alcanzó 0,96 en personas y 0,96 en lugares (touching).
+- En tipos no vistos, 0,52 touching para horas del día y 0,12 para síntomas con umbral 0,3, en la versión previa a la cuantización.
+- No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable por el tamano (125 MB, 4 bits), orientado a ejecucion en navegador.
-- GPU: no se especifican modelos recomendados; WebGPU permite acelerar la decodificacion usando `ids_mask`, `words_mask` y `kinds_mask` con tamanos fijos.
-- Consumer GPU: cabe en cualquier GPU con soporte WebGPU o en equipos de escritorio comunes por el tamano del fichero.
-- Despliegues recomendados: ONNX Runtime (CPU o WebGPU) con los ficheros `model_q4.onnx`, `vocabulary.json` y `tokenizer.json`; no funciona con `gliner2`.
+- Tamaño del repositorio: 0,4 GB; el único fichero de pesos (`model_q4.onnx`) ocupa 125 MB.
+- Inferencia en CPU: posible, dado el grafo de 125 MB en 4 bits.
+- Inferencia en GPU: compatible con ONNX Runtime y WebGPU; funciona en navegadores con WebGPU habilitado.
+- VRAM estimada: no disponible de forma explícita; por el tamaño del fichero de pesos, se espera una huella muy inferior a 1 GB, lo que lo hace apto para GPUs consumer modestas (por ejemplo, RTX 3050 o superiores) y para ejecución en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU y WebGPU). No es compatible con `gliner2` por el cambio de grafo; no hay build de llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
+No se han publicado comparativas cuantitativas del autor frente a alternativas de la misma tarea. Los modelos comparables en categoría son GLiNER 2.5 multilingüe (base del que deriva) y modelos suecos de NER de dominio general como los entrenados sobre SUCX, pero no hay datos disponibles para esa comparación en la información proporcionada.
+
+| Modelo | Tamaño | Contexto | Rendimiento en sueco histórico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gabriel/gliner2.5-swe-historical-ner-onnx | no disponible | no disponible | F1 exacto 0.68-0.83 en SWENER-1800 (segun tipo); 0.95 en cartas medievales para person/place | Apache 2.0 | ONNX 4-bit, 125 MB |
-| fastino/gliner2.5-multi-v1 | no disponible | no disponible | Referencia base, sin afinado historico | Apache 2.0 | Modelo original |
-| Otros NER suecos (SWENER-1800) | no disponible | no disponible | no disponible en esta ficha | variable | no disponible |
+| gliner2.5-swe-historical-ner-onnx | 125 MB (4 bits) | no disponible | F1 exacto 0,65-0,81 en SWENER-1800 (ver tabla) | Apache 2.0 | ONNX en HF |
+| fastino/gliner2.5-multi-v1 | no disponible | no disponible | no disponible (base) | Apache 2.0 | HF |
+| Modelos NER suecos de dominio general | no disponibles | no disponibles | no disponibles | no disponibles | no disponibles |
 
 ## Limitaciones y advertencias
 
-- No evaluado en otros idiomas, en sueco moderno ni sobre salidas de modelos de transcripcion.
-- El rendimiento en categorias no aprendidas es bajo (0.61 touching en *time of day*, 0.15 en *symptoms*): las etiquetas nuevas requieren validacion manual.
-- Los titulos se incorporan al nombre de la persona, coherente con los datos de entrenamiento; esto puede no coincidir con esquemas que separan cargo y nombre.
-- Requiere revision humana: el autor recomienda que una persona verifique los resultados.
-- Parte del corpus de entrenamiento fue etiquetado por modelos (incluido Gemma 4 31B), lo que puede introducir sesgos y errores sistematicos.
-- Licencia Apache 2.0 permite uso comercial, pero los datasets subyacentes tienen sus propias condiciones (CC BY 4.0 en SWENER-1800 y SUCX 3.0 NER; MIT en textos diacronicos), que hay que respetar al redistribuir derivados.
-- Modelo con 0 descargas y 0 likes: sin validacion comunitaria ni auditorias externas publicadas.
+- No se ha medido en idiomas distintos del sueco ni en sueco moderno; su uso fuera de sueco histórico puede degradarse.
+- Las ocupaciones y las organizaciones son los tipos con peor rendimiento (F1 exacto 0,80 y 0,65 respectivamente).
+- Los títulos (por ejemplo, tratamientos) se etiquetan como parte del nombre de la persona, tal como en los datos de entrenamiento; conviene ajustar el postprocesado si no se desea ese comportamiento.
+- Los tipos no vistos funcionan peor: se documentan F1 touching de 0,52 y 0,12 en dos ejemplos, con umbral 0,3.
+- Parte de las etiquetas de entrenamiento (en especial los tipos secundarios y los pasajes manuscritos) provienen de modelos (Gemma 4 31B) y no de anotación humana, lo que puede introducir ruido y sesgos.
+- El modelo no viene con búsqueda de spans: el consumidor debe implementar la selección de candidatos (`begins`/`ends`) y el NMS, o adoptar el esquema de RA-ATR (spans de hasta 24 palabras, top-32 por extremo).
+- Se recomienda revisión humana antes de usar las anotaciones en producción, tal como indica el propio autor.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución y el aviso de licencia.
 
 ## Enlaces
 
-- [Hugging Face: Gabriel/gliner2.5-swe-historical-ner-onnx](https://huggingface.co/Gabriel/gliner2.5-swe-historical-ner-onnx)
-- [Modelo base fastino/gliner2.5-multi-v1](https://huggingface.co/fastino/gliner2.5-multi-v1)
-- [Proyecto RA-ATR (AI-Riksarkivet)](https://github.com/AI-Riksarkivet/ra-atr)
-- [Dataset Riksarkivet/swener_1800](https://huggingface.co/datasets/Riksarkivet/swener_1800)
-- [Dataset KBLab/sucx3_ner](https://huggingface.co/datasets/KBLab/sucx3_ner)
-- [Dataset Riksarkivet/mini_cleaned_diachronic_swe](https://huggingface.co/datasets/Riksarkivet/mini_cleaned_diachronic_swe)
-- [Tesis Old Swedish Entities (Linnaeus University, 2026)](https://urn.kb.se/resolve?urn=urn:nbn:se:lnu:diva-148739)
-- [SDHK (Riksarkivet)](https://sok.riksarkivet.se/sdhk)
-- [Gemma 4 31B it qat w4a16 ct](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct)
+- Hugging Face: https://huggingface.co/Gabriel/gliner2.5-swe-historical-ner-onnx
+- Modelo base: https://huggingface.co/fastino/gliner2.5-multi-v1
+- RA-ATR (herramienta de etiquetado asistido del Archivo Nacional de Suecia): https://github.com/AI-Riksarkivet/ra-atr
+- Dataset SWENER-1800: https://huggingface.co/datasets/Riksarkivet/swener_1800
+- Dataset SUCX 3.0 NER: https://huggingface.co/datasets/KBLab/sucx3_ner
+- Dataset mini_cleaned_diachronic_swe: https://huggingface.co/datasets/Riksarkivet/mini_cleaned_diachronic_swe
+- Tesis Old Swedish Entities: https://urn.kb.se/resolve?urn=urn:nbn:se:lnu:diva-148739
+- SDHK (Archivo Nacional de Suecia): https://sok.riksarkivet.se/sdhk
+- Gemma 4 31B (etiquetado auxiliar): https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct

@@ -1,104 +1,89 @@
 # oreriano/qwen3.5-9b-gaia-test5
 
 ## Resumen
+`oreriano/qwen3.5-9b-gaia-test5` es un ajuste fino experimental de `Qwen/Qwen3.5-9B` orientado a tareas de agente multimodal sobre el benchmark GAIA. Lo publica el usuario oreriano en Hugging Face bajo licencia Apache 2.0 y en formato compatible con `transformers`. El checkpoint pesa 9.409.813.744 parámetros, con un repositorio de 38,2 GB que incluye pesos fusionados en BF16 e infraestructura de ejecución (harness propio y utilidades de evaluación).
 
-`oreriano/qwen3.5-9b-gaia-test5` es un ajuste fino experimental del modelo base Qwen/Qwen3.5-9B, publicado por el usuario oreriano en Hugging Face. El modelo se presenta como un estudio de adaptación sobre el benchmark GAIA (General AI Assistants) con un arnés de herramientas propio denominado Pi 1.4.0, orientado a tareas de agentes y conversación multimodal (entrada de imagen y texto). Con 9.653.104.368 parámetros (unos 9,65 mil millones) y un repositorio de 19,4 GB, se distribuye bajo licencia Apache 2.0 y en formato safetensors compatible con la librería `transformers`.
+Su relevancia es limitada y de carácter metodológico: se trata de un estudio de adaptación in-sample en el que las mismas preguntas de GAIA se usan para entrenar, seleccionar candidatos y evaluar. El resultado declarado es de 12 aciertos sobre 164 preguntas ejecutadas (7,32%) con la semilla 17, sin aciertos en el nivel 3. La propia model card advierte que estas cifras no sirven para medir generalización fuera de muestra ni equivalen a puntuaciones oficiales del leaderboard.
 
-El interés de esta publicación es metodológico más que de rendimiento: documenta de forma transparente un proceso de adaptación mediante LoRA de rango 4 y selección de candidatos guiada por un modelo supervisor (GLM-5.3), incluyendo protocolo, contadores agregados y reglas de promoción. Los resultados, sin embargo, son muy bajos y el propio autor advierte que las mismas preguntas de GAIA se emplean en entrenamiento, selección y evaluación, por lo que no permiten establecer generalización fuera de muestra ni equivalen a puntuaciones oficiales del leaderboard de GAIA.
+## Especificaciones técnicas
 
-Por su naturaleza (adaptación en muestra, sin datos de idiomas publicados y con un pipeline image-text-to-text), esta ficha debe leerse como un artefacto de investigación reproducible antes que como un modelo listo para producción.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformers multimodal (pipeline image-text-to-text); familia Qwen3.5; detalles internos no disponibles |
-| Parametros totales | 9.653.104.368 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | No disponible (modelo base `Qwen/Qwen3.5-9B`, librería `qwen3_5` en transformers) |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (repositorio en safetensors; no se publican cuantizaciones GGUF/AWQ/GPTQ) |
+| Tipos de cuantización | No disponible (se publican pesos fusionados en BF16) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `Qwen/Qwen3.5-9B` y se presenta como un ajuste fino multimodal de tipo image-text-to-text, con soporte de tool calling compatible con Qwen y un harness propio denominado Pi 1.4.0 (entorno Linux x86-64). El entrenamiento se realizó con LoRA de rango 4, dos épocas, tasa de aprendizaje 0,0001, alpha 8 durante el entrenamiento y alpha 1 en la fusión. Los pesos resultantes se publican fusionados en BF16. El linaje arranca en "round0" y la decisión de selección documentada fue `retain_parent`, con la etiqueta `incumbent1` apuntando a round0.
 
-El modelo hereda la arquitectura de Qwen/Qwen3.5-9B, de aproximadamente 9,65 mil millones de parámetros, y mantiene capacidades multimodales de entrada (imagen y texto). La publicación no desglosa la arquitectura interna (número de capas, cabezas, tipo de atención ni contexto máximo), por lo que esos datos figuran como no disponibles.
-
-El ajuste descrito en la model card es un LoRA de rango 4 entrenado durante dos épocas con tasa de aprendizaje 0,0001, alpha 8 en entrenamiento y alpha 1 al fusionar. El proceso se organiza en rondas: la ronda 0 parte del checkpoint base con el arnés Pi, y en rondas posteriores GLM-5.3 recibe solo estadísticas de diagnóstico y categorías genéricas de error para asesorar sobre reintentos de preguntas fallidas; únicamente las llamadas a herramientas de ejecuciones exitosas pueden usarse para entrenar. Las respuestas de referencia permanecen locales y solo se emplean para puntuar. La promoción de un candidato exige los 492 resultados emparejados, un cambio neto positivo global y en al menos dos semillas, y un cambio neto no negativo en 41 anclas fijadas con SHA-256 antes del scoring. Tras dos caídas de inferencia, la entrada visual de imágenes de más de 1,6 megapíxeles se limitó a una caja de 1280 × 1280. La decisión de selección fue mantener la línea base y la etiqueta `incumbent0` apunta a `round0`.
+El proceso de adaptación incorpora un componente externo (GLM-5.3) que recibe estadísticas de diagnóstico y categorías genéricas de error sobre intentos fallidos y asesora al modelo local sobre reintentos. Solo las llamadas a herramientas de ejecuciones exitosas se usan para entrenamiento, y las respuestas de referencia permanecen en local solo para puntuación. La regla de promoción exige 164 pares completos en la semilla 17, cambio neto positivo y ninguna pérdida neta en 41 anclas fijadas mediante un criterio de hash SHA-256. Durante la ronda 1 se pasó a un único rollout por pregunta; además, tras dos caídas de inferencia, la entrada visual para imágenes mayores de 1,6 megapíxeles se limitó a un recorte de 1280×1280.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (imagen + texto) según el pipeline image-text-to-text del Hub.
-- Soporte de tool calling / function calling compatible con Qwen, requerido por el arnés Pi.
-- Uso orientado a agentes: el arnés Pi orquesta llamadas a herramientas, reintentos y ejecución de comandos (bash en entorno aislado).
-- Lectura de documentos adjuntos mediante `pypdf` en el arnés (extracción de PDF).
-- Conversación multi-turno en el contexto del arnés de agentes.
-- Capacidades multilingües: no disponible (no se publican idiomas soportados).
-- Transcripción de audio y reproducción de vídeo: desactivadas explícitamente en el arnés de la release.
-- Modo de razonamiento o etiquetas think: no disponible.
+- Generación de texto conversacional multimodal (image-text-to-text).
+- Razonamiento de tipo agente con tool calling compatible con Qwen.
+- Ejecución multi-paso dentro de un harness con herramientas de shell, búsqueda y recuperación web restringida.
+- Lectura de documentos locales mediante adjuntos (`--attachment`) y extracción de PDF (pypdf 4.3.1).
+- Capacidades multilingües: no detalladas en la información disponible.
+- Modo thinking: no disponible; la model card no menciona etiquetas think.
+- Audio y vídeo: deshabilitados en el harness publicado.
 
 ## Casos de uso
-
-- Investigación reproduciva de agentes: el repositorio incluye protocolo, contadores y un `scorer.py` local que sigue las reglas oficiales de GAIA, por lo que sirve para reproducir el experimento de adaptación y auditar el proceso de selección de candidatos.
-- Evaluación metodológica de LoRA: permite estudiar cómo un ajuste LoRA de rango 4 afecta el comportamiento de un modelo multimodal de 9,65 mil millones de parámetros sobre una tarea de agentes con herramientas.
-- Desarrollo de arneses de herramientas (tool calling): la release describe cómo servir los pesos en `http://127.0.0.1:8000/v1` con alias `Qwen/Qwen3.5-9B`, entrada multimodal y llamadas a herramientas compatibles con Qwen, útil como base para probar integraciones con Pi 1.4.0.
-- Pruebas de lectura de documentos: el flujo `--attachment FILE` con `pypdf` permite validar extracción de texto de PDF dentro de un bucle de agentes.
-- Experimentos de selección guiada por otro modelo: la metodología (GLM-5.3 asesorando reintentos con estadísticas agregadas) es reutilizable en proyectos que entrenen agentes con supervisión indirecta.
-- Base para confirmar capacidades del modelo base: al estar etiquetado como ajuste de Qwen/Qwen3.5-9B, sirve como referencia para comparar el efecto del fine-tuning frente a los pesos originales.
+- Estudio metodológico de adaptación sobre GAIA: el checkpoint sirve para reproducir y auditar el protocolo descrito (semilla 17, 164 preguntas, scorer local) y validar decisiones de selección de candidatos en un entorno controlado.
+- Evaluación de harness de agentes: el pipeline Pi 1.4.0 con aislamiento (namespaces de usuario no privilegiados, seccomp) permite probar comportamiento de tool calling y gestión de errores en tareas de razonamiento multi-paso.
+- Investigación sobre selección de candidatos y "anchors": los 41 identificadores fijados por hash sirven como caso de estudio reproducible de reglas de promoción con criterios anti-degradación.
+- Análisis de impacto de restricciones de entrada visual: la limitación de imágenes a 1280×1280 ofrece un escenario para medir el efecto de recortes en tareas con adjuntos de alta resolución.
+- Reproducción de pipelines de evaluación con scorer local: el `harness/scorer.py` y el protocolo publicado permiten comparar resultados con las reglas oficiales del leaderboard de GAIA.
+- Benchmarking interno de agentes en entornos aislados sin credenciales: el harness está diseñado para ejecutarse en Linux x86-64 dedicado, con rutas y dependencias de Python 3.8 explícitas.
 
 ## Benchmarks y rendimiento
+Resultados declarados en la model card (estudio in-sample, semilla 17, panel GAIA Validation):
 
-Los únicos resultados publicados son del arnés GAIA del propio autor, adjudicados expresamente como "in-sample adaptation study" (las mismas preguntas se usan en entrenamiento, selección y evaluación) y no comparables con puntuaciones oficiales de GAIA.
+| Panel | Semilla | Ejecutadas | Correctas | Incorrectas | Sin puntuar | Omitidas | Reintentos | Correctas / puntuadas | Correctas / ejecutadas | Correctas / total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Overall | 17 | 164 | 12 | 152 | 0 | 1 | 0 | 7,32% | 7,32% | 7,27% |
+| Level 1 | 17 | 53 | 5 | 48 | 0 | 0 | 0 | 9,43% | 9,43% | 9,43% |
+| Level 2 | 17 | 85 | 7 | 78 | 0 | 1 | 0 | 8,24% | 8,24% | 8,14% |
+| Level 3 | 17 | 26 | 0 | 26 | 0 | 0 | 0 | 0,00% | 0,00% | 0,00% |
 
-| Panel | Semilla | Ejecutadas | Correctas | Correctas / ejecutadas | Correctas / total |
-|---|---|---|---|---|---|
-| Overall | 17 | 164 | 15 | 9,15 % | 9,09 % |
-| Overall | 43 | 164 | 13 | 7,93 % | 7,88 % |
-| Overall | 89 | 164 | 19 | 11,59 % | 11,52 % |
-| Overall | pooled | 492 | 47 | 9,55 % | 9,49 % |
-| Level 1 | pooled | 159 | 21 | 13,21 % | 13,21 % |
-| Level 2 | pooled | 255 | 23 | 9,02 % | 8,91 % |
-| Level 3 | pooled | 78 | 3 | 3,85 % | 3,85 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La comparación entre el checkpoint ajustado y la línea base no se presenta de forma desglosada más allá de indicar que la decisión de selección fue mantener la línea base.
+No se han publicado resultados de benchmarks oficiales ni comparaciones con modelos similares en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. Para un modelo multimodal de 9,65 mil millones de parámetros en BF16 y para el repositorio de 19,4 GB, el requisito típico de VRAM ronda 20 GB en precisión completa o FP16; en cuantización de 8 bits o 4 bits cabe en configuraciones más reducidas, pero no hay cuantizaciones publicadas ni mediciones del autor.
-- GPU recomendadas: no especificadas. Por tamaño, encajaría en GPUs de 24 GB o superiores (A5000, L4, RTX 4090) en cuantización y en A100/H100 para precisión completa; no se documenta.
-- ¿Cabe en GPU de consumo? No confirmado; es plausible en RTX 3090/4090 (24 GB) con cuantización, pero no hay datos del autor.
-- Opciones de despliegue: servicio compatible con OpenAI en `http://127.0.0.1:8000/v1`, con alias de modelo `Qwen/Qwen3.5-9B`, entrada multimodal y llamadas a herramientas compatibles con Qwen. El arnés Pi corre en Linux x86-64 sin credenciales y requiere `pypdf==4.3.1` y `typing_extensions==4.13.2`, así como namespaces de usuario no privilegiados, seccomp y rutas específicas de Python 3.8. También es utilizable con `transformers`.
+- VRAM estimada para inferencia: no disponible. Con 9,41 mil millones de parámetros, en BF16 se puede estimar en torno a 19 GB solo de pesos, pero la mitad de la información es una estimación del editor, no un dato del repositorio.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `transformers`; el harness asume servicio local en `http://127.0.0.1:8000/v1` con alias `Qwen/Qwen3.5-9B`, entrada multimodal y tool calling compatible con Qwen. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento en GAIA |
-|---|---|---|---|---|---|
-| oreriano/qwen3.5-9b-gaia-test5 | 9,65 mil millones | No disponible | Apache 2.0 | Hugging Face | 9,55 % (in-sample, arnés propio) |
-| Qwen/Qwen3.5-9B (modelo base) | ~9,65 mil millones | No disponible | No disponible en la información | Hugging Face | No disponible |
-| Otros agentes multimodales de ~9B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento GAIA | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| `oreriano/qwen3.5-9b-gaia-test5` | 9,41 B | No disponible | 7,32% (in-sample, semilla 17) | Apache 2.0 | Hugging Face |
+| `Qwen/Qwen3.5-9B` (base) | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Alternativas de 9B para agentes | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única alternativa directamente comparable es el modelo base, al ser un ajuste LoRA sobre Qwen/Qwen3.5-9B; no hay datos de licencia ni de benchmarks del base en la información proporcionada.
+No se dispone de datos suficientes para una comparativa rigurosa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Riesgo crítico de generalización: el propio autor declara que las preguntas de GAIA se reutilizan en entrenamiento, selección y evaluación; las cifras miden desempeño en preguntas reutilizadas y no generalización fuera de muestra.
-- No son puntuaciones oficiales del leaderboard de GAIA.
-- Rendimiento muy bajo: 9,55 % agregado; en el nivel 3, solo 3,85 %.
-- La decisión de selección fue mantener la línea base, lo que implica que el ajuste no demostró mejora sobre el checkpoint original.
-- Se desactivó la transcripción de audio y la reproducción de vídeo en el arnés; la entrada visual de imágenes grandes se limita a 1280 × 1280.
-- La búsqueda y fetch usan fuentes públicas en vivo restringidas; su acceso y resultados pueden cambiar.
-- El flujo bash requiere namespaces de usuario no privilegiados, seccomp y rutas específicas de Python 3.8; el entorno debe ser Linux x86-64 sin credenciales.
-- La release excluye ejemplos de benchmarks, etiquetas, adjuntos, puntuaciones individuales y trazas.
-- Sesgos: no documentados.
-- Idioma y contexto: no disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base debería verificarse por su cuenta; aquí no se publicó información de licencia del base.
+- Estudio in-sample: las mismas preguntas de GAIA impulsan entrenamiento, selección y evaluación. Las cifras no indican generalización fuera de muestra ni equivalen a resultados oficiales del leaderboard.
+- Cero aciertos en Level 3 y solo 12 correctas sobre 164 ejecutadas: el rendimiento absoluto es muy bajo.
+- La selección de candidatos se realizó después de observar resultados parciales; la decisión documentada es `retain_parent`.
+- La model card señala que la experimentación cambió a un único rollout por pregunta durante la ronda 1 por motivos de tiempo.
+- Se deshabilitaron transcripción de audio y reproducción de vídeo en el harness.
+- La búsqueda y recuperación web usan fuentes públicas restringidas con resultados variables.
+- Requisitos de ejecución estrictos: entorno Linux x86-64 aislado, namespaces no privilegiados, seccomp, rutas concretas de Python 3.8 y paquetes externos no incluidos.
+- El repositorio excluye ejemplos de benchmark, etiquetas, adjuntos, puntuaciones individuales y trazas.
+- Licencia Apache 2.0: compatible con uso comercial, pero la naturaleza experimental del ajuste y la falta de validación fuera de muestra aconsejan no desplegarlo en producción.
+- No se documentan sesgos, idiomas cubiertos ni riesgo de alucinación medido.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/oreriano/qwen3.5-9b-gaia-test5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset GAIA (validación): https://huggingface.co/datasets/gaia-benchmark/GAIA
-- Scorer oficial de GAIA: https://huggingface.co/spaces/gaia-benchmark/leaderboard
-- Ficheros de referencia de la release (citados en la model card): `results.json`, `protocol.json`, `harness/scorer.py`, `SHA256SUMS`
+- Dataset GAIA Validation: https://huggingface.co/datasets/gaia-benchmark/GAIA/tree/682dd723ee1e1697e00360edccf2366dc8418dd9
+- Reglas de puntuación oficiales del leaderboard: https://huggingface.co/spaces/gaia-benchmark/leaderboard/blob/1349a17979f0aca0ee9c46cd7ec26eb2fb41102e/scorer.py
+- Ficheros referenciados en la model card (rutas relativas al repositorio): `training_method.json`, `lineage.json`, `results.json`, `protocol.json`, `SHA256SUMS`, `harness/scorer.py`, `harness/run.sh`, `harness/isolated.py`, `harness/runtime/pi-runtime-linux-x86_64.tar.gz`

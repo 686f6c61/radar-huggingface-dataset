@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "youngzhou12/Note2Chat-ST",
+  "slug": "youngzhou12-note2chat-st",
+  "author": "youngzhou12",
+  "url": "https://huggingface.co/youngzhou12/Note2Chat-ST",
+  "created_at": "2027-01-01T16:59:19.000Z",
+  "updated_at": "2027-01-01T18:12:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "medical",
+    "history-taking",
+    "dialogue",
+    "lora",
+    "text-generation",
+    "en",
+    "arxiv:2601.21551",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 161533192,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

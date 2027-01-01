@@ -1,69 +1,90 @@
 # Holynou/Club_Velvet_Rose_Anima_Character_Pack
 
 ## Resumen
-Club_Velvet_Rose_Anima_Character_Pack es un repositorio publicado en Hugging Face por el usuario Holynou bajo licencia Apache 2.0. Por el titulo y la ausencia de documentacion tecnica, parece tratarse de un paquete de recursos de personaje (character pack) orientado a flujos de generacion de imagenes o animacion de estilo anime, no de un modelo de lenguaje con pesos descargables documentados. La model card no contiene descripcion, arquitectura, datos de entrenamiento ni ejemplos de uso.
 
-El repositorio se creo y actualizo el 29 de diciembre de 2026, no registra descargas ni likes en el momento de la consulta y no declara pipeline, idiomas ni formatos de pesos. La unica etiqueta tecnica relevante es la licencia Apache 2.0.
+Club Velvet Rose — Anima Character Pack es un LoRA experimental de personaje y estilo para el modelo base Anima Base v1.0 (circlestone-labs/Anima), publicado por el usuario Holynou en Hugging Face. Su objetivo original era reproducir el estilo visual del videojuego Club Velvet Rose de Lesson of Passion, aunque durante el entrenamiento aprendio tambien a reproducir varios personajes individuales sin palabras de activacion (trigger words) dedicadas.
 
-Su relevancia actual es limitada: al no existir especificaciones publicadas, resultados de benchmarks ni artefactos identificables, no permite una evaluacion tecnica rigurosa. Esta ficha documenta el estado real de la informacion disponible y marca como no disponibles todos los datos ausentes.
+Se trata de un adaptador de bajo rango (rank 64, alpha 48) entrenado sobre 132 imagenes con el optimizador CAME y el planificador Rex Annealing Warm Restarts. El checkpoint publicado corresponde a la epoca 37 de 40, elegida como compromiso entre fidelidad de personaje y estabilidad visual. El autor reconoce que no alcanzo su estandar personal de calidad y lo comparte como material experimental.
+
+El modelo es relevante dentro del ecosistema de generacion de imagenes 3D estilizadas para ComfyUI y Stable Diffusion WebUI Forge, aunque su licencia no comercial y las limitaciones declaradas (distorsion facial, sobreajuste leve, inconsistencia en ciertos personajes) lo restringen a experimentacion y prototipado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Anima Base v1.0, modelo de difusion text-to-image |
+| Parametros totales | No disponible (rank de red 64, alpha 48; tamano del repo 0.3 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors) |
+| Idiomas soportados | No disponible (prompts en texto; el modelo card no declara idiomas) |
+| Licencia | circlestone-labs-non-commercial-license (no comercial) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. No consta si se trata de un modelo de difusion, un LoRA, un conjunto de embeddings, un conjunto de datos o un paquete de recursos de personaje, ni se indican parametros, capas, mecanismos de atencion o arquitectura hibrida.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens o de imagenes, composicion del dataset, tecnicas de ajuste fino, RLHF, DPO o cualquier innovacion tecnica. La model card se limita a la declaracion de licencia Apache 2.0.
+El adaptador es un LoRA de rango 64 y alpha 48 aplicado sobre el modelo base Anima Base v1.0 de circlestone-labs. El entrenamiento se realizo con el optimizador CAME y el planificador de tasa de aprendizaje Rex Annealing Warm Restarts, sobre un conjunto de 132 imagenes extraidas del videojuego Club Velvet Rose (version Flash original de Lesson of Passion). La version de entrenamiento publicada es la V3, con checkpoint final en la epoca 37 de 40.
+
+No se dispone de informacion sobre el numero total de tokens, composicion detallada del dataset ni tecnicas adicionales como RLHF o DPO, que no aplican a un LoRA de difusion. El autor indica que el LoRA aprendio a asociar combinaciones de etiquetas descriptivas con personajes concretos (Zara, Teri, Alex, Veronica, Natasha y Miranda) sin necesidad de trigger words, aunque la fidelidad depende fuertemente de las etiquetas empleadas. Las imagenes de ejemplo originales incluyen metadatos de generacion embebidos.
 
 ## Capacidades
-- No hay capacidades tecnicas documentadas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue.
-- No consta ninguna capacidad especial (modo de razonamiento, audio, etiquetas think u otras).
+
+- Generacion de imagenes text-to-image en estilo 3D renderizado mediante la etiqueta `3d` en el prompt positivo.
+- Reproduccion de seis personajes del juego (Zara, Teri, Alex, Veronica, Natasha, Miranda) mediante combinaciones especificas de etiquetas descriptivas, sin trigger words dedicadas.
+- Adaptacion como modelo de estilo general: el autor sugiere mover `3d` al prompt negativo y anadir etiquetas de artista o estilo para cambiar la estetica.
+- Integracion con ComfyUI y Stable Diffusion WebUI Forge.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo de generacion de imagenes.
+- No dispone de modo de pensamiento, vision ni audio.
 
 ## Casos de uso
-- Evaluacion preliminar de repositorios: un desarrollador puede inspeccionar la metadata (licencia, fecha, autor) para decidir si merece la pena descargar el paquete, dado que no hay documentacion tecnica.
-- Inventario de recursos de personaje: si el paquete contiene recursos de personaje de estilo anime, podria catalogarse en un repositorio interno de assets, aunque su contenido real no esta verificado.
-- Pruebas de integracion de licencias: al declararse Apache 2.0, el repositorio puede usarse como caso de prueba en herramientas de auditoria de licencias de codigo abierto.
-- Referencia para empaquetado en Hugging Face: puede servir como ejemplo minimo de publicacion de un character pack con model card reducida.
-- No se recomienda su uso en produccion para generacion de texto, codigo, vision ni agentes, al no existir evidencia de capacidades.
-- No se recomienda su uso como base para ajuste fino, al desconocerse arquitectura y formato de pesos.
+
+- Prototipado de personajes para proyectos derivados de Club Velvet Rose: el LoRA reproduce los rasgos de Zara, Teri, Alex, Veronica, Natasha y Miranda a partir de combinaciones de etiquetas, util para previsualizaciones de fan art o material de referencia.
+- Generacion de ilustraciones con estetica 3D coherente con el juego original: anadiendo `3d` al prompt positivo se obtiene el estilo renderizado de la obra, adecuado para banners, portadas o moodboards.
+- Flujos de trabajo en ComfyUI: el LoRA se puede encadenar con nodos de ADetailer y img2img para corregir rostros, tal como recomienda el autor, integrándose en pipelines de generacion por lotes.
+- Experimentacion con estilos alternativos: mover `3d` al prompt negativo y anadir etiquetas de artista permite usarlo como base estilistica general en proyectos artisticos exploratorios.
+- Investigacion sobre LoRA sin trigger words: el caso ilustra como un adaptador puede aprender asociaciones implicitas de personaje a partir de etiquetas descriptivas, util para estudios sobre representacion en modelos de difusion.
+- Docencia y demostraciones de ajuste fino de LoRA: con 132 imagenes y configuracion documentada (rank 64, alpha 48, CAME, Rex Annealing), sirve como ejemplo reproducible de entrenamiento de adaptadores de personaje.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: no disponible de forma especifica; el LoRA pesa aproximadamente 0.3 GB y se suma a la VRAM requerida por el modelo base Anima Base v1.0, cuyo consumo no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponibles en la informacion; el autor no indica requisitos de GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion; depende del modelo base Anima, no documentado en esta ficha.
+- Opciones de despliegue: ComfyUI y Stable Diffusion WebUI Forge son los entornos soportados explicitamente por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se conocen modelos comparables identificables a partir de la informacion proporcionada y no consta que el repositorio sea un modelo con pesos evaluables.
+
+| Modelo | Tipo | Base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Club Velvet Rose — Anima Character Pack | LoRA de personaje/estilo | Anima Base v1.0 | circlestone-labs-non-commercial-license | Hugging Face (Holynou) |
+| No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre otros LoRA de personaje comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Ausencia total de model card tecnica: no hay descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluable al no existir capacidades documentadas.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y aviso de cambios, pero el autor no ofrece garantias sobre el contenido del paquete.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion comunitaria del contenido.
-- No se debe asumir que el repositorio contenga pesos de un modelo de lenguaje; el nombre sugiere un paquete de recursos de personaje.
-- Para produccion, es imprescindible inspeccionar los archivos del repositorio antes de cualquier uso.
+
+- Distorsion facial e inconsistencia en los rasgos de la cara; el autor recomienda encarecidamente usar ADetailer con un detector facial dedicado y un flujo img2img con "Skip img2img".
+- Sobreajuste leve en el checkpoint publicado (epoca 37); checkpoints posteriores mostraban signos mas notables de sobreajuste.
+- Natasha y Miranda son menos consistentes que el resto de personajes.
+- El tatuaje y el vestuario caracteristicos de Natasha no se reproducen de forma fiable.
+- Generar personajes sin mascara puede producir resultados inconsistentes, ya que la mayoria de imagenes de entrenamiento mostraban mascaras y estas se consideran parte de su apariencia central.
+- La fidelidad de los personajes depende fuertemente de las etiquetas descriptivas empleadas; no existen trigger words dedicadas.
+- Licencia no comercial (circlestone-labs-non-commercial-license): no se permite uso comercial sin autorizacion; revisar el enlace de licencia del modelo base.
+- El autor reconoce que el modelo no alcanzo su estandar personal de calidad; debe tratarse como material experimental.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni comportamiento fuera del dominio del juego.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+
+- Modelo en Hugging Face: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack
+- Modelo base: https://huggingface.co/circlestone-labs/Anima
+- Licencia del modelo base: https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md
+- Imagen de ejemplo Zara: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack/resolve/main/examples/00057-2816916361.png
+- Imagen de ejemplo Teri: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack/resolve/main/examples/00021-685007482.png
+- Imagen de ejemplo Alex: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack/resolve/main/examples/00060-2169005544.png
+- Imagen de ejemplo Veronica: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack/resolve/main/examples/00061-3811281609.png
+- Imagen de ejemplo Natasha: https://huggingface.co/Holynou/Club_Velvet_Rose_Anima_Character_Pack/resolve/main/examples/00022-770457054.png

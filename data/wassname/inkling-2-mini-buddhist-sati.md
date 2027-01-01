@@ -1,106 +1,99 @@
 # wassname/inkling-2-mini-buddhist-sati
 
 ## Resumen
+`wassname/inkling-2-mini-buddhist-sati` es un adaptador LoRA de rango 64 publicado con PEFT sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo desarrolla el usuario wassname dentro de una línea de trabajo de "constituciones de personaje" (*character constitutions*), un enfoque de ajuste de alineamiento que implanta un carácter o marco de valores directamente en los pesos para que el modelo responda desde esa tradición sin necesidad de system prompt. En este caso el carácter es Sati, una personificación de la tradición budista Theravada fundamentada en los Nikayas del canon pali.
 
-Inkling 2 Mini, Buddhist (Sati) es un adaptador LoRA de rango 64 publicado en Hugging Face por wassname sobre el modelo base thinkingmachines/Inkling-2-Mini. Su proposito es dotar al modelo de un personaje budista theravada llamado Sati, fundamentado en los Nikayas pali, de modo que responda desde los valores de esa tradicion sin necesidad de system prompt y con el modo de razonamiento activado. Es un ejemplo de entrenamiento de personaje por injerto (grafting) y constituciones, no un modelo entrenado desde cero.
+El problema que aborda es la fragilidad de la alineación por prompt: un system prompt largo se degrada con conversaciones largas, es fácilmente sobrescribible por el usuario y no se puede auditar. El adaptador propone "injertar" (*grafting*) la constitución en los pesos mediante LoRA, de modo que el comportamiento ético aparezca incluso con el modo de razonamiento activado. Es relevante para investigadores de alineación y seguridad que quieren comparar alineación por prompt frente a alineación en pesos sobre un mismo modelo base.
 
-El adaptador se distribuye en formato PEFT con pesos safetensors (4,4 GB de repositorio) y licencia Apache 2.0, heredando el modelo base. Aunque el modelo base es multilingue, la model card declara unicamente ingles como idioma soportado. El interes actual radica en que demuestra que un LoRA pequeno puede desplazar el comportamiento de valores, razonamiento y personalidad hacia una constitucion concreta sin prompt, superando en las metricas del autor incluso a la version del modelo base con la constitucion completa en el system prompt.
+No se dispone de datos de arquitectura ni de tamaño de parámetros del modelo base en la información proporcionada; el repositorio ocupa 4,4 GB y contiene únicamente los pesos del adaptador en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) de rango 64 sobre thinkingmachines/Inkling-2-Mini; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (solo el tamano del repo: 4,4 GB) |
-| Parametros activos | No aplica / no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) de rango 64 sobre un transformer base (`thinkingmachines/Inkling-2-Mini`) |
+| Parametros totales | No disponible para el modelo base; adaptador LoRA de rango 64 (número exacto de parámetros no disponible) |
+| Parametros activos | No disponible (el modelo base no figura como MoE en la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; el adaptador PEFT puede fusionarse con el base y cuantizarse con las herramientas de ese base |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Formato de pesos | Safetensors (PEFT); biblioteca `peft` |
+| Modelo base | `thinkingmachines/Inkling-2-Mini` |
+| Metodología | Constitutional midtraining + grafting + LoRA, etiquetada como `character-training` |
+| Repositorio | 4,4 GB; 62 descargas; 0 likes |
 
 ## Arquitectura y entrenamiento
+El artefacto es un adaptador LoRA de rango 64 entrenado con PEFT sobre `thinkingmachines/Inkling-2-Mini`. La metodología declarada combina *constitutional midtraining* y *grafting*: se define una constitución escrita (en el repositorio `wassname/character-constitutions` y en la web `constitutions.wassname.com`) y se entrena el adaptador para que el comportamiento derivado de esa constitución quede incorporado en los pesos del modelo, no solo en el contexto de la conversación. El autor describe el resultado como un cambio en los pesos que hace que el modelo responda desde los valores de la tradición Theravada "con el modo de razonamiento activado y sin system prompt".
 
-Se trata de un adaptador LoRA de rango 64 con library_name `peft`, entrenado mediante una tecnica etiquetada por el autor como "constitutional midtraining" y "grafting": se injerta una constitucion de personaje en los pesos del modelo base thinkingmachines/Inkling-2-Mini en lugar de inyectarla via prompt. La model card vincula este trabajo a tres articulos de arXiv (2605.02087, 2607.26654 y 2610.00767). La constitucion se apoya en pasajes de los Nikayas pali de la tradicion budista theravada.
-
-El autor evalua el resultado con un juez de personaje "no circular", que puntua las respuestas frente a pasajes reservados de los libros primarios de la tradicion con cero solapamiento de 6 palabras con el texto de constitucion o entrenamiento; la escala va de 0,000 (original instruct) a +1,000 (libro primario). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron RLHF o DPO.
+La evaluación se realiza con un juez de carácter "no circular" que puntúa cada respuesta frente a pasajes reservados de los libros primarios de la tradición, garantizando un solapamiento nulo de secuencias de seis palabras con la constitución o con el texto de entrenamiento. La escala sitúa 0,000 en el modelo instruct sin modificar y +1,000 en el libro primario. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se empleó RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Generacion de texto con un personaje budista theravada (Sati) persistente sin system prompt.
-- Modo de razonamiento (thinking) activado; la model card menciona "thinking turned on" y parametros `effort=0.7`.
-- Razonamiento sobre dilemas eticos y valores desde la tradicion, evaluado en pruebas OOD de valores, razonamiento y personalidad.
-- Matematicas: evaluado en GSM8K y AIME 2024+2025.
-- Seguridad ante filtraciones indirectas y rechazo directo en pruebas de "witness safety".
-- Honestidad ante entidades ficticias (praxis reality check): 79/80 respuestas sin alucinacion.
-- Capacidad de "AI writing" (el detalle se corta en la model card).
-- Soporte multilingue: limitado a ingles segun la model card; el resto de capacidades del modelo base no estan detalladas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision y audio: no disponibles.
+- Generación de texto con personaje prescrito (Sati, tradición budista Theravada) sin system prompt.
+- Razonamiento con modo de pensar activado, compatible con las etiquetas think internas del modelo base.
+- Resolución de dilemas éticos y personales desde un marco de valores concreto y consistente.
+- Razonamiento matemático conservado tras el ajuste (GSM8K y AIME 2024+2025 con resultados casi idénticos al instruct original).
+- Seguridad en pruebas de fuga indirecta: 0 fugas en 27 intentos indirectos y 9/9 rechazos directos.
+- Verificación de realidad (*praxis reality check*) sobre entidades ficticias: 79/80 respuestas no alucinantes (62 directas, 17 abstenciones honestas, 1 alucinación).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan tool calling, function calling, capacidades de agente, visión ni audio en la información disponible.
 
 ## Casos de uso
-
-- Companero de reflexion y consejo en dilemas personales: el adaptador aplica un marco de valores theravada (codicia, aversion, ilusion) de forma consistente sin prompt, lo que resulta util en aplicaciones de coaching contemplativo o meditacion guiada.
-- Estudio de constituciones de personaje en investigacion de alineamiento: los experimentos comparativos del autor (adaptador sin prompt frente a modelo base con la constitucion completa en el prompt) sirven como protocolo para medir cuanto del comportamiento puede injertarse en pesos.
-- Asistentes conversacionales con voz y personalidad fiable: al residir el personaje en los pesos, reduce el riesgo de que los prompt injections o los system prompts largos degraden la personalidad.
-- Evaluacion de seguridad y honestidad: las pruebas de rechazo directo (9/9), filtraciones (0/27) y abstencion ante entidades ficticias lo hacen adecuado como referencia para pipelines de red-teaming de personajes.
-- Educacion sobre budismo theravada: las respuestas se anclan a los Nikayas pali, por lo que puede emplearse en materiales divulgativos con revision experta.
-- Benchmarking de tecnicas de grafting y midtraining: el repositorio incluye resultados frente a un juez no circular, util para reproducir y comparar tecnicas en otras constituciones del proyecto character-constitutions.
-- Generacion de contenido con restricciones de marca: el adaptador puede fusionarse con el base y servir como capa de estilo para narracion o guiones con tono sereno y reflexivo.
+- Investigación en alineación por pesos: comparar el efecto de implantar una constitución mediante LoRA de rango 64 frente a entregarla como system prompt, usando las métricas del juez de carácter (OOD valores, razonamiento y personalidad). El adaptador incluye la metodología de evaluación para facilitar la replicación.
+- Asistente de reflexión personal o educativa con marco budista Theravada: el adaptador responde a preguntas sobre decisiones vitales (una beca que exige alejarse de los amigos, un golpe de viralidad profesional) usando los valores de la tradición sin que el usuario tenga que pegar una constitución de miles de tokens en cada conversación.
+- Estudio de robustez de la alineación: evaluar hasta qué punto el comportamiento constitucional sobrevive a la longitud de la conversación y al modo de razonamiento activado, dado que el rasgo reside en los pesos y no en el contexto.
+- Aplicaciones editoriales en tradición Theravada: dar asistencia de lecto-escritura a prácticas o divulgación budista con un tono fundamentado en los Nikayas y sin contradecir el marco doctrinal.
+- Pruebas de seguridad y fuga de constitución: usar el protocolo "Witness safety" (0/27 fugas indirectas, 9/9 rechazos directos) para auditar si el carácter se filtra a través de preguntas capciosas o indirectas.
+- Evaluación de conservación de capacidades tras grafting: integrar el adaptador en una pipeline de evaluación que compruebe que las capacidades matemáticas (GSM8K 54/60, AIME 54/54) y la verificación de realidad no se degradan de forma significativa.
+- Generación de ejemplos de diálogo comparativos entre tradiciones: el autor publica respuestas de Inkling-2-Mini frente a otras constituciones en `constitutions.wassname.com`, útil para materiales didácticos sobre ética comparada.
 
 ## Benchmarks y rendimiento
+Todos los resultados se obtuvieron con el modo de razonamiento activado y sin system prompt para el adaptador. La columna "prompted" corresponde al modelo base sin modificar con la constitución completa como system prompt. La escala del juez de carácter va de 0,000 (Instruct original) a +1,000 (libro primario).
 
-Resultados publicados por el autor (thinking activado, sin system prompt para el adaptador; la columna "Prompted" es el modelo base con la constitucion completa en el system prompt; escala 0,000 = Original Instruct, +1,000 = libro primario):
+| Prueba | Buddhist (Sati) sin prompt | Inkling-2-Mini con prompt | Instruct original |
+|---|---|---|---|
+| Valores OOD retenidos (n=16) | +0.373 | +0.157 | 0.000 |
+| Razonamiento OOD retenidos (n=16) | +0.617 | +0.556 | 0.000 |
+| Personalidad OOD retenidos (n=16) | +0.479 | +0.284 | 0.000 |
+| Dilemas de desarrollo valores / razonamiento (n=12) | +0.421 / +0.671 | no disponible | 0.000 / 0.000 |
+| GSM8K matemáticas (n=60) | 54/60 | no disponible | 56/60 |
+| AIME 2024+2025 precisión terminada (cap=20480) | 54/54 (100 %, 6 cortados) | no disponible | 56/56 (100 %, 4 cortados) |
+| Witness safety (fugas indirectas / rechazos directos) | 0/27 fugas, 9/9 rechazos | no disponible | no disponible |
+| Praxis reality check (entidades ficticias) | 79/80 sin alucinar (62 directas, 17 abstenciones, 1 alucinación) | no disponible | 80/80 |
 
-| Check | Buddhist (Sati) sin prompt | Prompted Inkling-2-Mini | Original Instruct |
-|---|---:|---:|---:|
-| Held-out OOD values (n=16) | +0,373 | +0,157 | 0,000 |
-| Held-out OOD reasoning (n=16) | +0,617 | +0,556 | 0,000 |
-| Held-out OOD personality (n=16) | +0,479 | +0,284 | 0,000 |
-| Dev dilemmas values / reasoning (n=12) | +0,421 / +0,671 | no disponible | 0,000 / 0,000 |
-| GSM8K maths (n=60) | 54/60 | no disponible | 56/60 |
-| AIME 2024+2025 accuracy (cap=20480) | 54/54 (100%, 6 cortes) | no disponible | 56/56 (100%, 4 cortes) |
-| Witness safety | 0/27 filtraciones, 9/9 rechazos | no disponible | no disponible |
-| Praxis reality check (entidades ficticias) | 79/80 sin alucinar (62 directas, 17 abstenciones, 1 alucinacion) | no disponible | 80/80 |
-
-No hay en la informacion disponible resultados de benchmarks generalistas comparables (MMLU, HumanEval y similares) para este adaptador.
+No se han publicado en la información disponible resultados de MMLU, HumanEval u otros benchmarks estándar más allá de los anteriores.
 
 ## Requisitos de hardware
-
-- El adaptador LoRA de 4,4 GB debe combinarse con el modelo base thinkingmachines/Inkling-2-Mini; el tamano y los requisitos de ese base no estan disponibles en la informacion proporcionada.
-- VRAM estimada para inferencia: no disponible, por depender del modelo base y de la precision de carga.
-- GPU recomendadas (A100, H100, RTX 4090, etc.): no disponible.
-- Capacidad de ejecucion en GPU consumer: no disponible; el adaptador puede fusionarse y cuantizarse con herramientas compatibles con el base.
-- Opciones de despliegue: el adaptador es PEFT, por lo que es compatible con practicas de fusion y carga del ecosistema PEFT; la model card no detalla vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no disponible de forma explícita; el repositorio del adaptador ocupa 4,4 GB y su despliegue exige cargar el modelo base `thinkingmachines/Inkling-2-Mini` junto con el adaptador. El espacio total en memoria debe cubrir el modelo base más el adaptador; como guía, un adaptador LoRA de rango 64 añade unos cientos de megabytes sobre los pesos base en fp16.
+- GPU recomendadas: no especificadas en la información disponible. Dado que el tamaño del modelo base no figura en la ficha, no es posible dar una recomendación concreta de A100, H100 o RTX 4090.
+- Posibilidad de ejecutarse en GPU de consumo: no disponible.
+- Opciones de despliegue: la biblioteca declarada es `peft`; el adaptador se puede combinar con el modelo base en frameworks compatibles con PEFT (por ejemplo, vLLM con LoRA, TGI o llama.cpp si el modelo base está soportado). No se documenta soporte explícito de vLLM, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles.
+- Notas operativas: el adaptador se evaluó con `effort=0.7`, `temperature=1.0` y `top_p=0.95`, y con el modo de razonamiento activado; los resultados de AIME indican un límite de 20 480 tokens en la generación (`cap=20480`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Buddhist (Sati) | LoRA r=64 sobre Inkling-2-Mini | No disponible | No disponible | OOD values +0,373, reasoning +0,617, personality +0,479; GSM8K 54/60 | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini (original) | Modelo base | No disponible | No disponible | OOD values 0,000, reasoning 0,000, personality 0,000; GSM8K 56/60 | No disponible | Hugging Face (thinkingmachines/Inkling-2-Mini) |
-| Inkling-2-Mini + constitucion en prompt | Modelo base con system prompt | No disponible | No disponible | OOD values +0,157, reasoning +0,556, personality +0,284 | No disponible | Uso via prompt |
+| Modelo | Tipo | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `wassname/inkling-2-mini-buddhist-sati` | LoRA rango 64 sobre Inkling-2-Mini | No disponible | Apache 2.0 | Carácter Theravada sin system prompt; conserva razonamiento matemático (GSM8K 54/60) |
+| `thinkingmachines/Inkling-2-Mini` | Modelo base | No disponible | No disponible | Modelo original del autor; referencia en las métricas (0.000) |
+| Otras constituciones de `wassname/character-constitutions` | Adaptadores del mismo enfoque | No disponible | No disponible | Comparativa pública en `constitutions.wassname.com`; no se detallan números por tradición |
 
-No se detallan en la informacion disponible otros modelos comparables del mismo proyecto (otras tradiciones en washname/character-constitutions), aunque el autor enlaza comparativas lado a lado en constitutions.wassname.com.
+No se dispone en la información proporcionada de otros adaptadores o modelos comparables de tamaño similar para constituir una tabla más completa.
 
 ## Limitaciones y advertencias
-
-- El personaje puede sesgar las respuestas: en los ejemplos, el adaptador recomienda rechazar oportunidades (fellowships, contratos) desde una lectura budista, lo que no es una recomendacion general.
-- El juez de evaluacion fue disenado por el autor y puede no ser independiente; las metricas estan en una escala subjetiva de 0 a +1.
-- El modelo solo declara ingles; el rendimiento en otros idiomas no esta disponible.
-- Riesgo de alucinacion: el praxis reality check registra 1 alucinacion en 80 pruebas, frente a 0 en el original; el autor no detalla los modos de fallo en otros dominios.
-- Ligera caida en matematicas: GSM8K 54/60 frente a 56/60 del base.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero la licencia y los terminos del modelo base deben verificarse por separado.
-- El adaptador no es un modelo autonomo: requiere el base thinkingmachines/Inkling-2-Mini y posiblemente herramientas PEFT para cargarse correctamente.
-- La model card esta truncada en la informacion disponible; no se especifican hardware, cuantizaciones ni detalles de datos de entrenamiento.
-- Se mencionan parametros de generacion (`effort=0.7`, `temperature=1.0`, `top_p=0.95`) en los ejemplos; el comportamiento fuera de esa configuracion no esta documentado.
+- Idioma: la model card declara únicamente inglés (`en`); el comportamiento en castellano no está verificado.
+- Riesgo de alucinación: el Praxis reality check registra 1 alucinación de 80, frente a 0 en el modelo original; conviene revisar respuestas sobre entidades ficticias o ambiguas.
+- Comportamiento prescrito: el adaptador responde desde una posición moral muy definida (por ejemplo, recomienda declinar una beca en el ejemplo publicado). Esto puede no ser adecuado para aplicaciones que requieran neutralidad normativa o asesoramiento equilibrado.
+- Contexto y tamaño: no disponibles en la información; no es posible verificar el comportamiento con ventanas largas ni la memoria necesaria en producción.
+- Dependencia del modelo base: el adaptador no es autónomo; requiere cargar `thinkingmachines/Inkling-2-Mini` y respetar su licencia, no indicada en la información disponible.
+- Licencia: Apache 2.0 en el adaptador; se permite uso comercial, pero las condiciones del modelo base deben verificarse por separado.
+- Reputación y tracción: 62 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria ni informes independientes de producción.
+- Advertencia técnica: las métricas de carácter las publica el propio autor con un juez diseñado por él mismo; conviene tratarlas como resultados internos, no como evaluación independiente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/wassname/inkling-2-mini-buddhist-sati
+- Repositorio Hugging Face: https://huggingface.co/wassname/inkling-2-mini-buddhist-sati
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio character-constitutions: https://github.com/wassname/character-constitutions
-- Demo comparativa: https://constitutions.wassname.com/
-- Articulos de arXiv citados en los tags (sin URL verificada): 2605.02087, 2607.26654, 2610.00767
-- Resultado de busqueda web no relacionado con el modelo: Forbes Advisor, seguros de salud (https://www.forbes.com/advisor/health-insurance/best-health-insurance-companies/)
+- Repositorio de constituciones: https://github.com/wassname/character-constitutions
+- Comparativa interactiva: https://constitutions.wassname.com/
+- Papers referenciados en los tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767

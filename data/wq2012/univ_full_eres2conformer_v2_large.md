@@ -2,100 +2,113 @@
 
 ## Resumen
 
-`univ_full_eres2conformer_v2_large` es un modelo de extracción de embeddings de hablante (speaker verification y speaker recognition) desarrollado por el autor de usuario `wq2012` dentro de la familia FlaxSpeaker. Implementa una arquitectura ERes2Conformer en su variante `large`, con pooling temporal CATP y un objetivo de entrenamiento Sub-Center ArcFace, y produce representaciones de dimensión 256 para verificación por similitud coseno. Cuenta con 36,4 millones de parámetros y está entrenado sobre un corpus universal multi-dominio que combina VoxCeleb1/2, CN-Celeb 1+2 y LibriSpeech 960h (12.193 hablantes y 1,7 millones de enunciados limpios, ampliados con MUSAN, RIR y perturbación de velocidad).
+`univ_full_eres2conformer_v2_large` es un modelo de extracción de embeddings de locutor (speaker recognition y speaker verification) desarrollado por el usuario `wq2012` dentro del proyecto FlaxSpeaker, una reimplementación desde cero en JAX/Flax de algoritmos publicados de verificación de locutor (GE2E, Dr-Vectors, ATP y PFAS). El modelo emplea un backbone ERes2Conformer en variante `large`, con pooling temporal `catp`, una cabeza de clasificación entrenada con Sub-Center ArcFace y un puntuador de verificación basado en similitud coseno. Genera representaciones de 256 dimensiones a partir de audio a 16 kHz.
 
-El checkpoint se distribuye como parte del FlaxSpeaker Ablation Zoo, una colección de 55 modelos orientada a comparaciones de ablación y reproducibilidad de paper. El propio autor lo etiqueta como legacy/baseline y recomienda, para nuevos despliegues en producción, usar alguna de las seis variantes flagship de la colección principal FlaxSpeaker. No obstante, la licencia Apache 2.0 y la disponibilidad de pesos en safetensors, Msgpack de Flax y exports TFLite (fp32 e int8) lo hacen utilizable como componente de pipelines de diarización, control de acceso por voz o índices de similitud de hablante.
+El checkpoint se entrenó con un presupuesto de 162.000 pasos de gradiente (batch de 512, semilla 42, aproximadamente 46,74 épocas) sobre un corpus multi-dominio de 12.193 locutores y 1.708.852 enunciados limpios procedentes de VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1+2 y LibriSpeech 960h, ampliado con perturbación de velocidad de tres vías y aumentación MUSAN/RIR. Cuenta con 36.324.302 parámetros de inferencia (codificador y cabeza de puntuación, excluyendo los pesos del clasificador usados solo en entrenamiento) y un tamaño de repositorio de 0,5 GB.
 
-Es relevante ahora porque propone una reimplementación desde cero en JAX/Flax, basada únicamente en papers publicados y sin datos ni código propietarios, de algoritmos clásicos de reconocimiento de hablante (GE2E, Dr-Vectors, ATP y PFAS). Para investigadores que necesitan un baseline abierto, reproducible y de entrenamiento documentado (162.000 pasos, batch 512, semilla 42) en el ámbito de speaker embeddings, este checkpoint cubre esa necesidad.
+Su relevancia actual es doble: por un lado, ofrece un baseline reproducible y abierto bajo licencia Apache 2.0 con métricas de evaluación multi-dominio publicadas (EER de 1 y 3 enunciados, minDCF, ROC-AUC e intervalos de confianza bootstrap); por otro, el autor lo archiva explícitamente como checkpoint heredado de su Ablation Zoo, destinado a comparaciones de línea base y compatibilidad con código existente, y recomienda modelos insignia más recientes para despliegues de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ERes2Conformer `large` (backbone convolucional-recursivo-transformer) con pooling temporal CATP y cabeza Sub-Center ArcFace |
-| Parametros totales | 36.324.302 en inferencia (encoder + cabeza de scoring, excluye clasificador de entrenamiento); 36.402.318 segun metadatos del Hub |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como ventana de texto; entrada de audio con ventana exportada TFLite fija de 180 frames (1,8 s) a 16 kHz, y evaluacion con secuencia completa enmascarada |
-| Tipos de cuantizacion | Export TFLite fp32 (`model_fp32.tflite`) e int8 (`model_int8.tflite`), solo para el encoder; pesos en float32/nativos de JAX |
-| Idiomas soportados | No disponibles en metadatos; el training incluye datos en ingles (VoxCeleb, LibriSpeech) y chino (CN-Celeb) |
+| Arquitectura | ERes2Conformer (`large`), backbone Conformer para speaker recognition |
+| Parametros totales | 36.402.318 (metadatos del Hub); 36.324.302 parámetros de inferencia (codificador + cabeza de puntuación) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible como ventana de contexto lingüístico; ventana fija de 180 tramas (1,8 s) en las exportaciones TFLite del codificador |
+| Tipos de cuantizacion | float32 y int8 (exportaciones TFLite del codificador); pesos principales en safetensors y msgpack |
+| Idiomas soportados | no disponible (modelo agnóstico al idioma: procesa audio, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SafeTensors (`model.safetensors`), Flax Msgpack (`flax_model.msgpack`) y TFLite (`model_fp32.tflite`, `model_int8.tflite`) |
+| Formato de pesos | safetensors (`model.safetensors`), Flax Msgpack (`flax_model.msgpack`), TFLite (`model_fp32.tflite`, `model_int8.tflite`) |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Pooling temporal | `catp` (attentive temporal pooling, reutilizado de un artículo de identificación de idioma) |
+| Objetivo de entrenamiento | Sub-Center ArcFace (Deng et al. 2020; K=3, scale=32, margin=0.32) |
+| Puntuador de verificación | Similitud coseno |
+| Dimensión de salida del embedding | 256 |
+| Frontend de audio | Mel logarítmico natural de 80 dimensiones a 16.000 Hz + VAD por energía a nivel de trama + CMVN (`flaxspeaker.AudioFrontend`, no es un `AutoFeatureExtractor` de Hugging Face) |
+| Biblioteca | `flaxspeaker` (JAX/Flax) |
+| Pipeline | feature-extraction |
+| Datos de entrenamiento | VoxCeleb2-dev + VoxCeleb1-dev + CN-Celeb1/2 + LibriSpeech 960h (12.193 locutores, 1.708.852 enunciados) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es ERes2Conformer en variante `large`, una arquitectura que combina bloques convolucionales/recursivos con bloques de atención tipo Conformer sobre características de audio, pensada originalmente para tareas de reconocimiento de hablante y extraccion de embeddings. Sobre las representaciones del encoder se aplica un pooling temporal atencional denominado `catp` (basado en Attentive Temporal Pooling, originalmente propuesto para identificacion de idioma en speech de formato largo) y una cabeza de entrenamiento Sub-Center ArcFace (Deng et al. 2020) con K=3 subcentros por hablante, scale=32 y margin=0,32. La verificacion en inferencia se hace por similitud coseno entre embeddings de 256 dimensiones.
+El modelo se basa en un backbone ERes2Conformer `large`, una arquitectura Conformer (convolución + self-attention) orientada a reconocimiento de locutor, sobre la que se aplica un pooling temporal atencional de tipo `catp`. La salida es un embedding de 256 dimensiones que se compara mediante similitud coseno en la tarea de verificación (misma persona / distinta persona). Durante el entrenamiento se añade una cabeza clasificatoria con pérdida Sub-Center ArcFace (K=3 subcentros, escala 32, margen 0,32), que no forma parte de los parámetros de inferencia exportados.
 
-El frontend de audio no es un `AutoFeatureExtractor` de Hugging Face, sino `flaxspeaker.AudioFrontend`: 80 dimensiones Mel en logaritmo natural a 16 kHz, con VAD a nivel de frame por energia y normalizacion CMVN a nivel de utterance. El entrenamiento se realizo durante 162.000 pasos de gradiente con batch de 512 utterances (warmup de 2.500 pasos, semilla 42, aproximadamente 46,74 epocas sobre el pool), con recortes de longitud variable U(140, 200) frames y mascara de validez exacta en el pipeline por defecto. El mismo checkpoint fue entrenado sobre 12.193 hablantes y 1.708.852 enunciados limpios con ampliacion 3-way de perturbacion de velocidad mas MUSAN y RIR, con solapamiento nulo de hablantes frente a los conjuntos de evaluacion.
-
-Los papers de referencia citados por el autor son GE2E (arXiv:1710.10467), Dr-Vectors (arXiv:2104.01989), ATP (arXiv:2202.12163) y PFAS (arXiv:2203.05642). El checkpoint se caracteriza por se una reimplementacion desde cero en JAX/Flax con solo papers publicados y sin datos propietarios; la reproduccion en CPU float32 del loss del paso 0 se sitúa a 0,0047 del valor archivado en TPU bfloat16.
+El entrenamiento cubrió 162.000 pasos con warmup de 2.500 pasos, batch de 512 enunciados y semilla 42, sobre 12.193 locutores base y 1.708.852 enunciados limpios procedentes de VoxCeleb1/2, CN-Celeb 1/2 y LibriSpeech 960h, sin solapamiento de locutores con los conjuntos de evaluación retenidos. Los datos se expandieron con perturbación de velocidad de tres vías y aumentación MUSAN/RIR. El checkpoint se entrenó con recortes de longitud variable `U(140, 200)` tramas y máscara de validez exacta; el autor documenta la procedencia de los recortes con huellas de pérdida en el paso 0 (11,7756 archivado frente a 11,7803 con recortes variables y 11,7063 con recortes fijos de 200 tramas en el código actual). La desviación estándar entre semillas del EER agrupado de 1 enunciado es de 0,08-0,41 % absoluto, y el intervalo de confianza bootstrap al 95 % con 8.000 ensayos tiene una semianchura de aproximadamente 0,8 %. El proyecto es una reimplementación desde cero en JAX/Flax basada únicamente en artículos publicados, sin código ni datos propietarios, y no es un producto oficialmente soportado por Google.
 
 ## Capacidades
 
-- Extraccion de embeddings de hablante de dimension 256 (feature-extraction sobre audio).
-- Verificacion de hablante por similitud coseno entre embeddings.
-- Reconocimiento e identificacion de hablante en conjuntos multiclase.
-- Entrenado sobre dominios mixtos (audio en sala, telefonia, YouTube y lectura limpia en inglés y chino) para robustez multi-dominio.
-- Entrada de audio con VAD por energia a nivel de frame y CMVN, integrados en el frontend `flaxspeaker.AudioFrontend`.
-- Exportaciones TFLite fp32 e int8 del encoder para despliegues ligeros con ventana fija de 180 frames (1,8 s).
-- No dispone de tool calling, function calling, razonamiento multi-paso ni control por instrucciones: es un modelo puramente de extraccion de caracteristicas de audio.
-- Capacidades multilingues: no disponibles oficialmente; el entrenamiento abarca ingles y chino.
+- Extracción de embeddings de locutor de 256 dimensiones para verificación y reconocimiento de hablante.
+- Verificación de locutor (1:1) mediante similitud coseno entre embeddings.
+- Reconocimiento e identificación de locutor (1:N) mediante comparación contra una galería de embeddings.
+- Evaluación con múltiples enunciados por locutor: los resultados publicados incluyen EER de 1 y 3 enunciados.
+- Funcionamiento sobre audio a 16 kHz con frontend Mel de 80 dimensiones, VAD por energía y CMVN integrados.
+- Exportación a TFLite (float32 e int8) del codificador para despliegue en entornos con restricciones de memoria o sin JAX.
+- Entrenamiento multilingüe y multi-dominio: corpus en inglés y chino (VoxCeleb, CN-Celeb, LibriSpeech).
+- No soporta generación de texto, razonamiento, código, visión, tool calling ni agentes; es exclusivamente un modelo de extracción de características de audio.
 
 ## Casos de uso
 
-- Control de acceso por voz en aplicaciones corporativas: se extrae el embedding de la locucion del usuario con el encoder y se compara con el embedding de referencia por similitud coseno; es adecuado porque el modelo esta entrenado sobre corpus multi-dominio con VAD integrado y genera embeddings de 256 dimensiones utilizables como plantilla de verificacion.
-- Diarizacion de reuniones: los embeddings por ventana alimentan un paso de clustering (agglomerativo, spectral o similar) para segmentar quien habla en cada tramo; encaja por su robustez a distinta duracion de segmento y por la ventana fija de 1,8 s en la exportacion TFLite.
-- Aplicaciones móviles o embebidas: la exportacion `model_int8.tflite` con entrada `[1, 180, 80]` a `[1, 256]` permite ejecutar extraccion de embeddings en dispositivos sin GPU, con pasos de 1,8 s, suficiente para kioscos o autenticacion de voz en local.
-- Indexacion y busqueda de audio por hablante: el embedding de 256 dimensiones se indexa en un motor vectorial (FAISS, Qdrant, pgvector) para recuperar apariciones de un mismo hablante en archivos largos, archivosc corporativos o podcasts.
-- Antifraude en call centers: comparacion contra una base de hablantes conocidos para detectar reincidencias o comprobar identidad, con umbral de coseno calibrable a partir de los resultados EER y minDCF publicados en `eval_results.json`.
-- Investigacion en reproduccion de papers de speaker recognition: el checkpoint sirve como baseline reproducible (Steam 0 fingerprint conocido, semilla 42, evaluacion multi-dominio con bootstrap de 8.000 ensayos) para comparar cambios de arquitectura en FlaxSpeaker.
-- Preprocesado para modelos posteriores: los embeddings de hablante pueden alimentar sistemas de traduccion/asistión condicionados por hablante o analisis de agrupamiento para transcripcion por roles (speaker-attributed ASR).
+- Verificación biométrica de voz en control de acceso: el modelo genera un embedding de 256 dimensiones por enunciado y se compara por similitud coseno con la plantilla del usuario registrado; su entrenamiento con Sub-Center ArcFace y aumentación MUSAN/RIR lo hace adecuado para condiciones acústicas variables.
+- Identificación de hablante en reuniones y transcripciones: permite agrupar segmentos de audio por locutor (diarización simple) comparando embeddings contra una galería, útil como paso previo a la transcripción con etiquetado de participantes.
+- Detección de locutor en llamadas y atención al cliente: verificación 1:1 del cliente antes de operar con datos sensibles, con umbral de similitud coseno configurable según la tolerancia a falsos positivos.
+- Filtrado y deduplicación de corpus de audio: calcular embeddings de grandes volúmenes de grabaciones para detectar locutores duplicados o solapados entre conjuntos de entrenamiento y evaluación, evitando fugas de datos en pipelines de machine learning.
+- Automatización de locución en medios y podcasts: almacenar plantillas de voz de presentadores y verificar automáticamente la identidad del hablante en archivos recibidos antes de su publicación.
+- Despliegue en dispositivos con recursos limitados: las exportaciones TFLite en float32 e int8 del codificador, con ventana fija de 180 tramas (1,8 s) y entrada `[1, 180, 80]` a salida `[1, 256]`, permiten ejecutar la extracción de embeddings en móviles o sistemas embebidos sin JAX.
+- Línea base para investigación en verificación de locutor: el checkpoint está archivado en el Ablation Zoo precisamente para reproducir comparativas de artículo con métricas documentadas (EER, minDCF, ROC-AUC e intervalos bootstrap).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el archivo `eval_results.json` con metricas multi-dominio (1-utt y 3-utt EER, minDCF, ROC-AUC, intervalos bootstrap al 95 % y subconjunto de 10 hablantes de VoxCeleb1-O), pero los valores numericos no aparecen en la informacion suministrada.
+El repositorio incluye un archivo `eval_results.json` con métricas multi-dominio (EER de 1 y 3 enunciados, minDCF, ROC-AUC, intervalos de confianza bootstrap al 95 % y subconjunto de 10 locutores de VoxCeleb1-O). Sin embargo, los valores numéricos concretos no están disponibles en la información proporcionada; la model card solo muestra el inicio de la sección de tablas, truncado antes de las cifras.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 145 MB en float32 para los 36,4 millones de parametros, mas overhead de activaciones y buffers de audio; en la practica cabe en cualquier GPU consumer con holgura.
-- GPU recomendadas: no requiere GPU dedicada; puede correr en CPU para inferencia offline. Para lotes grandes o entrenamiento/ajuste fino es recomendable A100, H100 o L4, y cualquier GPU consumer (RTX 3060 o superior).
-- Cabe en GPU consumer: si, cualquier RTX 20xx o superior, e incluso en iGPU y dispositivos moviles mediante la exportacion TFLite int8.
-- Opciones de despliegue: JAX/Flax nativo con la libreria `flaxspeaker` (via PyPI), TFLite Runtime (`model_fp32.tflite` y `model_int8.tflite`) y serializacion SafeTensors para otros frameworks. No hay integracion documentada con vLLM, llama.cpp, Ollama o TGI (no son aplicables a un modelo de embeddings de audio).
-- Latencia y throughput estimados: no disponible en la informacion suministrada. Se puede estimar que el encoder procesa ventanas de 1,8 s en decenas de milisegundos en GPU consumer, pero no hay cifras oficiales publicadas en la ficha.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 36,3 millones de parámetros de inferencia, el peso en float32 ronda los 145 MB y en int8 unos 36 MB, pero no se han publicado mediciones oficiales de memoria.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en TPU con `bfloat16` según la model card, pero no se especifican requisitos de inferencia.
+- Cabe en GPU de consumo: no confirmado en la documentación, aunque el tamaño de parámetros (36,3 M) y las exportaciones TFLite int8 sugieren viabilidad en hardware modesto; no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: JAX/Flax con la biblioteca `flaxspeaker` (formato nativo `msgpack` y `safetensors`); TFLite para el codificador mediante `jax2tf` (float32 e int8, entrada fija `[1, 180, 80]`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Objetivo | Licencia | Origen |
-|---|---|---|---|---|---|
-| `wq2012/univ_full_eres2conformer_v2_large` | 36,3 M | Evaluacion con secuencia completa; exportacion TFLite fija a 1,8 s | Sub-Center ArcFace, pooling CATP, similitud coseno | Apache 2.0 | Reimplementacion JAX/Flax de ERes2Conformer |
-| `wq2012/univ_full_eres2conformer_xl_diar_adapt` | No disponible | No disponible | Variante XL adaptada a diarizacion | Apache 2.0 | Familia FlaxSpeaker (flagship) |
-| `wq2012/univ_full_eres2conformer_base_diar` | No disponible | No disponible | Variante base adaptada a diarizacion | Apache 2.0 | Familia FlaxSpeaker (flagship) |
-| `wq2012/univ_full_eres2conformer_xl_vox2_diar` | No disponible | No disponible | Variante XL entrenada con VoxCeleb2 y adaptada a diarizacion | Apache 2.0 | Familia FlaxSpeaker (flagship) |
+No se dispone de datos de rendimiento de este checkpoint ni de alternativas en la información proporcionada, por lo que no es posible una comparativa cuantitativa fiable.
 
-La informacion suministrada no contiene resultados comparativos contra familias externas como WavLM, ECAPA-TDNN o ERes2Net original de Alibaba, por lo que la comparativa numerica con esas alternativas queda como no disponible.
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|
+| `wq2012/univ_full_eres2conformer_v2_large` | 36,3 M (inferencia) | ventana TFLite fija de 180 tramas (1,8 s) | Apache 2.0 | Hugging Face, GitHub, PyPI | no disponible |
+| `wq2012/univ_full_eres2conformer_xl_diar_adapt` (recomendado por el autor) | no disponible | no disponible | no disponible | Hugging Face | no disponible |
+| `wq2012/univ_full_eres2conformer_xl_vox2_diar` (recomendado por el autor) | no disponible | no disponible | no disponible | Hugging Face | no disponible |
+| `wq2012/univ_full_eres2conformer_base_diar` (recomendado por el autor) | no disponible | no disponible | no disponible | Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint etiquetado por el propio autor como legacy/baseline del Ablation Zoo; para nuevos despliegues en produccion recomienda una de las seis variantes flagship de la coleccion principal FlaxSpeaker.
-- El frontend de audio no es un `AutoFeatureExtractor` de Hugging Face: hay que usar `flaxspeaker.AudioFrontend` (Mel de 80 dimensiones en log natural a 16 kHz, VAD por energia y CMVN) o el pipeline equivalente, o los resultados se degradan.
-- Las exportaciones TFLite tienen entrada fija y sin mascara de 180 frames (1,8 s); los EER publicados corresponden a la inferencia JAX con secuencia completa enmascarada, no a los TFLite exportados.
-- El modelo produce embeddings, no texto ni decisiones finales de aceptacion/rechazo: el umbral de similitud coseno debe calibrarse sobre los datos del despliegue.
-- Idiomas soportados no declarados oficialmente; el entrenamiento se ha hecho con datos en ingles y chino, por lo que el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de sesgo por composicion del corpus (principalmente VoxCeleb, CN-Celeb y LibriSpeech, con sesgo hacia hablantes adultos y dominios de audio especificos); no hay analisis de equidad demografica en la informacion disponible.
-- La ventana de evaluacion de 8.000 ensayos bootstrap da una anchura de intervalo al 95 % de aproximadamente 0,8 % en EER, otros datos de dispersion entre semillas se mueven en 0,08-0,41 % absoluto; las comparaciones de mejoras menores que esas cifras no son significativas.
-- Licencia Apache 2.0: uso comercial permitido con atribucion y manteniendo avisos; no incluye patentes ni garantias.
-- Aviso del autor: este checkpoint no es un producto oficialmente soportado por Google.
+- Checkpoint heredado: el autor lo archiva como baseline del Ablation Zoo y recomienda para producción los seis modelos insignia de la colección principal de FlaxSpeaker.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento combina corpus en inglés y chino, por lo que el comportamiento en otras lenguas o acentos no está caracterizado.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la verificación puede producir falsos positivos o falsos negativos según el umbral de similitud coseno; el intervalo bootstrap del 95 % tiene una semianchura de ~0,8 %, lo que debe tenerse en cuenta al fijar umbrales.
+- Limitación de ventana en TFLite: las exportaciones `model_fp32.tflite` y `model_int8.tflite` cubren solo el codificador y usan una ventana fija sin máscara de 180 tramas (1,8 s); los EER de las tablas principales no provienen de esas exportaciones, sino de la secuencia completa.
+- Frontend no estándar: el modelo requiere `flaxspeaker.AudioFrontend` (Mel log de 80 dimensiones a 16 kHz, VAD por energía y CMVN) y no funciona con un `AutoFeatureExtractor` de Hugging Face.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el proyecto no es un producto oficialmente soportado por Google y es una reimplementación independiente de artículos publicados.
+- Reproducibilidad: las métricas dependen de la procedencia del recorte de entrenamiento (`U(140, 200)` con máscara de validez exacta); el autor documenta diferencias de pérdida en el paso 0 entre variantes de recorte.
+- Datos no disponibles: no se publican idiomas soportados, resultados numéricos de benchmarks en la información proporcionada ni requisitos de hardware de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wq2012/univ_full_eres2conformer_v2_large
-- Coleccion FlaxSpeaker Ablation Zoo: https://huggingface.co/collections/wq2012/flaxspeaker-ablation-zoo
-- Coleccion principal FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
-- Variante flagship recomendada (XL diar): https://huggingface.co/wq2012/univ_full_eres2conformer_xl_diar_adapt
-- Variante flagship recomendada (XL vox2 diar): https://huggingface.co/wq2012/univ_full_eres2conformer_xl_vox2_diar
-- Variante flagship recomendada (base diar): https://huggingface.co/wq2012/univ_full_eres2conformer_base_diar
+- Hugging Face: https://huggingface.co/wq2012/univ_full_eres2conformer_v2_large
+- Colección FlaxSpeaker Ablation Zoo: https://huggingface.co/collections/wq2012/flaxspeaker-ablation-zoo
+- Colección principal FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
+- Modelo recomendado `univ_full_eres2conformer_xl_diar_adapt`: https://huggingface.co/wq2012/univ_full_eres2conformer_xl_diar_adapt
+- Modelo recomendado `univ_full_eres2conformer_xl_vox2_diar`: https://huggingface.co/wq2012/univ_full_eres2conformer_xl_vox2_diar
+- Modelo recomendado `univ_full_eres2conformer_base_diar`: https://huggingface.co/wq2012/univ_full_eres2conformer_base_diar
 - Repositorio GitHub: https://github.com/wq2012/FlaxSpeaker
 - Paquete PyPI: https://pypi.org/project/flaxspeaker/
-- Paper GE2E: https://arxiv.org/abs/1710.10467
-- Paper Dr-Vectors: https://arxiv.org/abs/2104.01989
-- Paper ATP: https://arxiv.org/abs/2202.12163
-- Paper PFAS: https://arxiv.org/abs/2203.05642
+- Artículo GE2E: https://arxiv.org/abs/1710.10467
+- Artículo Dr-Vectors: https://arxiv.org/abs/2104.01989
+- Artículo ATP: https://arxiv.org/abs/2202.12163
+- Artículo PFAS: https://arxiv.org/abs/2203.05642
+- Artículo citado en etiquetas (arXiv:2612.45261): no disponible como enlace verificado en la información proporcionada

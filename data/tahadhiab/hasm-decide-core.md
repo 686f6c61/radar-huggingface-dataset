@@ -2,94 +2,106 @@
 
 ## Resumen
 
-Hasm-decision Core (v1.0.0) es un modelo de clasificación de texto en ONNX, orientado a la toma de decisiones semántica calibrada y al enrutamiento de herramientas (tool routing) en árabe, con soporte de árabe estándar moderno (MSA) y árabe yemení, además de inglés. Lo desarrolla Taha Mohammed Mohammed Saleh Dhiab (tahadhiab) y se publica bajo licencia Apache-2.0. Deriva del modelo base `oddadmix/laya-arabic` y se distribuye como empaquetado ONNX (`model_fp32.onnx`, 1227,87 MB) con paridad verificada frente a PyTorch.
+Hasm-decision Core (v1.0.0) es un paquete de clasificacion de texto destinado a la toma de decisiones semanticas y el enrutado de herramientas (*tool routing*) en arabe, desarrollado por Taha Mohammed Mohammed Saleh Dhiab (usuario `tahadhiab`). Se construye sobre el modelo base `oddadmix/laya-arabic` y se distribuye como un export ONNX en precision fp32 (`model_fp32.onnx`, 1,20 GiB), acompanado de una cabeza de clasificacion opcional en safetensors (`head_weights.safetensors`, 57,11 MiB). El modelo cubre tanto arabe estandar moderno (MSA) como arabe yemení, ademas de admitir ingles en las etiquetas de idioma declaradas.
 
-El modelo aborda un problema concreto: decidir entre opciones o rutar llamadas a herramientas en entornos donde el árabe —y en particular las variantes dialectales como el yemení— suele estar mal cubierto por los clasificadores entrenados principalmente en inglés. Incorpora calibración de umbrales (con un `T_global` ajustado de 3,4051 a 1,2933 y un `min_T` de 1,0) para reducir falsos positivos en decisiones de baja confianza.
-
-Es relevante ahora porque integra etiquetas y flujos propios de agentes (MCP, computer-use, decision-making) y expone una CLI y un servidor de inferencia (`hasm-decision serve`) pensados para desplegarse en CPU, lo que lo hace utilizable en pipelines de agentes con requisitos de privacidad o coste donde no se quiere depender de una API externa. El repositorio pesa 1,4 GB y fue creado el 24 de diciembre de 2026.
+El problema que aborda es el de convertir entradas de texto en decisiones calibradas y enrutamientos hacia herramientas MCP (*Model Context Protocol*) dentro de flujos de agentes y *computer-use*. Su principal apuesta tecnica es la calibracion de umbrales globales (pasando de `T_global=3.4051` a `T_global=1.2933`, con `min_T=1.0`) para reducir falsos positivos en decisiones de alta precision. La relevancia actual reside en la escasez de soluciones especificamente calibradas para arabe dialectal en tareas de enrutado de herramientas para agentes, un nicho poco cubierto por los modelos generalistas publicados hasta la fecha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de `oddadmix/laya-arabic`; exportado a ONNX Runtime |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | No se documentan cuantizaciones; se distribuye un artefacto `model_fp32.onnx` en FP32 |
-| Idiomas soportados | Árabe (MSA y yemení) e inglés (`ar`, `en`) |
+| Arquitectura | Transformer derivado de `oddadmix/laya-arabic` (arquitectura interna no detallada) con cabeza de clasificacion adicional |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no consta como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 (export ONNX); la model card no documenta otros formatos cuantizados |
+| Idiomas soportados | Arabe (MSA y yemení) e ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_fp32.onnx`); runtime también compatible con Tencent NCNN según los créditos |
+| Formato de pesos | ONNX (`model_fp32.onnx`) y safetensors (`head_weights.safetensors`) |
+| Tamano del repositorio | 1,4 GB |
+| Libreria | ONNX |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación a ONNX de un backbone de tipo transformer procedente de `oddadmix/laya-arabic`, adaptado a una tarea de clasificación de texto (`pipeline_tag: text-classification`). La model card indica que la exportación se validó contra la implementación original en PyTorch con `0 / 300` paridad flips, es decir, cero discrepancias en 300 casos de prueba entre ambas implementaciones. También se cita `silma-ai/silma-embedding-matryoshka-v0.1` como modelo base de créditos, lo que sugiere el uso de representaciones tipo embedding para la capa de decisión.
+El modelo parte de `oddadmix/laya-arabic` como base y anade una cabeza de pesos separada en safetensors, con un resultado de exportacion ONNX verificado de `0 / 300` paridad en flips respecto a PyTorch. El modelo tambien cita `silma-ai/silma-embedding-matryoshka-v0.1` en sus creditos, aunque no se detalla su rol concreto en el pipeline.
 
-El entrenamiento se orienta a decisiones semánticas y enrutamiento de herramientas, con dos componentes destacados: un ajuste de calibración de umbrales (`T_global` de 3,4051 a 1,2933, con `min_T=1.0`) que reduce la tasa de falsos positivos (`opt_10 FAR`: de 0,4583 a 0,3750) manteniendo la precisión; y una evaluación específica en dos variantes de árabe. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La model card si documenta que el ajuste de umbrales globales se optimizo contra el dataset `tahadhiab/hasm-decision-eval-ar`, con metricas verificadas de calibracion (ver seccion de benchmarks). El runtime previsto son ONNX Runtime y Tencent NCNN.
 
 ## Capacidades
 
-- Clasificación de texto y toma de decisiones semántica en árabe estándar moderno (MSA) y árabe yemení, con soporte adicional de inglés.
-- Enrutamiento de herramientas (tool routing) y soporte del protocolo MCP, orientado a agentes que deben seleccionar acciones.
-- Capacidades asociadas a computer-use, según las etiquetas declaradas por el autor.
-- Salidas calibradas con umbral configurable, útil para decidir cuándo responder y cuándo abstenerse.
-- Inferencia en CPU mediante ONNX Runtime, con CLI y servidor HTTP incluidos en el paquete `hasm_decision`.
-- Compatibilidad con Tencent NCNN como runtime alternativo.
-- No se documentan capacidades de generación libre, visión, audio ni razonamiento multi-paso autónomo más allá del enrutamiento.
+- Clasificacion de texto y decision semantica en arabe (MSA y yemení) e ingles.
+- Enrutado de herramientas (*tool routing*) compatible con MCP (*Model Context Protocol*), pensado para seleccionar la herramienta adecuada en un agente.
+- Decision calibrada con umbrales configurables orientados a controlar falsos positivos en decisiones de alta precision (`opt_10 FAR`).
+- Uso en flujos de *computer-use* y agentes multi-paso, segun la model card.
+- Inferencia sobre CPU Linux (metricas reportadas en CPU con 4 hilos).
+- Salida compatible con la cabeza de clasificacion en safetensors y export ONNX para despliegue.
+
+No se documentan capacidades de generacion libre, codigo, matematicas, vision, audio ni un modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Atención al cliente en árabe yemení: el modelo permite clasificar la intención de la consulta y decidir la acción correcta (transferir a un agente, activar una herramienta) con calibración de umbral, reduciendo falsos positivos en mensajes ambiguos.
-- Enrutamiento de herramientas en agentes MCP: dada una petición del usuario en árabe o inglés, el modelo selecciona la herramienta adecuada, integrándose en servidores basados en el estándar MCP.
-- Automatización de flujos administrativos con variantes dialectales: sectores como banca o telecomunicaciones en Yemen pueden clasificar solicitudes en dialecto sin traducir previamente al inglés.
-- Despliegue en CPU con requisitos de privacidad: la CLI `hasm-decision serve` y el formato ONNX permiten ejecutar inferencia local sin depender de APIs externas, con una latencia de referencia de ~270 ms en el percentil 50 en Linux CPU con 4 hilos (n=50).
-- Filtrado y moderación de decisiones en pipelines de agentes: el modelo actúa como capa previa que determina si una acción propuesta cumple los criterios semánticos antes de ejecutarse.
-- Búsqueda y triaje en corpus árabes multilingües: clasificación de textos en MSA e inglés en un único modelo, con 0,9083 de precisión en MSA según Suite A.
-- Evaluación comparativa en investigación: el dataset `tahadhiab/hasm-decision-eval-ar` y los benchmarks publicados sirven como referencia para medir sistemas de decisión en árabe.
+- Enrutamiento de herramientas en agentes conversacionales en arabe: el modelo clasifica la intencion y selecciona la herramienta MCP adecuada, con calibracion de umbral para limitar llamadas erroneas.
+- Filtrado de decisiones en pipelines de automatizacion: concede umbrales globales (`T_global`) configurable para decidir si una accion de cierta precision debe ejecutarse, reduciendo falsos positivos `opt_10 FAR`.
+- Atencion al cliente en dialecto yemení: util para clasificar consultas y derivar al departamento o flujo correspondiente en un mercado poco cubierto por modelos generalistas.
+- Capa de decision en agentes de *computer-use*: ante una entrada textual, el modelo actua como clasificador intermedio que decide la siguiente accion o herramienta.
+- Sistemas de triaje documental en arabe: clasificacion rapida de entradas para posterior enrutado a procesos o colas.
+- Despliegue local en servidor Linux sin GPU: el paquete ofrece latencia `p50` de 270,42 ms en CPU con 4 hilos (`n=50`), adecuado para backends modestos con la libreria `onnxruntime`.
+- Integracion en entornos MCP: el autor publica un comando de arranque (`hasm-decision serve --pack onnx`) para exponer el modelo como servidor en el puerto elegido.
 
 ## Benchmarks y rendimiento
 
-| Metric | Before (`T_global=3.4051`) | After (`T_global=1.2933`, `min_T=1.0`) |
-| --- | ---: | ---: |
-| MSA Accuracy (Suite A) | 0,9000 | 0,9083 |
-| Yemeni Accuracy (Suite A) | 0,8857 | 0,8857 |
+| Metrica | Antes (`T_global=3.4051`) | Despues (`T_global=1.2933`, `min_T=1.0`) |
+|---|---:|---:|
+| Precision MSA (Suite A) | 0,9000 | 0,9083 |
+| Precision yemení (Suite A) | 0,8857 | 0,8857 |
 | `opt_10 FAR` | 0,4583 | 0,3750 |
-| ONNX Parity Flips | 0 / 300 | 0 / 300 |
-| Clean Linux CPU (`4 threads`, `n=50`) | p50 270,42 ms | p95 441,34 ms |
+| Paridad ONNX vs PyTorch (flips) | 0 / 300 | 0 / 300 |
+| CPU Linux limpio (4 hilos, `n=50`) | p50 270,42 ms | p95 441,34 ms |
 | `peak_rss_mb` | — | 2324,09 MB |
 
-No se han publicado resultados de benchmarks en la informacion disponible más allá de los anteriores (no hay MMLU, HumanEval ni GSM8K).
+No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no se proporciona estimación de VRAM GPU; la model card reporta una memoria residente pico en CPU de 2324,09 MB (`peak_rss_mb`).
-- GPU recomendadas: no disponible; la validación oficial se hizo en CPU Linux con 4 hilos.
-- Cabida en GPU de consumo: no disponible para GPU; el modelo puede ejecutarse en CPU con ~2,3 GB de RAM.
-- Opciones de despliegue: ONNX Runtime (servidor propio con `hasm-decision serve --pack onnx --pack-dir ./models/core --port 8080`), Tencent NCNN mencionado como runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: p50 270,42 ms y p95 441,34 ms en CPU Linux con 4 hilos y n=50; el throughput no se indica.
+- VRAM estimada en GPU: no disponible. El export documentado es fp32 ONNX de 1,20 GiB, por lo que cabe en GPUs consumer con al menos ~2-3 GB disponibles si se usa GPU; no se ha detallado la conversion a int8/fp16.
+- Memoria en CPU: el autor reporta `peak_rss_mb` de 2324,09 MB en CPU Linux con 4 hilos.
+- GPU recomendadas: no especificadas. Por tamano del artefacto, cualquier GPU con 4 GB o mas de VRAM seria suficiente en fp32; no hay datos publicados sobre A100, H100 ni RTX 4090.
+- Consumer GPU: factible en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 o superiores por tamano del ONNX fp32, si bien el autor solo verifica metricas en CPU.
+- Opciones de despliegue: ONNX Runtime (documentado) y Tencent NCNN (listado en creditos); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: p50 270,42 ms y p95 441,34 ms en CPU Linux con 4 hilos para `n=50`.
+- Throughput: no disponible (solo se publican latencias).
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no ofrece comparaciones con modelos alternativos de clasificación de decisiones en árabe; los benchmarks publicados son internos (antes y después de la calibración) y no frente a terceros.
+| Modelo | Parametros | Contexto | Licencia | Enrutado / clasificacion arabe calibrada |
+|---|---|---|---|---|
+| Hasm-decision Core (este) | No disponible (ONNX 1,2 GiB fp32) | No disponible | Apache-2.0 | Si, calibracion `T_global` y soporte MCP documentado |
+| `oddadmix/laya-arabic` (base) | No disponible | No disponible | No disponible en la informacion | No consta cabeza de decision calibrada ni soporte MCP |
+| `silma-ai/silma-embedding-matryoshka-v0.1` (citado) | No disponible | No disponible | No disponible en la informacion | Modelo de embeddings, no decision calibrada para tool routing |
+| `nomeda-lab/arabic-decision-benchmark` | No disponible | No disponible | No disponible en la informacion | Benchmark de referencia, no modelo comparable directo |
+
+No se identifican en la informacion proporcionada otros modelos publicados especificamente orientados a *decision-making calibrado* en arabe con soporte MCP y dialecto yemení.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación y enrutamiento; no es un modelo generativo y no debe esperarse generación de texto libre.
-- Cobertura lingüística declarada limitada a árabe (MSA y yemení) e inglés; no se garantiza calidad en otros dialectos árabes.
-- La calibración de umbrales (`T_global`, `min_T`) es un parámetro crítico: usar el valor por defecto puede cambiar la tasa de falsos positivos (la tabulación muestra `opt_10 FAR` de 0,4583 antes y 0,3750 después).
-- Riesgo de alucinación o falsos positivos en decisiones ambiguas: el modelo queda limitado por la calidad de la etiqueta de decisión buscada.
-- Elementos de funcionalidad como MCP y computer-use aparecen como etiquetas; la documentación no detalla la extensión real de estas capacidades ni su validación.
-- Licencia Apache-2.0: permite uso comercial con atribución; conviene revisar las licencias de los modelos base (`oddadmix/laya-arabic`, `silma-ai/silma-embedding-matryoshka-v0.1`) en caso de redistribución.
-- El repositorio indica 0 descargas y 0 likes en el momento de la captura; el proyecto es reciente (creado el 24 de diciembre de 2026) y con escasa validación externa.
+- Sin datos publicados sobre sesgos; al tratarse de un modelo centrado en dialecto yemení y MSA, puede tener cobertura desigual en otros dialectos arabes (magrebi, levantino, golfo).
+- Riesgo de alucinacion no evaluado en la model card; el modelo es de clasificacion y no genera texto libre, pero las decisiones de enrutado pueden ser incorrectas en entradas fuera de dominio.
+- El `opt_10 FAR` de 0,3750 tras calibracion sigue siendo algo elevado para decisiones sensibles; conviene revisar umbrales y monitorizar en produccion.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar la licencia del modelo base `oddadmix/laya-arabic`, que no se detalla en la informacion proporcionada.
+- El numero de descargas y likes es 0 en el momento de la consulta; el proyecto esta recien publicado (`2026-12-24`) y su soporte comunitario es reducido.
+- Documentacion de arquitectura interna y parametros totales inexistente; la integracion en pipelines puede requerir inspeccion directa del artefacto ONNX.
+- No se documentan cuantizaciones oficiales (int8, fp16); el despliegue en entornos con poca memoria debe hacer su propia conversion asumiendo riesgo de perdida de precision.
+- El modelo solo cubre arabe (MSA, yemení) e ingles; otras lenguas no estan soportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahadhiab/hasm-decision-core
 - Repositorio GitHub: https://github.com/tahadeab-ai/Hasm-decision
-- Demo en Spaces: https://huggingface.co/spaces/tahadhiab/hasm-decision-studio
-- Dataset de evaluación: https://huggingface.co/datasets/tahadhiab/hasm-decision-eval-ar
-- Modelo base: https://huggingface.co/oddadmix/laya-arabic
-- Modelo base de créditos: https://huggingface.co/silma-ai/silma-embedding-matryoshka-v0.1
-- Benchmark de referencia: https://huggingface.co/nomeda-lab/arabic-decision-benchmark
-- Perfil del autor en GitHub: https://github.com/tahadeab-ai
-- Perfil del autor en LinkedIn: https://www.linkedin.com/in/taha-dhiab
+- Space de demostracion: https://huggingface.co/spaces/tahadhiab/hasm-decision-studio
+- Dataset de evaluacion: https://huggingface.co/datasets/tahadhiab/hasm-decision-eval-ar
+- Perfil GitHub del autor: https://github.com/tahadeab-ai
+- LinkedIn del autor: https://www.linkedin.com/in/taha-dhiab
+- Modelo base citado: `oddadmix/laya-arabic` (no se dispone de URL directa en la informacion proporcionada)
+- Modelo de embeddings citado: `silma-ai/silma-embedding-matryoshka-v0.1` (no se dispone de URL directa en la informacion proporcionada)
+- Benchmark de referencia citado: `nomeda-lab/arabic-decision-benchmark` (no se dispone de URL directa en la informacion proporcionada)

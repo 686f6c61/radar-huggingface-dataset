@@ -1,80 +1,99 @@
 # HankYang428/UniMundi-H3
 
 ## Resumen
-UniMundi-H3 es un LoRA de tipo world model y generación de vídeo publicado por el usuario HankYang428 sobre el modelo base MiniMax-H3 en su variante Ref2VA (referencia a vídeo). Su tarea es la de un renderizador "clay-to-video": recibe un vídeo de geometría sin texturas ("clay video") y un primer fotograma RGB, y sintetiza el vídeo texturizado correspondiente siguiendo la trayectoria de cámara del clay video.
 
-El adaptador está destilado por DMD para ejecutar 4 pasos de denoising por chunk, lo que reduce sensiblemente el coste de muestreo frente a un modelo de difusión completo. Se ha entrenado sobre UniMundi-Data, un dataset del mismo autor con cuatro dominios (CARLA, Counter-Strike 2, Minecraft y escenas sintéticas), y se apoya en el DiT de MiniMax-H3 Ref2VA, su VAE de vídeo y el codificador de texto Qwen3-VL-32B.
+UniMundi-H3 es un LoRA (adaptador de bajo rango) sobre el modelo MiniMax-H3 Ref2VA, publicado por HankYang428. Su funcion es actuar como renderizador de mundo "de arcilla a video": recibe un video de geometria sin texturar (clay) renderizado desde la camara y el primer fotograma, y genera el video RGB correspondiente. El adaptador esta destilado para realizar 4 pasos de denoising por chunk, lo que reduce el coste de inferencia respecto al modelo base.
 
-Es relevante ahora mismo como ejemplo de aplicación de técnicas de destilación (diffusion forcing más DMD self-forcing) y de adaptación LoRA sobre un modelo generativo de vídeo de gran escala para tareas de renderizado condicionado por geometría, un nicho emergente en entornos de simulación y videojuegos. El repositorio tiene 1,2 GB de tamaño, 0 descargas y 0 likes en el momento de redactar esta ficha.
+La relevancia de esta publicacion es doble: por un lado, demuestra una receta de adaptacion de un modelo de generacion de video de gran escala (el DiT Ref2VA de MiniMax-H3, acompanado de un VAE de video y del codificador de texto Qwen3-VL-32B) a un dominio especifico de world modeling; por otro, introduce un esquema de entrenamiento con atencion chunk-causal (diffusion forcing) y destilacion DMD que permite rollouts multi-chunk con reutilizacion de KV-cache.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+El repositorio se limita a 1,2 GB, correspondientes al archivo `unimundi_h3_dmd4step_lora.safetensors` y a videos de demostracion. Los componentes base (DiT, VAE y text encoder) no se incluyen y deben descargarse de MiniMaxAI/MiniMax-H3.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre DiT de vídeo MiniMax-H3 Ref2VA (con video VAE y codificador de texto Qwen3-VL-32B) |
-| Parámetros totales | No disponible para el LoRA; el backbone MiniMax-H3 no se cuantifica en la información proporcionada |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (chunks de 17 fotogramas, con KV-cache reutilizado entre chunks) |
-| Tipos de cuantización | No disponible explícitamente; el LoRA se distribuye en safetensors y el pipeline de referencia usa pesos bf16 del backbone |
-| Idiomas soportados | No disponibles |
-| Licencia | MiniMax H3 Community License Agreement, con su Acceptable Use Policy |
+| Arquitectura | LoRA sobre MiniMax-H3 Ref2VA (DiT de generacion de video) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (17 fotogramas por chunk, con historial limpio y KV-cache) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license |
 | Formato de pesos | safetensors (`unimundi_h3_dmd4step_lora.safetensors`, 1,2 GB) |
 
 ## Arquitectura y entrenamiento
-UniMundi-H3 es un adaptador LoRA de bajo rango sobre el DiT (Diffusion Transformer) del modelo MiniMax-H3 Ref2VA, que convierte una referencia visual (clay video y primer fotograma) en vídeo RGB. El pipeline completo incorpora el video VAE de MiniMax-H3 y el codificador de texto Qwen3-VL-32B, que se emplean para codificar la entrada y la caption condicionante.
 
-El entrenamiento se realizó en tres etapas sobre el split de train de UniMundi-Data, abarcando sus cuatro dominios (CARLA, Counter-Strike 2, Minecraft y escenas sintéticas): una primera etapa de LoRA bidireccional de 2.000 pasos inicializada desde el LoRA Streaming Code World Model (Luffuly/streaming-code-world-model); una segunda etapa de diffusion forcing con atención chunk-causal y niveles de ruido por chunk, 8.203 pasos (2 épocas) con lr 2e-5 en 16 GPUs; y una tercera etapa de destilación por DMD (distribution matching distillation) self-forcing que reduce el coste a 4 pasos de denoising por chunk con reutilización de KV-cache, rollouts de 8 a 15 chunks y 100 iteraciones del generador. El muestreo resultante usa 17 fotogramas por chunk, regla x0 con shift 5, KV-cache entre chunks e historial limpio.
+UniMundi-H3 es un adaptador LoRA sobre el componente Ref2VA de MiniMax-H3, un DiT de generacion condicionada por imagen (y video) a video. La inferencia requiere tres piezas del modelo base que no estan incluidas en el repositorio: el DiT Ref2VA, el VAE de video y el codificador de texto Qwen3-VL-32B. El adaptador se entrena sobre el split de entrenamiento de UniMundi-Data, que cubre cuatro dominios.
+
+El entrenamiento se estructura en tres etapas. La primera es un LoRA bidireccional de 2.000 pasos, inicializado a partir del LoRA de Streaming Code World Model (Luffuly/streaming-code-world-model). La segunda aplica diffusion forcing con atencion chunk-causal y niveles de ruido por chunk durante 8.203 pasos (2 epocas), con tasa de aprendizaje 2e-5 sobre 16 GPU. La tercera es una destilacion por emparejamiento de distribuciones (DMD) en modo self-forcing, con 4 pasos por chunk, reutilizacion de KV-cache, rollouts de entre 8 y 15 chunks y 100 iteraciones del generador.
+
+El pipeline de inferencia usa 17 fotogramas por chunk, 4 pasos de denoising por chunk (regla x0, shift 5), KV-cache reutilizada entre chunks e historial limpio. El codigo de referencia emplea FlashAttention-3 sobre GPU Hopper.
 
 ## Capacidades
-- Generación de vídeo condicionada por una referencia visual: convierte un clay video (geometría sin textura) y un primer fotograma en un vídeo RGB texturizado.
-- Consistencia temporal dentro y entre chunks gracias a la atención chunk-causal y al KV-cache reutilizado.
-- Muestreo rápido con solo 4 pasos de denoising por chunk fruto de la destilación DMD.
-- Condicionamiento multiplataforma: se ha entrenado sobre cuatro dominios distintos de UniMundi-Data (CARLA, Counter-Strike 2, Minecraft y escenas sintéticas).
-- Rollouts largos: la etapa 3 prevé rollouts de 8 a 15 chunks, lo que permite generar vídeos de varios segundos.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni etiquetas think.
+
+- Generacion de video RGB condicionada por un video clay (geometria sin textura) y el primer fotograma.
+- Renderizacion de mundo (world modeling) multi-vista y multi-agente: el ejemplo de la model card muestra hasta 5 jugadores/agentes etiquetados por escena.
+- Rollouts multi-chunk con reutilizacion de KV-cache, lo que permite videos de varios segundos (los showcases tienen entre 5 y 13 segundos).
+- Generacion de dominios urbanos, interiores/plazas, entornos nevados, conduccion (CARLA Town02) y voxel (Minecraft).
+- Inferencia destilada a 4 pasos por chunk, con latencia reducida respecto a un muestreo completo.
+- Salida en MP4; genera automaticamente comparativas lado a lado frente al ground truth cuando se utiliza el script de evaluacion.
+- No se documentan capacidades de texto, tool calling, agentes de texto ni multilingue.
 
 ## Casos de uso
-- Renderizado rápido de escenas en motores de videojuego: a partir de la geometría ya renderizada (clay) y un primer frame, produce vídeos texturizados en 4 pasos por chunk, útil para previsualizar escenas antes de hornear materiales.
-- Simulación en CARLA: el dominio de conducción autónoma de UniMundi-Data permite generar vídeos realistas de tráfico a partir de vistas de clay render, lo que reduce el coste de datos etiquetados para percepción.
-- Previsualización de niveles en Minecraft u otros sandboxes: convertir geometría de bloques a una imagen coherente con texturas, útil en pipelines de previsualización o generación de assets.
-- Generación de vídeo condicionada en ComfyUI: el autor referencia el empaquetado Comfy-Org/MiniMax-H3 y el pipeline de inferencia, de modo que el LoRA se puede integrar como nodo adicional de generación de vídeo con conditioning geométrico.
-- Producción de datasets sintéticos: generar nuevas vistas de escenas (frame-vs-ground-truth) para entrenar modelos de visión o de policy, dado que el pipeline de inferencia exporta comparativas generado frente a ground truth.
-- Investigación sobre destilación de difusión en vídeo: el LoRA sirve como referencia reproducible para experimentar con diffusion forcing + DMD self-forcing y reducir pasos de denoising en DiTs de vídeo.
-- Evaluación académica reproducible: los scripts `inference/prepare_inputs.py`, `r008_preencode.py` y `train_h3s.py` permiten evaluar sobre views de test de UniMundi-Data con métricas y comparativas visuales generadas por el propio pipeline.
+
+- **Previsualizacion de render rapido en pipelines 3D**: dada una geometria de arcilla y el primer fotograma, generar un video RGB de previsualizacion sin pasar por el render final con materiales, para revisiones de arte o de animatica.
+- **Investigacion en world models**: evaluar el modelo sobre vistas de UniMundi-Data o escenas propias de CARLA/Minecraft para medir coherencia temporal y fidelidad a la geometria, usando la salida lado a lado con el ground truth.
+- **Data augmentation para conduccion autonoma simulada**: utilizar CARLA Town02 con 4 vehiculos para generar variantes de video texturizado a partir de trayectorias de geometria, utiles para entrenar detectores de percepcion.
+- **Prototipado de escenas en motores voxel/estilo Minecraft**: convertir geometria de bloque en video texturizado para demos, contenido o validacion de gameplay antes de invertir en pipeline de render completo.
+- **Generacion de contenido para escenas multijugador**: la model card muestra 5 vistas etiquetadas por jugador sobre una misma escena arcilla, util para sintetizar clips multi-camara consistentes desde una sola geometria.
+- **Estudios de destilacion y diffusion forcing**: reutilizar el LoRA y los scripts de inferencia (`prepare_inputs.py`, `r008_preencode.py`, `train_h3s.py`) como base para reproducir la receta de 4 pasos con KV-cache en otros dominios.
+- **Evaluacion comparativa de modelos de video**: emplear el formato de salida (`outputs/gen/<case>_<view>_stream_gen_vs_gt.mp4`) para comparaciones sistematicas con baseline y ground truth en benchmarks internos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona unicamente videos cualitativos de demostracion sobre vistas held-out de UniMundi-Data (neon city, snow town, fantasy plaza, CARLA Town02 y Minecraft).
 
 ## Requisitos de hardware
-- Inicialización de la inferencia probada en una única GPU H200 (Hopper) con FlashAttention-3, según la model card.
-- El LoRA ocupa 1,2 GB; el peso total en memoria depende del backbone MiniMax-H3 Ref2VA en bf16, del VAE de vídeo y del codificador Qwen3-VL-32B, cuyos tamaños no están disponibles en la información proporcionada.
-- No se ha documentado que quepa en GPUs de consumo (RTX 4090 u otras) ni en cuantizaciones GGUF o 4 bits.
-- Opciones de despliegue documentadas: scripts propios de `inference/` en este repo más el entorno de Streaming Code World Model (commit `11aadd7`), `cwm_h3_inference` (Code World Model commit `17fa82b`) y el musubi-tuner parcheado; también ComfyUI mediante el empaquetado Comfy-Org/MiniMax-H3.
-- Latencia y throughput: no disponibles. La etapa de muestreo se describe con 4 pasos por chunk y 17 fotogramas por chunk, y el pipeline reporta tiempos por chunk en la salida.
+
+- Inferencia probada en una unica GPU H200 con FlashAttention-3 (arquitectura Hopper); el repositorio indica explicitamente "one Hopper GPU with FlashAttention-3".
+- GPU Hopper requeridas en la practica: H100 o H200. No hay evidencia de soporte en Ampere (A100) ni en GPUs de consumo (RTX 4090) dado que el pipeline depende de FlashAttention-3.
+- No es viable en GPU de consumo por el tamano combinado de los componentes base: DiT Ref2VA, VAE de video y Qwen3-VL-32B como text encoder, ademas del LoRA de 1,2 GB.
+- No se proporcionan cifras de VRAM exactas; los requisitos de memoria de los componentes base no estan documentados en el repositorio.
+- Opciones de despliegue: scripts de `inference/` sobre el entorno de Streaming Code World Model (commit `11aadd7`) con musubi-tuner parcheado; existe empaquetado para ComfyUI en Comfy-Org/MiniMax-H3. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras; el script de salida reporta per-chunk timing por ejecucion.
 
 ## Comparativa con modelos similares
-No hay datos suficientes para comparar con modelos de generación de vídeo condicionada por geometría; a continuación se ofrece una referencia cualitativa frente al modelo base y otros modelos de la familia referenciados en la documentación.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UniMundi-H3 | LoRA 1,2 GB sobre MiniMax-H3 | No disponible | 4 pasos por chunk (DMD) | MiniMax H3 Community License | Hugging Face (0 descargas, 0 likes) |
-| MiniMax-H3 (Ref2VA) | No disponible | No disponible | Backbone base al que adapta el LoRA | MiniMax H3 Community License | Hugging Face / Comfy-Org |
-| Luffuly/streaming-code-world-model | No disponible | No disponible | LoRA del que se inicializa la etapa 1 | No disponible | Hugging Face |
-| Streaming Code World Model (runtime) | No disponible | No disponible | Entorno de inferencia y librería `cwm_h3_inference` | No disponible | GitHub (commit `11aadd7`) |
+| UniMundi-H3 | LoRA sobre MiniMax-H3 Ref2VA | no disponible (LoRA 1,2 GB + base) | 17 fotogramas/chunk, rollouts 8-15 chunks, showcases 5-13 s | minimax-h3-community-license | Hugging Face (HankYang428) |
+| Base MiniMax-H3 Ref2VA | DiT image/video-to-video | no disponible en la informacion | no disponible | MiniMax H3 Community License | Hugging Face / Comfy-Org |
+| Streaming Code World Model LoRA | LoRA sobre MiniMax-H3 | no disponible | no disponible | no disponible | Luffuly/streaming-code-world-model |
+
+No se dispone de datos de otros world models comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Es un adaptador LoRA: no es utilizable por sí solo, requiere el backbone MiniMax-H3 Ref2VA, el VAE de vídeo y Qwen3-VL-32B descargados aparte.
-- Licencia MiniMax H3 Community License con Acceptable Use Policy; revisar el archivo `LICENSE` y `NOTICE` para uso comercial, derivados y redistribución.
-- Obligación expresa de divulgar que las salidas son generadas por máquina al compartirlas.
-- El modelo está entrenado en dominios concretos (CARLA, Counter-Strike 2, Minecraft y sintéticos); no hay evidencia de generalización fuera de UniMundi-Data.
-- No hay idiomas soportados documentados ni información de sesgos.
-- La información no indica cuantizaciones ni soporte para GPUs de consumo: la inferencia probada requiere una GPU Hopper con FlashAttention-3.
-- No se han publicado métricas de benchmarks ni evaluación cuantitativa; el autor remite a la publicación del paper UniMundi para resultados formales.
-- El muestreo está fijado a 4 pasos por chunk (x0, shift 5), lo que limita la exploración de otro presupuesto de pasos sin reentrenamiento.
+
+- Es un adaptador: no funciona sin los componentes base de MiniMax-H3 (DiT Ref2VA, VAE y Qwen3-VL-32B), que consumen mucho mas que el LoRA de 1,2 GB.
+- El modelo requiere FlashAttention-3 y GPU Hopper, lo que limita la portabilidad a entornos de investigacion con H100/H200.
+- Los outputs son generados por maquina y la MiniMax H3 Acceptable Use Policy exige declararlo explicitamente al compartirlos.
+- Licencia "other" bajo MiniMax H3 Community License Agreement; hay que revisar el Acuerdo y la Acceptable Use Policy para uso comercial, redistribucion y derivados.
+- La model card no informa de sesgos, tasas de alucinacion ni evaluacion cuantitativa; cualquier uso en produccion deberia medirse con evaluaciones propias.
+- Dominios de entrenamiento acotados (cuatro dominios de UniMundi-Data: escenas urbanas/plazas, nieve, CARLA, Minecraft); la generalizacion fuera de estos estilos no esta documentada.
+- El adaptador esta destilado a 4 pasos por chunk; la fidelidad respecto a un muestreo completo no esta cuantificada en el repositorio.
+- Los repositorios dependientes referenciados (Streaming Code World Model, Code World Model, musubi-tuner) fijan commits concretos; cambios posteriores pueden romper la reproducibilidad.
+- El paper UniMundi aun no estaba publicado en el momento de la model card (citacion BibTeX pendiente).
 
 ## Enlaces
-- [UniMundi-H3 en Hugging Face](https://huggingface.co/HankYang428/UniMundi-H3)
-- [MiniMax-H3 (modelo base)](https://huggingface.co/MiniMaxAI/MiniMax-H3)
-- [Comfy-Org/MiniMax-H3 (empaquetado ComfyUI)](https://huggingface.co/Comfy-Org/MiniMax-H3)
-- [Luffuly/streaming-code-world-model (LoRA inicial)](https://huggingface.co/Luffuly/streaming-code-world-model)
-- [Streaming Code World Model (GitHub)](https://github.com/TingtingLiao/streaming-code-world-model)
-- [Demo de UniMundi-H3 (mp4)](https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/demo.mp4)
+
+- Repositorio Hugging Face: https://huggingface.co/HankYang428/UniMundi-H3
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Empaquetado ComfyUI: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Dataset UniMundi-Data: https://huggingface.co/datasets/HankYang428/UniMundi-Data
+- LoRA de inicializacion (Streaming Code World Model): https://huggingface.co/Luffuly/streaming-code-world-model
+- Codigo Streaming Code World Model: https://github.com/TingtingLiao/streaming-code-world-model
+- Video de demostracion (neon city): https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/neon_city.mp4
+- Video de demostracion (snow town): https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/snow_town.mp4
+- Video de demostracion (fantasy plaza): https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/fantasy_plaza.mp4
+- Video de demostracion (CARLA Town02): https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/carla_town02.mp4
+- Video de demostracion (Minecraft): https://huggingface.co/HankYang428/UniMundi-H3/resolve/main/assets/minecraft.mp4

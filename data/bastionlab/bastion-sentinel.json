@@ -88,6 +88,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt injection and guardrail classification",
+      "dataset": "Locked 4-Suite OOD Vault (zero overlap, n=1,739)",
+      "metric": "3-Suite OOD Composite (@0.50)",
+      "value": 0.8456
+    },
+    {
+      "task": "Prompt injection and guardrail classification",
+      "dataset": "Locked 4-Suite OOD Vault (zero overlap, n=1,739)",
+      "metric": "3-Suite OOD Composite (@0.75)",
+      "value": 0.8523
+    },
+    {
+      "task": "Prompt injection and guardrail classification",
+      "dataset": "Locked 4-Suite OOD Vault (zero overlap, n=1,739)",
+      "metric": "4-Suite OOD Composite (@0.75)",
+      "value": 0.8149
+    },
+    {
+      "task": "Multilingual 8-class security taxonomy",
+      "dataset": "Held-out multilingual test split (n=15,562, 16 langs)",
+      "metric": "8-Class Macro-F1",
+      "value": 0.8818
+    },
+    {
+      "task": "Multilingual 8-class security taxonomy",
+      "dataset": "Held-out multilingual test split (n=15,562, 16 langs)",
+      "metric": "Binary Unsafe PR-AUC",
+      "value": 0.9845
+    }
+  ],
   "sources": []
 }

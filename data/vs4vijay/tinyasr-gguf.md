@@ -1,107 +1,82 @@
 # vs4vijay/TinyASR-GGUF
 
 ## Resumen
+TinyASR-GGUF es una colección de versiones cuantizadas en formato GGUF de los 38 paquetes de reconocimiento de voz del modelo base TelegramMessenger/TinyASR, publicada por el usuario vs4vijay. El modelo cubre 75 idiomas mediante 38 paquetes independientes, cada uno en cuantización `q4_0` con un tamaño de 39 a 55 MB, y produce transcripciones con puntuación añadida. Es una conversión no oficial, sin afiliación ni respaldo de Telegram, de los autores de TinyASR ni de audio.cpp.
 
-TinyASR-GGUF es una conversión no oficial a formato GGUF de los paquetes de reconocimiento automático del habla (ASR) de TinyASR, publicados originalmente por Telegram Messenger. Este repositorio cubre exclusivamente tres idiomas: coreano (`ko`), vietnamita (`vi`) y bengalí (`bn`), y emplea el codificador Zapformer del modelo base. El modelo resuelve la transcripción de audio a texto con puntuación, con un tamaño de pesos de aproximadamente 63,6 millones de parámetros y ficheros cuantizados de entre 43 y 46 MB.
+El modelo emplea una arquitectura de transductor (transducer) con dos variantes de codificador: Zipformer2 (usada por 12 paquetes, incluidos inglés, español, francés, alemán, ruso, árabe, hindi y chino) y Zapformer (usada por los otros 26 paquetes, incluidos japonés, coreano, vietnamita, neerlandés y bengalí). El total de parámetros de pesos según los metadatos del Hub es de 64.706.466.
 
-Su relevancia radica en que permite ejecutar ASR de tres idiomas asiáticos en hardware muy modesto (incluso CPU) mediante audio.cpp, una alternativa ligera a whisper.cpp. No obstante, requiere aplicar un parche específico a audio.cpp en un commit concreto y no funciona en llama.cpp, whisper.cpp ni en audio.cpp sin modificar. Es una conversión no oficial, sin afiliación con Telegram, los autores de TinyASR ni audio.cpp.
+Su relevancia actual radica en que ofrece ASR multilingüe de muy baja huella (menos de 60 MB por idioma en `q4_0`) ejecutable en CPU mediante audio.cpp, si bien el requisito de usar audio.cpp (y un parche adicional para los 26 paquetes Zapformer) limita su portabilidad frente a ecosistemas como llama.cpp o whisper.cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transducer con codificador Zapformer |
-| Parámetros totales | 63.656.866 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transductor (transducer) con codificadores Zipformer2 (12 paquetes) y Zapformer (26 paquetes) |
+| Parametros totales | 64.706.466 (metadatos del Hub, modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | q4_0 y f32 (los pesos originales ya están cuantizados mayoritariamente a 4 bits) |
-| Idiomas soportados | coreano (ko), vietnamita (vi), bengalí (bn) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con audio.cpp con parche) |
+| Tipos de cuantizacion | q4_0 (39-55 MB por paquete) |
+| Idiomas soportados | 75 idiomas (af, am, ar, as, az, ba, be, bg, bn, bs, ckb, cs, da, de, el, en, es, et, fa, fi, fr, gu, he, hi, hr, hu, hy, id, is, it, ja, ka, kk, km, kn, ko, ku, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, nl, nn, or, pa, pl, pt, ro, ru, si, sk, sl, sq, sr, sv, ta, te, tg, th, tk, tr, tt, uk, ur, uz, vi, yue, zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+TinyASR se basa en una arquitectura de transductor que combina dos familias de codificadores según el paquete: Zipformer2 para 12 de los 38 paquetes y Zapformer para los 26 restantes. El repositorio GGUF documenta que audio.cpp soporta de forma nativa Zipformer2 (los 12 paquetes mencionados), mientras que los paquetes Zapformer requieren un parche incluido en el propio repositorio que añade soporte y modifica la segmentación y decodificación de las grabaciones.
 
-El modelo es un sistema de reconocimiento automático del habla de tipo transducer, con codificador Zapformer. Los pesos publicados originalmente por TinyASR ya estaban cuantizados, mayoritariamente a 4 bits, por lo que la versión `f32` de este repositorio contiene los mismos valores de peso y no recupera precisión perdida; solo sirve para verificar la implementación.
-
-Cada fichero GGUF incluye además los pesos de Silero VAD, de modo que no se necesita ningún otro fichero de modelo para la detección de actividad vocal. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El modelo base es TelegramMessenger/TinyASR.
+No se dispone en la información proporcionada de detalles sobre el volumen de tokens, composición del dataset de entrenamiento, uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se describe el mecanismo exacto de puntuación añadida que producen las transcripciones, más allá de mencionar que cada `q4_0` "transcribe recordings with punctuation".
 
 ## Capacidades
-
-- Transcripción de audio a texto con puntuación en coreano, vietnamita y bengalí.
-- Detección de actividad vocal integrada mediante Silero VAD incluido en cada fichero GGUF.
-- Decodificación con búsqueda por haz configurable (4 haces por defecto; `num_beams=1` para decodificación voraz).
-- Generación opcional de marcas de tiempo por palabra (`return_timestamps=true`), aunque su precisión no ha sido medida.
-- Ejecución en CPU y en Metal (Apple Silicon).
-- No soporta tool calling, agentes, visión ni audio de entrada más allá de la propia tarea ASR.
+- Reconocimiento automático de voz (ASR) en 75 idiomas mediante 38 paquetes distintos.
+- Transcripción con puntuación incluida en la salida.
+- Soporte de dos codificadores distintos (Zipformer2 y Zapformer) según el paquete de idioma seleccionado.
+- Ejecución en CPU con formato GGUF mediante la librería audio.cpp.
+- Capacidad de manejar grabaciones que comienzan en mitad del habla: el parche del repositorio "helps with recordings that start in the middle of speech" (en los 12 paquetes nativos, el parche es opcional para este caso).
+- Multilingüismo amplio que incluye inglés, español, francés, alemán, ruso, árabe, hindi, chino, japonés, coreano, vietnamita, neerlandés, bengalí, tamil, entre otros hasta 75 idiomas.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio aparte del propio ASR.
 
 ## Casos de uso
-
-- Transcripción de notas de voz en aplicaciones de mensajería para usuarios de coreano, vietnamita o bengalí: el modelo transcribe grabaciones con puntuación y su pequeño tamaño (43-46 MB en q4_0) permite ejecutarlo localmente en dispositivos con recursos limitados.
-- Subtitulado y actas de reuniones en vietnamita: con 7,11 % de WER en FLEURS, ofrece una precisión razonable para actas internas o borradores de subtítulos que luego se revisan.
-- Procesamiento por lotes de grabaciones en servidores sin GPU: la ejecución en CPU con 4 hilos y el tamaño reducido hacen viable transcribir cientos de minutos de audio sin acelerador dedicado.
-- Integración en aplicaciones de escritorio en macOS con Apple Silicon: el backend Metal permite acelerar la transcripción en equipos de consumo (medido en un Apple M5 Max).
-- Análisis de contenido de audio en bengalí para moderación o búsqueda: la inclusión de VAD y marcas de tiempo por palabra facilita segmentar y localizar fragmentos.
-- Investigación y desarrollo de pipelines ASR ligeros: al ser un formato GGUF de 43-46 MB con checksums SHA256, sirve como referencia reproducible para comparar implementaciones de decodificación transducer.
+- Transcripción de audio en aplicaciones móviles o embebidas: con paquetes de 39-55 MB en `q4_0`, el modelo puede integrarse en apps que necesitan ASR offline sin depender de la nube, siempre que se use audio.cpp como runtime.
+- Subtitulado de vídeos en múltiples idiomas: dispone de 75 idiomas, lo que permite generar subtítulos para contenido internacional seleccionando el paquete correspondiente y concatenando las transcripciones con puntuación ya incluida.
+- Procesamiento por lotes de grabaciones en servidores con CPU: el bajo tamaño de cada paquete y la cuantización `q4_0` facilitan ejecutar transcripción masiva en máquinas sin GPU.
+- Sistemas de notas de voz y actas de reuniones: la inclusión de puntuación en la salida reduce el postprocesado necesario para generar texto legible directamente desde audio grabado.
+- Aplicaciones de asistencia a la accesibilidad para personas sordas o con problemas auditivos: el modelo puede transcribir conversaciones en tiempo real en CPU con paquetes reducidos, lo que resulta adecuado para dispositivos de bajo consumo.
+- Investigación comparativa en ASR multilingüe: al ofrecer 38 paquetes con dos codificadores distintos (Zipformer2 y Zapformer), permite evaluar y comparar el comportamiento de ambas arquitecturas en condiciones controladas dentro de un mismo formato GGUF.
 
 ## Benchmarks y rendimiento
-
-Resultados de tasa de error (WER / CER, en %, menor es mejor) sobre los conjuntos de test de FLEURS, primera grabación de cada frase, con normalización NFKC, minúsculas y sustitución de puntuación y símbolos por espacios; CER ignora espacios. Decodificación con 4 haces.
-
-| Error, % (WER / CER) | Coreano | Vietnamita | Bengalí |
-|---|---:|---:|---:|
-| Grabaciones (tiempo total) | 270 (57,5 min) | 347 (74,6 min) | 349 (80,2 min) |
-| TinyASR original | 13,21 / 5,99 | 7,11 / 4,83 | 14,23 / 4,92 |
-| `q4_0`, CPU | 13,48 / 6,15 | 7,11 / 4,73 | 13,82 / 4,23 |
-| `q4_0`, Metal | 13,41 / 6,08 | 7,12 / 4,75 | 13,86 / 4,23 |
-| `f32`, CPU | 13,36 / 6,08 | 7,20 / 4,77 | 13,79 / 4,19 |
-
-Diferencias respecto al original en puntos porcentuales (intervalo de confianza del 95 %, bootstrap pareado con 10.000 muestras):
-
-| | Coreano | Vietnamita | Bengalí |
-|---|---:|---:|---:|
-| `q4_0` CPU, WER | +0,27 [-0,24, +0,80] | +0,01 [-0,25, +0,27] | -0,41 [-1,24, +0,25] |
-| `q4_0` CPU, CER | +0,16 [-0,02, +0,38] | -0,09 [-0,32, +0,10] | -0,69 [-1,79, +0,10] |
-| `q4_0` Metal, WER | +0,20 [-0,25, +0,69] | +0,02 [-0,26, +0,29] | -0,36 [-1,16, +0,27] |
-| `q4_0` Metal, CER | +0,09 [-0,07, +0,28] | -0,08 [-0,29, +0,11] | -0,69 [-1,79, +0,09] |
-
-Todos los intervalos incluyen el cero, por lo que no se observa una diferencia clara frente al original; no se demuestra equivalencia. No se recomienda comparar estas cifras con resultados que usen otra normalización, incluido el benchmark de TinyASR.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye muestras de audio comparadas con transcripciones de referencia, pero el propio autor indica explícitamente que son "hand-picked samples, not a benchmark" y remite a una sección de "test results" no incluida en la información disponible. En las muestras mostradas se observan errores de transcripción: en español, "fotosíntesis" se transcribe como "fostosíntesis"; en coreano, "그늘" (sombra) aparece como "그날"; en bengalí, la transcripción difiere de la referencia en varios términos.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; los ficheros `q4_0` ocupan entre 43,4 y 45,7 MB y los `f32` entre 254,7 y 263,2 MB, por lo que caben en cualquier GPU de consumo.
-- GPU recomendadas: no se listan modelos concretos; las mediciones se realizaron en un Apple M5 Max con 64 GB de memoria y macOS 27.3 usando el backend Metal.
-- Cabe en GPU de consumo: sí, con total holgura (tamaños de decenas o centenas de MB).
-- Opciones de despliegue: exclusivamente audio.cpp en el commit `b0d6e74d` con el parche `source/tinyasr-zapformer.patch`, compilando con `-DAUDIOCPP_MODEL_SET=custom -DAUDIOCPP_MODELS=tinyasr`. No funciona en llama.cpp, whisper.cpp ni audio.cpp sin el parche. Backends: CPU (con `--threads`) y Metal.
-- Latencia y throughput: no disponibles en la información proporcionada (la tabla de velocidad y memoria aparece cortada en la model card).
+- Tamaño por paquete en `q4_0`: 39 a 55 MB, según el idioma.
+- El repositorio completo ocupa 2,5 GB (los 38 paquetes).
+- Ejecución en CPU documentada: la model card indica que los resultados de salida se obtuvieron "with default settings on the CPU".
+- VRAM estimada: no disponible de forma explícita; por el tamaño de los paquetes, el consumo en memoria sería muy reducido si se ejecuta en GPU, pero no se documenta.
+- Compatibilidad GPU y GPUs recomendadas: no disponible.
+- Despliegue: requiere la librería audio.cpp (https://github.com/0xShug0/audio.cpp). No es compatible con llama.cpp ni con whisper.cpp.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Licencia | Runtime | Tamaño |
 |---|---|---|---|---|---|
-| TinyASR-GGUF (este) | 63,6 M | ko, vi, bn | no disponible | Apache 2.0 | GGUF, audio.cpp con parche |
-| amx-community/TinyASR-GGUF | no disponible | 12 idiomas con Zipformer2 (en, es, fr, de, ru, hi, ar, zh, etc.) | no disponible | no disponible | GGUF, audio.cpp |
-| TelegramMessenger/TinyASR (original) | 63,6 M | ko, vi, bn y otros packs | no disponible | no disponible | Pesos originales |
-| whisper.cpp | no disponible | multilingüe | no disponible | MIT (whisper.cpp) | GGUF-like, ampliamente soportado |
+| TinyASR-GGUF (este) | 64.706.466 (base) | 75 | apache-2.0 | audio.cpp (parche necesario para 26 paquetes) | 39-55 MB por paquete en q4_0 |
+| TelegramMessenger/TinyASR (base) | 64.706.466 | 75 | no disponible en la información | no disponible | no disponible |
+| Whisper (OpenAI) | no disponible | 99 | no disponible | whisper.cpp / transformers | no disponible |
+| Alternatives adicionales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
+Nota: los datos de Whisper se incluyen solo como referencia de categoría; no están presentes en la información proporcionada y no deben considerarse confirmados. No hay más modelos comparables documentados en la búsqueda.
 
 ## Limitaciones y advertencias
-
-- Conversión no oficial: no está afiliada ni respaldada por Telegram, los autores de TinyASR ni audio.cpp.
-- Requiere un parche específico sobre audio.cpp en el commit `b0d6e74d`; no funciona en llama.cpp, whisper.cpp ni audio.cpp sin modificar.
-- Solo cubre tres idiomas (ko, vi, bn); para inglés, español, francés, alemán, ruso, hindi, árabe y chino hay que acudir a amx-community/TinyASR-GGUF.
-- La versión `f32` no mejora la precisión, ya que los pesos originales ya estaban cuantizados; es más grande y lenta.
-- La precisión de las marcas de tiempo por palabra no ha sido medida.
-- En coreano, la normalización que distingue dígitos de números escritos con letras eleva la tasa de error; no comparar con otras normalizaciones.
-- Los tests de diferencia frente al original no prueban equivalencia estadística, solo ausencia de diferencia clara.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo base y el parche de audio.cpp deben verificarse por separado.
+- Conversión no oficial: "This is an unofficial conversion. It is not affiliated with or endorsed by Telegram, the TinyASR authors or audio.cpp".
+- Dependencia estricta de audio.cpp: estos archivos no funcionan en llama.cpp ni en whisper.cpp.
+- Los 26 paquetes con codificador Zapformer (japonés, coreano, vietnamita, neerlandés, bengalí, entre otros) requieren un parche específico incluido en el repositorio; sin el parche no funcionan correctamente.
+- Los 12 paquetes con Zipformer2 funcionan en audio.cpp sin parche, pero el parche mejora el manejo de grabaciones que empiezan a mitad del habla.
+- Output con errores demostrados en las muestras: "fostosíntesis" por "fotosíntesis" en español, "그날" por "그늘" en coreano, y divergencias en bengalí y tamil.
+- Las muestras incluidas son seleccionadas a mano y no constituyen un benchmark; no hay tasas de error medidas disponibles en la información proporcionada.
+- La licencia es apache-2.0 según los metadatos, pero la licencia del modelo base TelegramMessenger/TinyASR no se detalla en la información proporcionada; conviene verificarla antes de uso comercial.
+- Limitaciones de contexto, sesgos conocidos y comportamiento en dominio específico: no disponible en la información.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/vs4vijay/TinyASR-GGUF
 - Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Repositorio alternativo con 12 idiomas: https://huggingface.co/amx-community/TinyASR-GGUF
-- audio.cpp: https://github.com/0xShug0/audio.cpp
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Ficheros del repositorio: https://huggingface.co/vs4vijay/TinyASR-GGUF/tree/main
+- Librería audio.cpp: https://github.com/0xShug0/audio.cpp
+- Muestras de audio del repositorio: https://huggingface.co/vs4vijay/TinyASR-GGUF/resolve/main/samples/english.wav (y equivalentes para hindi, spanish, arabic, korean, japanese, vietnamese, bengali y tamil con el mismo patrón de ruta)

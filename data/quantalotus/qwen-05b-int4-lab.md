@@ -2,84 +2,78 @@
 
 ## Resumen
 
-qwen-05b-int4-lab es un repositorio alojado en Hugging Face por el usuario quantalotus que se presenta como un experimento de cuantizacion INT4 de baja memoria sobre el modelo Qwen/Qwen2.5-0.5B-Instruct. La propia model card advierte de que se trata de un fixture ficticio de repositorio: no se ha entrenado ni publicado ningun modelo derivado y los pesos INT4 no estan incluidos en el repositorio. Por tanto, no existe un artefacto de modelo utilizable bajo este identificador.
+`quantalotus/qwen-05b-int4-lab` es un repositorio de la comunidad, publicado por el usuario quantalotus, que contiene un ajuste fino de Qwen/Qwen2.5-0.5B-Instruct, el modelo instructivo de 0,5 mil millones de parámetros de la familia Qwen2.5 de Alibaba. El sufijo del nombre, "int4-lab", y la etiqueta `base_model:finetune` indican que se trata de una variante experimental orientada a cuantización de 4 bits y a experimentación en laboratorio, no de un lanzamiento oficial.
 
-El modelo base real es Qwen2.5-0.5B-Instruct, desarrollado por el equipo Qwen de Alibaba, un transformer decoder-only denso de aproximadamente 0,5 mil millones de parametros con ventana de contexto de 32 768 tokens en su version original y ajuste por instrucciones. La relevancia de este repositorio es, por tanto, documental: sirve como ejemplo de ficha de un experimento de cuantizacion y como recordatorio de que la etiqueta base_model no implica que existan pesos derivados publicados.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B-Instruct, con 0,49 mil millones de parámetros totales y una ventana de contexto nativa de 32 768 tokens en la versión original. El problema que aborda es el de disponer de un modelo instructivo mínimo, ejecutable en hardware muy modesto, para pruebas de cuantización, benchmarking de despliegue y prototipado rápido. Su relevancia actual es limitada: el repositorio no registra descargas ni interacciones, no publica licencia explícita ni documentación técnica, y se actualizó por última vez el 29 de diciembre de 2026.
 
-Dado que el repositorio no contiene pesos ni configuracion de inferencia, todos los datos tecnicos especificos del derivado (cuantizacion efectiva, formato de pesos, licencia del artefacto) deben considerarse no disponibles. La unica referencia tecnica valida es la del modelo upstream, que se detalla a continuacion cuando la informacion lo permite.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada del modelo base Qwen2.5-0.5B-Instruct) |
-| Parametros totales | No disponible en el repositorio; el modelo base declara 0,5B |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en el repositorio; el modelo base declara 32 768 tokens |
-| Tipos de cuantizacion | El repositorio menciona INT4 en el nombre y en las notas, pero los pesos INT4 no estan incluidos |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en el repositorio; remite a la licencia del modelo upstream |
-| Formato de pesos | No disponible (no se publican pesos) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
+| Parámetros totales | 0,49 mil millones (heredados del modelo base) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32 768 tokens (heredados del modelo base) |
+| Tipos de cuantización | int4 (según el nombre del repositorio; formatos concretos no disponibles) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta ningun proceso de entrenamiento, destilacion ni calibracion de cuantizacion. La model card indica explicitamente que es un fixture ficticio y que no se entreno ni publico ningun modelo derivado. Las unicas notas tecnicas son "notes for a low-memory quantization experiment", sin detallar algoritmo (GPTQ, AWQ, bitsandbytes NF4, etc.), dataset de calibracion, numero de muestras ni metricas de degradacion.
+El modelo base, Qwen2.5-0.5B-Instruct, emplea una arquitectura transformer decoder-only con atención por consultas agrupadas (GQA), activación SwiGLU y normalización RMSNorm, con embeddings vinculados entre entrada y salida. El modelo fue preentrenado con aproximadamente 18 billones de tokens y posteriormente ajustado con técnicas de optimización de preferencias para la variante instructiva. Qwen2.5 introduce mejoras en generación de código, matemáticas y seguimiento de instrucciones estructuradas respecto a Qwen2.
 
-La arquitectura efectiva, por tanto, seria la del modelo base Qwen2.5-0.5B-Instruct: un transformer decoder-only denso con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings ligados, ajustado por instrucciones mediante SFT y preferencias. No hay innovaciones tecnicas atribuibles al repositorio quantalotus: ni decodificacion especulativa, ni atencion lineal, ni mezcla de expertos.
+Sobre el ajuste específico realizado por quantalotus no hay información disponible: la model card no documenta el dataset, el número de pasos, la técnica de entrenamiento (SFT, LoRA, DPO) ni el procedimiento de cuantización a int4. La única evidencia es la etiqueta `base_model:finetune` y el nombre del repositorio, que sugiere un trabajo experimental de cuantización de 4 bits.
 
 ## Capacidades
 
-- No se puede verificar ninguna capacidad del artefacto publicado, porque no hay pesos ni configuracion en el repositorio.
-- Las capacidades teoricas corresponderian a las del modelo base Qwen2.5-0.5B-Instruct: generacion de texto, respuesta a instrucciones, razonamiento basico y algo de codigo.
-- Soporte de tool calling: no disponible en el repositorio; el modelo base Qwen2.5-Instruct documenta soporte de function calling, pero no se ha validado en este derivado.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible en el repositorio; el modelo base declara soporte de multiples idiomas, incluido el espanol.
-- Modo thinking, vision o audio: no disponible; el modelo base es solo texto.
+- Generación de texto en modo instructivo, heredada de Qwen2.5-0.5B-Instruct.
+- Razonamiento básico y respuesta a instrucciones conversacionales de un solo turno o multi-turno corto.
+- Generación de código sencillo y resolución de problemas matemáticos elementales, con fiabilidad limitada por el tamaño del modelo.
+- Soporte de tool calling y salida estructurada en formato JSON, según las capacidades documentadas de la familia Qwen2.5.
+- Capacidades multilingües heredadas del modelo base (más de 29 idiomas declarados por Qwen), aunque el repositorio no las documenta ni las verifica tras el ajuste.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en este repositorio concreto.
 
 ## Casos de uso
 
-- Evaluacion de pipelines de cuantizacion: el repositorio puede usarse como plantilla para documentar un experimento INT4 sobre un modelo pequeno, aunque no contiene pesos que ejecutar.
-- Pruebas de integracion de Hugging Face Hub: util para validar como se resuelven metadatos como base_model, tags y referencias cruzadas en herramientas internas.
-- Formacion sobre licencias de modelos derivados: sirve como caso practico de por que un repositorio con etiqueta base_model no implica redistribucion permitida ni pesos disponibles.
-- Auditoria de repositorios sospechosos: ejemplo de ficha que advierte de que el contenido es ficticio, util para entrenar revisores humanos o automatizados.
-- Prototipado de documentacion de modelos: la estructura de la model card puede reutilizarse como esqueleto para fichas de cuantizaciones reales.
-- Benchmarking de herramientas de descubrimiento: permite comprobar si un buscador de modelos filtra correctamente repositorios sin pesos utiles.
+- Prototipado de pipelines de cuantización: el modelo sirve como banco de pruebas para validar herramientas de cuantización int4 (bitsandbytes, GPTQ, AWQ) antes de aplicarlas a modelos mayores.
+- Evaluación de despliegue en CPU y GPU de gama baja: permite medir latencia y consumo de memoria de un transformer de 0,5 mil millones de parámetros cuantizado en un entorno controlado.
+- Clasificación y extracción de información simple: con 32 768 tokens de contexto heredados, puede procesar documentos cortos para tareas de etiquetado o extracción de campos en formato JSON.
+- Asistente conversacional embebido en aplicaciones locales: su huella de memoria reducida permite integrarlo en aplicaciones de escritorio o móviles sin depender de la nube.
+- Generación de texto auxiliar en herramientas de desarrollo: autocompletado de plantillas, resúmenes breves o reformulación de mensajes en entornos con recursos restringidos.
+- Benchmarking comparativo de ajustes finos comunitarios: útil para investigadores que comparan variantes cuantizadas de modelos pequeños frente al modelo base original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones del derivado INT4 ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el derivado, porque no se publican pesos. Como referencia, el modelo base de 0,5B en FP16 requiere aproximadamente 1 GB de VRAM; una cuantizacion INT4 real rondaria los 0,3-0,5 GB, pero no se puede confirmar para este repositorio.
-- GPU recomendadas: no disponible para el derivado. El modelo base cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Cabe en GPU consumer: si, en el caso del modelo base; el derivado no es ejecutable al no incluir pesos.
-- Opciones de despliegue: no disponible para el derivado. El modelo base es compatible con llama.cpp, Ollama, vLLM y TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en int4: aproximadamente 0,5-0,8 GB para los pesos, más 0,5-1 GB adicionales para el contexto KV según la longitud de secuencia.
+- En fp16 los pesos ocupan alrededor de 1 GB, por lo que el modelo cabe holgadamente en cualquier GPU con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4060, RTX 4090) o incluso iGPU con suficiente memoria compartida; también funciona en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, Transformers con bitsandbytes, vLLM y TGI (los formatos GGUF o safetensors concretos del repositorio no están documentados).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| quantalotus/qwen-05b-int4-lab | No disponible (base 0,5B) | No disponible (base 32k) | No disponible | No (fixture sin pesos) |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Qwen license (revisar upstream) | Si |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32 768 | Qwen license | Si |
-| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 128 000 | Llama 3.2 Community License | Si |
-
-La comparativa con modelos reales de la misma categoria (modelos pequenos ajustados por instrucciones) muestra que el repositorio quantalotus no es un competidor directo: no ofrece pesos, no declara licencia propia y no publica evaluaciones.
+| quantalotus/qwen-05b-int4-lab | 0,49 B | 32 768 (heredado) | No disponible | Repositorio comunitario sin descargas |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,49 B | 32 768 | Apache 2.0 (modelo base) | Oficial, ampliamente usado |
+| SmolLM2-360M-Instruct | 0,36 B | 8 192 | Apache 2.0 | Oficial, Hugging Face |
+| Llama-3.2-1B-Instruct | 1,24 B | 131 072 | Llama 3.2 Community License | Oficial, Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture ficticio segun su propia model card; no contiene un modelo entrenado ni pesos INT4.
-- No se puede usar para inferencia ni para produccion: no hay artefacto descargable utilizable.
-- La licencia no esta declarada en el repositorio; cualquier uso comercial requeriria revisar la licencia del modelo upstream Qwen2.5-0.5B-Instruct.
-- La etiqueta base_model no implica permiso de redistribucion ni de uso comercial del derivado.
-- No hay informacion sobre sesgos, alucinacion o limitaciones idiomaticas del derivado; solo podrian inferirse del modelo base, que no se ha evaluado aqui.
-- Riesgo de confusion: un usuario podria intentar descargar el repositorio esperando un modelo INT4 funcional y encontrarse solo notas.
-- No hay garantia de mantenimiento ni de actualizacion del repositorio.
+- El repositorio carece de licencia declarada, lo que impide determinar las condiciones de uso comercial; debe consultarse al autor antes de cualquier uso en producción.
+- No hay model card, documentación de entrenamiento ni evaluación publicada, por lo que el comportamiento tras el ajuste fino y la cuantización es incierto.
+- El tamaño de 0,5 mil millones de parámetros implica una tasa alta de alucinación y un rendimiento limitado en razonamiento complejo, matemáticas avanzadas y código no trivial.
+- La cuantización int4 puede degradar la calidad de generación respecto al modelo base en fp16, especialmente en tareas sensibles a la precisión numérica.
+- Cero descargas y cero interacciones sugieren que el modelo no ha sido validado por la comunidad.
+- Los datos de idiomas y formato de pesos no están disponibles, lo que complica la planificación de despliegue.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/quantalotus/qwen-05b-int4-lab
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Archivos del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/main
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

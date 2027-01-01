@@ -2,141 +2,118 @@
 
 ## Resumen
 
-Centimo-Qwen2.5-VL-3B-Receipts es un modelo de visión-lenguaje (VLM) especializado en la extracción estructurada de información de tickets de compra españoles. Lo desarrolla Ricardo Heredia Alessandrello, investigador independiente afincado en Barcelona, como parte de la familia de modelos Centimo y, en concreto, como cota superior de precisión de 3B para el estudio Centimo-BitVLM v2. El modelo resuelve un problema acotado pero de alto valor industrial: convertir una fotografía de un ticket en JSON compacto con comercio, total, líneas de producto (nombre, cantidad, precio y categoría) y datos fiscales, usando <code>llama.cpp</code> sobre CPU.
+Centimo-Qwen2.5-VL-3B-Receipts es un modelo de visión-lenguaje (VLM) especializado en la extracción estructurada de datos de tickets y recibos en español. Lo desarrolla Ricardo Heredia Alessandrello, investigador independiente afiliado a Barcelona, como versión de referencia de 3B dentro del estudio Centimo-BitVLM v2.
 
-Técnicamente es un ajuste LoRA de rango 32 sobre <code>Qwen/Qwen2.5-VL-3B-Instruct</code>, con el codificador visual congelado y 348 tensores fusionados en el decoder. Se distribuye únicamente como GGUF cuantizado en Q4_K_M (1.929 GB), que debe emparejarse con el <code>mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf</code> original de <code>ggml-org</code>. Su relevancia actual radica en que demuestra que un VLM de 3B en cuantización de 4 bits, ejecutado en un servidor x86 de 8 hilos con 4,49 GiB de RAM pico, alcanza un 86,62 % de F1 en precios sobre 67 tickets españoles reales, frente al 59,77 % y 58,39 % de las variantes densas y ternarias de 2B de la misma familia.
+El modelo parte de `Qwen/Qwen2.5-VL-3B-Instruct` y se afinó con LoRA de rango 32 sobre una mezcla de 16.000 ejemplos: un 30% de tickets públicos de CORD-v2 y un 70% de tickets sintéticos en español, sin fotografías reales de tickets españoles en entrenamiento. Se distribuye como GGUF cuantizado en Q4_K_M para ejecución con llama.cpp mediante `llama-mtmd-cli`, junto con una gramática GBNF de 9 reglas que restringe la salida a un esquema JSON de ticket español.
 
-La ficha corresponde a un artefacto recién publicado (diciembre de 2026), con cero descargas y cero likes en el momento de la consulta, y con una evaluación todavía limitada a una única semilla (seed 42).
+Es relevante porque demuestra que un VLM de 3B entrenado específicamente puede superar a alternativas de 1.5B y 2B en precisión de nombres y precios de ticket, con 86,62% de Price F1 y 82,92% de NP-F1 sobre 67 tickets reales españoles, a cambio de un coste de memoria de 4,49 GiB de RAM pico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer VLM (Qwen2.5-VL): codificador visual congelado + decoder de lenguaje ajustado con LoRA de rango 32 (alpha 64, 348 tensores fusionados) |
-| Parámetros totales | No disponible (el recuento del Hub figura sin verificar y no se debe inferir el tamaño a partir de él) |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | 4096 tokens configurados en la inferencia de referencia (<code>-c 4096</code>); máximo nativo del modelo base no disponible en la información proporcionada. Presupuesto de imagen: <code>--image-max-tokens 1280</code> |
-| Tipos de cuantización | GGUF Q4_K_M (4 bits); el proyector multimodal recomendado es <code>mmproj</code> Q8_0 |
-| Idiomas soportados | Español (es) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (1.929.909.600 bytes) + <code>mmproj</code> GGUF Q8_0 externo + gramática GBNF <code>receipt_es.gbnf</code> |
-| Tamaño en disco | 2,58 GiB en el paquete de referencia (modelo + <code>mmproj</code>) |
-| Pipeline | <code>image-text-to-text</code> |
-| Librería / runtime | <code>gguf</code>, <code>llama.cpp</code> (<code>llama-mtmd-cli</code>), compatible con endpoints |
+| Arquitectura | Vision-language transformer (Qwen2.5-VL) con encoder de visión congelado y LoRA de rango 32 sobre el modelo de lenguaje; inferencia en llama.cpp |
+| Parametros totales | 3B (modelo base Qwen2.5-VL-3B-Instruct; 348 tensores LoRA mergeados, parámetros exactos tras merge no disponibles) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens en la configuración recomendada (`-c 4096`); el modelo base soporta contexto mayor |
+| Tipos de cuantizacion | Q4_K_M (LLM en este repo); mmproj Q8_0 del repo base `ggml-org/Qwen2.5-VL-3B-Instruct-GGUF` |
+| Idiomas soportados | es, en |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el repo ocupa 1,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de <code>Qwen/Qwen2.5-VL-3B-Instruct</code> y le aplica un LoRA de rango 32 con <code>alpha = 64</code>, que produce 348 tensores fusionados. Los pesos del codificador visual permanecen congelados durante todo el entrenamiento; solo se adapta el decoder de lenguaje, que es lo que se exporta en el GGUF Q4_K_M. La inferencia multimodal requiere, por tanto, el <code>mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf</code> sin modificar del repositorio oficial de <code>ggml-org</code>.
+El modelo es un Qwen2.5-VL-3B-Instruct afinado mediante LoRA de rango 32 con `alpha = 64`, que resultó en 348 tensores mergeados en el checkpoint. Los pesos del encoder de visión se mantuvieron congelados durante todo el entrenamiento; solo se adaptó el modelo de lenguaje para la tarea de lectura de recibos. La cuantización final de la parte de lenguaje es Q4_K_M y se acompaña del `mmproj` Q8_0 sin modificar del repositorio `ggml-org/Qwen2.5-VL-3B-Instruct-GGUF`.
 
-El ajuste se realizó sobre la misma mezcla de Stage-2 que los demás modelos de la familia: 16.000 ejemplos compuestos al 30 % por tickets de entrenamiento de CORD-v2 (público) y al 70 % por tickets españoles sintéticos, sin fotografías reales de tickets españoles en el conjunto de entrenamiento. El objetivo declarado es servir de cota superior de precisión dentro de la comparativa Centimo-BitVLM v2 frente a cuantizaciones de menor bit-width. No se informa de entrenamiento con RLHF ni DPO, ni del número de tokens de entrenamiento más allá de los 16.000 ejemplos citados. La evaluación en producción se hace en modo greedy (<code>--temp 0 --repeat-penalty 1.0 -n 256</code>) y puede restringirse con una gramática GBNF de 9 reglas que impone el esquema JSON de ticket español.
+Los datos de entrenamiento corresponden a la mezcla Stage-2 del estudio Centimo, con 16.000 ejemplos: un 30% de tickets de train de CORD-v2 y un 70% de tickets sintéticos en español, sin fotos reales de tickets españoles. No se detalla en la información disponible si hubo RLHF, DPO ni otras fases de alineamiento posteriores. El autor recomienda ejecutar siempre con `-c 4096 --image-max-tokens 1280`; sin el límite de tokens de imagen, el baseline zero-shot de Qwen2.5-VL-3B alcanza 9,49 GiB de RAM pico y 172,71 s de tiempo mediano de pared.
 
 ## Capacidades
 
-- Extracción de estructura de tickets: comercio, total, líneas de producto con nombre, cantidad, precio y <code>cat_id</code> de 0 a 14, en JSON compacto de una sola línea.
-- Comprensión de documentos con imagen y texto (<code>image-text-to-text</code>) mediante <code>llama.cpp</code>.
-- Visual grounding sobre el contenido del ticket: se evaluó la capacidad de descartar el precio o el nombre correctos cuando los datos estaban ocultos o intercambiados en la imagen.
-- Salida conforme a esquema mediante gramática GBNF opcional (<code>receipt_es.gbnf</code>), con decodificación restringida.
-- Conversacional y multiconsulta, con <code>--jinja</code> activado.
-- Soporte multilingüe limitado a español e inglés.
-- Ejecución en CPU de 8 hilos sin GPU, orientada a dispositivos de borde y despliegues autoalojados.
-- No se documentan en la información disponible capacidades de audio, vídeo, tool calling genérico ni razonamiento multi-paso.
+- Extracción JSON de tickets: comercio, total, líneas de producto con nombre, cantidad, precio y categoría (cat_id 0..14), bajo un esquema compacto de una línea.
+- Generación con restricción de gramática: soporta decodificación guiada mediante el archivo `receipt_es.gbnf` de 9 reglas; en el benchmark ABBA de 20 tickets, las salidas con y sin GBNF producen el mismo JSON válido y las mismas Price F1 y NP-F1 (`delta = 0.00 pp`, `p = 1.0000`).
+- Comprensión de imagen y texto: pipeline `image-text-to-text`, conversacional, con etiquetas think del modelo base.
+- Visual grounding documental: en pruebas con ítems ocultos por OCR, el modelo detecta pérdidas significativamente mayores cuando el ítem está emparejado (drop de 89,7% en precio y 84,6% en nombre+cantidad) que cuando está intercambiado o en blanco (3,8% y 0,0% respectivamente).
+- Multilingüe limitado: capacidad declarada en español e inglés, con especialización en tickets españoles.
+- Integración con llama.cpp: `llama-mtmd-cli`, `--jinja`, cuantización Q4_K_M y decodificación greedy reproducible (`--temp 0 --repeat-penalty 1.0`).
 
 ## Casos de uso
 
-- Digitalización de tickets para software de contabilidad: el modelo convierte una foto de ticket en JSON con totales y líneas, listo para volcarse al libro de gastos; la ventana de 4096 tokens y los 1280 tokens de imagen cubren tickets completos.
-- Verificación de gastos en sistemas de reembolso de empresa: la métrica de total exacto (67,16 % en C++) permite filtrar automáticamente los tickets dudosos y escalar solo los que no cuadran.
-- Contabilidad doméstica y clasificación de gastos: la categoría <code>cat_id</code> de 0 a 14 permite agregar por tipo de producto sin postprocesado adicional.
-- Defensa contra fraude documental: la evaluación de grounding visual (caída de F1 de aproximadamente 86-90 % cuando un dato está oculto frente a 0-6 % cuando está intercambiado) sirve para detectar tickets manipulados o mal fotografiados.
-- Despliegue en el borde sin GPU: con 4,49 GiB de RAM pico en CPU de 8 hilos es viable en mini-PC o servidores de bajo coste, útil para comercios que quieran procesar tickets localmente sin enviar imágenes a la nube.
-- Procesamiento de tickets en lote con validación estricta: la combinación de decodificación greedy más gramática GBNF asegura JSON válido (95,52 % de salidas válidas en las pruebas) para pipelines automáticos de ingesta.
-- Integración en endpoints compatibles: el repositorio está marcado como <code>endpoints_compatible</code>, por lo que puede servirse detrás de una API compatible con OpenAI y usarse en un front de captura móvil.
-- Referencia de control en experimentos: como cota superior de precisión de 3B, sirve para medir la pérdida de calidad de cuantizaciones más agresivas como TQ2_0 en estudios de compresión.
+- Digitalización de tickets en aplicaciones de gasto: ejecutar el GGUF en llama.cpp sobre CPU o GPU modesta para convertir fotos de recibos españoles en JSON compacto con precio, líneas y categoría, sin depender de servicios en la nube.
+- Extracción de líneas de supermercado: con NP-F1 del 84,92% en tickets de supermercado, es adecuado para alimentar sistemas de conciliación de compras o bases de datos de consumo doméstico.
+- Procesamiento en dispositivo (edge): el consumo de 4,49 GiB de RAM pico permite desplegarlo en portátiles o servidores pequeños que no pueden alojar un VLM de 7B o 72B.
+- Auditoría de gasto empresarial: el esquema JSON fijo y la gramática GBNF reducen salidas no estructuradas, facilitando pipelines de validación y contabilidad automática.
+- Conciliación de tickets con bancos: las métricas de Total Exact (67,16%) y Reconciled (44,78%) sirven como referencia para decidir cuándo usar un modelo de 3B frente a alternativas más pequeñas o más grandes.
+- Detección de ítems faltantes por OCR: con el grounding visual documentado, el modelo puede señalar líneas que el OCR no recuperó correctamente, útil en validación de capturas de baja calidad.
+- Generación de datasets sintéticos de ticket: los resultados por categorías sintéticas (NP-F1 92,91% en catálogo) y por ítems no vistos (81,15%) indican su utilidad en tareas de evaluación de extractores.
 
 ## Benchmarks y rendimiento
 
-Resultados en C++ con <code>llama-mtmd-cli</code> sobre 67 tickets españoles reales (N = 67), decodificación greedy, <code>-c 4096 --image-max-tokens 1280 -t 8 --temp 0 --repeat-penalty 1.0 -n 256 --grammar-file receipt_es.gbnf</code>, CPU x86 de 8 hilos:
+### C++ nativo `llama-mtmd-cli` (N = 67 tickets reales españoles)
 
-| Métrica | Valor |
-|---|---|
-| Disco | 2,58 GiB |
-| RAM pico | 4,49 GiB |
-| Tiempo de pared mediano | 104,3 s |
-| Velocidad de decodificación mediana | 9,34 tok/s |
-| JSON válido | 95,52 % |
-| F1 de precios (ES67) | 86,62 % |
-| F1 de nombre+precio (ES67) | 82,92 % |
-| Total exacto (ES67) | 67,16 % |
-| Conciliación (reconciled) | 44,78 % |
+Decodificación greedy en CPU x86 de 8 hilos, con `-c 4096 --image-max-tokens 1280 -t 8 --temp 0 --repeat-penalty 1.0 -n 256 --grammar-file receipt_es.gbnf`:
 
-Resultados en PyTorch GPU con semilla 42:
+| Build | Disco | RAM pico | Mediana pared | Mediana decodificacion | JSON valido | Price F1 | NP-F1 | Total Exact | Reconciled |
+|---|---|---|---|---|---|---|---|---|---|
+| `Q4_K_M` + base `mmproj-Q8_0` (GBNF) | 2,58 GiB | 4,49 GiB | 104,3 s | 9,34 tok/s | 95,52% | 86,62% | 82,92% | 67,16% | 44,78% |
 
-| Benchmark | Métrica | Valor |
+Nota del autor: frente al checkpoint PyTorch seed-42 en GPU, C++ cambia Price F1 en -1,52 pp (`p = 0,6519`) y Name+Price F1 en +0,40 pp (`p = 0,9024`). Frente a Centimo-BitVLM-2B-v2 en C++ (`N = 67`), esta versión gana +28,23 pp en Price F1 y +50,05 pp en NP-F1 (`p = 0,0001`), a 2,10 veces la RAM pico y 2,01 veces el tiempo de pared.
+
+### Metricas PyTorch GPU (semilla s42)
+
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| CORD-v2 test (N = 100) | F1 precio / F1 nombre+precio | 97,09 % / 96,51 % |
-| ES67 real (N = 67) | F1 precio / F1 nombre+precio | 88,14 % / 82,53 % |
-| ES67 real (N = 67) | Total exacto | 68,66 % |
-| Supermercado (N = 48) / No supermercado (N = 19) | F1 nombre+precio | 84,92 % / 76,49 % |
-| Ítems de catálogo sintético (n = 68) / Ítems no vistos (n = 220) | F1 nombre+precio | 92,91 % / 81,15 % |
-| Grounding visual, 2 ítems OCR ocultos (N = 39) | Drop-Price / Drop-NP: coincidente vs intercambiado vs en blanco | 89,7 / 84,6 % vs 3,8 / 1,3 % vs 0,0 / 0,0 % |
-| Grounding visual, total oculto + 1 ítem (N = 51) | Drop-Price / Drop-NP: coincidente vs intercambiado vs en blanco | 86,3 / 82,4 % vs 5,9 / 0,0 % vs 2,0 / 0,0 % |
+| CORD-v2 test (N = 100) | Price F1 / NP-F1 | 97,09% / 96,51% |
+| Real ES 67 (N = 67) | Price F1 / NP-F1 | 88,14% / 82,53% |
+| Real ES 67 (N = 67) | Total Exact | 68,66% |
+| Supermercado (N = 48) / No supermercado (N = 19) | NP-F1 | 84,92% / 76,49% |
+| Items de catalogo sintetico (n = 68) / Items no vistos (n = 220) | NP-F1 | 92,91% / 81,15% |
+| Grounding visual, 2 items ocultos (N = 39) | Drop-Price / Drop-NP (emparejado vs intercambiado vs blanco) | 89,7% / 84,6% vs 3,8% / 1,3% vs 0,0% / 0,0% |
+| Grounding visual, total oculto + 1 item (N = 51) | Drop-Price / Drop-NP (emparejado vs intercambiado vs blanco) | 86,3% / 82,4% vs 5,9% / 0,0% vs 2,0% / 0,0% |
 
-Mejoras declaradas frente a los baselines:
-
-| Comparación | Diferencia |
-|---|---|
-| Frente a Qwen2.5-VL-3B-Instruct zero-shot (PyTorch), CORD F1 precio | +58,39 pp |
-| Frente a Qwen2.5-VL-3B-Instruct zero-shot (PyTorch), CORD F1 nombre+precio | +67,38 pp |
-| Frente a zero-shot, ES67 F1 precio | +13,93 pp (p = 0,0167) |
-| Frente a zero-shot, ES67 F1 nombre+precio | +15,19 pp (p = 0,0093) |
-| Frente a Centimo-BitVLM-2B-v2 (C++, N = 67), F1 precio | +28,23 pp (p = 0,0001) |
-| Frente a Centimo-BitVLM-2B-v2 (C++, N = 67), F1 nombre+precio | +50,05 pp (p = 0,0001) |
-| Coste frente a BitVLM-2B-v2 | 2,10x RAM pico (4,49 vs 2,14 GiB) y 2,01x tiempo de pared (104,3 vs 51,8 s) |
-| Frente a checkpoint PyTorch seed 42, C++ F1 precio | -1,52 pp (p = 0,6519) |
-| Frente a checkpoint PyTorch seed 42, C++ F1 nombre+precio | +0,40 pp (p = 0,9024) |
-| Benchmark ABBA de 20 tickets, GBNF vs sin gramática | delta 0,00 pp en JSON válido, F1 precio y F1 nombre+precio (p = 1,0000) |
-
-Dato adicional de comparación: el baseline Qwen2.5-VL-3B zero-shot con <code>-c 0</code> sin tope eleva la RAM pico a 9,49 GiB y el tiempo de pared mediano a 172,71 s (N = 5).
+El afinado supera al baseline zero-shot Qwen2.5-VL-3B-Instruct en PyTorch en +58,39 pp de CORD Price F1 y +67,38 pp de CORD NP-F1, además de +13,93 pp de ES67 Price F1 (`p = 0,0167`) y +15,19 pp de ES67 NP-F1 (`p = 0,0093`).
 
 ## Requisitos de hardware
 
-- RAM/VRAM: 4,49 GiB de RAM pico en CPU con <code>-c 4096 --image-max-tokens 1280</code> (C++); el paquete ocupa 2,58 GiB en disco. Para GPU, los requisitos de VRAM no están publicados; el peso Q4_K_M de 1,93 GB más el <code>mmproj</code> Q8_0 sugiere que cabe en GPU de consumo, pero no hay datos medidos publicados.
-- GPU recomendadas: no hay datos específicos para este artefacto GGUF; la evaluación publicada es en CPU x86 de 8 hilos. El checkpoint PyTorch de origen se evaluó en GPU, pero no se especifica el modelo.
-- GPU de consumo: no confirmado explícitamente, si bien el tamaño del cuantizado (menos de 2 GB el decoder y un <code>mmproj</code> Q8_0) es compatible con tarjetas de 8 GB o superiores.
-- Despliegue: <code>llama.cpp</code> mediante <code>llama-mtmd-cli</code>, emparejado con <code>mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf</code> de <code>ggml-org/Qwen2.5-VL-3B-Instruct-GGUF</code>. Se requiere <code>--jinja</code>. Compatible con endpoints, aunque los requisitos de servidor no se detallan.
-- Flags obligatorias: <code>-c 4096 --image-max-tokens 1280</code> en todas las ejecuciones.
-- Latencia y throughput medidos (CPU x86 de 8 hilos): 9,34 tok/s de decodificación mediana y 104,3 s de tiempo de pared mediano por ticket.
-- Recomendación del autor: si el presupuesto de RAM es inferior a 2,4 GiB o se busca la mitad de tiempo de CPU, usar Centimo-BitVLM-2B-v2 o Centimo-DenseVLM-1.5B-v2.
+- RAM pico en CPU (C++ con `-c 4096 --image-max-tokens 1280`): 4,49 GiB.
+- Disco: 2,58 GiB (LLM Q4_K_M de 1.929.909.600 bytes más mmproj Q8_0 del repo base).
+- VRAM en GPU: no publicada por el autor; debe considerarse el tamaño del GGUF más el `mmproj` y las activaciones, no inferible de forma fiable a partir del repo de 1,9 GB.
+- GPU recomendadas: no disponible en la información proporcionada; las pruebas publicadas son en CPU x86 de 8 hilos.
+- Cabe en GPU de consumo: no se aporta dato de consumo de VRAM; sí es viable en CPU con más de 4,5 GiB de RAM disponible.
+- Opciones de despliegue: `llama.cpp` con `llama-mtmd-cli` (método documentado); integración con `--jinja`; endpoints compatibles declarados.
+- Latencia y throughput: mediana de 9,34 tok/s en decodificación y 104,3 s de tiempo de pared mediano para 67 tickets en el benchmark C++ de 8 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo / cuantización | Disco | RAM pico (C++) | Tiempo mediano | F1 precio ES67 | F1 NP ES67 | Total ES67 | Reconciled |
+| Modelo | Tipo / cuantizacion | Disco | RAM pico (C++) | Tiempo pared mediano | ES67 Price F1 | ES67 NP-F1 | ES67 Total Exact | Reconciled |
 |---|---|---|---|---|---|---|---|---|
-| Centimo-BitVLM-2B-v2 | 1,58-bit TQ2_0 + mmproj q8_0 | 1,67 GiB | 2,14 GiB | 51,8 s | 58,39 % | 32,87 % | 86,57 % | 13,43 % |
-| Centimo-DenseVLM-1.5B-v2 | 4-bit Q4_K_M + mmproj q8_0 | 1,46 GiB | 2,32 GiB | 50,7 s | 59,77 % | 27,51 % | 77,61 % | 16,42 % |
-| **Centimo-Qwen2.5-VL-3B-Receipts** (este repo) | 4-bit Q4_K_M + mmproj Q8_0 base | 2,58 GiB | 4,49 GiB | 104,3 s | **86,62 %** | **82,92 %** | 67,16 % | **44,78 %** |
-| Centimo-BitNet-1.58b-2B-ES-Receipts-v2.0 | Solo texto, TQ2_0 | 0,76 GiB | N/A | N/A | N/A | N/A | N/A | N/A |
+| Centimo-BitVLM-2B-v2 | 1,58-bit TQ2_0 + mmproj Q8_0 | 1,67 GiB | 2,14 GiB | 51,8 s | 58,39% | 32,87% | 86,57% | 13,43% |
+| Centimo-DenseVLM-1.5B-v2 | Q4_K_M + mmproj Q8_0 | 1,46 GiB | 2,32 GiB | 50,7 s | 59,77% | 27,51% | 77,61% | 16,42% |
+| Centimo-Qwen2.5-VL-3B-Receipts | Q4_K_M + mmproj base Q8_0 | 2,58 GiB | 4,49 GiB | 104,3 s | 86,62% | 82,92% | 67,16% | 44,78% |
+| Qwen2.5-VL-3B-Instruct zero-shot | baseline sin afinado | no disponible | 9,49 GiB con `-c 0` sin limite de image-max-tokens | 172,71 s | -13,93 pp frente al afinado en PyTorch | -15,19 pp | no disponible | no disponible |
 
-Frente a Qwen2.5-VL-3B-Instruct zero-shot (misma arquitectura base, sin ajuste), el modelo mejora entre +58 y +67 puntos en CORD según la métrica, y entre +13,9 y +15,2 puntos en tickets españoles reales. Todos los modelos de la tabla de la familia Centimo comparten licencia Apache 2.0 y disponibilidad pública en L'Hugging Face, si bien este repositorio tiene cero descargas y cero likes en el momento de la consulta.
+Para tareas de precio y nombre de línea, esta versión de 3B domina claramente a las variantes de 1,5B y 2B de la misma familia, con +28,23 pp de Price F1 y +50,05 pp de NP-F1 frente a BitVLM-2B-v2 (`p = 0,0001`). A cambio, duplica el consumo de RAM y el tiempo de pared. Las variantes pequeñas sacan mayor Total Exact en algunos agregados, por lo que la elección depende de qué métrica priorice la aplicación.
 
 ## Limitaciones y advertencias
 
-- Evaluación de una sola semilla: entrenamiento y exportación usaron solo seed 42; los autores describen las comparaciones contra las ejecuciones de 1.5B y 2B (dos semillas) como exploratorias.
-- Nombres de producto españoles no vistos: el entrenamiento solo usó CORD-v2 público y tickets españoles sintéticos, sin fotos reales de tickets españoles; el rendimiento cae de 92,91 % a 81,15 % de F1 nombre+precio entre ítems de catálogo vistos y no vistos.en España.
-- Diferencia entre dominios: en CORD-v2 el F1 de precio es 97,09 %, pero baja a 88,14 % en tickets españoles reales; el total exacto en ES67 es solo 68,66 % (67,16 % en C++).
-- Salida JSON no válida en tiempo real: pese a la gramática GBNF, un 4,48 % de las generaciones en C++ no produjo JSON válido.
-- Requiere obligatoriamente el <code>mmproj</code> Q8_0 externo: el GGUF del repositorio solo contiene el decoder de lenguaje; usarlo sin el proyector no funciona.
-- Licencia Apache 2.0: permite uso comercial y derivados con atribución, pero no se publica <code>NOTICE</code> detallado más allá del fichero mencionado; revisar los términos de Qwen2.5-VL-3B-Instruct base.
-- Presupuesto de contexto limitado a 4096 tokens en la configuración de referencia y 1280 tokens de imagen; no hay datos de comportamiento con tickets más largos.
-- Sin datos de sesgos: la model card no documenta análisis de sesgos ni de alucinaciones; la métrica de conciliación (44,78 %) implica que más de la mitad de los tickets no cuadran internamente.
-- Riesgo de alucinación en ítems ocultos o poco legibles: la precisión depende críticamente de la calidad de la fotografía.
-- El repositorio no registra descargas ni interacciones: todavía no hay evidencia de uso en producción por terceros.
+- Depende de dos archivos: el GGUF del LLM y el `mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf` del repo `ggml-org/Qwen2.5-VL-3B-Instruct-GGUF`; no es autosuficiente como descarga única.
+- Entrenado con 70% de tickets sintéticos y 0% de fotos reales de tickets españoles: aunque los resultados en ES67 son buenos, la generalización a dominios visuales divergentes está limitada por esa composición.
+- Rendimiento general: por debajo del 70% de Total Exact en ES67 (67,16% en C++, 68,66% en PyTorch) y 44,78% de tickets reconciliados; no apto como único mecanismo de conciliación contable sin revisión humana.
+- Sensible al contexto de imagen: sin `--image-max-tokens 1280` el modelo base dispara el consumo de RAM a 9,49 GiB y el tiempo a 172,71 s; el autor recomienda fijar siempre estos límites.
+- Idiomas limitados a español e inglés, con especialización única en recibos; no es un VLM de propósito general.
+- Riesgo de alucinación no cuantificado en la información disponible; las métricas de visual grounding reducen el riesgo de inventar líneas, pero no lo eliminan (0–5,9% de caídas en casos intercambiados/blanco).
+- Licencia Apache-2.0: permite uso comercial, pero debe conservarse la atribución y revisarse las obligaciones del modelo base, que también es Apache-2.0.
+- Solo se ha evaluado un único seed (s42) y muestras pequeñas (N = 67, 100, 39, 51); las diferencias deben interpretarse con cautela estadística.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RHerAle/Centimo-Qwen2.5-VL-3B-Receipts
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Proyector multimodal oficial: https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF
+- Repo mmproj base: https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF
 - Centimo-BitVLM-2B-v2: https://huggingface.co/RHerAle/Centimo-BitVLM-2B-v2
 - Centimo-DenseVLM-1.5B-v2: https://huggingface.co/RHerAle/Centimo-DenseVLM-1.5B-v2
 - Centimo-BitNet-1.58b-2B-ES-Receipts-v2.0: https://huggingface.co/RHerAle/Centimo-BitNet-1.58b-2B-ES-Receipts-v2.0
-- Perfil del autor: https://www.linkedin.com/in/ricardoherediaalessandrello
+- Preprint Zenodo (DOI 10.5281/zenodo.25774824): https://doi.org/10.5281/zenodo.25774824
+- DOI de concepto Zenodo: https://doi.org/10.5281/zenodo.25774823
+- Paper 1 (DOI 10.5281/zenodo.25774274): https://doi.org/10.5281/zenodo.25774274
+- LinkedIn del autor: https://www.linkedin.com/in/ricardoherediaalessandrello
+- ORCID del autor: https://orcid.org/0009-0006-7448-736X

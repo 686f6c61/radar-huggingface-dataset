@@ -9,16 +9,16 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
-  "library": null,
+  "library": "openwakeword",
   "languages": [
     "vi"
   ],
   "tags": [
+    "openwakeword",
     "onnx",
     "voice-assistant",
     "vietnamese-nlp",
     "phobert",
-    "openwakeword",
     "real-time",
     "meeting-ai",
     "intent-classification",

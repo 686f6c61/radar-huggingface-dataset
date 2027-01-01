@@ -5,7 +5,7 @@
   "author": "yyd7",
   "url": "https://huggingface.co/yyd7/VideoChat-Live-Pro",
   "created_at": "2026-12-30T14:46:04.000Z",
-  "updated_at": "2026-12-31T09:07:16.000Z",
+  "updated_at": "2026-12-31T12:29:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 35107181936,
   "parameters_human": "35.11B",

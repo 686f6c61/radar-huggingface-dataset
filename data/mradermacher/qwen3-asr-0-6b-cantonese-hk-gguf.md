@@ -1,92 +1,87 @@
 # mradermacher/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
 
 ## Resumen
+Qwen3-ASR-0.6B-Cantonese-HK es un modelo de reconocimiento automático del habla (ASR, speech-to-text) de 0,6 B de parámetros y especializado en cantonés de Hong Kong (yue-HK), con soporte para cambio de código entre cantonés, mandarín/chino y inglés. Está basado en la familia Qwen3-ASR de 0,6 B de parámetros y el autor del modelo base (koelony) lo ha adaptado al dominio lingüístico del cantonés, incluyendo *hotwords* y *code-switching*. Esta ficha corresponde a los cuantizados GGUF publicados por mradermacher a partir de ese modelo base, lo que permite ejecutarlo con llama.cpp y herramientas compatibles en hardware de muy baja capacidad.
 
-Qwen3-ASR-0.6B-Cantonese-HK-GGUF es una cuantizacion estatica en formato GGUF del modelo de reconocimiento automatico del habla (ASR) koelony/Qwen3-ASR-0.6B-Cantonese-HK, publicada por el usuario mradermacher. El modelo base deriva de la familia Qwen3-ASR de Alibaba y ha sido especializado en cantones de Hong Kong (yue-HK), con soporte adicional para chino (zh) e ingles (en), incluyendo capacidad de code-switching entre estos idiomas y de sesgo mediante hotwords. Con 596.049.920 parametros (aproximadamente 0,6 mil millones), esta pensado para transcripcion de audio en entornos con recursos limitados.
+El modelo resuelve un problema específico y poco cubierto por los ASR comerciales: la transcripción fiable de conversaciones informales en cantonés de Hong Kong, menús y jerga local, discursos con mezcla de inglés y cantonés, y dominios con vocabulario técnico o de producto que requiere el uso de listas de *hotwords*. Al tener únicamente 0,6 B de parámetros, su huella es mínima (los cuantizados GGUF rondan entre 0,4 y 0,7 GB) y puede ejecutarse en local en CPU, portátiles o GPU de consumo, algo relevante para desarrolladores que necesitan transcripción privada de audio en dispositivos sin acceso a la API de un proveedor externo.
 
-El repositorio no aporta pesos en safetensors, sino exclusivamente ficheros GGUF generados a partir del modelo original, lo que lo hace directamente consumible por llama.cpp y herramientas derivadas. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas. Su relevancia actual radica en que cubre un nicho poco atendido: ASR de alta calidad para cantonés de Hong Kong con un modelo pequeno y cuantizado, desplegable en hardware modesto.
-
-Esta ficha describe la version cuantizada; las capacidades y el comportamiento del modelo subyacente corresponden al modelo base de koelony, del cual no se dispone de model card detallada en la informacion proporcionada.
+La relevancia de esta ficha radica en la combinación de tres factores: licencia Apache 2.0 (uso comercial sin restricciones relevantes), soporte de los formatos GGUF/Q4–Q8 con archivo *mmproj* para el codificador multimodal de audio, y una ventana de idiomas dedicada al cantonés que no suele estar bien cubierta en los ASR generalistas ligeros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3-ASR; el repo solo indica `qwen3-asr`) |
-| Parametros totales | 596.049.920 (segun safetensors del modelo base) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj-f16 y mmproj-Q8_0 |
-| Idiomas soportados | yue (cantonés), zh (chino), en (ingles) |
+| Arquitectura | Transformer multimodal de audio a texto (codificador de audio + modelo Qwen3-0,6 B, del tipo *Qwen3-ASR*); tipo exacto de codificador no disponible |
+| Parametros totales | 596.049.920 (≈0,6 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; adicionalmente archivos mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | yue (cantonés, yue-HK), zh (chino), en (inglés); soporta *code-switching* entre ellos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (transformers como libreria declarada) |
+| Formato de pesos | GGUF (safetensors disponibles en el modelo base koelony/Qwen3-ASR-0.6B-Cantonese-HK) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ASR encoder-decoder con un codificador de audio que consume espectrogramas o representaciones del audio y un decode Qwen3 de 0,6 B de parámetros que genera la transcripción por tokens. La model card no detalla la arquitectura exacta del codificador (p. ej., Whisper-like o Conformer) ni si se aplica destilación desde un Qwen3-ASR mayor; los tags del Hub solo indican `qwen3-asr` y la información de arquitectura detallada no está publicado en los datos disponibles.
 
-No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. El modelo pertenece a la familia Qwen3-ASR y el repositorio lo etiqueta como `qwen3-asr`, con un total de 596.049.920 parametros. La presencia de ficheros `mmproj` (multi-modal supplement) en el repositorio de cuantizacion sugiere que el modelo base incorpora un proyector multimodal, presumiblemente para procesar entrada de audio, aunque no se detalla su estructura.
-
-Tampoco se especifican en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del dataset), ni si hubo fases de RLHF, DPO o ajuste supervisado. Las etiquetas del repositorio mencionan `code-switching` y `hotwords`, lo que indica que el modelo base fue entrenado o ajustado para alternar idiomas dentro de una misma locucion y para aceptar listas de palabras clave que sesgan la decodificacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Tampoco se han publicado números de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO o etapas de alineación. Sí constan en la model card dos características específicas del modelo base: soporte de *code-switching* (mezcla de cantonés, mandarín e inglés dentro del mismo enunciado) y soporte de *hotwords* (listas de palabras clave que se sesgan durante la decodificación para mejorar la transcripción de nombres propios, productos o terminología). El cuantizado de mradermacher incluye archivos `mmproj` para el codificador multimodal de audio, que en la práctica son obligatorios para usar estos GGUF como modelo ASR.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla en cantonés de Hong Kong (yue-HK) como idioma principal.
-- Transcripcion en chino mandarin (zh) e ingles (en) como idiomas secundarios.
-- Code-switching: manejo de cambios de idioma dentro de una misma frase o conversacion (yue/zh/en).
-- Soporte de hotwords: sesgo de la decodificacion hacia vocabulario especifico (nombres propios, terminos tecnicos, jerga local).
-- Procesamiento de audio mediante el proyector multimodal incluido (ficheros mmproj).
-- Formato conversacional (`conversational` en las etiquetas del repo).
-- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repo).
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso ni generacion de codigo; se trata de un modelo especializado en ASR.
+- Reconocimiento automático del habla (speech-to-text) para cantonés de Hong Kong (`yue-HK`).
+- Mezcla de idiomas (*code-switching*) entre cantonés, chino y inglés en una misma frase.
+- Soporte de *hotwords* para sesgar la decodificación hacia vocabulario específico (marcas, nombres, términos técnicos).
+- Transcripción orientada a dominio conversacional (tags `conversational` en el Hub).
+- Inferencia en local sobre GGUF mediante llama.cpp y derivados.
+- Compatibilidad con endpoints del Hub (tag `endpoints_compatible`).
+- Capacidad multilingüe limitada a `yue`, `zh` y `en`; no se declara soporte para castellano ni para otros idiomas.
+- No se anuncia de forma explícita capacidad de razonamiento, tool calling, agentes, visión ni generación de imágenes; la tarea principal es transcripción.
 
 ## Casos de uso
-
-- Transcripcion de reuniones y llamadas en cantonés: el modelo puede convertir audio de conversaciones de empresa en Hong Kong a texto, con soporte de code-switching para interlocutores que mezclan cantonés, mandarin e ingles.
-- Subtitulado automatizado de contenido audiovisual: generacion de subtitulos para videos, podcasts o retransmisiones en cantonés, con la ventaja de un modelo de 0,6 B desplegable en local.
-- Atencion al cliente por voz: integracion en sistemas IVR o de analitica de llamadas para transcribir y analizar interacciones en centros de contacto de la region.
-- Actas y notas de reuniones medicas o legales: transcripcion con hotwords para nombres de pacientes, terminos juridicos o medicamentos, reduciendo errores en vocabulario especializado.
-- Analitica de medios y monitorizacion: transcripcion masiva de emisiones de radio o television en cantonés para busqueda, indexacion y analisis de tendencias.
-- Asistentes de voz embebidos: despliegue en dispositivos con recursos limitados (por ejemplo, mini-PC o sistemas edge) gracias a las cuantizaciones de 0,4-0,7 GB.
-- Investigacion linguistica: generacion de corpus transcritos de cantonés con alternancia de codigos para estudios sociolinguisticos.
+- **Transcripción de reuniones y llamadas en Hong Kong**: el modelo está entrenado para cantonés de Hong Kong y code-switching, por lo que puede transcribir conversaciones reales entre hablantes que mezclan cantonés, mandarín e inglés sin necesidad de pasar por dos modelos independientes.
+- **Subtitulado de contenido audiovisual local**: generación de subtítulos para vídeos de YouTube, podcasts y retransmisiones dirigidas al mercado de Hong Kong, bien de forma batch o como pipeline post-proceso.
+- **Atención al cliente telefónica en banca y seguros de HK**: el soporte de *hotwords* permite sesgar el reconocimiento hacia nombres de productos financieros, sucursales y códigos de cliente, lo que reduce errores en transcripciones de call centers.
+- **Dictado en dispositivos sin conexión**: al ser un 0,6 B cuantizado a Q4 (~0,5 GB), puede ejecutarse en una app de escritorio o en un dispositivo móvil sin enviar audio a la nube, útil en entornos con requisitos de privacidad.
+- **Anotación de corpus lingüísticos cantonés**: transcripción automática de entrevistas y grabaciones de campo para proyectos de investigación en lingüística o sociolingüística, con coste casi nulo de cómputo.
+- **Pipelines de accesibilidad en streaming**: transcripción en tiempo real de eventos o clases en universidades de Hong Kong, donde el contenido se imparte en cantonés e inglés simultáneamente.
+- **Verificación de calidad en grabaciones de contact centers**: transcribir grandes volúmenes de audio de forma local para auditar cumplimiento normativo, con la ventaja de que la licencia Apache 2.0 permite uso comercial sin restricciones.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de mradermacher no incluye WER por idioma, ni comparaciones con Whisper, Qwen2-Audio o MACRO; los tags del Hub solo indican la familia y los idiomas, sin métricas. No se ha localizado información sobre MMLU, HumanEval, GSM8K u otras evaluaciones (que, por ser un modelo ASR, no serían de todas formas aplicables).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB con cuantizaciones Q2_K a Q4_K_M; 0,5-0,6 GB con Q5_K; 0,6-0,7 GB con Q6_K y Q8_0; 1,3 GB con f16. Hay que sumar el proyector multimodal (0,3 GB con mmproj-Q8_0 o 0,5 GB con mmproj-f16).
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente, incluidas GTX 1050 Ti, RTX 3050, RTX 4060 o superiores; en el extremo profesional, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y otros frontends compatibles con GGUF. vLLM y TGI no son la via natural para estos pesos, aunque el modelo base en transformers podria servirse con ellos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; con 0,6 B de parametros se espera una latencia baja en GPU consumer, pero no se aportan cifras medidas.
+- **VRAM estimada en inferencia**: entre ~0,5 GB (Q4_K_M) y ~0,7 GB (Q8_0) para los pesos del modelo ASR; a eso hay que sumar el archivo *mmproj* (~0,3–0,5 GB) y la memoria intermedia del codificador de audio, por lo que el pico total ronda 1–1,5 GB en Q4–Q8. En Q2_K, Q3_K_S o Q3_K_M cabe por debajo de 1 GB en total.
+- **GPU recomendadas**: cualquier GPU consumer con 2 GB de VRAM es suficiente (GTX 1050 Ti, RTX 3050, RTX 4060, RTX 4090). Para inferencia de mayor throughput, A100/H100 obviamente soportan el modelo, pero son sobredimensionadas para un 0,6 B.
+- **Cabe en GPU de consumo**: sí; el modelo cabe en cualquier GPU consumer actual y también en la mayoría de iGPU (Intel Arc, Apple Silicon) con cuantización Q4_K_M o inferior.
+- **Opciones de despliegue**: llama.cpp, llama-cpp-python, Ollama (con Modelfile + *mmproj*), servidores compatibles con GGUF, y `transformers` sobre el modelo base safetensors. No consta soporte en vLLM o TGI para esta variante GGUF concreta (vLLM puede cargar el modelo base en safetensors).
+- **Latencia y throughput**: no disponibles en la información proporcionada. En un 0,6 B cuantizado a Q4 se espera un throughput elevado en GPU consumer, pero no hay números oficiales en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas ASR | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen3-ASR-0.6B-Cantonese-HK (este, GGUF) | 0,6 B | yue, zh, en | no disponible | Apache 2.0 | GGUF |
-| Whisper small (referencia generica) | 244 M | multilingue (incluye zh, no yue especifico) | 30 s por ventana | MIT | safetensors, GGUF |
-| Whisper medium (referencia generica) | 769 M | multilingue (incluye zh, no yue especifico) | 30 s por ventana | MIT | safetensors, GGUF |
+| Modelo | Parámetros | Idiomas | Licencia | Contexto | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| **Qwen3-ASR-0.6B-Cantonese-HK (mradermacher GGUF)** | ~0,6 B | yue, zh, en | Apache 2.0 | no disponible | GGUF + mmproj | Hugging Face, 561 descargas, 0 likes |
+| Qwen3-ASR-0.6B (base, koelony) | ~0,6 B | presumiblemente yue, zh, en | Apache 2.0 | no disponible | safetensors | Hugging Face (base del modelo) |
+| Whisper-large-v3 | 1,55 B | 99 idiomas, cantonés cubierto de forma indirecta | MIT | 30 s de audio por segmento | safetensors, GGUF | Abierto, ampliamente desplegado |
+| Wh whisper-small (Cantonese) | ~244 M | multi | MIT | 30 s por segmento | safetensors | Abierto, pero rendimiento limitado en cantonés de HK |
+| Qwen2-Audio-7B | 7 B | multilingüe | Apache 2.0 | no disponible | safetensors | Abierto, pero no especializado en yue-HK |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento en cantonés frente a estas alternativas; la comparativa se limita a parametros, idiomas, licencia y formato. No se identifican en la informacion proporcionada otros modelos ASR especializados en yue-HK de tamano comparable.
+En la categoría ASR de <1 B orientado a cantonés de Hong Kong, la oferta abierta es limitada: Whisper-small y Whisper-medium cubren cantonés de forma genérica, pero no están ajustados a jerga ni a *code-switching* sistemático. La ventaja declarada de este modelo es la combinación de tamaño mínimo, idioma específico y soporte explícito de *hotwords*.
 
 ## Limitaciones y advertencias
-
-- Modelo especializado en ASR: no es un modelo de proposito general y no debe esperarse de el generacion de texto libre, razonamiento o codigo.
-- Sesgos: no documentados en la informacion disponible; al estar especializado en cantonés de Hong Kong, el rendimiento puede degradarse en otras variantes del cantonés (Guangdong, Macao) o en acentos no representados en el entrenamiento.
-- Riesgo de alucinacion: inherente a los modelos ASR, especialmente en audio con ruido, solapamiento de hablantes o vocabulario fuera de dominio; el uso de hotwords puede mitigarlo parcialmente.
-- Limitaciones de contexto: no se especifica la longitud maxima de audio procesable; el modelo base Qwen3-ASR no documenta este dato en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican clausulas adicionales.
-- Caveat de produccion: esta es una cuantizacion de terceros (mradermacher), no una publicacion oficial del autor del modelo base; conviene validar la calidad de la cuantizacion elegida frente al modelo original antes de desplegar.
-- No se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion; solo estaticas.
-- El repositorio no incluye pesos en safetensors, solo GGUF.
+- **Riesgo de alucinación y transcripción errónea**: como todo ASR, el modelo puede insertar palabras no pronunciadas o "inventar" transcripciones plausibles en audio con ruido, música o solapamiento de voces. No se aportan métricas de WER en la model card.
+- **Cobertura lingüística restringida**: no se declara soporte para castellano ni para idiomas distintos de `yue`, `zh` y `en`. Forzar otros idiomas puede degradar la calidad sin garantía.
+- **Dependencia del archivo mmproj**: es obligatorio cargar el archivo `mmproj` correspondiente junto al GGUF del modelo; si se omite, el modelo ASR no funciona correctamente. Asegurarse de descargar `mmproj-Q4` o `mmproj-f16` según el caso.
+- **Cuantizaciones de baja precisión**: Q2_K y Q3_K_M pueden degradar de forma notable la precisión del reconocimiento; para producción se recomienda Q4_K_M o Q5_K_M como mínimo, y Q6_K/Q8_0 cuando el margen de VRAM lo permita.
+- **Sin cuantizaciones ponderadas (imatrix)**: la model card indica que el autor no ha publicado (por ahora) cuantizaciones ponderadas; las estáticas son la única opción oficial del repo.
+- **Documentación escasa**: no hay información sobre contexto máximo, pasos de entrenamiento, dataset ni métricas; antes de llevar el modelo a producción conviene evaluar WER manualmente sobre un conjunto de validación en cantonés de HK.
+- **Licencia**: Apache 2.0 permite uso comercial y modificación; se recomienda mantener el aviso de copyright y la mención al modelo base `koelony/Qwen3-ASR-0.6B-Cantonese-HK`.
+- **Metadatos de uso**: el modelo tiene 561 descargas y 0 likes en el momento de la ficha, por lo que la comunidad de validación es pequeña y conviene hacer pruebas propias antes de adoptarlo.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
-- Modelo base: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen3-ASR-0.6B-Cantonese-HK-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
+- Modelo base (koelony): https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK
+- Página de descarga y vista general de mradermacher para este modelo: https://hf.tst.eu/model#Qwen3-ASR-0.6B-Cantonese-HK-GGUF
+- Repositorio de peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Gráfica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa patrocinadora del cuantizado: https://www.nethype.de/

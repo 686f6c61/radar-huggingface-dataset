@@ -2,119 +2,138 @@
 
 ## Resumen
 
-PG-OCR Shared Pure-CPU Runtime v2.0.0 (repositorio `loay/pg-ocr-shared-v1`) es un stack de componentes ONNX diseñado por el autor `loay` para ejecutarse íntegramente en CPU y dar soporte a los 20 modelos de reconocimiento de texto de la familia PG-OCR (Pretty Good OCR). No es un modelo de reconocimiento de caracteres en sí, sino el runtime compartido que resuelve las etapas de análisis de documento: limpieza de página, detección de líneas de texto, segmentación de layout en 25 clases, razonamiento de orden de lectura posterior al CTC, extracción de estructura de tablas en HTML5, reconocimiento de fórmulas en LaTeX y enrutado ligero de páginas.
+PG-OCR Shared v1 (`loay/pg-ocr-shared-v1`, versión 2.2.1) es un runtime de análisis documental sobre ONNX pensado para ejecutarse íntegramente en CPU, sin dependencias de PyTorch. Lo publica el usuario loay dentro del proyecto Pretty Good OCR (PG-OCR) y no es un modelo de reconocimiento de texto aislado, sino la pila compartida que da soporte a los 20 modelos de reconocimiento de la familia: incluye limpieza de página, detección de líneas de texto, segmentación de layout en 25 clases, razonamiento multimodal de orden de lectura y rol semántico sobre salidas CTC, extracción de estructura de tablas en HTML5, reconocimiento de fórmulas en LaTeX y enrutado ligero de páginas.
 
-El paquete completo ocupa 260,9 MB en disco (repositorio de 0,3 GB) y se distribuye en formato ONNX con cuantizaciones FP16 e INT8, sin dependencia de PyTorch. Está pensado para digitalización y OCR de archivo, con soporte declarado para 15 idiomas y scripts diversos (latino, árabe, CJK, persa, urdu, hindi, ruso, hebreo, tailandés).
+El paquete ocupa unos 260,9 MB (el repositorio completo, 0,3 GB) y está diseñado para documentos archivísticos y digitalización masiva, donde el coste de GPU y el determinismo de despliegue son factores críticos. La versión 2.2.1 es un hotfix de solo inferencia que mantiene los pesos ONNX y los benchmarks verificados de 2.2.0 (13.914 páginas evaluadas), corrigiendo compatibilidad de bidireccionalidad RTL con marcas diacríticas, añadiendo fallback de variante perso-árabe a nivel de página, incorporando la posprocesado CJK dentro del paquete (sin carga dinámica de `.py` desde repositorios de modelos) y ajustando marcadores de versión de `onnxruntime` para Python 3.10.
 
-Su relevancia actual radica en que ofrece un pipeline de análisis de documento de nivel producción con licencia Apache 2.0 y ejecución en CPU, lo que reduce la barrera de despliegue frente a alternativas basadas en modelos visión-lenguaje de gran tamaño. La versión 2.0.0 incorpora el analizador de layout PP-DocLayoutV4, un razonador multimodal de orden de lectura y el parser de tablas TableFormerV2, manteniendo compatibilidad hacia atrás con los scripts CLI de la v1.
+Declara soporte para 14 idiomas explícitos (inglés, árabe, chino, japonés, coreano, persa, urdu, hindi, ruso, hebreo, francés, alemán, neerlandés y tailandés) y se publica bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Stack de componentes ONNX: detector de lineas DBNet v2, analizador de layout PP-DocLayoutV4 (25 clases), razonador transformer multimodal de orden de lectura, parser de tablas TableFormerV2 (OTSL) y router de flags de pagina |
-| Parametros totales | No disponible (peso total del paquete: 260,9 MB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision sobre imagen de documento; sin ventana de texto) |
-| Tipos de cuantizacion | FP16 (layout y tablas) e INT8 (razonador de layout y router de flags) |
-| Idiomas soportados | Multilingue: en, ar, zh, ja, ko, fa, ur, hi, ru, he, fr, de, nl, th |
+| Arquitectura | Pila ONNX multi-componente (OCR CTC, segmentación de layout de 25 clases y razonamiento de orden de lectura multimodal post-CTC); no disponible la arquitectura interna por componente |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de contexto textual) |
+| Tipos de cuantización | No disponible; pesos ONNX para ejecución en CPU |
+| Idiomas soportados | Multilingüe; 14 declarados: en, ar, zh, ja, ko, fa, ur, hi, ru, he, fr, de, nl, th |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (runtime `onnxruntime`, ejecucion en CPU) |
+| Formato de pesos | ONNX |
+| Tamaño | 260,9 MB de runtime (repositorio 0,3 GB) |
+| Librería | `onnxruntime` |
+| Pipeline | `image-to-text` |
+| Fecha de creación | 2026-12-26 |
+| Última actualización | 2026-12-31 |
 
 ## Arquitectura y entrenamiento
 
-PG-OCR Shared v2.0.0 es un runtime modular compuesto por varios grafos ONNX independientes. El detector de líneas (`det_dbnet_v2.onnx`, 7,91 MB) se basa en DBNet v2 y está adaptado a múltiples scripts y documentos de archivo, con mecanismos de rescate de teselas para tablas densas y formatos de gran tamaño. El analizador de layout primario (`layout_ppdocv4_fp16.onnx`, 65,73 MB en FP16) utiliza PP-DocLayoutV4, con orden de lectura D2RO nativo y compartición de mapas de características RoI P3 con coste FLOP cero.
+La parte publicada en este repositorio corresponde a la *runtime compartida*, no a un modelo único. Según la model card, la pila incluye seis componentes: limpieza de página, detección de líneas de texto, segmentación de layout en 25 clases, razonamiento multimodal de orden de lectura y rol semántico en postprocesado a partir de salidas CTC, extracción de tablas con estructura HTML5 y reconocimiento de fórmulas en LaTeX. Los modelos de reconocimiento de texto se distribuyen por separado en la colección PG-OCR (por ejemplo `loay/pg-ocr-multilingual-v1` y `loay/pg-ocr-cjk-v1`), y esta runtime da soporte a los 20 modelos de la familia.
 
-El razonador de layout de nivel 2 (`layout_reasoner.onnx`, 10,96 MB en INT8) es un transformer ONNX de perfil delgado ("deep-thin") con Block Attention Residuals y refinamiento latente opcional en dos pasadas. Razona conjuntamente sobre la geometría de las líneas, las características visuales RoI del nivel 1 y el texto de frontera UTF-8 multilingüe para resolver orden de lectura complejo, encabezados, enlaces estructurales y rechazo de falsas tablas; se omite con 0 ms en páginas simples de una columna y consume entre 0,2 y 16,65 ms por página en 4 hilos de CPU. El parser de tablas TableFormerV2 (`tableformer_v2/fp16/`, 98,17 MB en 3 grafos FP16) emite tablas HTML5 con `<thead>` y `<tbody>`, `rowspan`/`colspan` exactos y orden de columnas RTL/LTR. El router de flags de página (`page_flags.onnx` + `page_flags_thresholds.json`, 4,80 MB) es un modelo de 7 cabezas que en ~7 ms/página clasifica `no_text`, `is_handwritten`, `hard_page_recommend_vlm` y otras señales para saltar páginas en blanco o escalar opcionalmente a un VLM.
-
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes empleadas, ni sobre procesos de ajuste como RLHF o DPO.
+No se publican en la información disponible datos sobre el corpus de entrenamiento, número de tokens o ejemplos, composición del dataset ni si hubo fases de RLHF o DPO para los componentes de la pila. La versión 2.2.1 es una actualización de solo inferencia que no reentrena pesos: mantiene las mismas comprobaciones de benchmarks de 2.2.0 y añade mejoras de procesado (spanning headers con `colspan >= 2` en tablas, fusión de micro-columnas fantasma, rescate de tablas densas colapsadas y rotadas 90° con prueba de recorte a 2×, filtrado de rotaciones OSD 90°/180° en páginas con pocas líneas o sin líneas mediante umbral de confianza CTC `>= 0.72` y `>= 3` líneas alfanuméricas de prueba, detección de variante perso-árabe a nivel de página y gestión de marcas combinantes `NSM` bajo UAX #9).
 
 ## Capacidades
 
-- Detección de líneas de texto multiescritura, con soporte específico para tablas densas y formatos de gran tamaño.
-- Segmentación de layout en 25 clases mediante PP-DocLayoutV4 y orden de lectura D2RO nativo.
-- Razonamiento de orden de lectura y roles semánticos de segundo nivel sobre geometría, características visuales y texto multilingüe.
-- Extracción de estructura de tablas como HTML5 con encabezados, cuerpos, spans y orden de columnas según la dirección del script.
-- Reconocimiento de fórmulas en LaTeX (componente `formula/formula_en`).
-- Enrutado de página en 7 cabezas: página sin texto, manuscrita, recomendación de escalado a VLM y otras.
-- Soporte multilingüe con 15 idiomas declarados y cobertura de más de 17 scripts según la model card.
-- Ejecución pura en CPU sin PyTorch, con cuantización FP16 e INT8.
-- Compatibilidad hacia atrás con los módulos v1 (`layout_rt_detrv2.onnx`, `tables_slanet_plus.onnx`).
+- Reconocimiento de texto en 14 idiomas declarados, con énfasis en árabe, persa, urdu, hebreo, chino, japonés, coreano y tailandés además de lenguas europeas.
+- Segmentación de layout en 25 clases y detección de orden de lectura con razonamiento multimodal sobre salidas CTC.
+- Extracción de tablas con estructura HTML5 (incluye fusión de columnas con `colspan >= 2` y tablas rotadas 90°).
+- Reconocimiento de fórmulas matemáticas en LaTeX.
+- Enrutado ligero de páginas (`page-routing`) para decidir qué componente o modelo procesa cada página.
+- Detección de orientación de página (OSD) con umbrales de confianza CTC para evitar transcripciones basura.
+- Procesado bidireccional RTL con soporte de diacríticos (árabe, hebreo, persa, urdu) en `python-bidi>=0.6.0,<0.7`.
+- Posprocesado CJK integrado (`pg_ocr/cjk_postproc.py`) con detección de orientación y filtrado de alucinaciones.
+- Ejecución íntegra en CPU sobre ONNX Runtime, sin PyTorch.
+- No disponible: uso de tool calling, function calling, agentes o `thinking mode`.
 
 ## Casos de uso
 
-- Digitalización de archivo a gran escala: el router de flags a ~7 ms/página permite descartar páginas en blanco y detectar manuscritos antes de invocar reconocimiento, reduciendo el coste de procesar miles de páginas en CPU sin GPU.
-- Extracción de tablas financieras o técnicas: el parser TableFormerV2 emite HTML5 con `rowspan`/`colspan` y respeta el orden RTL/LTR, lo que permite volcar tablas a un formato canónico para su posterior validación o inserción en bases de datos.
-- Ordenación de lectura en documentos multicolumna complejos: el razonador de nivel 2 resuelve encabezados, enlaces estructurales y orden de lectura en páginas de layout complejo con un coste acotado (≤17 ms por página en 4 hilos), mientras que las páginas simples se procesan sin coste adicional.
-- Reconocimiento de fórmulas matemáticas en literatura científica: el componente de fórmulas emite LaTeX directamente, utilizable para importar ecuaciones a documentos técnicos o a editores matemáticos.
-- Procesamiento de documentos en árabe, persa, urdu y hebreo: el razonamiento conjunto sobre texto UTF-8 de frontera y geometría permite manejar scripts de escritura derecha a izquierda sin reconstrucciones posteriores.
-- Pipeline de OCR escalable en CPU con escalado selectivo a VLM: las páginas marcadas por la cabeza `hard_page_recommend_vlm` pueden desviarse a un modelo visión-lenguaje de mayor coste, mientras el resto del corpus permanece en el runtime CPU.
-- Limpieza y preprocesado en una cadena de OCR existente: al conservar compatibilidad con los módulos v1 y los scripts CLI de PG-OCR, el paquete puede desplegarse como capa de análisis previa sin reescribir el pipeline de reconocimiento de texto.
+- Digitalización de archivos con OCR en CPU: la pila cubre limpieza, detección de líneas, layout, orden de lectura y enrutado sin dependencias de GPU, apropiado para procesos masivos donde no se quiere depender de aceleradores.
+- Procesamiento de documentos históricos en árabe, persa, urdu o hebreo: el soporte RTL con diacríticos y la detección de variante perso-árabe a nivel de página resuelven problemas comunes en manuscritos e impresiones de calidad heterogénea.
+- Pipeline de extracción de tablas a HTML: la extracción de estructura con spanning headers y el rescate de tablas rotadas permiten convertir informes financieros o boletines escaneados a HTML consumible por sistemas posteriores.
+- Extracción de fórmulas LaTeX para papers y libros técnicos: el componente de reconocimiento de fórmulas encaja en flujos de ingestión de literatura científica.
+- Enrutado de páginas mixtas en una colección heterogénea: la página puede clasificarse y decidir qué modelo de reconocimiento aplicar, evitando forzar un único reconocedor multilingüe en documentos con predominantemente una sola escritura.
+- Integración en sistemas de gestión documental o búsqueda: el paquete Python en PyPI (`pg-ocr`) y la demo en CPU permiten experimentar e integrar en servicios sin necesidad de infraestructura GPU.
+- Procesado de documentos CJK con riesgo de alucinación controlado: el posprocesado CJK integrado filtra alucinaciones antes de exportar el texto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, marca `verified: false` en la model-index):
+Resultados declarados por el autor en la model card (marcados todos como `verified: false`).
 
-| Benchmark | Conjunto de datos | Metrica | Valor |
-|---|---|---|---|
-| Document Parsing | opendatalab/OmniDocBench v1.6_full (1.651 p) | Overall | 73,23 |
-| Document Parsing | opendatalab/OmniDocBench v1.6_full | Text Edit Distance | 0,1496 |
-| Document Parsing | opendatalab/OmniDocBench v1.6_full | Formula CDM | 68,55 |
-| Document Parsing | opendatalab/OmniDocBench v1.6_full | Table TEDS | 66,09 |
-| Document Parsing | opendatalab/OmniDocBench v1.6_full | Table TEDS-S | 78,07 |
-| Document Parsing | opendatalab/OmniDocBench v1.6_full | Reading Order Edit | 0,224 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR (400 p) | Baseer CER | 0,157 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR | Plain Exact-Letter CER | 0,134 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR | chrF | 86,93 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR | TEDS (tables) | 43,21 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR | MARS | 65,07 |
-| Arabic Document OCR | Misraj/Misraj-DocOCR | Token-Multiset F1 | 87,97 |
-| Multilingual Document Parsing | ahmedheakl/DocAtlas-Bench (5.575 p, 92 idiomas) | Overall (macro 92 idiomas) | 47,73 |
-| Multilingual Document Parsing | ahmedheakl/DocAtlas-Bench | Overall (79 idiomas soportados) | 52,22 |
-| Multilingual Document Parsing | ahmedheakl/DocAtlas-Bench | Text Edit Distance | 0,272 |
-| Multilingual Document Parsing | ahmedheakl/DocAtlas-Bench | Table TEDS | 22,63 |
-| Multilingual Document Parsing | ahmedheakl/DocAtlas-Bench | Reading Order Edit | 0,1 |
+Dataset `opendatalab/OmniDocBench` (v1.6_full, 1.651 páginas), tarea Document Parsing:
 
-No se han publicado resultados de comparación frente a modelos similares en la información disponible.
+| Métrica | Valor |
+|---|---|
+| Overall | 73,19 |
+| Text Edit Distance | 0,1499 |
+| Formula CDM | 68,62 |
+| Table TEDS | 65,93 |
+| Table TEDS-S | 77,97 |
+| Reading Order Edit | 0,2236 |
+
+Dataset `Misraj/Misraj-DocOCR` (400 páginas), tarea Arabic Document OCR:
+
+| Métrica | Valor |
+|---|---|
+| Baseer CER | 0,157 |
+| Plain Exact-Letter CER | 0,134 |
+| chrF | 86,98 |
+| TEDS (tables) | 43,21 |
+| MARS | 65,08 |
+| Token-Multiset F1 | 87,97 |
+
+Dataset `ahmedheakl/DocAtlas-Bench` (5.575 páginas, 92 idiomas), tarea Multilingual Document Parsing:
+
+| Métrica | Valor |
+|---|---|
+| Overall (macro 92 idiomas) | 47,87 |
+| Overall (79 idiomas soportados) | 52,38 |
+| Text Edit Distance | 0,269 |
+| Table TEDS | 22,62 |
+| Reading Order Edit | 0,097 |
+
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 (ejecución en CPU; no requiere GPU).
-- Memoria en disco del paquete completo: 260,9 MB.
-- GPU recomendadas: ninguna, el runtime está diseñado específicamente para CPU.
-- Cabe en GPU consumer: no aplica; se ejecuta sin GPU.
-- Opciones de despliegue: `onnxruntime` (biblioteca declarada). No se indican integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de stack.
-- Latencia estimada: router de flags ~7 ms/página; razonador de layout 0 ms en páginas simples de una columna y 0,2–16,65 ms/página en layouts complejos con 4 hilos de CPU; parser de tablas 0,0 ms en páginas sin tablas.
-- Throughput: no disponible.
+- VRAM estimada: 0 GB; la runtime está diseñada para ejecución en CPU con ONNX Runtime.
+- GPU recomendadas: no necesarias; cualquier GPU solo es relevante si se integran los modelos de reconocimiento de texto de la colección PG-OCR que sí pueden requeriraceleración, según el componente.
+- CPU: no se especifica modelo recomendado; el peso total de la pila es de 260,9 MB.
+- Opciones de despliegue: paquete Python `pg-ocr` en PyPI sobre ONNX Runtime; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible en la información proporcionada.
+- Restricciones de entorno: en Python 3.10 se fija `onnxruntime < 1.24.0`; en versiones posteriores se usa `>= 1.18.0`, evitando los rangos 1.24.1–1.24.3 sin wheels `cp310`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PG-OCR Shared v2.0.0 (`loay/pg-ocr-shared-v1`) | Stack ONNX de análisis de documento en CPU | No disponible (260,9 MB totales) | No aplica | Overall 73,23 en OmniDocBench v1.6_full; 52,22 en idiomas soportados de DocAtlas-Bench | Apache 2.0 | Hugging Face, runtime ONNX |
-| PP-DocLayoutV4 (componente integrado) | Detector de layout 25 clases | No disponible | No aplica | Integrado como analizador primario del stack | Apache 2.0 | Incluido en el paquete |
-| TableFormerV2 (componente integrado) | Decodificador OTSL de tablas | No disponible | No aplica | Incluido como parser primario de tablas | Apache 2.0 | Incluido en el paquete |
-| Modelos VLM de OCR generalistas | Visión-lenguaje | No disponible | No disponible | No disponible | No disponible | No disponible |
+En la información disponible no se incluyen resultados comparativos ni referencias a modelos alternativos de la misma categoría (pipelines OCR de layout, tablas y fórmulas en CPU). Se listan a continuación solo los datos objetivamente comparables recopilados de la propia familia:
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+| Modelo | Tipo | Licencia | Tamaño | Ejecución en CPU | Idiomas declarados |
+|---|---|---|---|---|---|
+| `loay/pg-ocr-shared-v1` | Runtime compartida (layout, orden, tablas, fórmulas, routing) | Apache 2.0 | 260,9 MB | Sí (ONNX Runtime) | 14 |
+| `loay/pg-ocr-multilingual-v1` | Reconocimiento multilingüe | Apache 2.0 | No disponible | No disponible | No disponible | 
+| `loay/pg-ocr-cjk-v1` | Reconocimiento CJK | Apache 2.0 | No disponible | No disponible | No disponible |
+
+No disponible comparativa con modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en la model-index del autor; deben considerarse declarativos hasta contar con reproducción independiente.
-- El rendimiento multilingüe cae cuando se evalúa sobre los 92 idiomas de DocAtlas-Bench: Overall 47,73 frente a 52,22 en los 79 idiomas declarados como soportados, lo que indica brechas claras en idiomas fuera de la lista.
-- El rendimiento en tablas en árabe es notablemente inferior al de tablas en el benchmark principal (TEDS 43,21 en Misraj-DocOCR frente a 66,09 en OmniDocBench).
-- No es un modelo de reconocimiento de texto completo: requiere emparejarse con uno de los modelos de la familia PG-OCR (multilingüe o CJK) para obtener la transcripción final.
-- El paquete incluye 20 modelos de la familia; las capacidades y la calidad dependen del modelo de reconocimiento concreto elegido, no solo de este runtime.
-- El escalado a VLM queda como recomendación del router de flags; las páginas marcadas como difíciles o manuscritas pueden quedar fuera del alcance de calidad del stack en CPU.
-- Licencia Apache 2.0: sin restricciones conocidas para uso comercial, pero deben verificarse las licencias de los componentes upstream integrados (PP-DocLayoutV4 y TableFormerV2 se declaran Apache 2.0).
-- El repositorio no incluye información sobre sesgos demográficos, de dominio o de idioma más allá de las cifras de DocAtlas-Bench.
-- El número de descargas registrado es 0 en el momento de la consulta, por lo que no hay evidencia pública de uso en producción.
+- Los benchmarks declarados tienen `verified: false`: los números proceden del autor y no han sido reproducidos de forma independiente en la información disponible.
+- En documentos multilingües con 92 idiomas el rendimiento cae a 47,87 de media macro, y a 52,38 en los 79 idiomas soportados; el rendimiento en idiomas fuera de los 14 declarados no está garantizado.
+- Las métricas de tablas en árabe (TEDS 43,21) y en el conjunto multilingüe DocAtlas-Bench (TEDS 22,62) son notablemente bajas, lo que sugiere degradación clara en layout y tablas con escrituras no latinas y documentos heterogéneos.
+- El postprocesado CJK incluye filtrado de alucinaciones, lo que indica que el modelo puede generar texto no presente en la imagen en ciertos documentos.
+- La detección de orientación (OSD) en páginas con pocas líneas se apoya en umbrales heurísticos (`mean_conf >= 0.72`, `>= 3` líneas de prueba), por lo que páginas con un número reducido de líneas pueden quedar sin rotación corregida.
+- Compatibilidad bidireccional RTL depende de `python-bidi` en el rango `>=0.6.0,<0.7`; versiones fuera de ese rango no están soportadas.
+- No se documenta uso de tool calling, agentes ni `thinking mode`; el propósito es estrictamente documental.
+- Licencia Apache 2.0 con obligación de conservar avisos de copyright y licencia; no se registran restricciones comerciales adicionales, pero tampoco hay cláusula de patentes explícita más allá de las propias de Apache 2.0.
+- El número de descargas (0) y likes (3) no permite inferir madurez de adopción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/loay/pg-ocr-shared-v1
-- Modelo multilingüe PG-OCR: https://huggingface.co/loay/pg-ocr-multilingual-v1
-- Modelo CJK PG-OCR: https://huggingface.co/loay/pg-ocr-cjk-v1
+- Repositorio GitHub: https://github.com/pg-ocr/pg-ocr
+- Paquete PyPI: https://pypi.org/project/pg-ocr/
+- Demo en CPU: https://huggingface.co/spaces/loay/pg-ocr-demo
+- Modelo multilingüe: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Modelo CJK: https://huggingface.co/loay/pg-ocr-cjk-v1
 - Colección PG-OCR: https://huggingface.co/collections/loay/pretty-good-ocr-pg-ocr-v1
 - Dataset OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench
 - Dataset Misraj-DocOCR: https://huggingface.co/datasets/Misraj/Misraj-DocOCR

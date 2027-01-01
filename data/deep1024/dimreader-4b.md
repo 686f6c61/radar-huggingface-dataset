@@ -2,113 +2,117 @@
 
 ## Resumen
 
-DimReader-4B es un modelo de visión-lenguaje (VLM) especializado en la lectura de planos de mecanizado, desarrollado por deep1024 sobre la base de Qwen/Qwen3-VL-4B-Instruct. Su función es extraer, a partir de la imagen de un plano técnico, los datos que necesita un ingeniero de presupuestos: cajetín (título, número de pieza, material, acabado), cotas impresas, llamadas de taladros y roscas, tabla de taladros, y el contorno de la pieza en bruto o el perfil torneado de un eje, todo en formato JSON. Cuando un campo del cajetín no aparece en el plano, devuelve `null` en lugar de inventarlo.
+DimReader-4B es un modelo de visión-lenguaje de 4B de parámetros desarrollado por deep1024, ajustado a partir de Qwen/Qwen3-VL-4B-Instruct, especializado en lectura e interpretación de planos de fabricación mecánica. Convierte imágenes de planos técnicos en JSON estructurado con el cajetín (título, número de pieza, material, acabado), cotas impresas, llamadas de taladros y roscas, tabla de agujeros y dimensiones del material en bruto. Cuando un campo del cajetín no aparece en el plano, devuelve `null` en lugar de inventarlo.
 
-El modelo tiene 4.000 millones de parámetros y está afinado en dos fases: aprendizaje supervisado sobre 7.987 láminas sintéticas y refuerzo con GRPO sobre 1.600 láminas adicionales. Su relevancia actual radica en que resuelve una tarea industrial concreta (extracción de datos de planos para presupuestos y ERP) con un modelo pequeño que cabe en una GPU de consumo, y publica un benchmark abierto (DimBench-RFQ) evaluable con lmms-eval.
+El modelo está orientado a equipos de presupuestación (RFQ) y ERP en fabricación, donde extraer datos de cotización de imágenes de planos suele ser un cuello de botella manual. Se distingue por su proceso de entrenamiento en dos fases: ajuste supervisado sobre 7.987 láminas sintéticas y refinamiento con RL (GRPO) sobre 400 pasos, más una evolución v2 (29 de diciembre de 2026) que añade dos adaptadores PEFT que mejoran notablemente la lectura de letra pequeña mediante la alimentación de cinco vistas por plano (hoja completa y cuatro cuartos).
 
-El repositorio contiene dos versiones: v1 en la carpeta principal (9 de diciembre de 2026) y v2 en la subcarpeta `v2/` (29 de diciembre de 2026). La versión v2 mejora notablemente el rendimiento en planos reales no vistos, pasando del 58,3 % al 82,2 % en un conjunto de 30 planos reales de 12 fabricantes.
+Es relevante ahora porque la v2 alcanza 82,2 % en un conjunto de 30 planos reales nuevos (frente al 58,3 % de v1), superando al Qwen3-VL-8B en el benchmark DimBench-RFQ con la mitad de parámetros (94,8 % frente a 81,9 % en `test`; 82,5 % frente a 70,6 % en `hard`).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (Qwen3-VL), ajuste con LoRA/Peft sobre Qwen/Qwen3-VL-4B-Instruct |
-| Parametros totales | 4B (según nombre y modelo base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, bfloat16 en los ejemplos) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); adaptadores Peft en v2/part1 y v2/part2 |
+| Arquitectura | Vision-language transformer (Qwen3-VL), con adaptadores LoRA/PEFT en v2 |
+| Parámetros totales | 4B (según ID del modelo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (la generación de respuesta admite hasta 2.048 tokens) |
+| Tipos de cuantización | No disponible en la información proporcionada |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (tamaño del repo: 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-DimReader-4B parte de Qwen3-VL-4B-Instruct, un modelo de visión-lenguaje de 4.000 millones de parámetros. El ajuste se realizó en dos etapas documentadas para la versión v2. La primera, de aprendizaje supervisado, utilizó 7.987 láminas sintéticas generadas en nueve pasos de dificultad creciente: desde llamadas individuales hasta láminas completas con secciones, vistas de detalle, marcos de tolerancia, tablas de revisión y listas de piezas. Se presentaron en orden mixto, con 998 actualizaciones de 8 láminas cada una y una tasa de aprendizaje de 5e-5. Esta etapa aportó la mayor parte de la mejora: tras ella el modelo ya alcanzaba el 83,1 % en los 30 planos reales de evaluación.
+El modelo base es Qwen/Qwen3-VL-4B-Instruct, un transformer de visión-lenguaje de 4.000 millones de parámetros que procesa imágenes y texto para tareas de generación condicionada por imagen (`image-text-to-text`). Sobre él se aplica un ajuste específico de dominio. En la versión v1, el entrenamiento consistió en aprendizaje supervisado sobre 7.987 láminas sintéticas distribuidas en nueve pasos de complejidad creciente (desde llamadas individuales hasta hojas completas con secciones, vistas de detalle, marcos de tolerancia, tablas de revisión y listas de piezas), con 998 actualizaciones de 8 láminas y tasa de aprendizaje 5e-5. Posteriormente se aplicó refinamiento con GRPO (Group Relative Policy Optimization) durante 400 pasos, con 4 preguntas y 8 respuestas por paso.
 
-La segunda etapa consistió en aprendizaje por refuerzo con GRPO: 400 pasos de 4 preguntas con 8 respuestas cada una sobre 1.600 láminas sintéticas adicionales. El entrenamiento se realizó con una única ejecución y una única semilla. La versión v2 se distribuye como dos adaptadores Peft (`v2/part1` y `v2/part2`) que se aplican en orden y se fusionan con `merge_and_unload()` sobre los pesos de v1. El script de referencia `v2/read_drawing.py` muestra al modelo cinco imágenes por consulta: la lámina completa y sus cuatro cuadrantes, lo que facilita la lectura de texto pequeño.
+La versión v2 se ofrece como dos conjuntos de adaptadores PEFT (`v2/part1` y `v2/part2`) que se cargan sobre los pesos v1 y se fusionan con `merge_and_unload()`. El script de inferencia (`v2/read_drawing.py`) combina la carga de ambas partes y alimenta al modelo con cinco imágenes por plano: la hoja completa y sus cuatro cuartos, lo que mejora la legibilidad de la tipografía pequeña. La evaluación se realizó sobre una metodología predefinida, con 94 preguntas sobre 30 planos reales de 12 fabricantes.
 
 ## Capacidades
 
-- Extracción de cajetín de plano: número de pieza, material, acabado, tolerancias y otros campos, devolviendo `null` cuando el campo no está presente.
-- Lectura de cotas impresas y llamadas de taladros y roscas.
-- Extracción de la tabla de taladros y del contorno de la pieza en bruto (stock envelope).
-- Extracción del perfil torneado de un eje.
-- Salida estructurada en JSON apta para hojas de presupuesto o sistemas ERP.
-- Procesamiento de imagen a texto con múltiples vistas de una misma lámina (versión v2).
-- Ajuste instruccional conversacional (pipeline `image-text-to-text`).
-- Especialización en piezas mecanizadas: bloques fresados y ejes torneados.
+- Extracción de campos de cajetín (número de pieza, material, acabado, tolerancias) como JSON, devolviendo `null` cuando el campo no existe en el plano.
+- Lectura de cotas impresas, llamadas de taladros y roscas, tabla de agujeros, dimensiones del material en bruto y perfil de revolución de ejes torneados.
+- Modos de consulta específicos mediante el script de v2: `title`, `callouts`, `dims`, `holes`, `envelope`, `profile`.
+- Comprensión de planos técnicos con secciones, vistas de detalle, tablas de revisión y listas de piezas.
+- OCR de tipografía técnica pequeña (mejorado en v2 mediante partición en cinco vistas).
+- Capacidad conversacional (`conversational` según los tags) y compatibilidad con endpoints (`endpoints_compatible`).
+- Soporte de tool calling / function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Presupuestación de mecanizado: dado el plano de una pieza, el modelo extrae número de pieza, material, acabado y tolerancias en JSON, que se inserta directamente en la hoja de cálculo del presupuesto o en el ERP, ahorrando la lectura manual del cajetín.
-- Automatización de solicitudes de oferta (RFQ): procesar lotes de planos recibidos de clientes para generar el borrador de la oferta con los datos de cada pieza; la integración CADGlance ya usa este modelo para leer el plano y mapear el presupuesto sobre la pieza.
-- Extracción de la tabla de taladros y roscas: obtener los taladros con sus diámetros, profundidades y roscas a partir de la tabla del plano, datos que alimentan las hojas de proceso y el control de calidad.
-- Cálculo de material en bruto: determina el contorno o volumen de la pieza en bruto a partir de las cotas, lo que permite estimar material y coste antes de mecanizar.
-- Perfilado de ejes torneados: extrae el perfil de un eje para usarlo en la programación de torno o en la estimación de tiempos de mecanizado.
-- Verificación de tolerancias y datos críticos: el modelo devuelve `null` en campos ausentes en lugar de inventar, lo que permite detectar planes incompletos antes de lanzar una oferta.
-- Digitalización de archivo histórico de planos: procesar planos escaneados para poblar una base de datos de piezas y reutilizar referencias en nuevos pedidos.
-- Demostración en GPU gratuita: el modelo está pensado para ser evaluado en una T4 de Colab o en una RTX 4090, lo que facilita la prueba con planos reales del usuario antes de integrarlo en producción.
+- Presupuestación automática de piezas mecanizadas (RFQ): a partir de una imagen de plano, el modelo extrae cajetín, material, acabado, cotas y tamaño de material para alimentar directamente la hoja de presupuesto o el ERP, evitando la lectura manual de cada plano recibido.
+- Integración con CADGlance para cotización completa: el modelo lee el plano y una aplicación asociada lo contrasta con el modelo 3D del cliente y mapea el presupuesto sobre la pieza, cubriendo el flujo completo de una RFQ.
+- Autolocalización de material en bruto (`envelope`): extracción de las dimensiones del bloque o diámetro/longitud del eje para planificar el corte de stock antes de mecanizar.
+- Extracción de llamadas de taladros y roscas (`callouts`, `holes`): generación de listados de operaciones de taladrado y roscado que pueden volcarse a hojas de proceso o a software CAM.
+- Caracterización de ejes torneados (`profile`): obtención del perfil de revolución de un eje para calcular tiempos de torneado o regenerar el croquis.
+- Control de calidad documental: verificación de que un plano recibido contiene los campos obligatorios de un cajetín (material, acabado, número de pieza) antes de admitirlo en el flujo de producción.
+- Auditoría de revisiones: lectura de tablas de revisión y listas de piezas presentes en hojas completas para comprobar coherencia con la versión vigente del documento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor para el modelo en la tarea DimBench-RFQ (y conjunto de 30 planos reales nuevos):
+Resultados publicados por el autor:
 
-| Test | Preguntas | v1 | v2 |
+| Conjunto de evaluación | Preguntas | v1 | v2 |
 |---|---|---|---|
-| 30 planos reales nuevos, con cuadrantes | 94 | 58,3 % | 82,2 % |
-| 20 planos reales LIGO, con cuadrantes | 40 | 63,4 % | 84,0 % |
-| 20 planos reales LIGO, lámina completa | 40 | 54,1 % | 69,0 % |
-| Planos reales, conjunto 1 (lámina completa) | 35 | 87,0 % | 87,7 % |
-| Planos reales, conjunto 2 (lámina completa) | 113 | 66,6 % | 71,9 % |
-| Sintéticos más variados (lámina completa) | 500 | 70,8 % | 88,1 % |
-| DimBench-RFQ test | no disponible | 89,2 % | 94,8 % |
-| DimBench-RFQ hard | no disponible | 69,7 % | 82,5 % |
+| 30 planos reales nuevos, con cuartos | 94 | 58,3 % | 82,2 % |
+| 20 planos reales LIGO, con cuartos | 40 | 63,4 % | 84,0 % |
+| 20 planos reales LIGO, solo hoja completa | 40 | 54,1 % | 69,0 % |
+| Planos reales, set 1 (hoja completa) | 35 | 87,0 % | 87,7 % |
+| Planos reales, set 2 (hoja completa) | 113 | 66,6 % | 71,9 % |
+| Planos sintéticos nuevos, más variados (hoja completa) | 500 | 70,8 % | 88,1 % |
 
-Como referencia del autor, Qwen3-VL-8B (el doble de tamaño) obtiene el 81,9 % en `test` y el 70,6 % en `hard`. En los 30 planos reales nuevos, la mejora de v2 sobre v1 es de 23,8 puntos (intervalo de confianza del 95 %: 18,1 a 29,8; p < 0,0001), con mejoría en 28 de las 30 láminas. v2 responde completamente bien 52 de las 94 preguntas frente a 14 de v1, y en 6 de los 30 planos todas las respuestas son correctas (ninguno en v1).
+| Benchmark | DimReader-4B (v2) | Qwen3-VL-8B |
+|---|---|---|
+| DimBench-RFQ `test` | 94,8 % | 81,9 % |
+| DimBench-RFQ `hard` | 82,5 % | 70,6 % |
+
+En el conjunto de 30 planos reales nuevos, la mejora de v2 sobre v1 es de 23,8 puntos porcentuales (intervalo del 95 %: 18,1–29,8; p < 0,0001). v2 respondió correctamente 52 de las 94 preguntas (v1: 14) y acertó todas las preguntas en 6 de los 30 planos (v1: ninguno). Los 30 planos y sus respuestas no son públicos.
 
 ## Requisitos de hardware
 
-- Se ha ejecutado en una GPU T4 gratuita de Colab, lo que indica que cabe en GPUs de consumo con 16 GB de VRAM.
-- En bfloat16 el modelo de 4B requiere aproximadamente 8-10 GB de VRAM; con cuantización no especificada podría reducirse a unos 4-6 GB, pero el autor no publica guía de cuantización.
-- GPU recomendadas: NVIDIA T4 (probada), RTX 4090, A100 u H100 para lotes mayores; también GPUs de 16 GB como RTX 4060 Ti o RTX 4080.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y Peft (documentado oficialmente); para servirlo vía API de inferencia el modelo está marcado como `endpoints_compatible`. No se documentan vLLM, llama.cpp ni Ollama (el formato GGUF no está disponible).
-- Latencia y throughput no disponibles en la documentación del modelo.
+- El autor indica que el modelo se puede ejecutar en una GPU T4 gratuita de Google Colab mediante el notebook de demostración; el checkpoint en bfloat16 ocupa alrededor de 9 GB de VRAM.
+- Tamaño del repositorio: 9,1 GB (incluye pesos v1 y adaptadores v2).
+- GPU recomendadas: cualquier GPU con al menos ~10 GB de VRAM para bfloat16, como T4, RTX 3080/3090, RTX 4070/4090, A10, L4, A100, H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM para bfloat16; con cuantización no disponible en la información proporcionada no se pueden dar cifras.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `accelerate` (`device_map="auto"`), PEFT para los adaptadores v2. Otros motores (vLLM, llama.cpp, Ollama, TGI) no aparecen mencionados en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | DimBench-RFQ test | DimBench-RFQ hard | Licencia |
-|---|---|---|---|---|---|
-| DimReader-4B v2 | 4B | no disponible | 94,8 % | 82,5 % | Apache 2.0 |
-| Qwen3-VL-8B | 8B | no disponible | 81,9 % | 70,6 % | según base |
-| DimReader-GDT-8B | 8B | no disponible | no disponible | no disponible | Apache 2.0 |
-| DimReader-CAD-4B | 4B | no disponible | no disponible | no disponible | Apache 2.0 |
+| Modelo | Parámetros | Contexto | DimBench-RFQ `test` | DimBench-RFQ `hard` | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DimReader-4B (v2) | 4B | No disponible | 94,8 % | 82,5 % | Apache-2.0 | Hugging Face |
+| Qwen3-VL-8B | 8B | No disponible | 81,9 % | 70,6 % | No disponible en la información | Hugging Face |
+| DimReader-CAD-4B | 4B | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face |
+| DimReader-GDT-8B | 8B | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face |
 
-El modelo base Qwen/Qwen3-VL-4B-Instruct no tiene resultados publicados en la información disponible. DimReader-GDT-8B está especializado en marcos de tolerancia (GD&T) y DimReader-CAD-4B se construye sobre los pesos de v1.
+DimReader-CAD-4B está construido sobre los pesos de v1 de DimReader-4B, y DimReader-GDT-8B está orientado específicamente a marcos de tolerancia (GD&T), tarea en la que v2 de DimReader-4B tiene poca cobertura.
 
 ## Limitaciones y advertencias
 
-- **Precisión insuficiente para producción sin verificación**: en los 30 planos reales nuevos, 24 tienen al menos una respuesta errónea. El propio autor advierte que se debe revisar todo antes de presupuestar o fabricar la pieza.
-- **Recuento de taladros**: es el punto más débil, con un 46 % de acierto en 5 preguntas sobre varias vistas.
-- **Marcos de tolerancia (GD&T)**: solo aparecieron en 4 preguntas del conjunto de prueba, por lo que no hay evidencia suficiente; para esa tarea se recomienda DimReader-GDT-8B.
-- **Dominio limitado**: entrenado para bloques fresados y ejes torneados; su comportamiento con otros tipos de pieza no está validado.
-- **Idioma**: solo inglés; no hay soporte documentado de otros idiomas en la lectura de cajetines o anotaciones.
-- **Contexto**: la longitud de contexto no está publicada.
-- **Evaluación**: entrenamiento con una sola ejecución y una sola semilla; la clave de respuestas fue escrita y revisada por una sola persona que no es fresador, lo que introduce sesgo en la evaluación.
-- **Versión**: la carpeta principal contiene v1; para planos reales hay que cargar explícitamente los adaptadores `v2/part1` y `v2/part2`. La demo pública y CADGlance siguen usando v1.
-- **Licencia**: Apache 2.0, permite uso comercial, pero al derivar de Qwen3-VL conviene revisar también las condiciones del modelo base.
+- En la prueba de 30 planos reales nuevos, 24 de los 30 tienen al menos una respuesta incorrecta; el propio autor recomienda revisar todo antes de presupuestar o fabricar una pieza.
+- El conteo de taladros entre múltiples vistas es débil: 46 % de acierto en 5 preguntas.
+- Los marcos de tolerancia solo aparecieron en 4 preguntas del conjunto de prueba, por lo que los resultados no son concluyentes para esa tarea; se recomienda DimReader-GDT-8B.
+- El modelo está orientado a bloques fresados y ejes torneados; su comportamiento en otros tipos de pieza no está validado.
+- Solo entrenado y evaluado en inglés; no se han publicado resultados en otros idiomas.
+- El entrenamiento de v2 se realizó con una única ejecución y una única semilla; la clave de respuestas fue redactada y revisada por una persona no especialista en mecanizado.
+- v1 (carpeta principal) puntúa considerablemente peor que v2; se debe usar explícitamente la carpeta `v2/` en producción.
+- La licencia Apache-2.0 permite uso comercial, pero las condiciones derivadas del modelo base Qwen3-VL-4B-Instruct no están detalladas en la información disponible; conviene revisar la licencia del modelo base.
+- Riesgo de alucinación en campos no presentes: el autor afirma que el modelo devuelve `null`, pero la evaluación en 30 planos reales muestra un 18 % de respuestas incorrectas incluso en v2, por lo que la fiabilidad campo a campo no está garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/deep1024/DimReader-4B
-- Carpeta v2: https://huggingface.co/deep1024/DimReader-4B/tree/main/v2
+- Adaptadores v2: https://huggingface.co/deep1024/DimReader-4B/tree/main/v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Dataset del benchmark: https://huggingface.co/datasets/deep1024/dimbench-rfq
-- Repositorio DimBench-RL: https://github.com/Deepesh1024/DimBench-RL
-- Cuaderno de Colab: https://colab.research.google.com/github/Deepesh1024/DimBench-RL/blob/main/demo.ipynb
-- Demo web: https://dimbench-rl.vercel.app
-- CADGlance (RFQ y mapeo sobre pieza 3D): https://cadglance.vercel.app
+- Repositorio GitHub DimBench-RL: https://github.com/Deepesh1024/DimBench-RL
+- Notebook de demostración (Colab): https://colab.research.google.com/github/Deepesh1024/DimBench-RL/blob/main/demo.ipynb
+- Demo web de DimBench-RL: https://dimbench-rl.vercel.app
+- Aplicación CADGlance: https://cadglance.vercel.app
 - Código de CADGlance: https://github.com/Deepesh1024/cad-glance
+- Dataset DimBench-RFQ: https://huggingface.co/datasets/deep1024/dimbench-rfq
+- Herramienta de evaluación lmms-eval: https://github.com/EvolvingLMMs-Lab/lmms-eval
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/deep1024/dimbench-rl-demo
-- DimReader-GDT-8B: https://huggingface.co/deep1024/DimReader-GDT-8B
 - DimReader-CAD-4B: https://huggingface.co/deep1024/DimReader-CAD-4B
-- lmms-eval (tarea `dimbench_rfq`): https://github.com/EvolvingLMMs-Lab/lmms-eval
+- DimReader-GDT-8B: https://huggingface.co/deep1024/DimReader-GDT-8B

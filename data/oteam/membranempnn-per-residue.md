@@ -1,98 +1,88 @@
 # oteam/membranempnn-per-residue
 
 ## Resumen
+MembraneMPNN (variante per-residue) es un modelo de diseño inverso de proteínas (inverse folding) desarrollado por el equipo OFoldX de OTeam AI4S, que implementa de forma no oficial la arquitectura MembraneMPNN descrita en el proyecto LigandMPNN de Justas Dauparas. El modelo predice la secuencia de aminoácidos de una proteína condicionada a una estructura de backbone fija (átomos N, CA, C y O) y a etiquetas de entorno membranoso por residuo.
 
-MembraneMPNN (variante per-residue) es un modelo de inverse folding condicionado por etiquetas de membrana, es decir, disena secuencias de aminoacidos para una estructura de esqueleto proteico fija teniendo en cuenta el entorno de membrana de cada residuo. Lo desarrolla el equipo OFoldX (OTeam-AI4S) como implementacion no oficial de los modelos MembraneMPNN publicados junto al articulo LigandMPNN (Dauparas et al., *Nature Methods*, 2025), cuyo repositorio oficial es dauparas/LigandMPNN. La arquitectura base es ProteinMPNN: un encoder-decoder de paso de mensajes sobre un grafo espacial de residuos que codifica los atomos N, CA, C y O del esqueleto.
+La variante per-residue utiliza tres etiquetas de membrana por residuo (0 = expuesto/otro, 1 = interfaz de membrana, 2 = enterrado en membrana), lo que permite diseñar secuencias específicas en función de la localización topológica de cada residuo en la membrana. Con 1,69 millones de parámetros y un codificador/decodificador de 3 bloques cada uno, es un modelo extremadamente ligero (0,168 GFLOPs por forward pass), adecuado para ejecutarse en CPU o GPUs consumer.
 
-Este checkpoint concreto es la variante *per-residue*: en lugar de una etiqueta global binaria (soluble/transmembrana), asigna a cada residuo una de tres etiquetas de entorno (0 = expuesto/otro, 1 = interfaz de membrana, 2 = enterrado en membrana). Con solo 1,69 millones de parametros, es un modelo muy ligero pensado para integrarse en pipelines de diseno de proteinas de membrana, un caso especialmente dificil por la anisotropia del entorno lipidico.
-
-Su relevancia actual radica en que el diseno computacional de proteinas de membrana (receptores, transportadores, canales) sigue siendo un cuello de botella frente al diseno de proteinas solubles, y condicionar el inverse folding por el entorno de membrana mejora la plausibilidad de las secuencias generadas en regiones transmembrana.
+Es relevante por su nicho específico: el diseño de proteínas de membrana, un caso de uso difícil en biología computacional que requiere condicionamiento espacial detallado, y por su licencia AGPL-3.0, que impone obligaciones copyleft en el software que lo integra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ProteinMPNN (encoder-decoder de paso de mensajes sobre grafo espacial de residuos) condicionado por etiquetas de membrana per-residue |
-| Parametros totales | 1.690.744 (1,691 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre grafos de residuos con 48 vecinos por nodo; sin ventana de tokens definida) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; salida en alfabeto de aminoacidos) |
+| Arquitectura | Graph neural network (message passing) con encoder de 3 bloques y decoder autorregresivo de 3 bloques |
+| Parametros totales | 1.691.000 (1,691 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de biología computacional, no de lenguaje natural) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Atomos de esqueleto de entrada | N, CA, C, O |
-| Tamano oculto | 128 |
-| Bloques encoder / decoder | 3 / 3 |
-| Vecinos por residuo (k-NN) | 48 |
-| Etiquetas de membrana | 0 = expuesto/otro, 1 = interfaz de membrana, 2 = enterrado en membrana |
-| Libreria | ofoldx |
-| Pipeline HF | other |
 
 ## Arquitectura y entrenamiento
+MembraneMPNN es un modelo autoregresivo de diseño inverso de proteínas condicionado a membrana. Codifica la geometría del backbone (átomos N, CA, C y O) como un grafo espacial de residuos con 48 vecinos por nodo y un tamaño oculto de 128 dimensiones. El decodedor con message passing predice las identidades de aminoácidos de forma autorregresiva, condicionado a etiquetas de membrana globales o por residuo. La generación admite posiciones fijas, identidades ligadas, restricciones de aminoácidos por posición y sesgos sobre los logits.
 
-El modelo sigue la arquitectura ProteinMPNN: un encoder que construye un grafo espacial k-NN (k = 48) sobre los atomos de esqueleto N, CA, C y O de cada residuo, con un tamano oculto de 128 y 3 bloques de encoder y 3 de decoder con paso de mensajes. La decodificacion es autoregresiva sobre el orden de residuos, prediciendo la identidad aminoacidica de cada posicion condicionada por la geometria del esqueleto y por las etiquetas de membrana. En esta variante, cada residuo recibe una etiqueta de entorno (expuesto, interfaz o enterrado) que se incorpora como condicionamiento adicional; los residuos sin etiqueta especificada reciben la etiqueta 0.
-
-El entrenamiento consiste en recuperacion de secuencia (sequence recovery) a partir de la geometria del esqueleto y las etiquetas de membrana, siguiendo el procedimiento descrito en el proyecto LigandMPNN. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (no aplica en este dominio). La generacion admite posiciones fijas, identidades ligadas (tied identities), restricciones de aminoacidos por posicion y sesgos sobre logits, lo que permite control fino del diseno.
+La arquitectura concreta tiene 3 bloques de encoder y 3 bloques de decoder, con 1,691 M de parámetros y un coste de 0,168 GFLOPs (0,084 GMACs) por forward pass sobre una entrada sintética pequeña, medido con las utilidades de `multimolecule.utils`. Los detalles exactos del entrenamiento (número de tokens, composición del dataset, si hubo RLHF o DPO) no están disponibles en la información proporcionada; la model card se remite a la sección Training Details, que no aparece completa en los datos facilitados.
 
 ## Capacidades
 
-- Diseno de secuencias proteicas condicionado por esqueleto fijo (inverse folding) con etiquetas de membrana por residuo.
-- Puntuacion de secuencias: calculo de log-verosimilitud negativa (NLL) en nats por residuo, tanto global como por posicion, con multiples ordenes de decodificacion.
-- Condicionamiento fino: posiciones fijas, identidades ligadas, restricciones de aminoacidos especificas por posicion y sesgos de logits.
-- Modelado explicito del entorno de membrana (expuesto, interfaz, enterrado), lo que permite disenar regiones transmembrana e interfases con mayor plausibilidad.
-- Integracion con un MPNN Packer independiente para generar coordenadas de cadenas laterales tras el diseno (pipeline Design and Pack).
-- No soporta tool calling, function calling, agentes ni capacidades multimodales; no es un modelo de lenguaje.
+- Diseño inverso de proteínas condicionado a backbone fijo (átomos N, CA, C, O).
+- Condicionamiento por etiqueta de membrana por residuo: 0 (expuesto/otro), 1 (interfaz de membrana), 2 (enterrado en membrana).
+- Generación con posiciones fijas, identidades ligadas, restricciones de aminoácidos por posición y sesgos sobre logits.
+- Puntuación de secuencias (sequence scoring) mediante NLL global y por residuo en nats por residuo.
+- Cálculo de log-probabilidades con múltiples órdenes de decodificación (`num_decoding_orders`) y semilla configurable.
+- Integración con pipeline de design and packing (MPNN Packer) para generar coordenadas de cadenas laterales tras el diseño de secuencia.
+- No incluye capacidades de visión, audio, generación de texto libre ni razonamiento en lenguaje natural.
 
 ## Casos de uso
 
-- Diseno de receptores acoplados a proteina G (GPCR): dado un esqueleto de receptor con sus helices transmembrana, el modelo asigna etiquetas 2 a los residuos enterrados y 1 a los de interfaz, generando secuencias compatibles con el entorno lipidico.
-- Ingenieria de transportadores y canales de membrana: se puede fijar el sitio de union o el poro con restricciones de aminoacidos y dejar que el modelo disene el resto del esqueleto respetando las etiquetas de membrana.
-- Rediseno de superficie de proteinas de membrana para mejorar la expresion heterologa: etiquetando residuos expuestos como 0 y manteniendo fijas las regiones transmembrana, se generan variantes con superficies mas solubles.
-- Puntuacion y filtrado de disenos generados por otros metodos: el pipeline de scoring calcula NLL por residuo, permitiendo descartar candidatos con secuencias poco probables en regiones de membrana.
-- Diseno de peptidos antimicrobianos o peptidos de fusion: con etiquetas per-residue se puede modelar la transicion entre dominio soluble y segmento membranal.
-- Pipeline Design and Pack en produccion: combinado con el MPNN Packer, genera estructura completa (secuencia y cadenas laterales) para cribado computacional de bibliotecas de proteinas de membrana.
-- Analisis de compatibilidad secuencia-estructura en proteinas de membrana experimentales: el scoring con multiples ordenes de decodificacion permite evaluar si una secuencia observada encaja con su esqueleto y entorno de membrana.
+- Diseño de proteínas transmembrana monobarra: a partir de una backbone candidata con una hélice transmembrana, asignar etiquetas 2 a los residuos enterrados en el núcleo de la membrana y 1 a los de interfaz para generar secuencias con perfil hidrofóbico coherente.
+- Optimización de canales y transportadores de membrana: usar etiquetas por residuo para fijar los residuos del poro como expuestos (etiqueta 0) y los que interactúan con lípidos como interfaz (etiqueta 1), generando secuencias compatibles con la función de transporte.
+- Rediseño de superficies de proteínas de membrana: mantener la región transmembrana fija y rediseñar únicamente las asas extracelulares o citosólicas (etiqueta 0) para mejorar solubilidad o modular interacciones con ligandos.
+- Filtrado de candidatos generados por diseño generativo: puntuar secuencias con `sequence scoring` usando NLL por residuo para descartar candidatos con entornos de membrana inconsistentes antes de la síntesis.
+- Diseño de péptidos de membrana antimicrobianos: fijar una arquitectura corta con un núcleo hidrofóbico (etiqueta 2) y bordes cargados (etiqueta 1 o 0), generando candidatos con anfifilicidad controlada.
+- Integración en pipelines de ingeniería de proteínas: conectar el modelo con un MPNN Packer para obtener coordenadas de cadenas laterales completas tras el diseño de secuencia, cerrando el ciclo diseño–empaquetado en un flujo automatizado.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los pesos (1,69 M de parametros, ~6,8 MB), aunque el consumo real depende del tamano del grafo de residuos y del numero de ordenes de decodificacion.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GPU integrada pueden ejecutar el modelo.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida.
-- Opciones de despliegue: libreria `ofoldx` (pip install ofoldx); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un modelo de 1,7 M de parametros, la latencia estara dominada por la construccion del grafo k-NN y el numero de ordenes de decodificacion, no por el calculo de la red.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (modelo de 1,691 M de parámetros); el repositorio de pesos ocupa 0,0 GB según los metadatos del Hub.
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas RTX 3090, RTX 4090, A100 o H100; el modelo es lo suficientemente pequeño para no requerir aceleradores de gran memoria.
+- Compatible con GPU consumer: sí, cabe en cualquier GPU consumer moderna e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: la librería `ofoldx` es la vía oficial de uso (pip install ofoldx); no se dispone de información sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El coste computacional del forward pass son 0,168 GFLOPs y 0,084 GMACs, pero no se publican tiempos concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Condicionamiento | Contexto / vecinos | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Condicionamiento de membrana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MembraneMPNN per-residue (este) | 1,691 M | Etiquetas de membrana por residuo (0/1/2) | 48 vecinos k-NN | AGPL-3.0 | Hugging Face (oteam) |
-| MembraneMPNN global | 1,691 M (misma arquitectura) | Etiqueta global binaria (soluble/transmembrana) | 48 vecinos k-NN | AGPL-3.0 | Hugging Face (oteam) |
-| ProteinMPNN (base) | ~1,7 M | Sin condicionamiento de membrana | 48 vecinos k-NN | MIT (repo original) | GitHub dauparas/ProteinMPNN |
-| LigandMPNN | no disponible | Condicionamiento por atomos de ligando | no disponible | no disponible | GitHub dauparas/LigandMPNN |
+| MembraneMPNN per-residue (este) | 1,691 M | Inverse folding condicionado a membrana por residuo | Sí (etiquetas por residuo 0/1/2) | AGPL-3.0 | Hugging Face, librería ofoldx |
+| MembraneMPNN global | 1,691 M | Inverse folding condicionado a membrana global | Sí (etiqueta global 0/1) | AGPL-3.0 | Hugging Face, librería ofoldx |
+| LigandMPNN (repositorio oficial de dauparas) | No disponible en la información proporcionada | Inverse folding condicionado a ligandos y no-ligandos | Parcial (contexto atómico) | No disponible en la información proporcionada | Repositorio GitHub oficial |
+| ProteinMPNN (arquitectura base) | No disponible en la información proporcionada | Inverse folding de backbone fijo | No | No disponible en la información proporcionada | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es una implementacion no oficial: el equipo que publico los pesos originales (Dauparas et al.) no escribio esta model card ni valida esta implementacion; los resultados pueden diferir de los del repositorio oficial.
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el codigo fuente derivado; revisar implicaciones antes de integrarlo en productos propietarios.
-- Sesgos de los datos de entrenamiento: el modelo hereda los sesgos de las estructuras de proteinas de membrana disponibles en PDB, con posible infrarepresentacion de ciertas familias (p. ej., transportadores eucariotas complejos).
-- Riesgo de secuencias no plausibles: como todo inverse folding, puede generar secuencias que recuperan el esqueleto pero que no pliegan correctamente in vivo; se recomienda validacion experimental.
-- Dependencia de la calidad de las etiquetas de membrana: etiquetas per-residue incorrectas o mal asignadas degradan la calidad del diseno; los residuos sin etiqueta reciben 0 por defecto.
-- Sin soporte multilingue ni de texto: no es un modelo de lenguaje, por lo que no aplica el uso conversacional.
-- Documentacion de entrenamiento incompleta: no se especifican el numero de tokens, la composicion del dataset ni los detalles de regularizacion, lo que dificulta reproducir el entrenamiento.
-- Sin benchmarks publicados en la informacion disponible: no se puede comparar cuantitativamente su rendimiento frente a alternativas.
+- El modelo es una implementación no oficial de MembraneMPNN; el equipo OFoldX escribe esta model card, no el equipo que entrenó el modelo original.
+- La licencia AGPL-3.0 impone obligaciones copyleft: cualquier servicio en red que integre el modelo podría requerir liberar el código fuente bajo la misma licencia. Es una restricción importante para uso comercial en producción.
+- No se han publicado benchmarks ni métricas de recuperación de secuencia; el rendimiento real en diseño de proteínas de membrana no está cuantificado en la información disponible.
+- El modelo depende de la estructura de backbone en formato CIF/estructural y de la librería `ofoldx`; no es un modelo de texto y no debe evaluarse con métricas de lenguaje natural.
+- El condicionamiento de membrana por residuo requiere asignación manual o automática de etiquetas; errores en el etiquetado (p. ej., residuos enterrados marcados como expuestos) degradarán la calidad de la secuencia generada.
+- Los residuos no especificados en las etiquetas reciben la etiqueta 0 por defecto, lo que puede no ser adecuado para proteínas ricas en residuos transmembrana.
+- No se dispone de información sobre sesgos del dataset de entrenamiento, riesgo de alucinación en secuencias no viables o limitaciones de longitud de proteínas manejadas.
+- La fecha de creación del repositorio (2026-12-11) y actualización (2026-12-28) indican un modelo reciente con pocas descargas (23) y ningún like, por lo que su madurez en producción no está acreditada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oteam/membranempnn-per-residue
 - Variante global: https://huggingface.co/oteam/membranempnn-global
-- Codigo del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/membranempnn
-- Repositorio oficial LigandMPNN: https://github.com/dauparas/LigandMPNN
-- Articulo LigandMPNN: https://doi.org/10.1038/s41592-025-02626-1
-- Articulo ProteinMPNN (arquitectura base): https://doi.org/10.1126/science.add2187
-- Documentacion de pipelines OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
+- Código en GitHub (OFoldX): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/membranempnn
+- Librería ofoldx: https://ofoldx.valtech.ai/
+- Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
 - MPNN Packer: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/models/mpnn_packer/README.md
-- Sitio de la libreria ofoldx: https://ofoldx.valtech.ai/
+- Repositorio oficial LigandMPNN: https://github.com/dauparas/LigandMPNN
+- Paper ProteinMPNN: https://doi.org/10.1126/science.add2187
+- Paper LigandMPNN: https://doi.org/10.1038/s41592-025-02626-1

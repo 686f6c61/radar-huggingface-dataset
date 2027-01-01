@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/USER2-small-mlx-6bit",
+  "slug": "tiendat88-user2-small-mlx-6bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/USER2-small-mlx-6bit",
+  "created_at": "2027-01-01T14:38:57.000Z",
+  "updated_at": "2027-01-01T14:45:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "modernbert",
+    "embeddings",
+    "6-bit",
+    "sentence-similarity",
+    "ru",
+    "base_model:deepvk/USER2-small",
+    "base_model:quantized:deepvk/USER2-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34391424,
+  "parameters_human": "34.4M",
+  "storage_bytes": 30139720,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "deepvk/USER2-small",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

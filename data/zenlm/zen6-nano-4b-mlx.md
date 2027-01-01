@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Zen 6 Nano 4B MLX 4-bit es una distribucion cuantizada en formato MLX del modelo de lenguaje Zen 6 Nano 4B, publicada por zenlm (con creditos a Hanzo AI, Inc. y Zoo Labs Foundation). El modelo esta orientado a generacion de texto conversacional y despliegue en entornos edge o Apple Silicon, ya que el formato MLX esta pensado para ejecucion eficiente en el framework de machine learning de Apple. El repositorio ocupa 5,2 GB y contiene dos shards safetensors de 3.275.506.816 bytes en total, con 1.236 tensores indexados.
+Zen 6 Nano 4B MLX 4-bit es una cuantización de 4 bits en formato Apple MLX del modelo multimodal denso Zen 6 Nano 4B, desarrollado por Hanzo AI, Inc. (San Francisco) en colaboración con la Zoo Labs Foundation. El modelo original es un transformer híbrido con Gated DeltaNet de 4.000 millones de parámetros densos que procesa texto y visión, con una ventana de contexto de hasta 262.144 tokens.
 
-La configuracion declara 32 capas, un tamano de hidden de 2.560 y una longitud de contexto de 262.144 posiciones. La cuantizacion por defecto en MLX es de 4 bits con grupos de 64. El modelo se distribuye bajo licencia Apache-2.0 y soporta ingles, chino y capacidades multilingues segun las etiquetas del repositorio.
+Esta variante está cuantizada desde el checkpoint canónico en BF16 a MLX affine 4-bit con `group_size=64`, ocupando 4,19 GB repartidos en dos shards de safetensors. Su propósito es facilitar la inferencia en dispositivos con Apple Silicon (Mac con memoria unificada), lo que permite ejecutar un modelo de 4B con contexto muy largo en hardware de consumo.
 
-Su relevancia actual radica en ser una opcion abierta con contexto muy largo (262.144 tokens) y licencia permisiva Apache-2.0, empaquetada especificamente para MLX, lo que facilita su ejecucion en equipos con Apple Silicon y su integracion en aplicaciones de escritorio o edge con memoria limitada.
+Es relevante porque combina tres características poco habituales en modelos de su tamaño: contexto de 262K tokens, capacidades multimodales (texto y visión) y una huella de pesos inferior a 5 GB en cuantización de 4 bits, publicada bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `qwen3_5`, 32 capas, hidden size 2.560) |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado y no se debe inferir del tamano de pesos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 posiciones |
-| Tipos de cuantizacion | 4 bits con grupos de 64 (configuracion MLX por defecto); existe build ternario GGUF separado (Zen 6 Mini 4B) |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Arquitectura | Zen 6 Nano 4B Multimodal Hybrid Gated DeltaNet Transformer |
+| Parametros totales | 4B denso (texto + visión) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | hasta 262.144 tokens |
+| Tipos de cuantizacion | MLX affine 4-bit (`group_size=64`) |
+| Idiomas soportados | inglés, chino y multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (2 shards, 3.275.506.816 bytes); build alternativo en GGUF ternario |
+| Formato de pesos | safetensors MLX (2 shards, 4,19 GB; repo de 13,6 GB) |
+
+Datos adicionales de arquitectura: 32 capas, tamaño oculto de 2.560.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de transformer con 32 capas, hidden size de 2.560 y una ventana de contexto de 262.144 posiciones, segun el archivo de configuracion del repositorio. La etiqueta de arquitectura `qwen3_5` sugiere una base derivada de la familia Qwen 3.5, aunque la model card no detalla los cambios internos respecto a esa arquitectura base. Los pesos se distribuyen en formato MLX safetensors cuantizados a 4 bits en grupos de 64, lo que reduce el espacio de memoria respecto a los pesos en precision completa.
+Zen 6 Nano 4B emplea una arquitectura híbrida denominada Multimodal Hybrid Gated DeltaNet Transformer, que combina mecanismos de atención con capas Gated DeltaNet (una familia de modelos de espacio de estado con compuertas). Cuenta con 32 capas y un tamaño oculto de 2.560, con un total de 4B parámetros densos, y procesa tanto texto como visión. La ventana de contexto alcanza los 262.144 tokens.
 
-No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card hace referencia a un registro de procedencia de datos (`eval_receipts/data_provenance.json`) que describe las entradas publicadas, pero su contenido no se ha incluido en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card indica que la certificacion entre formatos emparejados ("paired-format certification") permanece sin verificar.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o similar. Esta variante concreta es una cuantización post-entrenamiento del checkpoint BF16 original (`zenlm/zen6-nano-4b`) realizada con MLX en precisión affine 4-bit y `group_size=64`.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multi-turno, con plantilla de chat incluida (`chat_template.jinja`).
-- Razonamiento y generacion de codigo: no se documentan capacidades especificas en la model card, por lo que no se puede confirmar.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: ingles, chino y multilingue segun las etiquetas del repositorio.
-- Contexto muy largo: ventana declarada de 262.144 posiciones, adecuada para documentos extensos.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Generación de texto conversacional y de propósito general.
+- Procesamiento multimodal: texto y visión (según la model card, modelo multimodal de texto y visión).
+- Ventana de contexto muy extendida, de hasta 262.144 tokens, apta para documentos largos y conversaciones multi-turno extensas.
+- Soporte multilingüe con inglés y chino como idiomas declarados, más cobertura multilingüe general.
+- Ejecución local en Apple Silicon mediante `mlx-lm` y `hanzo-engine`.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling, modo de razonamiento extendido ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en Apple Silicon: el formato MLX y la cuantizacion 4-bit permiten ejecutar el modelo en un Mac sin GPU dedicada, usando la plantilla de chat incluida para conversaciones multi-turno.
-- Procesamiento de documentos extensos: con 262.144 posiciones de contexto, el modelo puede resumir, analizar o responder preguntas sobre contratos, informes o libros completos sin trocear el texto.
-- Generacion de texto bilingue ingles-chino: util para aplicaciones de traduccion, atencion al cliente o redaccion en mercados que requieren ambos idiomas.
-- Prototipado rapido en entornos edge: su licencia Apache-2.0 y los pesos abiertos permiten integrarlo en aplicaciones de escritorio o dispositivos de memoria limitada sin restricciones comerciales.
-- Analisis de registros y transcripciones largas: la ventana de contexto larga permite cargar logs o transcripciones completas para extraer resumenes y acciones.
-- Evaluacion e investigacion reproducibles: el repositorio incluye digests SHA256 y la opcion de fijar una revision concreta, lo que facilita replicar resultados en entornos de investigacion.
+- Asistente local en Mac: ejecutar un modelo de 4B con contexto de 262K tokens directamente en un portátil con Apple Silicon, sin enviar datos a la nube, aprovechando la memoria unificada y los 4,19 GB de pesos.
+- Análisis de documentos extensos: resumir, extraer información o responder preguntas sobre contratos, informes o bases de código que ocupen cientos de miles de tokens gracias a la ventana de 262.144 tokens.
+- Procesamiento de imágenes con preguntas en lenguaje natural: descripción de capturas, extracción de texto de imágenes o clasificación visual básica combinada con generación de texto.
+- Chatbot de atención al cliente en inglés o chino: conversaciones multi-turno con historial largo, desplegado on-device o en un servidor con Apple Silicon.
+- Prototipado de aplicaciones de IA en local: desarrollo iterativo con `mlx-lm` o `hanzo-engine` sin necesidad de GPU dedicada, útil para pruebas de concepto y demos.
+- Traducción y asistencia bilingüe inglés-chino: tareas de traducción, reescritura o generación en ambos idiomas dentro de flujos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 5,2 GB, con dos shards que suman 3.275.506.816 bytes de pesos cuantizados a 4 bits; no se debe inferir el tamano de pesos ni la VRAM a partir del recuento de parametros sin verificar.
-- GPU recomendadas: el formato MLX esta optimizado para Apple Silicon (chips de la serie M); no se documentan requisitos para GPU NVIDIA.
-- Cabe en GPU consumer: no se ha publicado informacion que lo confirme; el uso previsto es MLX sobre Apple Silicon con memoria unificada.
-- Opciones de despliegue: libreria MLX (formato nativo del repositorio); existe un build ternario GGUF separado (Zen 6 Mini 4B) para despliegue mediante llama.cpp u otros runners GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada estimada: los pesos en MLX 4-bit ocupan 4,19 GB; con overhead de KV cache y activaciones, se recomienda al menos 8 GB de memoria unificada para contexto moderado, y bastante más para aprovechar los 262K tokens de contexto.
+- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4 y superiores). No está pensado para GPUs NVIDIA, ya que el formato es MLX.
+- Cabe en equipos de consumo con Apple Silicon: MacBook Air/Pro con al menos 8-16 GB de memoria unificada.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`) y `hanzo-engine serve`. Para GGUF ternario del modelo base, la model card remite a `zenlm/zen6-nano-4b`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables. La model card menciona como referencia el build ternario GGUF de la misma familia (Zen 6 Mini 4B), que comparte base pero requiere sus propios requisitos de cualificacion.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato/plataforma |
 |---|---|---|---|---|---|
-| Zen 6 Nano 4B MLX 4-bit | no disponible | 262.144 | no disponible | Apache-2.0 | Hugging Face (zenlm) |
-| Zen 6 Mini 4B (GGUF ternario) | no disponible | no disponible | no disponible | no disponible | Hugging Face (zenlm) |
-| Alternativas de otra familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Zen 6 Nano 4B MLX 4-bit | 4B denso | 262.144 tokens | Texto + visión | Apache-2.0 | MLX (Apple Silicon) |
+| Zen 6 Nano 4B (base) | 4B denso | 262.144 tokens | Texto + visión | Apache-2.0 | GGUF ternario / BF16 |
+| Alternativas de 4B en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
-- La certificacion entre formatos emparejados permanece sin verificar segun la model card.
-- No se documentan datos de entrenamiento, sesgos, ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Capacidades de tool calling y agentes no documentadas; no asumir su disponibilidad en produccion.
-- Licencia Apache-2.0 permisiva para uso comercial, con atribucion segun el archivo NOTICE.
-- El formato MLX es especifico de Apple Silicon; el despliegue en otros entornos requiere el build GGUF alternativo o una conversion propia.
+- La model card no documenta sesgos conocidos; como todo modelo entrenado con datos web, puede reflejar sesgos presentes en sus datos, pero no se detallan.
+- Riesgo de alucinación no evaluado: no hay benchmarks ni métricas publicadas.
+- Idiomas declarados limitados a inglés, chino y multilingüe genérico; el rendimiento en castellano no está verificado.
+- La cuantización 4-bit puede degradar la precisión respecto al checkpoint BF16 original; no se han publicado evaluaciones comparativas.
+- Restricción de plataforma: al estar en formato MLX, no se ejecuta directamente en GPUs NVIDIA ni en la mayoría de entornos CUDA; requiere Apple Silicon o conversión adicional.
+- Para uso comercial, la licencia Apache-2.0 lo permite, pero conviene revisar el archivo NOTICE por atribuciones de terceros.
+- Uso en producción: no hay datos de latencia, throughput ni estabilidad publicados; el recuento de parámetros figura como no verificado en los metadatos de Hugging Face.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen6-nano-4b-mlx
-- Build ternario GGUF (Zen 6 Mini 4B): https://huggingface.co/zenlm/zen6-nano-4b
+- Modelo base: https://huggingface.co/zenlm/zen6-nano-4b
 - Licencia: https://huggingface.co/zenlm/zen6-nano-4b-mlx/raw/main/LICENSE
-- Atribuciones: https://huggingface.co/zenlm/zen6-nano-4b-mlx/raw/main/NOTICE
-- Checksums SHA256: https://huggingface.co/zenlm/zen6-nano-4b-mlx/raw/main/SHA256SUMS
+- NOTICE: https://huggingface.co/zenlm/zen6-nano-4b-mlx/raw/main/NOTICE
 - Zen LM: https://zenlm.io
-- Hanzo AI, Inc.: https://hanzo.ai
+- Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Antje Worring (CEO): https://www.linkedin.com/in/antje-worring/
-- Zach Kelling (CTO fundador): https://www.linkedin.com/in/zeekay/
+- Zoo Network: https://zoo.network

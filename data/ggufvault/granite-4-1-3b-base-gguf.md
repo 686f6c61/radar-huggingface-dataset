@@ -2,94 +2,100 @@
 
 ## Resumen
 
-Granite 4.1 3B Base es un modelo de lenguaje de 3.400 millones de parámetros desarrollado por IBM, publicado como modelo base (sin instrucciones ni ajuste conversacional) bajo la familia Granite 4.1. La entrada analizada es una conversión a GGUF realizada por el usuario ggufvault a partir de `ibm-granite/granite-4.1-3b-base`, pensada para ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+`ggufvault/granite-4.1-3b-base-GGUF` es la version cuantizada en formato GGUF del modelo base `ibm-granite/granite-4.1-3b-base`, publicada por el usuario ggufvault. Se trata de un modelo de lenguaje de 3.400 millones de parametros (3,402.836.480 segun los metadatos del Hub) orientado a generacion de texto, derivado de la familia Granite 4.1 de IBM y redistribuido bajo licencia Apache 2.0.
 
-El modelo emplea la arquitectura `GraniteForCausalLM` (transformer decoder-only) con una ventana de contexto de 131.072 tokens y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia práctica radica en ofrecer una ventana de contexto muy amplia para un tamaño de 3B, apto para GPU de consumo, con cuantizaciones estáticas K-Quants (Q8_0 a Q4_K_M) que caben desde ~2,8 GB de memoria.
+El repositorio ofrece conversiones estaticas K-Quant generadas con llama.cpp en cuatro niveles (Q8_0, Q6_K, Q5_K_M y Q4_K_M), pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La ventana de contexto declarada es de 131.072 tokens (128K), lo que permite procesar documentos extensos en hardware de consumo con las cuantizaciones mas agresivas.
 
-Al tratarse de un checkpoint base, no incluye ajuste de instrucciones ni alineamiento conversacional; está orientado a fine-tuning posterior, evaluación de modelos y tareas de continuación de texto.
+Su relevancia practica radica en combinar un tamano de 3,4B (manejable en GPU de consumo) con una ventana de 128K y licencia permisiva, lo que lo convierte en una opcion atractiva para inferencia on-premise, prototipado rapido y pipelines de generacion de texto sin dependencia de API externas. Conviene senalar que el modelo base subyacente es una variante *base* (sin instrucciones), por lo que su comportamiento esperado es de continuacion de texto, no de asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`GraniteForCausalLM`) |
+| Arquitectura | GraniteForCausalLM (transformer decoder-only) |
 | Parametros totales | 3.402.836.480 (~3,40B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticas); iQuants (IQ4_NL, IQ4_XS, IQ3_M, ...) en repositorio separado `ggufvault/granite-4.1-3b-base-i1-GGUF` |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado desde safetensors/BF16 del modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
-Detalle de ficheros GGUF disponibles:
-
-| Cuantizacion | Tamano | RAM/VRAM minima | Notas |
-|---|---|---|---|
-| Q8_0 | 3,62 GB | ~4,4 GB | Calidad maxima del repositorio |
-| Q6_K | 2,87 GB | ~3,5 GB | Recomendada por el autor |
-| Q5_K_M | 2,52 GB | ~3,1 GB | Recomendada por el autor |
-| Q4_K_M | 2,18 GB | ~2,8 GB | ~4,85 bpw, opcion de uso diario |
+Tamano del repositorio: 11,2 GB. Tamano de cada fichero GGUF: Q8_0 (3,62 GB), Q6_K (2,87 GB), Q5_K_M (2,52 GB), Q4_K_M (2,18 GB). Descargas acumuladas: 886; likes: 2 (datos en la fecha de consulta).
 
 ## Arquitectura y entrenamiento
 
-La entrada no documenta la arquitectura interna del modelo original ni los datos de preentrenamiento (tokens, composición del corpus, RLHF/DPO). Lo único confirmado es el identificador de arquitectura `GraniteForCausalLM`, propio de la familia Granite de IBM, y que se distribuye como modelo base sin ajuste por instrucciones.
+La arquitectura declarada en la model card es `GraniteForCausalLM`, es decir, un transformer decoder-only propio de la familia Granite. El repositorio no aporta detalles especificos sobre el numero de capas, dimensiones de atencion, mecanismo de atencion (MHA/GQA) ni tecnica de posicionamiento; estos datos pertenecen a la model card del modelo base `ibm-granite/granite-4.1-3b-base`, que no se incluye en la informacion disponible.
 
-El proceso de cuantización sí está documentado: conversión estática K-Quant mediante `llama.cpp` y un corpus de calibración denominado `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`; es decir, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matemático y código. No se han publicado métricas de degradación de precisión tras la cuantización (perplexity o benchmarks) en la información disponible.
+En cuanto al proceso de cuantizacion, el repositorio indica que las conversiones K-Quant se generaron mediante llama.cpp con el corpus de calibracion `bartowski_v6` en su variante "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)". La composicion del dataset de calibracion combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de estratificar conversacion multi-turno, tool calling, razonamiento matematico estilo chain-of-thought y fragmentos de codigo. No se dispone de informacion sobre uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre el volumen de tokens de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y continuación de texto (es la función principal de un checkpoint base).
-- Base para fine-tuning supervisado y ajuste con instrucciones.
-- Capacidad potencial de tool calling, código y matemáticas en función de los datos de ajuste posteriores que se apliquen (la calibración de la cuantización incluye dominios de código y GSM8K, no confirma capacidades del modelo).
-- Ventana de contexto de 131.072 tokens, adecuada para procesamiento de documentos largos.
-- No dispone de modo conversacional ni de plantilla de chat predefinida propia del checkpoint base; cualquier formato de prompt debe añadirse externamente.
-- No se documentan capacidades de visión, audio, modo think ni razonamiento en varios pasos.
+- Generacion de texto autoregresiva en modo continuacion (el modelo base no es de instrucciones).
+- Base para fine-tuning en tareas de lenguaje: razonamiento, codigo y matematicas, segun la composicion del corpus de calibracion.
+- Ventana de contexto larga de 128K tokens apta para documentos extensos y tareas de retrieval con contexto ensanchado.
+- Ejecucion local con llama.cpp, Ollama, LM Studio, Jan, KoboldCpp y Open WebUI; compatibilidad declarada con `endpoints_compatible`.
+- Soporte de Flash Attention y offload total de capas en GPU (`-ngl`,`-fa auto`) en los runtime compatibles.
+- Tool calling / function calling: no confirmado en la informacion disponible (la model card menciona "Tool" en el corpus de calibracion, no como capacidad del modelo).
+- Capacidades de thinking mode, vision o audio: no disponibles.
+- Idiomas soportados: no disponible; la etiqueta `language` aparece en los tags, pero sin listado.
 
 ## Casos de uso
 
-- Fine-tuning específico de dominio: al ser un modelo base Apache 2.0 de 3B con 131.072 tokens de contexto, es una base económica para ajustes supervisados en sectores regulados (sanidad, legal, financiero) donde se requiere controlar el corpus de entrenamiento.
-- Continuación de texto y generación de codigo en local: con Q4_K_M (2,18 GB) puede ejecutarse en GPU de consumo para completar código o documentación sin salida a red, integrándose en flujos de IDE o scripts con llama.cpp.
-- Procesamiento de documentos extensos: su ventana de 131.072 tokens permite tareas de resumen, extracción y clasificación sobre contratos o informes completos sin truncar, si bien hay que configurar `-c` en el servidor (llama-server admite al menos 32.768 en los ejemplos del autor).
-- Prototipado de evaluación de cuantizaciones: el repositorio ofrece Q8_0 a Q4_K_M con el mismo corpus de calibración, lo que facilita medir la degradación por bit-width en pipelines de investigación.
-- Despliegue en equipos sin red o periféricos: con Ollama (`ollama run hf.co/ggufvault/granite-4.1-3b-base-GGUF:Q4_K_M`) o LM Studio se pueden soportar asistentes internos sobre portátiles con 3-5 GB de memoria libre.
-- Base para investigación en decodificación con contexto largo: el tamaño reducido y la ventana de 128K permiten experimentar con atención lineal, cacheo KV o streaming sobre GPU única.
-- Servicio de inferencia local compatible con OpenAI: el ejemplo `llama-server ... --port 8080` permite exponer un endpoint HTTP local para integración con herramientas existentes.
+- Generacion de texto local en estaciones de trabajo sin GPU dedicada: con Q4_K_M (2,18 GB) o Q5_K_M (2,52 GB) el modelo cabe en CPU con RAM moderada, adecuado para prototipado y pruebas de prompting sin coste de API.
+- Fine-tuning ligero sobre tareas de dominio: al ser un modelo base bajo Apache 2.0, puede servir como punto de partida para adaptar a dominios especificos (legal, tecnico, salud) mediante LoRA o SFT, con la ventaja de que el checkpoint cuantizado permite generar datos sinteticos en local.
+- Procesamiento de documentos largos: la ventana de 128K permite resumir, extraer informacion o anotar contratos, informes o transcripciones extensas dentro de un flujo on-premise con llama.cpp u Ollama.
+- Generacion asistida de codigo y continuacion de contexto tecnico: aprovechando su entrenamiento en corpus con codigo (python_code_instructions, OpenHermes), puede usarse para autocompletado o tareas de transformacion de codigo en pipelines internos.
+- Razonamiento matematico en entornos educativos o de investigacion: el modelo base con calibracion en gsm8k puede utilizarse para generar soluciones razonadas paso a paso y servir como baseline en experimentos de comparacion.
+- Despliegue en entornos air-gapped: al distribuirse como GGUF y bajo licencia permisiva, se puede ejecutar en maquinas aisladas (Ollama + llama-server) sin conexion externa, criterio habitual en administraciones y entornos regulados.
+- Experimentacion con cuantizacion y evaluacion de calidad: la disponibilidad de cuatro niveles (Q8_0 a Q4_K_M) y de una variante separada con iQuants (`i1-GGUF`) permite estudiar la degradacion de precision y medir el equilibrio tamano-calidad en tareas de generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas con MMLU, HumanEval, GSM8K ni metricas equivalentes, ni comparaciones numericas frente a otros modelos. Solo se indica de forma cualitativa la retencion esperada por cuantizacion (Q8_0 "practicamente indistinguible de BF16", Q6_K "near-perfect reasoning & coding retention", etc.), extremo que no equivale a una medicion publicada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima por cuantización: Q8_0 ~4,4 GB; Q6_K ~3,5 GB; Q5_K_M ~3,1 GB; Q4_K_M ~2,8 GB (cifras del propio autor).
-- GPU de consumo: yes. Cualquier GPU con 4-6 GB de VRAM (RTX 3060 6 GB, RTX 4060 8 GB, GTX 1660 6 GB) ejecuta Q4_K_M a Q8_0 con offload completo (`-ngl 99`). En Apple Silicon (M1/M2/M3 con 8 GB de memoria unificada o más) funciona sin problemas.
-- GPU de datacenter: A100, H100, L40S sin problema, aunque sobredimensionadas para 3B; con vLLM se pueden servir múltiples copias o lotes grandes.
-- Opciones de despliegue: `llama.cpp` (CLI y servidor OpenAI-compatible), Ollama, LM Studio, Jan, KoboldCpp, Open WebUI. No se documenta soporte específico de vLLM o TGI para estos ficheros GGUF (vLLM requiere safetensors/BF16; el modelo base original debería poder servirse con vLLM diario).
-- Configuraciones sugeridas por el autor: `llama serve -hf ...:Q4_K_M -ngl 99 -fa auto`; `llama-server ... -c 32768 --port 8080`; Modelfile de Ollama con `num_ctx 32768` y `temperature 0.7`.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, un 3B en Q4_K_M en RTX 4090 alcanza normalmente decenas a centenares de tokens/s, pero no hay medidas oficiales en la información proporcionada.
+- VRAM/RAM minima estimada segun el propio repositorio: Q8_0 ~4,4 GB; Q6_K ~3,5 GB; Q5_K_M ~3,1 GB; Q4_K_M ~2,8 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion; por tamano del modelo caben en RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080/4090 16-24 GB, A10G 24 GB, L4 24 GB o superiores.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU con al menos 4-6 GB de VRAM libre (con Q4_K_M o Q5_K_M) permitiendo offload total.
+- Opciones de despliegue: llama.cpp (CLI y `llama-server` con API OpenAI), Ollama (`ollama run hf.co/ggufvault/granite-4.1-3b-base-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp, Open WebUI, llama-swap.
+- Latencia y throughput: no disponibles; dependen del hardware y del nivel de cuantizacion. La model card sugiere `-ngl 99 -fa auto` y ventanas de hasta 32K en sus ejemplos de servidor.
+- Consumo de RAM adicional para contexto KV: relevante cuando se activan ventanas de 128K completas; la model card recomienda 16K-32K en los ejemplos de servidor para equilibrio memoria/rendimiento.
 
 ## Comparativa con modelos similares
 
-No se ha publicado tabla comparativa en la información disponible. Como referencia del mismo rango de parámetros y licencia permisiva cabe considerar Llama 3.2 3B (Meta, licencia Llama 3.2 con restricciones), Qwen2.5 3B (Apache 2.0, contexto 32K) y Phi-3.5-mini (3,8B, MIT), pero no se dispone de datos comparativos en la entrada analizada. El diferencial del Granite 4.1 3B Base frente a esos modelos sería la ventana de 131.072 tokens, aunque no hay benchmarks que lo respalden en este texto.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| ggufvault/granite-4.1-3b-base-GGUF (este) | 3,40B | 128K | Apache 2.0 | GGUF K-Quants | Variante *base*, cuantizada por tercero, 4 niveles disponibles |
+| ibm-granite/granite-4.1-3b-base | 3,40B | 128K | Apache 2.0 | safetensors | Modelo original de referencia; sin cuantizar |
+| ggufvault/granite-4.1-3b-base-i1-GGUF | 3,40B | 128K | Apache 2.0 | GGUF iQuants (IQ4_NL, IQ4_XS, IQ3_M...) | Misma base, cuantizaciones ponderadas con iMatrix |
+| No disponible | — | — | — | — | No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada |
+
+No se dispone de benchmarks publicados que permitan comparar el rendimiento cuantitativo de este modelo frente a alternativas de 3B-4B (como Llama 3.2 3B, Phi-3.5-mini o Qwen2.5 3B) dentro de la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base sin alineamiento ni ajuste de instrucciones: responderá por continuación y puede emular preguntas en lugar de contestarlas; no debe usarse directamente como asistente en producción sin SFT/instrucción posterior.
-- Riesgo de alucinación: habitual en modelos 3B; sin datos de benchmarks publicados no se puede cuantificar.
-- Sesgos: no se documentan, pero cualquier modelo de 3B entrenado en corpus web presenta sesgos de género, raza y lengua; se desconoce el idioma de entrenamiento e idiomas realmente soportados (el apartado `Languages` del Hub indica "no disponibles").
-- Licencia Apache 2.0: uso comercial permitido, sin restricciones adicionales conocidas; mantener avisos de atribución.
-- La cuantización introduce pérdida de precisión; el autor no cuantifica la degradación. Q4_K_M es una apuesta por velocidad y tamaño; para tareas sensibles usar Q6_K o Q8_0.
-- La longitud de contexto efectiva en runtime depende de la configuración (`-c`); los ejemplos del autor usan 16K-32K aunque el modelo declara 131.072 tokens. Con 128K en un 3B la memoria de la caché KV aumenta considerablemente, por lo que hay que planificar VRAM adicional.
-- Repositorio recién creado (2026-12-29) y con 0 descargas: no hay evidencia comunitaria de que la cuantización esté validada en profundidad.
+- Es una variante *base* del modelo original, sin fine-tuning de instrucciones: no se debe esperar comportamiento de asistente conversacional ni cumplimiento fiable de instrucciones directas.
+- Riesgo de alucinacion alto, como en cualquier modelo de 3B sin alineacion; en tareas factuales o de codigo de produccion se requiere validacion humana o post-procesado.
+- Sesgos conocidos: no disponibles en la informacion; se heredan los del modelo base `ibm-granite/granite-4.1-3b-base`, cuya model card no se incluye.
+- Idiomas soportados: no disponibles. No asumir multilingue sin verificacion previa.
+- Contexto: la ventana de 128K puede degradar el rendimiento efectivo y disparar el uso de memoria KV; los ejemplos del repositorio usan 16K-32K como valores practicos.
+- Cuantizacion de terceros: la conversion y calibracion las realiza ggufvault, no IBM; la calidad puede diferir de la del modelo original y de otras conversiones.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion de avisos, sin restricciones adicionales declaradas.
+- Advertencia practica: las etiquetas de chat (system, user, assistant) o el formato de prompt no se documentan en este repositorio; si se usa el modelo en un pipeline conversacional, debe consultarse el modelo base para el prompt template correcto.
+- La model card aparece truncada en la informacion suministrada (seccion "One-Click Configs" incompleta), lo que puede afectar la reproducibilidad de las configuraciones recomendadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF
-- Modelo base original: https://huggingface.co/ibm-granite/granite-4.1-3b-base
-- Repositorio iQuants: https://huggingface.co/ggufvault/granite-4.1-3b-base-i1-GGUF
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b-base
+- Repositorio con iQuants: https://huggingface.co/ggufvault/granite-4.1-3b-base-i1-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
+- Fichero Q4_K_M (recomendado): https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q4_K_M.gguf
+- Fichero Q8_0: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q8_0.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q4_K_M.gguf
-- Descarga directa Q8_0: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q8_0.gguf
-- Descarga directa Q6_K: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q6_K.gguf
-- Descarga directa Q5_K_M: https://huggingface.co/ggufvault/granite-4.1-3b-base-GGUF/resolve/main/granite-4.1-3b-base-Q5_K_M.gguf
+- Dataset de calibracion bartowski: https://huggingface.co/bartowski
+- OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Python Code Instructions 18k Alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

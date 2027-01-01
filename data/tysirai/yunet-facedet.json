@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1537,
+  "downloads_30d": 1608,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -41,43 +41,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "WIDER-FACE",
-      "metric": "ap@easy",
-      "value": 88.44
-    },
-    {
-      "task": null,
-      "dataset": "WIDER-FACE",
-      "metric": "ap@medium",
-      "value": 86.57
-    },
-    {
-      "task": null,
-      "dataset": "WIDER-FACE",
-      "metric": "ap@hard",
-      "value": 75.04
-    },
-    {
-      "task": null,
-      "dataset": "face/wider@v1 average",
-      "metric": "ap@easy, average",
-      "value": 88.44
-    },
-    {
-      "task": null,
-      "dataset": "face/wider@v1 average",
-      "metric": "ap@hard, average",
-      "value": 75.04
-    },
-    {
-      "task": null,
-      "dataset": "face/wider@v1 average",
-      "metric": "ap@medium, average",
-      "value": 86.57
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

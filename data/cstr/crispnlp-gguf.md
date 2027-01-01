@@ -1,106 +1,122 @@
 # cstr/CrispNLP-GGUF
 
 ## Resumen
-CrispNLP-GGUF es un repositorio experimental de la organizacion cstr que agrupa una familia de modelos compactos de procesamiento del lenguaje natural en formato GGUF, disenados para el runtime offline CrispEmbed. No es un modelo generativo: son cabezales de etiquetado de tokens (POS, sintaxis de dependencias y entidades nombradas) para cinco lenguas: arabe, griego antiguo, hebreo, persa y latin. Cada archivo combina una LSTM de caracteres, dos capas bidireccionales de frase, un clasificador POS y cabezales de sintaxis y entidades.
 
-La relevancia reciente viene de las actualizaciones de finales de diciembre de 2026: un checkpoint de arabe continuado que sube el POS en PADT del 93,97% al 94,79% y mejora el F1 de tokens de entidad en IAHLT del 80,03% al 81,61%, variantes especializadas (tafsir arabe, hebreo biblico, griego ponderado, ediciones latinas) y un decodificador C++ que recupera 11.695 cabezas correctas netas sobre 99.980 posiciones. Los pesos completos suman unos 6,27 millones de parametros y el repositorio ocupa 0,3 GB.
+CrispNLP-GGUF es una colección de modelos ligeros de PNL empaquetados en formato GGUF para cinco lenguas: árabe (`ar`), griego antiguo (`grc`), hebreo (`he`), persa (`fa`) y latín (`la`). Los publica el usuario `cstr` y se ejecutan fuera de línea mediante CrispEmbed o la biblioteca y CLI CrispNLP en C++17, una pila propia del autor. Resuelven tareas de tokenización, etiquetado contextual de partes de la oración (POS), árboles de dependencias de grano grueso, entidades nombradas y, en árabe, hebreo y persa, análisis de clíticos.
 
-Su importancia practica esta en el analisis documental completamente offline para lenguas historicas y semiticas, un nicho mal cubierto por modelos generativos grandes. Todos los pesos se distribuyen bajo licencia MIT y con cuantizacion Q8_0 o mixta F16, pero requieren el runtime CrispEmbed: los motores de generacion de texto habituales no pueden ejecutar esta arquitectura.
+El problema que atacan es la disponibilidad de analizadores lingüísticos históricos y semíticos sin conexión, en un entorno local y determinista, sin depender de servicios en la nube. Su tamaño reducido (6.268.310 parámetros por archivo según los metadatos del Hub y un repositorio de 0,3 GB) permite ejecutarlos en CPU o GPU modesta con cuantización Q8_0, sin ventanas de contexto en el sentido de un LLM: son modelos de etiquetado a nivel de token y oración, no generadores.
+
+La versión v3 se publicó el 26 de diciembre de 2026 y se actualizó el 1 de enero de 2027; acumula 9372 descargas. Es relevante para filología, humanidades digitales y eliminación de dependencias de procesamiento lingüístico de idiomas minoritarios, porque incluye variantes especializadas (árabe coránico, hebreo bíblico con clíticos, griego antiguo ponderado y latín de cartularios y crónicas). El autor la marca explícitamente como **experimental**.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de caracteres y bidireccional (BiLSTM), dos capas de frase, con cabezales POS, de sintaxis (dependencias) y de entidades |
-| Parametros totales | 6.268.310 (metadatos del Hub) |
+| Arquitectura | LSTM a nivel de carácter más dos capas bidireccionales a nivel de oración (según la model card) |
+| Parametros totales | 6.268.310 (metadatos del Hub; no se desglosa por archivo en la información disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 y GGUF "mixed" (tensores de caracteres en F16) |
-| Idiomas soportados | Arabe (ar), griego antiguo (grc), hebreo (he), persa (fa), latin (la) |
+| Longitud de contexto | No disponible (es un etiquetador por oración, no un modelo generativo con ventana) |
+| Tipos de cuantizacion | Q8_0 (variantes publicadas con sufijo `-q8_0.gguf`) |
+| Idiomas soportados | Árabe (`ar`), griego antiguo (`grc`), hebreo (`he`), persa (`fa`), latín (`la`) |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-Cada GGUF es un pipeline compacto de etiquetado: una LSTM a nivel de caracter alimenta dos capas bidireccionales a nivel de frase y, sobre ellas, se montan un clasificador POS y cabezales de sintaxis v2 de tamano medio y de entidades. En arabe, hebreo y persa se anaden predicciones de expansiones de cliticos. Los cabezales de dependencias estan validados con un decodificador C++ que elige un arbol de dependencias completo a partir de la raiz predicha y que ha recuperado 11.695 cabezas correctas netas en 99.980 posiciones con los mismos pesos. La decodificacion de entidades usa umbrales calibrados sobre validacion y puede revertirse a las decisiones previas con la variable CRISPEMBED_NLP_LEGACY_DECODE=1.
 
-No se publican el numero total de tokens de entrenamiento ni la composicion completa del corpus. Las continuaciones y destilaciones disponibles indican el uso de conjuntos especificos: PADT (arabe), Perseus y PROIEL (griego antiguo), IAHLT Knesset e IAHLT NER (hebreo, con datos de IAHLT bajo CC BY 4.0), PerDT (persa), ITTB y LLCT (latin), 237.846 tokens etiquetados automaticamente de cuatro volumenes de openMGH para las ediciones latinas (CC BY 4.0) y 22 suras reservadas para el checkpoint de tafsir. No se documenta RLHF, DPO ni entrenamiento por preferencia; el ajuste se hace con objetivos supervisados de etiquetado y perdida ponderada en el caso del griego.
+Cada modelo usa una LSTM a nivel de carácter seguida de dos capas bidireccionales operando sobre la oración. La salida es secuencial: etiquetas POS, segmentos (clíticos), cabezas de dependencia y relaciones, además de spans de entidad. La model card no detalla la composición de los conjuntos de entrenamiento ni el número de tokens procesados; solo indica los corpus de evaluación empleados: PADT (árabe), Perseus (griego antiguo), IAHLT Knesset (hebreo), PerDT (persa) e ITTB (latín).
+
+Las variantes de la serie v3 modifican el énfasis del entrenamiento según el dominio: árabe continuado (`ar_v3_continued`), griego expandido y ponderado (`grc_v3_expanded`, `grc-v3-weighted`), hebreo destilado (`he_v3_distilled`), persa destilado (`fa_v3_distilled`) y latín destilado y de ediciones (`la_v3_distilled`, `la-v3-editions`, `la-v3-editions-mixed`). También existen modelos específicos: un codificador contextual de árabe coránico (con 87,79 % en objetivos vocalizados y 88,36 % sin vocales breves sobre 8.560 objetivos en 22 suras reservadas) y un modelo de hebreo bíblico con clíticos (94,77 % de POS en palabra vocalizada, 96,60 % de F1 de división y 93,63 % de F1 de componente en cinco libros reservados). No se indica si hubo RLHF o DPO; por el tipo de tarea, no aplica.
 
 ## Capacidades
-- Etiquetado POS (part-of-speech) para arabe, griego antiguo, hebreo, persa y latin sobre tokens de superficie.
-- Analisis sintactico de dependencias con prediccion de arbol completo mediante el decodificador C++ de CrispEmbed.
-- Reconocimiento de entidades nombradas con umbrales calibrados (token F1 de entidad en IAHLT: 81,61% en la version ajustada).
-- Prediccion de expansiones de cliticos en arabe, hebreo y persa.
-- Analisis de texto historico y con normalizacion: tafsir coranico con punto diacritico, hebreo biblico con punto diacritico y ediciones de cartas y cronicas latinas de Monumenta Germaniae Historica.
-- Ejecucion offline completa y en navegador (WASM) sin GPU ni API externa.
-- No genera texto, no tiene modo "thinking" ni capacidades multimodales; no es un modelo conversacional.
+
+- Tokenización y alineación de offsets UTF-8 nativos, con la segmentación de tokens expuesta en el JSON de salida.
+- Etiquetado contextual de partes de la oración (POS) en las cinco lenguas.
+- Predicción de árboles de dependencias de grano grueso: cabeza (head) y relación (relation).
+- Segmentación de clíticos en árabe, hebreo y persa.
+- Reconocimiento de entidades nombradas (spans de entidad).
+- Análisis de clíticos en hebreo bíblico manteniendo puntos vocálicos y cantilación en el texto devuelto, con POS por componente.
+- Funcionalidades adicionales en el wrapper CrispNLP (no en los GGUF por sí solos): candidatos de diccionario, capas de lema y morfología ajustadas, grupos nominales (noun chunks) y exportación a CoNLL-U; requieren recursos separados.
+- Empaquetado offline y ejecución local con bibliotecas C++17 y runtime CrispEmbed (también hay build de WASM para navegador).
+- No incluye capacidades generativas, de razonamiento, de código, multilingüe fuera de las cinco lenguas listadas, ni de visión o audio.
 
 ## Casos de uso
-- Analisis filologico de manuscritos arabes clasicos: usar el checkpoint de tafsir (`nlp-ar-v3-tafsir`) para etiquetar sura por sura con POS y dependencias; la concordancia en palabras con puntos diacriticos sube del 20,30% al 77,10% con la exportacion mixta.
-- Procesamiento de hebreo biblico: `nlp-he-v3-biblical` eleva la concordancia de etiquetas de raiz en Jonas con puntos diacriticos del 32,01% al 64,38% en la primera semilla y hasta el 64,20% en la segunda, util para corpus teologicos y ediciones criticas.
-- Edicion digital de cartas y cronicas latinas: el checkpoint de ediciones usa 237.846 tokens de cuatro volumenes MGH para mejorar POS (ITTB 96,07% a 96,18%) y dependencias (LLCT 79,16% a 79,96%) sobre texto medieval normalizado.
-- Gestion de conocimiento en arabe moderno: el checkpoint general (`ar_v3_continued-q8_0.gguf`) detecta entidades con F1 de tokens 81,61% en texto IAHLT, adecuado para indexar noticias o documentos administrativos en dispositivos sin red.
-- Extraccion offline en aplicaciones de escritorio: CrispFolio y CrispOffice integran los checkpoints con selectores CLI (`ar-tafsir`, `he-biblical`), pensados para flujos donde no se puede enviar texto sensible a servidores externos.
-- Investigacion linguistica comparada: los cabezales de dependencias permiten comparar estructuras sintacticas en griego antiguo (Perseus, 87,50% POS) y persa (PerDT, 93,10% POS) dentro del mismo runtime, con resultados reproducibles mediante los checksums SHA256SUMS publicados.
+
+- **Tutor de árabe y análisis de vocalización:** usar el modelo de POS y el segmentador para dar información gramatical por palabra en oraciones introducidas por el usuario. Se apoya en la arquitectura LSTM bidireccional y en la segmentación de clíticos; la restauración de vocales se delega a Ichkil o CrispTashkeel.
+- **Estudio de corpus coránicos:** el codificador `arabic-tafsir-encoder` ha medido 87,79 % en objetivos vocalizados y 88,36 % sin vocales breves sobre 8.560 puntos en 22 suras reservadas, adecuado para anotación preliminar de concordancia nominal-verbal a escala de corpus.
+- **Filología clásica sobre textos latinos:** las variantes `la_v3_distilled` y `la-v3-editions` dan 96,07 % de POS en ITTB y 79,96 % en LLCT, con F1 de nombre propio de 60,67 % en 49 nombres anotados; útil para generar esbozos CoNLL-U antes de revisión humana en cartularios y crónicas.
+- **Análisis de griego antiguo en corpus Perseus:** el modelo `grc_v3_expanded` alcanza 87,50 % de POS y 48,92 % de coincidencia de cabeza y relación; sirve para preanotar morfosintaxis en flujos de filología clásica, con un aumento medido de +1,16 puntos al usar la variante ponderada sobre Perseus.
+- **Procesamiento de hebreo bíblico con clíticos:** el modelo específico conserva puntos vocálicos y cantilación y devuelve componentes con POS, lo que facilita tareas de lematización y segmentación a nivel de componente (96,60 % de F1 de división en cinco libros reservados).
+- **PNL offline para persa:** `fa_v3_distilled` obtiene 93,10 % de POS y 63,50 % de coincidencia de cabeza y relación en PerDT, indicado para herramientas de búsqueda y anotación en entornos sin conexión.
+- **Análisis de texto en apps de escritorio:** CrispFolio y CrispOffice incorporan selectores `ar-tafsir` y `he-biblical` en sus vistas previas de Linux, además de `nlp-grc-v3-weighted`, `nlp-la-v3-editions` y `nlp-la-v3-editions-mixed` para las variantes especializadas.
+- **Clasificación y etiquetado en pipelines locales de terceros:** la salida JSON incluye offsets, POS, segmentos, cabezas, relaciones y spans de entidad; al no depender de red, encaja en procesos deterministas de verificación de traducciones o normalización de citas bíblicas.
 
 ## Benchmarks y rendimiento
-Resultados reportados por el autor en la model card (exactitud POS sobre tokens de superficie, cabezal correcto y cabezal con relacion correcta):
 
-| Modelo | Benchmark | POS | Cabezal correcto | Cabezal y relacion |
+Los resultados publicados en la model card (protocolo POS con tokens de superficie y pruebas de adjunción con conjunto reducido de relaciones) son:
+
+| Modelo | Corpus | POS | Cabeza correcta | Cabeza y relación correctas |
 |---|---|---:|---:|---:|
-| Arabe continuado | PADT | 94,79% | 55,73% | 39,25% |
-| Griego antiguo expandido | Perseus | 87,50% | 58,43% | 48,92% |
-| Griego antiguo ponderado | Perseus / PROIEL | +1,16 pp en Perseus | no disponible | no disponible |
-| Hebreo destilado | IAHLT Knesset | 91,81% | 65,75% | 55,79% |
-| Persa destilado | PerDT | 93,10% | 71,18% | 63,50% |
-| Latin destilado | ITTB | 96,07% | 63,84% | 56,28% |
-| Arabe v3 original | PADT | 85,58% | no disponible | F1 bruto span+POS 85,55% |
+| Árabe (`ar_v3_continued`) | PADT | 94,79 % | 55,73 % | 39,25 % |
+| Griego antiguo (`grc_v3_expanded`) | Perseus | 87,50 % | 58,43 % | 48,92 % |
+| Hebreo (`he_v3_distilled`) | IAHLT Knesset | 91,81 % | 65,75 % | 55,79 % |
+| Persa (`fa_v3_distilled`) | PerDT | 93,10 % | 71,18 % | 63,50 % |
+| Latín (`la_v3_distilled`) | ITTB | 96,07 % | 63,84 % | 56,28 % |
 
-Otros datos de rendimiento documentados:
-- Arabe entidades: F1 de tokens 80,03% a 81,61% en IAHLT, con precision de 86,91% a 83,66%.
-- Hebreo entidades: F1 de tokens 46,55% a 54,05%, con precision de 84,38% a 62,50%.
-- Ediciones latinas: F1 de nombre propio ITTB de 65,91% a 60,67% sobre 49 nombres propios de oro.
-- Decodificador C++ de arboles: 11.695 cabezas correctas netas sobre 99.980 posiciones.
-- GGUF mixto latino: 34 a 18 discrepancias sobre 32.505 tokens de desarrollo al mantener tensores de caracteres en F16.
+Resultados adicionales informados:
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no son aplicables a un modelo de etiquetado sin generacion.
+| Variante / tarea | Medición | Alcance |
+|---|---|---|
+| Codificador contextual de árabe coránico | 87,79 % vocalizado, 88,36 % sin vocales breves | 8.560 objetivos en 22 suras reservadas; una segunda semilla alcanzó 88,04 % vocalizado |
+| Hebreo bíblico con clíticos | 94,77 % POS en palabra vocalizada; 96,60 % F1 división; 93,63 % F1 componente | cinco libros reservados, 12.037 objetivos |
+| Mismo hebreo bíblico | 96,34 % POS; 95,44 % F1 componente | panel Judges y Malachi, 9.889 objetivos |
+| Griego antiguo ponderado | +1,16 puntos sobre griego expandido en Perseus | una segunda semilla perdió 0,52 puntos frente a su propio control; PROIEL mostró cambio pequeño |
+| Latín de ediciones | 96,18 % ITTB; 79,96 % LLCT POS | F1 de nombre propio en ITTB bajó de 65,91 % a 60,67 % en 49 nombres |
+| Modelo `arabic-tafsir` anterior | 77,10 % en los mismos objetivos vocalizados | comparación con el codificador |
+
+No se han publicado resultados de benchmarks en la información disponible más allá de esos corpus.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; con 6,27 millones de parametros y Q8_0, la huella de pesos es del orden de decenas de MB por archivo.
-- GPU recomendadas: no aplica; los modelos estan pensados para CPU, inclusive en navegador mediante WASM.
-- Cabe en cualquier equipos de consumo e incluso en movil; no se requieren GPU de consumo como RTX 4090, A100 ni H100.
-- Despliegue: exclusivamente mediante el runtime CrispEmbed (bundle WASM offline y aplicaciones de escritorio CrispFolio y CrispOffice). No es compatible con vLLM, llama.cpp, Ollama ni TGI, segun advierte el autor.
-- Latencia y throughput: no disponibles.
+
+- Cada archivo Q8_0 tiene aproximadamente 6,3 millones de parámetros y el repositorio completo ocupa 0,3 GB; la inferencia cabe con holgura en CPU (memoria del orden de centenas de MB por modelo).
+- Al ser un modelo tan pequeño y no generativo, no necesita GPU: funciona en CPU de consumo y también compilado a WASM para navegador, con el ejemplo `crispstrobe.github.io/CrispEmbed/nlp`.
+- GPU recomendadas: no se especifican en la model card; cualquier GPU con soporte ggml (por ejemplo, gráficas de consumo con soporte CUDA/Metal) es suficiente.
+- Opciones de despliegue: el runtime CrispEmbed o la biblioteca y CLI CrispNLP en C++17, con compilación mediante CMake (`cmake -S tools/arabic_nlp -B build-nlp -DCMAKE_BUILD_TYPE=Release`), además de la distribución WASM offline del release `crispnlp-wasm-v3`. La compatibilidad con llama.cpp, Ollama, vLLM o TGI no está documentada en la información disponible.
+- Latencia y throughput: no disponibles en la model card; en la práctica son modelos de etiquetado por oración y su coste dominante es la vectorización del texto.
 
 ## Comparativa con modelos similares
-No se dispone de datos de modelos comparables en la informacion proporcionada. Los modelos de etiquetado POS/NER de referencia para arabe, griego antiguo, hebreo, persa y latin (como los basados en transformers de la familia XLM-R o UDify) no aparecen citados en la model card ni con resultados medidos en los mismos conjuntos.
 
-| Criterio | CrispNLP-GGUF | Alternativa tipo transformer multilingue |
-|---|---|---|
-| Parametros | 6,27 M | no disponible en la informacion |
-| Contexto | no disponible | no disponible en la informacion |
-| POS arabe (PADT) | 94,79% | no disponible |
-| Licencia | MIT | no disponible en la informacion |
-| Disponibilidad | GGUF + runtime CrispEmbed | no disponible en la informacion |
+| Modelo | Parámetros | Contexto | Licencia | Ejecución | Observaciones |
+|---|---|---|---|---|---|
+| CrispNLP-GGUF v3 | 6.268.310 | no disponible | MIT | C++17 nativo, CrispEmbed, WASM | Cinco lenguas semíticas, clásicas e históricas, sin conexión |
+| CrispNLP `arabic-tafsir` (versión anterior) | no disponible | no disponible | MIT (según la ficha) | C++17, CrispEmbed | 77,10 % en vocalizados frente a 87,79 % del codificador coránico |
+| Ichkil-GGUF | no disponible | no disponible | no disponible en la ficha | GGUF | Restauración de vocales en árabe, tarea distinta |
+| CrispTashkeel-GGUF | no disponible | no disponible | no disponible en la ficha | GGUF | Restauración de vocales en árabe, versión más pequeña |
+
+No se dispone de información de modelos comparables de terceros dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
-- Experimentales: el autor los etiqueta como "experimental" y sus resultados en libros historicos siguen siendo inciertos.
-- Segun el autor, la exactitud se midio repetidamente sobre los mismos splits, lo que puede inflar las cifras.
-- La compatibilidad es muy restringida: los runtimes genericos de GGUF no pueden ejecutar esta arquitectura; hace falta CrispEmbed.
-- Los cabezales de entidades usan umbrales ajustados sobre validacion; variaciones de datos pueden degradar precision (en hebreo cae del 84,38% al 62,50%).
-- Las continuaciones pueden empeorar metricas concretas: el griego ponderado pierde 0,52 puntos en Perseus en la segunda semilla y el latin pierde 5,24 puntos de F1 en nombres propios.
-- Las mediciones POS usan tokens de superficie ya proporcionados; el modelo no realiza segmentacion ni tokenizacion completa por si mismo.
-- El rendimiento esta documentado solo para cinco lenguas concretas; no hay cobertura de otras.
-- La licencia MIT permite uso comercial, pero los datasets de terceros (IAHLT, MGH, BSB) estan bajo CC BY 4.0 y exigen atribucion.
-- Al ser un modelo discriminativo de etiquetado, no es susceptible de alucinacion generativa, pero sus predicciones de entidades pueden incluir falsos positivos detectables solo por validacion manual.
+
+- El autor etiqueta la serie como **experimental**; conviene validar en el corpus propio antes de producción.
+- Los modelos producen etiquetas de dependencia de grano grueso y un conjunto reducido de relaciones; los porcentajes de "cabeza y relación correctas" en los benchmarks están entre el 39 % y el 64 %, lo que exige revisión humana en tareas de anotación fina.
+- Es un etiquetador por oración: no hay ventana de contexto larga ni coherencia entre oraciones; no es un modelo generativo y no puede responder preguntas ni redactar texto.
+- Tareas cercanas pero distintas no están cubiertas: la restauración de vocales árabes exige Ichkil o CrispTashkeel, y el lema, la morfología, los grupos nominales y la exportación CoNLL-U requieren recursos adicionales no incluidos en los GGUF.
+- Diferencias por dominio: el modelo de latín de ediciones baja el F1 de nombre propio de 65,91 % a 60,67 % en ITTB; el griego ponderado perdió 0,52 puntos en una segunda semilla frente a su control; los resultados de شهرética de latín moderno y griego antiguo no están cubiertos.
+- Riesgo de alucinación en el sentido de etiquetas erróneas: al ser un clasificador, los fallos se manifiestan como POS o relaciones incorrectas, no como texto inventado.
+- Sesgos: los modelos se evalúan sobre corpus concretos (PADT, Perseus, IAHLT Knesset, PerDT, ITTB, LLCT) y no se documenta su comportamiento fuera de esos dominios; la información sobre sesgos no está disponible.
+- La licencia MIT es permisiva; no se documentan restricciones adicionales para uso comercial en la ficha.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/cstr/CrispNLP-GGUF
-- Runtime CrispEmbed: https://github.com/CrispStrobe/CrispEmbed/tree/main
-- Demo en navegador: https://crispstrobe.github.io/CrispEmbed/nlp/
-- Bundle offline WASM: https://github.com/CrispStrobe/CrispEmbed/releases/tag/crispnlp-wasm-v3
-- CrispFolio (preview Linux): https://github.com/CrispStrobe/CrispFolio/releases/tag/nlp-linux-preview-4
-- CrispOffice (preview Linux): https://github.com/CrispStrobe/CrispOffice/releases/tag/nlp-linux-preview-4
-- Decodificador C++ de arboles: https://github.com/CrispStrobe/CrispEmbed/blob/f27e00e5d/docs/validation/nlp/trees/README.md
-- Mediciones POS y contexto: https://github.com/CrispStrobe/CrispEmbed/blob/f27e00e5d/docs/validation/nlp/context/README.md
-- Decodificador de entidades arabe: https://github.com/CrispStrobe/CrispEmbed/tree/crispnlp-wasm-v3/docs/validation/nlp/arabic-registers
-- Dataset IAHLT NER: https://huggingface.co/datasets/HebArabNlpProject/arabic-iahlt-NER/tree/f3b43f40dcef6ea30c46aee455ede12f8333601a
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+- Ficha en Hugging Face: https://huggingface.co/cstr/CrispNLP-GGUF
+- Modelos de restauración de vocales en árabe: https://huggingface.co/cstr/ichkil-GGUF y https://huggingface.co/cstr/CrispTashkeel-GGUF
+- Explorador de oraciones: https://crispstrobe.github.io/CrispEmbed/nlp/
+- Ejemplo en navegador del codificador coránico: https://crispstrobe.github.io/CrispEmbed/nlp/#ar-tafsir-encoder
+- Demo de clíticos en hebreo bíblico: https://crispstrobe.github.io/CrispEmbed/nlp/#he-biblical-clitics
+- Paquete WASM offline: https://github.com/CrispStrobe/CrispEmbed/releases/tag/crispnlp-wasm-v3
+- Manifiesto de modelos con hashes: https://github.com/CrispStrobe/CrispNLP/blob/9860e43928a9392fd11cdf570f5f920495cd266a/data/models.tsv
+- Biblioteca y CLI CrispNLP: https://github.com/CrispStrobe/CrispNLP
+- Runtime CrispEmbed: https://github.com/CrispStrobe/CrispEmbed
+- Protocolo POS: https://github.com/CrispStrobe/CrispEmbed/blob/f27e00e5d/docs/validation/nlp/context/README.md
+- Pruebas de adjunción: https://github.com/CrispStrobe/CrispEmbed/blob/f27e00e5d/docs/validation/nlp/trees/README.md
+- Sumas de verificación: `followup/SHA256SUMS`, `refinement/SHA256SUMS` y `distilled/SHA256SUMS` dentro del repositorio
+- Vistas previas de CrispFolio y CrispOffice: https://github.com/CrispStrobe/CrispFolio/releases/tag/nlp-linux-preview-4 y https://github.com/CrispStrobe/CrispOffice/releases/tag/nlp-linux-preview-4

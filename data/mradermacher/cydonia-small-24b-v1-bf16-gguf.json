@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Cydonia-Small-24B-v1-bf16-GGUF",
+  "slug": "mradermacher-cydonia-small-24b-v1-bf16-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Cydonia-Small-24B-v1-bf16-GGUF",
+  "created_at": "2027-01-01T15:01:58.000Z",
+  "updated_at": "2027-01-01T15:16:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Yrkelia/Cydonia-Small-24B-v1-bf16",
+    "base_model:quantized:Yrkelia/Cydonia-Small-24B-v1-bf16",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 161407795776,
+  "storage_human": "161.4 GB",
+  "context_length": 131072,
+  "base_model": "Yrkelia/Cydonia-Small-24B-v1-bf16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,95 +2,109 @@
 
 ## Resumen
 
-dmbert-230m-fineweb2-optout es un codificador (encoder) Transformer de tipo ModernBERT para neerlandés, desarrollado por yhavinga y publicado bajo licencia Apache 2.0. Se trata de un modelo base entrenado desde cero con modelado de lenguaje enmascarado (MLM) sobre la porción neerlandesa del corpus FineWeb-2, tras eliminar los documentos de sitios que habían reservado sus derechos de minería de texto y datos y tras sustituir por marcadores de posición varios tipos de datos personales. El objetivo es ofrecer un encoder neerlandés moderno, con atención rotatoria y ventanas locales, que sirva como base para tareas de clasificación, etiquetado de tokens, question answering extractivo y recuperación.
+`dmbert-230m-fineweb2-optout` es un encoder ModernBERT en neerlandés de 230 millones de parámetros desarrollado por el usuario yhavinga, entrenado desde cero con modelado de lenguaje enmascarado (MLM) sobre la porción neerlandesa de FineWeb-2, filtrada para excluir textos con opt-out de minería de texto y datos (TDM) y patrones adicionales de datos personales. El entrenamiento abarcó aproximadamente 163.300 millones de tokens en 1.306.000 pasos (unas 2,2 pasadas sobre el corpus) con longitud de secuencia de 1.024, usando JAX/Flax sobre una Cloud TPU v4-32.
 
-El modelo tiene 22 capas, tamaño oculto de 1.024, 16 cabezas de atención y un tamaño intermedio de 1.536, con un total de 230.110.592 parámetros reales (el Hub muestra unos 263M porque la matriz de embeddings se almacena dos veces al estar atada a la capa de salida). Se entrenó con secuencias de hasta 1.024 tokens y unos 163.300 millones de tokens, lo que supone aproximadamente 2,2 pasadas sobre el corpus, usando JAX/Flax sobre un Cloud TPU v4-32.
+Es un encoder base, no un modelo generativo: está pensado para ser ajustado (fine-tuning) en clasificación de secuencias, clasificación de tokens (NER, POS), respuesta a preguntas extractiva o recuperación de información. Su relevancia actual radica en dos factores: la arquitectura ModernBERT (atención lineal y soporte nativo de contexto de 8.192 tokens en el diseño original) y que es la primera variante neerlandesa de la familia dmbert disponible abiertamente sin gating tras aplicar filtrado de opt-out TDM y datos personales.
 
-Su relevancia radica en dos factores: por un lado, aplica un filtrado explícito de reservas de minería de texto y datos (opt-out), lo que lo hace interesante para equipos que necesitan un encoder con mayor cautela respecto a los datos de preentrenamiento; por otro, emplea la arquitectura ModernBERT, que combina atención global y local alterna para reducir coste computacional frente a encoders clásicos como BERT o RoBERTa. El modelo se distribuye en float32 con safetensors y un tokenizador SentencePiece BPE de 32.000 tokens.
+Forma parte de la colección Dutch ModernBERT (`dmbert`) junto a variantes de 317M y 230M entrenadas sobre CulturaX y FineWeb-2.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT: encoder Transformer pre-norm, RoPE, GeGLU, sin sesgos en el encoder, atención local y global alterna |
-| Parametros totales | 230.110.592 (el Hub muestra ~263M por el almacenamiento duplicado de la matriz de embeddings atada) |
+| Arquitectura | ModernBERT (encoder transformer, atención lineal) |
+| Parametros totales | 263.009.664 según metadatos del Hub (denominado 230M en la model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens en preentrenamiento; `max_position_embeddings` de 8.192 como límite arquitectónico, no entrenado |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
+| Longitud de contexto | 1.024 tokens en pretraining; la arquitectura ModernBERT soporta hasta 8.192 (dato de diseño no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan cuantizaciones publicadas) |
 | Idiomas soportados | neerlandés (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (float32) |
+| Formato de pesos | safetensors (1,1 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ModernBERT descrita en el paper arXiv:2412.13663. Consta de 22 capas con tamaño oculto de 1.024, 16 cabezas de atención de dimensión 64 y tamaño intermedio de 1.536. La atención es global en cada tercera capa (capas 0, 3, …, 21) y de ventana deslizante de 128 tokens en el resto. Usa embeddings posicionales rotatorios con base 160.000 en las capas globales y 10.000 en las locales, activación GeGLU y elimina los términos de sesgo en el encoder. La cabeza de MLM es una capa densa con GELU y LayerNorm, seguida del decodificador atado a los embeddings de entrada con un sesgo.
+El modelo sigue la arquitectura ModernBERT, un encoder transformer con atención lineal y mejoras de eficiencia respecto a BERT clásico. Tiene forma 22 capas × 1.024 dimensiones según la tabla de la familia dmbert, lo que concuerda con los 263 millones de parámetros reportados por el Hub (la model card lo redondea a 230M). Fue entrenado con modelado de lenguaje enmascarado durante aproximadamente 163.300 millones de tokens (1.306.000 pasos, unas 2,2 pasadas sobre el corpus) con longitud de secuencia de 1.024, usando JAX/Flax sobre Cloud TPU v4-32.
 
-El preentrenamiento se realizó desde cero con modelado de lenguaje enmascarado sobre la parte neerlandesa de FineWeb-2, tras eliminar los documentos de sitios con reserva de minería de texto y datos detectada en noviembre de 2026 y tras reemplazar varios tipos de datos personales por marcadores. Se procesaron unos 163.300 millones de tokens en secuencias de hasta 1.024 tokens, lo que equivale a unas 2,2 pasadas sobre el corpus. El entrenamiento se ejecutó con JAX/Flax en un Cloud TPU v4-32. El tokenizador es SentencePiece BPE de tipo Llama (`LlamaTokenizerFast`) con byte fallback y 32.000 tokens, ampliado con `<mask>` (id 32.000) y 127 tokens sin uso hasta 32.128 entradas. No se menciona en la información disponible el uso de RLHF, DPO ni otras fases de alineamiento, algo coherente con un modelo base de tipo encoder.
+El corpus de pretraining es la porción neerlandesa (`nld_Latn`) de FineWeb-2, filtrada para eliminar contenido con opt-out de minería de texto y datos y patrones adicionales de datos personales. No se menciona entrenamiento con RLHF, DPO ni datos de instrucciones: es exclusivamente un modelo base MLM. El tokenizador es SentencePiece con espacios iniciales adjuntos a las palabras (`▁`), lo que tiene implicaciones prácticas para la construcción de máscaras y el cálculo de offsets de caracteres. Existe un artículo asociado: "Dutch ModernBERT: Pretraining, Design Ablations, and Text-and-Data-Mining Opt-Out Filtering" (arXiv:2612.48583).
 
 ## Capacidades
 
-- Generación de texto enmascarado (fill-mask) en neerlandés, con ejemplos como completar "Amsterdam is de<mask>van Nederland." con "hoofdstad" (0,998).
-- Codificación contextual de texto neerlandés para tareas posteriores de clasificación de secuencias.
-- Etiquetado de tokens (token classification), adecuado para NER, POS tagging y tareas similares tras fine-tuning.
-- Question answering extractivo tras fine-tuning sobre datasets de lectura comprensiva.
-- Recuperación de información (retrieval) y representaciones densas tras ajuste, dado que es un encoder base.
-- Soporte de pares de secuencias (sentence pairs) con el formato `<s> A <s> B`, útil para NLI y similitud semántica.
-- Offsets de caracteres exactos con `return_offsets_mapping=True`, útil para alinear predicciones con el texto original.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido; es un encoder, no un modelo generativo.
+- Modelado de lenguaje enmascarado (fill-mask) en neerlandés.
+- Base para ajuste fino en clasificación de secuencias (p. ej. análisis de sentimiento, detección de toxicidad).
+- Base para clasificación de tokens: NER y POS tagging en neerlandés.
+- Base para respuesta a preguntas extractiva (evaluado en SQuAD-NL v1.1).
+- Base para tareas de recuperación y embeddings.
+- Soporte de offsets de caracteres exactos en tokenización (`return_offsets_mapping=True`) para textos simples, pares y ventanas deslizantes de QA.
+- Soporte de truncación configurable (`truncation_side`, por defecto `"left"` según la model card).
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales (es un encoder).
 
 ## Casos de uso
 
-- Clasificación de documentos neerlandeses: tras fine-tuning con `AutoModelForSequenceClassification`, puede usarse para moderación de contenido, filtrado de spam o categorización de tickets, aprovechando su ventana de 1.024 tokens y su entrenamiento sobre un corpus web amplio.
-- Reconocimiento de entidades nombradas (NER) en neerlandés: con `AutoModelForTokenClassification` y los offsets exactos del tokenizador, se pueden extraer personas, organizaciones y localizaciones alineadas con el texto original.
-- Question answering extractivo sobre documentación administrativa neerlandesa: fine-tuning sobre SQuAD-style permite responder preguntas localizando el fragmento relevante en contratos, normativas o manuales.
-- Búsqueda semántica y recuperación: como encoder base, puede ajustarse con objetivos de similitud o contrastivos para construir índices vectoriales de contenido neerlandés, con la ventaja de un coste de inferencia contenido frente a decoders grandes.
-- Análisis de sentimiento y clasificación de reseñas: el modelo se ha evaluado en SICK-NL y tareas afines; con fine-tuning ligero puede clasificar opiniones en comercio electrónico o encuestas.
-- Detección de datos personales y anonimización: dado que el preentrenamiento sustituyó datos personales por marcadores, es una base razonable para pipelines de etiquetado y redacción de información sensible en neerlandés.
-- Filtrado de corpus para minería de texto: equipos que construyen datasets pueden usar el modelo como clasificador de calidad o de temática sobre texto neerlandés extraído de la web.
+- Clasificación de reseñas en neerlandés: ajuste fino de `AutoModelForSequenceClassification` sobre datasets como DBRD (evaluado en la model card con 95,86% de accuracy a 1.024 tokens); adecuado porque el modelo parte de pesos entrenados en neerlandés y requiere pocos ejemplos etiquetados para converger.
+- NER y POS tagging en producción: la cabeza de clasificación de tokens aprovecha los offsets de caracteres exactos del tokenizador para alinear etiquetas con el texto original, útil en pipelines de extracción de entidades en documentos neerlandeses.
+- Respuesta a preguntas extractiva sobre documentos: con contexto de 1.024 tokens durante pretraining y soporte de ventanas deslizantes (`return_overflowing_tokens=True`), puede integrarse en sistemas de QA sobre manuales o contratos en neerlandés (82,79 F1 en SQuAD-NL).
+- Sistemas de moderación de contenido: la variante entrenada con filtrado de PII y opt-out TDM es adecuada para clasificar toxicidad o contenido sensible evitando datos con restricciones de minería.
+- Recuperación semántica y búsqueda: los embeddings del encoder pueden usarse para indexar corpus neerlandeses; el filtrado de opt-out TDM reduce el riesgo legal en despliegues comerciales.
+- Clasificación de documentos legales o administrativos: modelos dmbert de la misma familia se entrenaron filtrando dominios como `hebban.nl`, lo que indica un diseño orientado a corpus controlados; este modelo es útil cuando se necesita una licencia Apache 2.0 sin gating.
+- Análisis de encuestas abiertas: clasificación multietiqueta de respuestas cortas en neerlandés con ajuste fino y truncación a ≤1.024 tokens.
 
 ## Benchmarks y rendimiento
 
-La model card menciona que el modelo se incluye en una evaluación y en una prueba de memorización junto con `dmbert-230m-culturax`, pero no se han publicado resultados numéricos de benchmarks en la información disponible.
+Resultados de la model card (media de tres semillas 42, 43, 44; celdas con `[max − min]` en puntos porcentuales):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tarea | Métrica | dmbert-317m-culturax | dmbert-317m-fineweb2-optout | dmbert-230m-culturax | dmbert-230m-fineweb2-optout (este) | RobBERT-2023-base | RobBERT-2026 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| DBRD, 1.024 tokens | accuracy | 96.64 [0.85] | 96.53 [0.19] | 96.12 [0.28] | 95.86 [1.14] | — | — |
+| DBRD, 512 tokens | accuracy | 96.43 [0.85] | 96.50 [0.43] | 96.05 [0.52] | 96.02 [0.90] | 94.93 [0.80] | 93.15 [3.03] |
+| SICK-NL | accuracy | 88.09 [1.17] | 87.97 [1.15] | 87.23 [0.76] | 84.19 [1.64] | 83.95 [0.72] | 78.32 [0.95] |
+| SQuAD-NL v1.1 | F1 | 87.00 [0.90] | 85.22 [1.61] | 84.74 [0.60] | 82.79 [1.33] | 84.43 [0.64] | 76.99 [0.91] |
+| SQuAD-NL v1.1 | exact match | 75.23 [0.93] | 73.57 [1.61] | 72.70 (dato truncado en la model card) | no disponible (dato truncado) | no disponible | no disponible |
+
+Las celdas marcadas como "no disponible" corresponden a filas que aparecen truncadas en la información proporcionada. Los resultados de RobBERT se obtuvieron mediante puertos Flax verificados por logits bajo el mismo pipeline.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 1,1 GB (tamaño del repo), por lo que la inferencia cabe en cualquier GPU consumer con al menos 2 GB de VRAM libre, incluyendo GTX 1650, RTX 3050 o superiores.
-- GPU recomendadas: para fine-tuning, una RTX 3090, RTX 4090, A100 o H100 permiten lotes mayores y secuencias de 1.024 tokens con comodidad; para inferencia, cualquier GPU consumer moderna es suficiente.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 4 GB o más; incluso en CPU la inferencia es viable para lotes pequeños.
-- Opciones de despliegue: transformers (PyTorch), vLLM no aplica de forma habitual a encoders de fill-mask, TGI es compatible con modelos de embedding y clasificación, y ONNX Runtime o TorchScript son alternativas para producción de baja latencia.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Con 230M parámetros y secuencias de 1.024 tokens, se espera un throughput alto en GPU moderna, pero no se aportan cifras concretas.
+- Inferencia en fp32: los 263M parámetros ocupan aproximadamente 1,0 GB de VRAM; en fp16/bf16 aproximadamente 0,53 GB.
+- Inferencia en cuantización de 8 bits: aproximadamente 0,26 GB; en 4 bits, aproximadamente 0,13 GB (estimación por tamaño, no confirmada por benchmarks del autor).
+- Cabe en cualquier GPU consumer con ≥2 GB de VRAM (RTX 3060, RTX 4090, etc.) para inferencia.
+- GPU recomendadas para fine-tuning: RTX 4090 o superiores para secuencias cortas; A100/H100 para lotes grandes y secuencias de 1.024+ tokens.
+- Despliegue: compatible con `transformers` (pipeline `fill-mask` y `AutoModelForMaskedLM`), así como vLLM, TGI, llama.cpp u Ollama según compatibilidad de ModernBERT en cada herramienta (no confirmado en la model card).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
-|---|---|---|---|---|---|
-| dmbert-230m-fineweb2-optout | 230M | 1.024 entrenado (8.192 arquitectónico) | Neerlandés | Apache 2.0 | Preentrenado sobre FineWeb-2 con filtrado opt-out |
-| dmbert-230m-culturax | 230M | 1.024 entrenado (8.192 arquitectónico) | Neerlandés | Apache 2.0 | Misma arquitectura y receta, preentrenado sobre CulturaX sin filtrado opt-out |
-| BERT-base neerlandés (p. ej. BERTje) | ~110M | 512 | Neerlandés | Varía según versión | Arquitectura BERT clásica, sin RoPE ni atención local |
-| ModernBERT-base (multilingüe/inglés) | ~149M | 8.192 | Inglés principalmente | Apache 2.0 | Referencia arquitectónica; no específico de neerlandés |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | DBRD (512) | SQuAD-NL F1 |
+|---|---|---:|---|---|---:|---:|
+| dmbert-230m-fineweb2-optout | 263M (230M nominal) | 1.024 en pretraining | Apache 2.0 | Abierto | 96.02 | 82.79 |
+| dmbert-317m-fineweb2-optout | 317M | 1.024 | Apache 2.0 | Abierto | 96.50 | 85.22 |
+| dmbert-230m-culturax | 230M | 1.024 | Apache 2.0 | Gated (`auto`) | 96.05 | 84.74 |
+| RobBERT-2023-base | 125M | 512 (BERT clásico) | no disponible en la info | Abierto | 94.93 | 84.43 |
+| RobBERT-2026 (NeoBERT) | 275M | no disponible en la info | no disponible en la info | Abierto | 93.15 | 76.99 |
 
-La comparación directa con BERTje o RobBERT no está cubierta con cifras en la información disponible; la model card solo menciona la evaluación conjunta con `dmbert-230m-culturax`.
+La variante de 317M FineWeb-2 optout supera a este modelo en todas las tareas mostradas; RobBERT-2023-base obtiene mejor SQuAD-NL F1 (84,43 frente a 82,79) pero peor DBRD.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no está instruido ni alineado, por lo que su uso directo en producción requiere fine-tuning para la tarea concreta.
-- La longitud de contexto entrenada es de 1.024 tokens; aunque `max_position_embeddings` sea 8.192, no se ha entrenado para secuencias más largas y el rendimiento puede degradarse por encima de 1.024.
-- El tokenizador trunca por la izquierda por defecto (`truncation_side="left"`), lo que puede descartar el inicio del texto si no se ajusta manualmente.
-- El formato de la máscara afecta mucho al resultado: escribir `de<mask>van` sin espacios reproduce el preentrenamiento, mientras que `de <mask> van` introduce tokens no vistos y degrada las predicciones.
-- Solo cubre neerlandés; su uso en otros idiomas no está respaldado por el entrenamiento.
-- Riesgo de sesgos heredados del corpus web FineWeb-2, pese al filtrado de reservas de minería de texto y a la sustitución de datos personales.
-- Riesgo de alucinación limitado en tanto que encoder, pero pueden aparecer predicciones plausibles incorrectas en fill-mask y en tareas generativas derivadas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el cumplimiento normativo derivado del filtrado opt-out, que debe verificarse por el usuario.
-- No se han publicado cifras de benchmarks ni de memorización en la información disponible, lo que limita la evaluación objetiva frente a alternativas.
+- Es un modelo base MLM: no genera texto coherente ni sigue instrucciones; debe ajustarse antes de usarse en tareas supervisadas.
+- Solo cubre neerlandés; el rendimiento en otros idiomas no está evaluado y se espera bajo.
+- Sesgos: al entrenarse sobre FineWeb-2 filtrado por opt-out TDM y PII, el corpus puede estar sesgado hacia dominios que permiten minería de datos; no hay análisis de sesgos publicado en la información disponible.
+- Riesgo de alucinación: limitado en un encoder, pero las predicciones MLM pueden ser incorrectas en dominios especializados.
+- Espaciado del tokenizador: en fill-mask, escribir `de<mask>van` sin espacios para evitar discrepancias de tokens con el pretraining; con puntuación tras `<mask>`, usar sustitución directa de IDs.
+- `truncation_side` por defecto es `"left"`; si se necesita conservar el prefijo, cambiarlo a `"right"`. Siempre pasar `max_length <= 1024`.
+- Los offsets de caracteres de palabras no iniciales incluyen el espacio inicial (`▁`).
+- Licencia Apache 2.0, sin restricciones de uso comercial conocidas; el filtrado de opt-out TDM reduce pero no elimina el riesgo legal del corpus de origen.
+- Los resultados de benchmarks provienen de ajuste fino con hiperparámetros fijos (epoch 3, sin early stopping); el rendimiento en despliegues reales con otros hiperparámetros puede diferir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yhavinga/dmbert-230m-fineweb2-optout
-- Modelo relacionado (CulturaX): https://huggingface.co/yhavinga/dmbert-230m-culturax
-- Tokenizador: https://huggingface.co/yhavinga/dutch-llama-tokenizer
+- Colección Dutch ModernBERT (dmbert): https://huggingface.co/collections/yhavinga/dutch-modernbert-dmbert-6ad88daa5fd4ce2106e7901a
+- Variante 317M CulturaX: https://huggingface.co/yhavinga/dmbert-317m-culturax
+- Variante 317M FineWeb-2 optout: https://huggingface.co/yhavinga/dmbert-317m-fineweb2-optout
+- Variante 230M CulturaX: https://huggingface.co/yhavinga/dmbert-230m-culturax
+- Artículo: Dutch ModernBERT: Pretraining, Design Ablations, and Text-and-Data-Mining Opt-Out Filtering: https://arxiv.org/abs/2612.48583
+- Artículo ModernBERT: https://arxiv.org/abs/2412.13663
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Paper ModernBERT: https://arxiv.org/abs/2412.13663
-- Paper FineWeb-2 (referencia arXiv:2405.18392): https://arxiv.org/abs/2405.18392
-- Paper de referencia sobre tokenización/byte fallback (arXiv:1910.00896): https://arxiv.org/abs/1910.00896
+- Referencias adicionales listadas en tags: arXiv:1910.00896, arXiv:2405.18392
+- RobBERT-2023-base: https://huggingface.co/DTAI-KULeuven/robbert-2023-dutch-base
+- RobBERT-2026: https://huggingface.co/pdelobelle/robbert-2026

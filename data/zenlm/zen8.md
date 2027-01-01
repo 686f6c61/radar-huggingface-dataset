@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Zen 8 Genesis (`zenlm/zen8`) es un modelo fundacional multimodal de tipo Mixture-of-Experts disperso, desarrollado por Hanzo AI, Inc. junto con Zoo Labs Foundation, y publicado bajo licencia Apache 2.0. Deriva de `zenlm/zen7-35b-a3b` y, en última instancia, de la arquitectura Qwen4-35B-A3B. Cuenta con 56.823.261.843 parámetros totales según metadatos del Hub (la model card declara 35B totales y 3B activos por token) y una longitud de contexto nativa de 1.048.576 tokens.
+Zen 8 Genesis es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation (organización 501(c)(3)), publicado en Hugging Face bajo el identificador `zenlm/zen8`. Deriva de `zenlm/zen7-35b-a3b` y se distribuye como checkpoint canónico de entrenamiento en BF16 de 16 bits, pensado para investigación primaria y para evolución federada opt-in sobre `zoo.network`.
 
-Su propuesta principal es la combinación de una topología híbrida de 40 capas (30 Gated DeltaNet y 10 Query-Sparse Attention en proporción 3:1), expansión autónoma de expertos de 256 a 264 o más sin FLOPs adicionales de inferencia, y un mecanismo opcional de memoria adaptativa (`adaptive_zen8`) mediante ficheros `.plebank` firmados con ML-DSA-65 y `mmap` sobre NVMe con 0 GiB de VRAM. Está orientado a razonamiento de largo horizonte, programación agéntica y entrenamiento RLVR distribuido por la comunidad.
+El modelo procesa entradas de texto e imagen (pipeline `image-text-to-text`) y declara una arquitectura híbrida multimodal MoE con 256 expertos enrutados, 8 activos por token, más una capa de "ple_layer_ids = [2]" y una longitud máxima configurada de 1.048.576 posiciones en `config.json`. El repositorio ocupa 113,7 GB (105,86 GiB según la model card) repartidos en 33 shards de safetensors, e incluye un artefacto complementario de bucle de recurrencia (`extras/loop_manifest.json` y `extras/zen7_loop_weights.safetensors`).
 
-Es relevante ahora porque publica los pesos canónicos en BF16 (106 GiB, 33 shards) y una variante MLX 4-bit (29 GiB) mientras mantiene en pipeline NVFP4, especialistas Coder y Cyber, y un GGUF ternario `PTQ1_0` de 1,75 bpw. El repositorio se actualizó el 29 de diciembre de 2026 y no registra descargas ni valoraciones en el momento de redactar esta ficha.
+Su relevancia actual radica en dos factores: por un lado, un contexto declarado de más de un millón de posiciones combinado con capacidades multimodales; por otro, un marco de evaluación y entrenamiento continuo explícitamente separado en tres pistas (`weight_only`, `system_track` y `adaptive_zen8`) y un protocolo de federación con atestación post-cuántica ML-DSA-65 (NIST FIPS 204) y agregación resistente a fallos bizantinos. La licencia es Apache 2.0.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso multimodal; 40 capas (30 Gated DeltaNet + 10 Query-Sparse Attention, híbrido 3:1) |
-| Parámetros totales | 56.823.261.843 (metadatos Hub); la model card declara 35B |
-| Parámetros activos | 3B por token (top-8 expertos activos) |
-| Longitud de contexto | 1.048.576 tokens (1M nativa) |
-| Tipos de cuantización | BF16 canónico, MLX 4-bit; NVFP4 (W4A4) y GGUF ternario `PTQ1_0` (1,75 bpw, tipo GGML 143) en pipeline |
-| Idiomas soportados | Inglés (`en`), chino (`zh`), multilingüe |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); MLX 4-bit; GGUF en pipeline |
+| Arquitectura | MoE multimodal híbrida (256 expertos enrutados, 8 activos por token, `ple_layer_ids = [2]`, capa recurrente complementaria) |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
+| Parametros activos | 8 expertos activos por token; el número absoluto de parámetros activos no está publicado |
+| Longitud de contexto | 1.048.576 posiciones (máximo declarado en `config.json`) |
+| Tipos de cuantizacion | Checkpoint canónico en BF16; existe versión cuantizada MLX 4-bit (`zenlm/zen8-mlx-4bit`) y soporte de `BitDelta` 1-bit en el runtime adaptativo |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (33 shards indexados); artefacto complementario en safetensors |
+
+Datos adicionales: tamaño del repositorio 113,7 GB (105,86 GiB en disco incluyendo el complementario); pipeline `image-text-to-text`; librería `transformers`; modelo base `zenlm/zen7-35b-a3b`; descargas 81 y 1 like en el momento de la consulta; creado el 2026-12-28 y actualizado el 2027-01-01.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone MoE disperso con 40 capas que combinan 30 capas Gated DeltaNet (atención lineal de estado) y 10 capas de Query-Sparse Attention, en ratio 3:1. La model card describe además una evolución de doble superficie: expertos MoE compartidos en los tramos L24..39 (o L32..39) más proyecciones densas de razonamiento en L24..35, fusionadas en BF16 canónico. La expansión de capacidad permite pasar de 256 a 264 o más expertos (top-8 por token) mediante splits hijos de 48 MiB en BF16, declarando 0 FLOPs extra de inferencia.
+Zen 8 Genesis es un transformer multimodal de tipo Mixture-of-Experts con enrutamiento disperso: 256 expertos disponibles y 8 activados por token. La configuración incluye un mecanismo identificado como `ple_layer_ids = [2]`, que la model card asocia a la pista adaptativa `adaptive_zen8` (junto con `HMEM` y `TTT`, es decir, memoria externa por `mmap` sobre NVMe y test-time training). Además, el repositorio incluye un artefacto de bucle de recurrencia (`extras/zen7_loop_weights.safetensors` y su manifiesto), lo que sugiere una capa recurrente heredada del linaje Zen 7. El contexto máximo declarado es de 1.048.576 posiciones.
 
-El régimen de entrenamiento es «BF16-first» como maestro de 16 bits, con recuperación QAT a partir del profesor BF16 únicamente para formatos de bit extremo. Toda la cadena de herramientas es Rust puro (`hanzod`, `hanzo-engine`, `mugen-runner`, `zen7-qat`, `hanzo-evo`, `hanzo-packager`, `hanzo-gate`, `gen-bench`). La model card cita un libro mayor post-cuántico ML-DSA-65 con identificador `4fb270ffe3b0a957` y una auditoría de procedencia de datos con resultado PASS (1.471 filas limpias, 0 solapamiento con «gates», 0 con propaganda, 0 filas de repositorios privados). No se detalla el volumen de tokens de entrenamiento ni la composición de dataset, ni si hubo RLHF o DPO.
-
-Existe un aviso explícito de retractación: un recibo previo `SEI v1.0` de doble superficie está cuarentenado en `RETRACTION_LEDGER.json` por digests de checkpoint idénticos y veredicto `INCONCLUSIVE` según las reglas HIP-0311.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron etapas de RLHF o DPO. Los tags del repositorio mencionan RLVR (reinforcement learning with verifiable rewards) y "federated-evolution", lo que indica que el entrenamiento con recompensas verificables y la evolución federada forman parte del marco de desarrollo, pero sin cifras publicadas. La model card describe tres pistas de evaluación no intercambiables (HIP-0311): `weight_only` (checkpoint estático con `HMEM=OFF`, `PLE=OFF`, `TTT=OFF` y sin herramientas externas), `system_track` (pesos más herramientas verificadas, MCP según HIP-0300 y recuperación) y `adaptive_zen8` (con `HMEM=ON`, `PLE=ON` y `TTT=ON`, usando `.plebank` por `mmap` sobre NVMe con firma ML-DSA-65 y `BitDelta` de 1 bit). En comparaciones emparejadas se mantienen idénticos los ajustes de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de largo horizonte con ventana nativa de 1M tokens.
-- Entrada de imagen y texto (`image-text-to-text`), es decir, capacidades multimodales de visión-lenguaje.
-- Programación agéntica (`agentic-coding`) y soporte de MCP (Model Context Protocol).
-- Expansión autónoma de expertos de 256 a 264 o más sin FLOPs adicionales de inferencia.
-- Memoria adaptativa opcional (`adaptive_zen8`): `.plebank` firmado, `BitDelta` de 1 bit, `HMEM` y `TTT` en tiempo de ejecución con 0 GiB de VRAM sobre `mmap` NVMe.
-- Soporte multilingüe con inglés y chino declarados de forma explícita.
-- Integración con vLLM por compatibilidad de endpoints declarada (`endpoints_compatible`).
-- Entrenamiento RLVR distribuido por la comunidad como flujo habilitado por el release.
-- No se documenta soporte de audio, tool calling estándar ni modo de razonamiento con etiquetas think en la información disponible.
+- Generación de texto conversacional multilingüe (inglés, chino y otros idiomas).
+- Comprensión de imagen y texto combinados (pipeline `image-text-to-text`).
+- Razonamiento de múltiples pasos y soporte de agentes, según la pista `system_track` con herramientas verificadas y MCP.
+- Integración con herramientas externas y recuperación (retrieval) bajo el protocolo HIP-0300.
+- Contexto muy largo: hasta 1.048.576 posiciones declaradas en la configuración.
+- Modo adaptativo con memoria externa (`HMEM`), capa `PLE` y test-time training (`TTT`) sobre `.plebank` en NVMe.
+- Participación opt-in en evolución federada mediante el stack en Rust `hanzo-evo`, con atestación ML-DSA-65 y agregación bizantina-resiliente.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documenta en la información disponible soporte explícito de audio, ni de function calling con una sintaxis concreta, ni de modo "thinking" con etiquetas think.
 
 ## Casos de uso
 
-- Razonamiento sobre repositorios y bases de código extensas: con 1M de contexto nativo y configuración agéntica, puede ingestir árboles de proyecto completos y mantener estado a lo largo de tareas multi-paso.
-- Asistentes de programación con MCP: el soporte declarado de MCP permite conectar el modelo a servidores de herramientas y gestionar flujos que requieren lectura y escritura sobre sistemas externos.
-- Despliegue en Apple Silicon: la variante MLX 4-bit (29 GiB, 7 shards) permite inferencia local en equipos Mac con memoria unificada amplia sin GPU dedicada.
-- Memoria persistente sin GPU: `adaptive_zen8` con `.plebank` y `mmap` sobre NVMe ofrece 0 GiB de VRAM, apto para nodos CPU o entornos de memoria limitada donde se prioriza el contexto largo.
-- Entrenamiento RLVR comunitario: el release incluye pesos BF16 canónicos, sumas SHA256 y `data_provenance.json`, lo que permite a operadores de nodos ejecutar RL verificable y aportar `BitDelta` o splits de expertos.
-- Análisis de documentos e imágenes: al ser `image-text-to-text`, puede combinarse entrada visual con instrucciones en inglés o chino para extracción y resumen.
-- Evaluación en formato compacto: el GGUF ternario `PTQ1_0` previsto a 1,75 bpw apunta a GPUs de 12 a 16 GB y a CUDA, Metal, ROCm, Vulkan y CPU.
+- Análisis de documentos extensos con imágenes intercaladas: informes financieros, expedientes o manuales técnicos de cientos de miles de tokens, aprovechando el contexto declarado de 1.048.576 posiciones y la entrada multimodal.
+- Atención al cliente multilingüe (inglés/chino): conversaciones multi-turno con historial muy largo, donde el modelo mantiene el estado de la conversación sin truncar.
+- Investigación reproducible en evolución federada: nodos que ejecutan `hanzo-evo federate --network zoo.network --model zenlm/zen8 --opt-in` y contribuyen deltas firmados con ML-DSA-65 sin exportar datos crudos.
+- Evaluación comparativa de pistas (`weight_only` frente a `system_track` frente a `adaptive_zen8`): útil para medir cuánto aportan las herramientas, la memoria externa y el test-time training frente al checkpoint estático.
+- Despliegue en Apple Silicon con la variante MLX 4-bit (`zenlm/zen8-mlx-4bit`) para prototipado local de tareas imagen-texto.
+- Inferencia en GPU de consumo con cuantización y offloading a RAM de host mediante `hanzo-engine` y `.plebank` mapeado en NVMe, orientado a escenarios con menos de 4 GB u 8 GB de VRAM según la model card.
+- Servido en producción con vLLM (`vllm serve zenlm/zen8 --dtype bfloat16 --trust-remote-code`) o con `hanzo-engine serve` en el puerto 36900 para entornos de investigación internos.
 
 ## Benchmarks y rendimiento
 
-La model card declara dos cifras sin detalle de metodología comparativa: `95,67` en `RSI-I v1.0` Grand Pareto y `70,45` verificado en `adaptive_zen8` con 0,0 GiB de VRAM. También menciona recibos `SEI v1.0` y `hanzo-gate` 12/12 en L24..39, pero el recibo previo de `SEI v1.0` está retractado. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
-
-| Evaluación | Resultado declarado | Notas |
-|---|---|---|
-| `RSI-I v1.0` Grand Pareto | 95,67 | Metodología no detallada |
-| `adaptive_zen8` | 70,45 | 0,0 GiB VRAM, `mmap` NVMe |
-| `SEI v1.0` (L24..39) | En curso | Recibo previo retractado y en cuarentena |
-| MMLU / HumanEval / GSM8K | No disponible | — |
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card enlaza a `zenlm.io/benchmarks` (HIP-0311 SEI v1.0 y RSI Bench), a `zenlm.io/witness` (diagnósticos `Cl(4,1)` y Cayley–Dickson) y a `proofs.hanzo.ai` (pruebas formales verificadas por máquina), pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni de otros conjuntos en el texto proporcionado. No se deben inferir valores a partir de esos enlaces.
 
 ## Requisitos de hardware
 
-- VRAM para BF16: los pesos ocupan unos 106 GiB repartidos en 33 shards, por lo que la inferencia BF16 completa requiere más de 100 GB de memoria entre GPU y CPU.
-- VRAM para MLX 4-bit: 29 GiB en 7 shards, viable en Apple Silicon con memoria unificada de 48 GiB o superior.
-- GGUF ternario `PTQ1_0` (en pipeline): 1,75 bpw, orientado a GPUs de 12 a 16 GB y a memoria unificada.
-- NVFP4 (en pipeline): orientado a NVIDIA Blackwell y Hopper.
-- GPU recomendadas: no se especifican modelos concretos; Blackwell y Hopper aparecen como destino de NVFP4, y A100/H100 serían la clase necesaria para BF16 dado el tamaño del repo (113,7 GB).
-- Modo sin VRAM: `adaptive_zen8` declara 0,0 GiB de VRAM con `mmap` sobre NVMe.
-- Despliegue: la librería es `transformers` con `endpoints_compatible`; se cita `hanzo-engine`, `mlx-lm` y GGUF CUDA/Metal/ROCm/Vulkan/CPU. No se confirma soporte de vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia en BF16: con 56.823.261.843 parámetros totales, el checkpoint completo ocupa 105,86 GiB en disco; no se ha publicado una estimación oficial de VRAM en la información disponible.
+- GPU recomendadas para el checkpoint BF16 completo: no disponible en la información proporcionada; por volumen de pesos, el despliegue en BF16 exige hardware de clase servidor con memoria agregada muy superior a la de una GPU de consumo.
+- GPU de consumo: la model card indica que el stack `hanzo-engine` permite servir pesos cuantizados de Zen 8 con `.plebank` mapeado en NVMe y offloading a RAM de host, apuntando a escenarios de menos de 4 GB y menos de 8 GB de VRAM (0,0 GiB adicionales de VRAM para los bancos de memoria adaptativos).
+- Apple Silicon: existe la variante `zenlm/zen8-mlx-4bit` para servicio local.
+- Opciones de despliegue: `hanzo-engine serve -m zenlm/zen8 --port 36900`; vLLM con `--dtype bfloat16 --trust-remote-code`; stack `hanzo-evo` (Rust) para federación; MLX para Apple Silicon. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| `zenlm/zen8` | 56.823.261.843 totales / 3B activos (según model card y metadatos) | 1.048.576 | Apache 2.0 | safetensors, MLX 4-bit |
-| `zenlm/zen7-35b-a3b` | 35B totales / 3B activos (declarado) | No disponible | No disponible | BF16 |
-| Qwen4-35B-A3B | 35B totales / 3B activos (declarado) | No disponible | Apache 2.0 | No disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos del mismo linaje más allá de lo indicado, por lo que la comparativa se limita a los datos publicados en la información disponible.
 
-No se dispone de rendimiento comparativo frente a estos modelos en la información proporcionada. `zen8` se posiciona como evolución de `zen7-35b-a3b` y hereda la arquitectura base de Qwen4-35B-A3B, ampliando el contexto a 1M y añadiendo expansión de expertos y memoria adaptativa.
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| `zenlm/zen8` | 56.823.261.843 | 1.048.576 | Apache-2.0 | safetensors (BF16) | Modelo base: `zenlm/zen7-35b-a3b`; multimodal imagen-texto |
+| `zenlm/zen7-35b-a3b` | no disponible | no disponible | no disponible | no disponible | Modelo base declarado de Zen 8; MoE con 35B totales y A3B activos según su nombre |
+| `zenlm/zen8-mlx-4bit` | no disponible | no disponible | no disponible | MLX 4-bit | Variante cuantizada para Apple Silicon |
+| Otros modelos comparables de tamaño y contexto similares | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Discrepancia de cifras: los metadatos del Hub (56,8B parámetros, 113,7 GB) no coinciden con la model card (35B totales, 106 GiB). Conviene verificar antes de dimensionar despliegue.
-- Incertidumbre de calidad: la model card carece de resultados en benchmarks estándar comparables, y hay un recibo `SEI v1.0` retractado y en cuarentena por digests idénticos y veredicto `INCONCLUSIVE`.
-- Estado de artefactos: NVFP4, especialistas Coder y Cyber y GGUF ternario no están disponibles todavía; solo BF16 y MLX 4-bit son descargables.
-- Repositorio con 0 descargas y 0 valoraciones: no hay evidencia pública de uso en producción.
-- Idiomas: solo inglés, chino y etiqueta genérica multilingüe; no se documenta calidad en castellano.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar la atribución al upstream en el fichero NOTICE.
-- Riesgo de alucinación: no se han publicado tasas de error ni evaluaciones de seguridad en la información disponible.
-- Mecanismos opcionales como `adaptive_zen8`, `.plebank` y `BitDelta` dependen de una cadena de herramientas Rust propia y no documentada en detalle; su portabilidad es una incógnita.
-- Las menciones de auditoría de procedencia de datos no especifican composición ni volumen de entrenamiento.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado principalmente en inglés y chino, el comportamiento en otros idiomas está menos caracterizado.
+- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de fidelidad; con contexto de más de un millón de posiciones el riesgo de degradación en la recuperación de información lejana no está cuantificado.
+- Cobertura idiomática: los idiomas declarados son inglés, chino y multilingüe, sin listado exhaustivo ni evaluaciones por idioma.
+- Licencia Apache-2.0: permite uso comercial con atribución; hay que revisar el archivo `NOTICE` para las atribuciones de terceros.
+- Requisitos de confianza: el despliegue con vLLM exige `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene fijar una revisión concreta (`--revision <full-commit-sha>`) y verificar los ficheros con `SHA256SUMS`.
+- Separación de pistas de evaluación: los resultados de `weight_only`, `system_track` y `adaptive_zen8` no son intercambiables; mezclarlos produce comparaciones inválidas.
+- Pista adaptativa: `adaptive_zen8` depende de `HMEM`, `PLE`, `TTT`, `.plebank` sobre NVMe y `BitDelta` de 1 bit; el rendimiento en esa pista no representa el del checkpoint estático.
+- Evolución federada: requiere opt-in explícito y el stack `hanzo-evo`; los nodos que participan deben asumir la verificación criptográfica de deltas.
+- Estado del lanzamiento: repositorio con 81 descargas y 1 like, creado el 2026-12-28; es un lanzamiento de investigación ("Public Live Research") sin validación externa publicada en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen8
-- Variante MLX 4-bit: https://huggingface.co/zenlm/zen8-mlx-4bit
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
-- Agente Zen LM: https://zenlm.io
-- Benchmarks Zen LM: https://zenlm.io/benchmarks
+- Variante MLX 4-bit: https://huggingface.co/zenlm/zen8-mlx-4bit
+- Manifiesto del bucle recurrente: https://huggingface.co/zenlm/zen8/blob/main/extras/loop_manifest.json
+- Pesos del bucle recurrente: https://huggingface.co/zenlm/zen8/blob/main/extras/zen7_loop_weights.safetensors
+- Configuración: https://huggingface.co/zenlm/zen8/blob/main/config.json
+- Sumas de verificación: https://huggingface.co/zenlm/zen8/raw/main/SHA256SUMS
+- Historial de commits: https://huggingface.co/zenlm/zen8/commits/main
+- Licencia: https://huggingface.co/zenlm/zen8/raw/main/LICENSE
+- NOTICE: https://huggingface.co/zenlm/zen8/raw/main/NOTICE
+- Benchmarks: https://zenlm.io/benchmarks
+- Witness Explorer: https://zenlm.io/witness
+- Pruebas formales: https://proofs.hanzo.ai
+- Zen LM: https://zenlm.io
 - Hanzo AI: https://hanzo.ai
-- Benchmarks Hanzo: https://hanzo.ai/benchmarks
 - Zoo Labs Foundation: https://zoo.ngo
-- Zoo Model Registry: https://api.hanzo.ai/v1/zoo
-- Hanzo Mugen: https://git.hanzo.ai/hanzoai/mugen
-- Upstream Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Red de evolución federada: https://zoo.network
+- Hanzo Network: https://hanzo.network

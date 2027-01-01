@@ -2,86 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4-Pro-Qwen3.5-9B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B, publicado por ggufvault. Se trata de un modelo de 9,65B parametros con arquitectura Qwen3_5ForConditionalGeneration que combina vision y texto (pipeline image-text-to-text) y que admite despliegue local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. La cuantizacion es estatica (K-quants: Q8_0, Q6_K, Q5_K_M y Q4_K_M) e incluye el proyector multimodal mmproj necesario para el procesamiento de imagenes.
+DeepSeek-V4-Pro-Qwen3.5-9B-GGUF es la version cuantizada en formato GGUF del modelo Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B, publicada por el usuario ggufvault el 29 de diciembre de 2026. Se trata de una destilacion multimodal (image-text-to-text) de 9.197.093.888 parametros construida sobre la arquitectura Qwen3_5ForConditionalGeneration, con linaje ascendente en unsloth/Qwen3.5-9B. El modelo combina capacidades de vision (proyeccion mmproj), razonamiento con etiquetas think, generacion de codigo y soporte de function calling, todo ello empaquetado para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo base es un derivado de la linea Qwen3.5-9B de Alibaba, refinado por Jackrong mediante destilacion, SFT y RL con GSPO, con etiquetas think para razonamiento explicito. Su relevancia practica reside en que ofrece capacidades de razonamiento, tool calling y vision en un tamano de 9B que cabe en GPU de consumo con cuantizaciones de 4 y 5 bits, bajo licencia Apache 2.0 y con soporte para seis idiomas (ingles, chino, coreano, japones, espanol y ruso).
-
-El repositorio pesa 32,3 GB en total, lo que incluye todas las variantes de cuantizacion y los ficheros mmproj, no una unica descarga. La plantilla de chat es ChatML compatible con modo thinking y con llamadas a herramientas mediante bloques tool_call.
+Su relevancia radica en que permite desplegar localmente un modelo multimodal de casi 9.200 millones de parametros con licencia Apache 2.0, sin dependencias de API externas. La cuantizacion estatica (Q8_0, Q6_K, Q5_K_M, Q4_K_M) reduce el peso del repositorio a 32,3 GB en total, con variantes individuales ajustables a GPUs de consumo. El modelo esta orientado a conversacion multilingue (ingles, chino, coreano, japones, espanol y ruso), con una plantilla ChatML compatible con modo razonamiento y un template Jinja2 que admite imagenes y videos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal texto+vision) |
-| Parametros totales | 9,65B (9.197.093.888 segun metadatos del Hub) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de vision mmproj) |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,65B segun la model card) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-quants); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repo separado i1-GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); IQ4_NL, IQ4_XS, IQ3_M, etc. en el repo i1-GGUF |
 | Idiomas soportados | en, zh, ko, ja, es, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) + mmproj para vision |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero mmproj para la torre de vision) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa entradas de texto e imagen y genera texto. El modelo incorpora un proyector multimodal (mmproj) que traduce las representaciones visuales al espacio del modelo de lenguaje; la plantilla Jinja2 incluida gestiona marcadores vision_start, image_pad, vision_end, video_pad y vision_end para insertar imagenes y videos en la conversacion. El modelo base procede de la familia Qwen3.5-9B de Alibaba, segun la linea indicada en la model card (unsloth/Qwen3.5-9B).
+El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer autoregresivo con encoder de vision separado (mmproj) para tareas image-text-to-text. El linaje es una destilacion que parte de DeepSeek-V4-Pro sobre la base Qwen3.5-9B de unsloth, combinando tecnicas de distillation, SFT y RL con GSPO. La plantilla de chat es ChatML con soporte de thinking mode y de function calling, e incluye tokens especiales para imagenes y video (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`, `<|video_pad|>`).
 
-El entrenamiento del modelo base Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B combina destilacion, SFT y RL con GSPO, segun las etiquetas de la model card. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo DPO. La cuantizacion GGUF se realizo con llama.cpp usando un corpus de calibracion hibrido denominado bartowski_v6 (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, orientado a chat multi-turno, tool calling, razonamiento matematico y codigo.
+La calibracion de las cuantizaciones estaticas emplea el corpus bartowski_v6 Hybrid (chat, tool, code y CoT), combinando Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratifica conversacion multi-turno, function calling, razonamiento matematico y fragmentos de codigo, lo que busca preservar precision en tareas heterogeneas tras la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML y modo thinking (etiquetas think) para razonamiento explicito.
-- Procesamiento de imagenes y video (pipeline image-text-to-text) mediante el proyector mmproj y los marcadores vision_start/image_pad/vision_end.
-- Tool calling y function calling con bloques tool_call en JSON, integrados en la plantilla de chat.
-- Razonamiento multi-paso y agentes, segun las etiquetas reasoning y distillation del modelo base.
-- Capacidades multilingues en ingles, chino, coreano, japones, espanol y ruso.
-- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Soporte de cuantizacion para ejecucion local en CPU y GPU con llama.cpp.
+- Generacion de texto multilingue en ingles, chino, coreano, japones, espanol y ruso.
+- Razonamiento paso a paso mediante etiquetas think (modo thinking-ready en la plantilla ChatML).
+- Vision: entrada de imagenes y video a traves del proyector mmproj y tokens especiales de vision.
+- Tool calling y function calling con bloques `<tool_call>` y seccion `# Tools` en el prompt.
+- Razonamiento multi-paso y uso como agente conversacional.
+- Generacion de codigo en multiples lenguajes.
+- Matemáticas y resolucion de problemas tipo GSM8K.
+- Destilacion de capacidades de DeepSeek-V4-Pro sobre base Qwen3.5-9B.
 
 ## Casos de uso
 
-- Asistente local multimodal: el modelo puede responder preguntas sobre imagenes (capturas, diagramas, fotos) en un portatil con GPU de consumo usando Q4_K_M y el fichero mmproj, sin enviar datos a la nube.
-- Atencion al cliente automatizada: conversaciones multi-turno con tool calling para consultar pedidos o abrir tickets, aprovechando la plantilla ChatML con bloques tool_call y el soporte multilingue en espanol, ingles y chino.
-- Generacion de codigo asistida: el modelo base se entreno con datos de codigo (python_code_instructions_18k_alpaca en la calibracion) y admite function calling, lo que permite integrarlo en editores o pipelines de CI/CD para sugerencias y revisiones.
-- Razonamiento matematico y analisis de problemas: el modo thinking con etiquetas think y la inclusion de gsm8k en la calibracion lo hacen adecuado para resolver problemas paso a paso en entornos educativos o de analisis.
-- Procesamiento de documentos con imagenes: extraccion de informacion de facturas, formularios o graficos escaneados combinando vision y generacion de texto estructurado.
-- Despliegue en entornos con requisitos de privacidad: al ser Apache 2.0 y ejecutarse con llama.cpp/Ollama, puede usarse en instalaciones on-premise sin dependencia de APIs externas.
-- Agentes automatizados multi-paso: con tool calling y razonamiento explicito, el modelo puede orquestar llamadas a herramientas en flujos de automatizacion.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con plantilla ChatML lista para produccion, soporta system prompts extensos y puede incorporar imagenes que envie el usuario (capturas de error, productos) gracias a la torre de vision.
+- Analisis de imagenes en aplicaciones de accesibilidad: describir capturas o fotos enviadas por el usuario y generar respuestas textuales en castellano, coreano, japones o cualquier idioma de los seis soportados.
+- Asistentes de codigo locales en IDE: el soporte de function calling y el bloque `<tool_call>` permiten integrarlo en herramientas tipo Continue o Aider que invoquen herramientas de compilacion o de ejecucion de tests en pipelines locales.
+- Razonamiento matematico asistido: el modo thinking con etiquetas think y el entrenamiento con GSM8K lo hacen adecuado para tutoria paso a paso que muestre el razonamiento antes de la respuesta final.
+- Chatbot de documentacion tecnica en espanol: con licencia Apache 2.0, un equipo puede desplegarlo en Ollama o LM Studio para consultas sobre manuales internos sin enviar datos a terceros.
+- Generacion de codigo en CI/CD: integrado via llama.cpp con plantilla `--jinja`, puede producir parches sugeridos y describir cambios en revisiones automaticas, aunque conviene validar siempre el codigo generado.
+- Prototipado de agentes con herramientas: la plantilla soporta listas de herramientas JSON y la respuesta estructurada en `<tool_call>`, lo que simplifica implementar agentes que consulten APIs internas.
+- Transcripcion y descripcion de video: los tokens `<|video_pad|>` permiten alimentar clips cortos al modelo para generar resumenes en texto.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de resultados de benchmarks copiada de unsloth/Qwen3.5-9B (figuras de referencia previas a la cuantizacion), pero no se proporcionan los valores numericos en texto. No se han publicado resultados de benchmarks en la informacion disponible con cifras concretas.
+No se han publicado resultados numericos concretos de benchmarks en la informacion disponible. La model card remite a la figura `qwen3.5_small_size_score.png` del modelo base unsloth/Qwen3.5-9B, sin desglosar las cifras de MMLU, HumanEval, GSM8K u otras pruebas, por lo que no se pueden reproducir aqui de forma fiable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9,65B parametros): aproximadamente 10-11 GB en Q8_0, 7-8 GB en Q6_K, 6-7 GB en Q5_K_M y 5-6 GB en Q4_K_M, mas el coste adicional del proyector mmproj para vision.
-- GPU recomendadas: A100, H100 o L40S para produccion y contexto largo; RTX 4090 (24 GB) para uso profesional local; RTX 3090/4080 (16-24 GB) para Q6_K/Q8_0.
-- Cabe en GPU de consumo: si, en RTX 4090, 4080, 3090 y 4070 Ti con Q4_K_M o Q5_K_M; en GPUs de 8 GB con Q4_K_M y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo incluye plantilla Jinja2 lista para --jinja.
+- VRAM estimada para inferencia: aproximadamente 10-11 GB con Q8_0, 7-8 GB con Q6_K, 6-7 GB con Q5_K_M y 5-6 GB con Q4_K_M; hay que anadir memoria para el contexto y, si se usa vision, el fichero mmproj.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S 48 GB para servido a produccion; RTX 4090 24 GB o RTX 5090 para cuantizaciones altas con contexto largo.
+- Cabe en GPU de consumo: si, en GPUs con 8 GB o mas para Q4_K_M y Q5_K_M; 12 GB o mas para Q6_K; 16 GB o mas para Q8_0 con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y servidor compatible con la API de OpenAI (endpoints_compatible en los tags). No se indica soporte nativo de vLLM y TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad como GGUF |
 |---|---|---|---|---|---|
-| DeepSeek-V4-Pro-Qwen3.5-9B-GGUF (este) | 9,65B | no disponible | Si (mmproj) | Apache 2.0 | GGUF en HF, llama.cpp/Ollama |
-| unsloth/Qwen3.5-9B | 9B (aprox.) | no disponible | Si (linea Qwen3.5) | Apache 2.0 (segun repo) | Pesos originales en HF |
-| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B | 9,65B | no disponible | Si | Apache 2.0 | Pesos base en HF |
+| DeepSeek-V4-Pro-Qwen3.5-9B (esta ficha) | ~9,2B | no disponible | si (mmproj) | Apache 2.0 | si (varios quants) |
+| unsloth/Qwen3.5-9B (modelo base) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B | ~9,2B | no disponible | si (segun pipeline image-text-to-text) | Apache 2.0 | origen de la cuantizacion |
+| ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-i1-GGUF | ~9,2B | no disponible | si | Apache 2.0 | quants i1 (IQ4_NL, IQ4_XS, IQ3_M, etc.) |
 
-La comparativa se limita a la linea Qwen3.5-9B y su derivado DeepSeek-V4-Pro; no se dispone de datos de benchmarks ni de contexto para comparar con alternativas de otros fabricantes.
+No se han aportado en la informacion disponible datos comparativos de rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar de Qwen3.5-9B y entrenarse con datasets publicos (OpenHermes, gsm8k, codigo Python), es previsible sesgo hacia ingles y chino y hacia dominios de codigo y matematicas.
-- Riesgo de alucinacion: como todo modelo generativo de 9B, puede inventar hechos, citas o resultados; el modo thinking no elimina este riesgo.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se limita a los seis idiomas declarados (en, zh, ko, ja, es, ru) y no hay garantias para otros.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B y de la linea Qwen3.5-9B por si anaden terminos adicionales.
-- Caveats para produccion: la cuantizacion Q4_K_M/Q5_K_M introduce perdida de precision frente a los pesos originales; para vision es imprescindible cargar el fichero mmproj correspondiente; el repo pesa 32,3 GB en total, por lo que hay que descargar solo la variante y el mmproj necesarios; no hay datos publicados de benchmarks tras la cuantizacion.
+- Puede alucinar contenido, especialmente en preguntas factuales de nicho; verificar siempre en aplicaciones criticas.
+- Todas las cuantizaciones introducen perdida de precision frente al modelo en bf16, mayor en Q4_K_M que en Q8_0.
+- La longitud de contexto exacta no esta documentada en la informacion disponible, por lo que no se puede planificar presupuesto de contexto con precision.
+- No se han publicado evaluaciones especificas de sesgo; al estar entrenado sobre datos multilingues y destilado de DeepSeek-V4-Pro, puede heredar sesgos del profesor y de la base Qwen3.5.
+- Aunque la licencia es Apache 2.0, conviene revisar tambien los terminos del modelo base Jackrong y de unsloth/Qwen3.5-9B antes de uso comercial, por si anaden restricciones adicionales.
+- El soporte de video se limita a clips cortos por las propias limitaciones de contexto y del tokenizador `<|video_pad|>`.
+- Para uso en produccion se recomienda evaluar con un conjunto propio antes de sustituir a un modelo greater, y usar variantes Q6_K o Q8_0 si la precision es critica.
+- El modelo se publica el 29 de diciembre de 2026 y se actualiza el mismo dia; el numero de descargas es bajo (2.465) y la comunidad puede no haberlo validado exhaustivamente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-GGUF
 - Modelo base: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
-- Linea upstream Qwen3.5-9B: https://huggingface.co/unsloth/Qwen3.5-9B
-- Variantes iMatrix iQuant: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linaje ascendente: https://huggingface.co/unsloth/Qwen3.5-9B
+- Variante i1-GGUF: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-i1-GGUF
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor: https://huggingface.co/ggufvault

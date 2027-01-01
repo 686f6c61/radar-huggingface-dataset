@@ -5,7 +5,7 @@
   "author": "uthree",
   "url": "https://huggingface.co/uthree/cleave-tokenizer",
   "created_at": "2026-12-26T09:54:42.000Z",
-  "updated_at": "2026-12-26T09:54:43.000Z",
+  "updated_at": "2027-01-01T08:56:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -64,5 +64,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Palmer Journal - Wikimedia Commons",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Palmer_Journal-_May-Jun_1853_%28IA_mayjun1853images%29.pdf",
+      "snippet": "A-i T ' . ^w'TV“prtcedu1*>fem leu m Sw, sSilfnfVriMy, feffi g“n ^J^were ... cleave so strongly to kindred dust. The yeoman laughed at h» son . f ..."
+    }
+  ]
 }

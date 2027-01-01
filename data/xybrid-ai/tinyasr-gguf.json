@@ -9,7 +9,7 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "tinyasr",
   "languages": [
     "af",
     "am",
@@ -87,8 +87,8 @@
     "zh"
   ],
   "tags": [
-    "gguf",
     "tinyasr",
+    "gguf",
     "zzz",
     "multilingual",
     "on-device",
@@ -175,8 +175,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 64415585,
   "parameters_human": "64.4M",

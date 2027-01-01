@@ -2,90 +2,106 @@
 
 ## Resumen
 
-Inkling 2 Small Watercolor es un adaptador LoRA (rango 32, alpha 32) sobre el modelo base thinkingmachines/Inkling-2-Small, publicado por el usuario ig12. En lugar de generar imágenes directamente, el adaptador enseña al modelo a escribir programas de pintura: una instrucción de pincel por línea, que un renderizador externo convierte en una acuarela. El entrenamiento se realizó únicamente con intentos propios del modelo (aprendizaje iterativo y GRPO), sin ejemplos de pinturas reales.
+inkling2-small-watercolor es un adaptador LoRA (rango 32, alpha 32) desarrollado por el usuario ig12 sobre el modelo base thinkingmachines/Inkling-2-Small. Su proposito es ensenar al modelo a "pintar": el modelo genera un pequeno programa de pintura (una instruccion de pincel por linea) que un renderizador externo convierte en una acuarela. El adaptador se entreno exclusivamente mediante autoaprendizaje a partir de sus propios intentos, sin ejemplos de pinturas reales, combinando rondas de seleccion de mejores intentos y aprendizaje por refuerzo con GRPO.
 
-El adaptador es relevante como demostración de síntesis de programas mediante refuerzo con recompensas multimodales: el reward combina dos reconocedores de imagen (SigLIP2) y una puntuación estética. Sobre el conjunto final de prueba de 34 objetos apartados, el reconocimiento sube del 23,5 % (base sin entrenar) al 63,5 %; en 93 objetos adicionales, del 18,0 % al 50,0 %.
+La relevancia de este adaptador radica en que demuestra una metodologia de sintesis de programas aplicada a generacion de imagenes sin modelos de difusion: el modelo base (que por los nombres de modulos wq_du, wk_dv, wv_dv, wo_ud y expertos w1/w2/w3 parece ser un transformer con capas de atencion y mezcla de expertos) aprende a emitir programas validos que un renderizador interpreta como acuarelas. Segun la model card, el reconocimiento por un clasificador externo (SigLIP2-base) sube del 23,5% al 63,5% en el conjunto de test final de 34 objetos.
 
-La ficha se publica sin pesos: la model card indica que los pesos se están liberando desde el servicio de entrenamiento y todavía no están en el repositorio. Además, el adaptador solo se ha entrenado y probado en Fireworks, con nombres de módulos diana propios de esa plataforma, por lo que su carga sobre los pesos públicos del base con bibliotecas habituales no está confirmada.
+El repositorio ocupa 8,3 GB en cuatro archivos safetensors y la licencia es Apache 2.0. Es un proyecto experimental y de investigacion, con un unico like y cero descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 32, alpha 32) sobre el transformer Inkling-2-Small de thinkingmachines; el adaptador emite programas de pintura textuales que procesa un renderizador externo |
-| Parametros totales | No disponible (adaptador LoRA; se desconoce el número de parámetros del adaptador y del base) |
+| Arquitectura | Adaptador LoRA (rango 32, alpha 32) sobre thinkingmachines/Inkling-2-Small; el base presenta modulos de atencion (wq_du, wk_dv, wv_dv, wo_ud) y modulos de expertos (w1, w2, w3), compatible con arquitectura transformer con mezcla de expertos |
+| Parametros totales | No disponible (solo se indica el rango y alpha del LoRA; el tamano del base no se detalla) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (en las pruebas se limita la generación a 640 tokens nuevos) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones GGUF ni otras) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (los pesos aún no están en el repositorio; el tamaño del repo es 0,0 GB) |
+| Formato de pesos | safetensors (cuatro archivos: adapter_model-0000*-of-00004.safetensors, con indice adapter_model.safetensors.index.json) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre thinkingmachines/Inkling-2-Small con rango 32 y alpha 32. Su tarea es la síntesis de programas de pintura: el modelo genera líneas como `wash lemon 30 12 40 300 140 ...` o `dry 3`, cada una correspondiente a un paso de pincel, y un renderizador descargado por `replicate/setup.sh` las convierte en una acuarela. Los módulos diana llevan los nombres de Fireworks (`w1`, `w2`, `w3`, `wk_dv`, `wo_ud`, `wq_du`, `wv_dv`). El entrenamiento consta de tres fases: (1) tres rondas de aprendizaje a partir de los mejores intentos propios del modelo, que en 40 objetos de desarrollo subieron el reconocimiento del 35,6 % al 53,9 % (una cuarta ronda no ayudó y se descartó); (2) refuerzo con GRPO, 100 actualizaciones, 16 peticiones × 8 intentos por actualización, tasa de aprendizaje 5e-5, con un reward que combina dos reconocedores de imagen y una pequeña puntuación de belleza (puntuación de desarrollo: 62,5 %); y (3) una prueba final con reglas fijadas de antemano y un examinador (SigLIP2-base) que no participó en el entrenamiento.
+El adaptador se aplica sobre thinkingmachines/Inkling-2-Small, un modelo base con modulos de atencion con nombres especificos (wq_du, wk_dv, wv_dv, wo_ud) y modulos de expertos (w1, w2, w3). El LoRA tiene rango 32 y alpha 32. La tarea que aprende es de sintesis de programas: el modelo emite un programa de pintura con una instruccion de pincel por linea (por ejemplo, `wash lemon 30 12 40 300 ...` y `dry 3`), y un renderizador externo (descargado por replicate/setup.sh) convierte ese programa en una acuarela. El modelo no genera pixeles directamente.
 
-No se usaron pinturas de ejemplo en ningún momento. El prompt de sistema que explica el lenguaje de pintura es el mensaje `system` de cada fila de `replicate/data/sft.jsonl`. Se recomienda desactivar el pensamiento y abrir la respuesta con las etiquetas de mensaje y contenido de texto para evitar que el modelo base planifique y agote los tokens; con temperatura 1.0 y un máximo de 640 tokens nuevos.
+El entrenamiento se realizo en tres fases. Primero, tres rondas de autoaprendizaje: el modelo pinta cada peticion varias veces y los mejores intentos se convierten en ejemplos de entrenamiento; en 40 objetos de desarrollo la tasa de reconocimiento subio del 35,6% al 53,9%, y una cuarta ronda no aporto mejoria. Segundo, refuerzo con GRPO durante 100 actualizaciones, con 16 peticiones x 8 intentos por actualizacion y tasa de aprendizaje 5e-5; la recompensa combinaba dos reconocedores de imagen y una puntuacion de belleza, alcanzando una puntuacion de desarrollo del 62,5%. Tercero, un test final evaluado con reglas fijadas antes de abrirlo y con un examinador (SigLIP2) que no participo en entrenamiento, seleccion ni recompensas. El adaptador se entreno y probo solo en Fireworks, y sus modulos de expertos usan nombres distintos a los pesos publicos del base.
 
 ## Capacidades
 
-- Generación de programas de pintura en un lenguaje de pincel propio (pasos `wash`, `dry`, etc.) a partir de una descripción textual de la imagen.
-- Síntesis de procedimientos: traduce una descripción en color, vista y partes principales a una secuencia de pasos ejecutables por un renderizador.
-- Capacidad de seguir instrucciones ricas: añadir color, punto de vista y partes principales de la escena mejora el resultado (un "Paint a ..." escueto cuesta 15,2 puntos).
-- Multilingüe: solo inglés.
-- Tool calling, agentes, razonamiento multi-paso, visión, audio: no disponible, no se describe ninguna de estas capacidades.
-- Conserva las habilidades generales del base en la prueba de 40 preguntas generales (40 aciertos en ambos casos).
+- Generacion de programas de pintura en un lenguaje de pincel simple (instrucciones `wash` y `dry` con parametros de color y coordenadas).
+- Sintesis de programas mediante razonamiento de texto: el modelo escribe la secuencia de pasos que el renderizador ejecuta.
+- Reconocimiento de objetos pintados por un clasificador externo (SigLIP2-base) en el 63,5% del test final de 34 objetos y en el 50,0% de un test adicional de 93 objetos, frente a 23,5% y 18,0% del modelo sin entrenar.
+- Capacidad de mantenerse en el formato: el 96,7% y 96,2% de las respuestas en el test final producen realmente una pintura.
+- Preservacion de capacidades generales: en 40 preguntas generales (no sobre pintura), tanto el modelo entrenado como el sin entrenar obtuvieron 40 respuestas correctas.
+- Soporte de modo "thinking" del modelo base; la model card recomienda desactivarlo y abrir la respuesta con las etiquetas de mensaje/modelo (`<|message_model|><|content_text|>`) para evitar que el modelo planifique y agote los tokens.
+- Soporte de tool calling / function calling: no documentado.
+- Capacidades de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo ingles documentado.
 
 ## Casos de uso
 
-- Generación procedural de ilustraciones a partir de descripciones textuales: el modelo produce el programa de pincel y un renderizador lo convierte en acuarela, lo que permite integrar la generación en pipelines de diseño sin un modelo de difusión de imágenes.
-- Investigación en síntesis de programas con RL: sirve como caso reproducible de entrenamiento GRPO con recompensas multimodales (reconocedores de imagen + estética) y de aprendizaje iterativo a partir de intentos propios.
-- Evaluación de bases de código de entrenamiento: el repositorio permite recalcular las cifras publicadas con `python replicate/s7_verify.py` y `python replicate/s8_stress.py report` sin clave ni GPU.
-- Docencia y divulgación sobre LoRA y RLHF/GRPO: el proyecto incluye logs de entrenamiento, respuestas de prueba con su puntuación y el código de cada ronda en `runs/` y `replicate/`.
-- Generación de variantes por muestreo: dado que se recomienda muestrear varias respuestas y elegir, encaja en flujos que generan N propuestas por petición y seleccionan la mejor mediante un reconocedor de imagen.
-- Experimentos de renderizado vectorial o procedural: el formato de programa de pincel es un sustrato editable y determinista, útil para generar arte reproducible o parcheable línea a línea.
-- Estudio de alineamiento con recompensas indirectas: el caso ilustra cómo la puntuación de recompensa puede seguir subiendo mientras la métrica del examinador se estanca (desde la actualización 66).
+- Generacion de ilustraciones acuarela programaticas: un artista o disenador puede pedir "Paint a green crocodile seen from the side..." y obtener un programa de pincel reproducible en vez de una imagen opaca, lo que permite versionar, editar y renderizar la pintura con un renderizador propio.
+- Investigacion en sintesis de programas: el adaptador es un banco de pruebas para estudiar como un LLM aprende un lenguaje de dominio mediante autoaprendizaje y GRPO sin ejemplos supervisados de la tarea final.
+- Evaluacion de metodos de recompensa con clasificadores externos: el pipeline (dos reconocedores de imagen mas una puntuacion de belleza) sirve como caso de estudio reproducible para disenar recompensas multimodales.
+- Prototipado de interfaces creativas: dado que las respuestas son texto estructurado (programas), se pueden integrar en un editor visual que muestre los pasos de pincel y permita al usuario corregir lineas concretas.
+- Docencia de aprendizaje por refuerzo: los logs de entrenamiento (runs/), los datos de cada ronda (replicate/data/) y los informes (results/REPORT.md, STRESS_TEST.md, ROUNDS.md) permiten reproducir o auditar el proceso de tres rondas mas GRPO.
+- Generacion de variantes por muestreo: con temperatura 1.0 y hasta 640 tokens nuevos, se pueden generar varias propuestas para la misma descripcion y seleccionar la mejor segun un clasificador, util en flujos de brainstorming visual.
 
 ## Benchmarks y rendimiento
 
-| Test | Untrained | Este modelo |
+| Test | Sin entrenar | Este modelo |
 |---|---|---|
-| 34 objetos apartados, prueba final, 24 intentos cada uno (base: 8) | 23,5 % | 63,5 % (52,7 a 73,5) |
-| 93 objetos apartados adicionales, prueba final, 24 intentos cada uno (base: 8) | 18,0 % | 50,0 % (43,3 a 56,6) |
-| 60 objetos nuevos, enunciado corto, 8 intentos cada uno | 3,8 % (2,1 a 5,4) | 31,5 % (23,5 a 39,8) |
-| 40 preguntas generales, no sobre pintura | 40 correctas | 40 correctas |
+| 34 objetos reservados, test final, 24 intentos cada uno (sin entrenar: 8) | 23,5% | 63,5% (intervalo 95%: 52,7 a 73,5) |
+| 93 objetos reservados adicionales, test final, 24 intentos cada uno (sin entrenar: 8) | 18,0% | 50,0% (43,3 a 56,6) |
+| 60 objetos nuevos, enunciado corto, 8 intentos cada uno | 3,8% (2,1 a 5,4) | 31,5% (23,5 a 39,8) |
+| 40 preguntas generales (no sobre pintura) | 40 correctas | 40 correctas |
 
-"Reconocido" significa que SigLIP2-base, no usado en entrenamiento, elige el nombre correcto de la pintura entre una lista de varios cientos; los corchetes son intervalos del 95 %. Mejoras en prueba final: +40,0 puntos (30,9 a 48,9) en los 34 objetos y +32,0 puntos (26,6 a 37,4) en los 93. Repetibilidad con nuevos intentos: 64,0 % (52,6 a 74,6) y 51,1 % (44,0 a 58,2). Un segundo examinador (SigLIP2-large) da 62,1 %, 52,0 % y 30,6 % en los 60 objetos nuevos. Casi todas las respuestas pintan: 96,7 % y 96,2 % en la prueba final. Puntuación de desarrollo tras GRPO: 62,5 %.
+- Ganancia en el test final: +40,0 puntos (30,9 a 48,9) en los 34 objetos y +32,0 puntos (26,6 a 37,4) en los 93.
+- Repeticion: nuevos intentos sobre los mismos objetos dieron 64,0% (52,6 a 74,6) y 51,1% (44,0 a 58,2).
+- Segundo examinador (SigLIP2-large): 62,1% y 52,0% en los nuevos intentos, y 30,6% en los 60 objetos nuevos.
+- Formato: el 96,7% y 96,2% de las respuestas en el test final producen una pintura.
+- La puntuacion de desarrollo antes del refuerzo subio del 35,6% al 53,9% tras tres rondas de autoaprendizaje, y alcanzo el 62,5% tras GRPO.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible; no se publican requisitos ni pesos, por lo que no es posible estimar el consumo con cuantizaciones.
-- GPU recomendadas: no disponibles; el entrenamiento y las pruebas se hicieron en el servicio Fireworks.
-- GPU de consumo: no disponible; no se confirma que el adaptador cargue en los pesos públicos del base.
-- Despliegue: no se ha probado fuera de Fireworks; no se proporciona código de carga. El renderizador se descarga con `replicate/setup.sh`.
+- VRAM estimada para inferencia: no disponible de forma directa. El adaptador ocupa 8,3 GB en cuatro safetensors y requiere cargar ademas el modelo base thinkingmachines/Inkling-2-Small, cuyo tamano no se detalla.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el adaptador se entreno y probo solo en Fireworks; no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI. Ademas, la model card indica que el adaptador no carga con PEFT estandar tal cual: los modulos de expertos (w1, w2, w3) tienen nombres distintos a los pesos publicos del base, que ademas fusionan w1 y w3, y los pesos estan repartidos en cuatro archivos; harian falta un convertidor que no se ha escrito ni probado.
 - Latencia y throughput: no disponibles.
-- Reproducción de resultados: requiere Python 3.11 o superior y ninguna GPU para recalcular las cifras publicadas a partir de las respuestas crudas; reentrenar requiere una clave de API de Fireworks.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA de síntesis de programas de pintura para modelos de lenguaje).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ig12/inkling2-small-watercolor | LoRA rango 32 alpha 32 sobre Inkling-2-Small (tamano total no disponible) | No disponible | 63,5% y 50,0% de reconocimiento SigLIP2 en tests finales | Apache 2.0 | Hugging Face, 4 safetensors, 8,3 GB, 0 descargas |
+| thinkingmachines/Inkling-2-Small (base) | No disponible | No disponible | 23,5% y 18,0% de reconocimiento en los mismos tests | No disponible en la informacion | Hugging Face, referenciado como base_model |
+| Otros adaptadores de sintesis de programas o pintura | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre modelos comparables de la misma categoria en la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en el repositorio en el momento de redactar esta ficha; el tamaño del repo es 0,0 GB.
-- El adaptador solo se ha entrenado y probado en Fireworks, con nombres de módulos diana propios de esa plataforma; la carga sobre los pesos públicos del base con bibliotecas habituales está sin confirmar y no se ofrece código de carga.
-- Débil en muchos animales y en objetos definidos por detalles: de los 60 objetos nuevos, 21 nunca se reconocieron en 8 intentos (microscopio, telescopio, pelícano, tucán, iguana, kayak, dónut); en la prueba final flojeó en dragón, saco de dormir, rinoceronte y violín.
-- "Reconocido" es la opinión de un solo modelo de imagen, con criterio estricto (un reloj de bolsillo leído como "reloj" cuenta como fallo); no hay evaluación sistemática por personas.
-- El modelo sin entrenar a menudo no escribía ningún programa en peticiones cortas (278 de 480 respuestas), por lo que parte de la mejora es de formato y no de dibujo.
-- Las 40 preguntas generales eran fáciles y solo detectarían daños graves en otras habilidades.
-- Más recompensa no implicó mejor puntuación: desde la actualización 66, el reward siguió subiendo mientras el examinador se mantenía en 61-62 %.
-- Requiere prompt de sistema específico y desactivar el pensamiento; con un "Paint a ..." escueto se pierden 15,2 puntos (9,6 a 20,6).
-- Licencia Apache 2.0, sin restricciones comerciales declaradas en la model card.
-- El idioma del adaptador es únicamente inglés.
-- Los nombres de cuenta y ejecución en los logs están sustituidos por marcadores de posición.
+- Punto debil en muchos animales y en objetos definidos por detalles: de los 60 objetos nuevos, 21 nunca fueron reconocidos en 8 intentos, entre ellos microscope, telescope, pelican, toucan, iguana, kayak y doughnut. En el test final fue debil en dragon, sleeping bag, rhinoceros y violin.
+- La metrica "reconocido" es la opinion de un modelo de imagen y es estricta: un pocket watch leido como "clock" cuenta como incorrecto. Nadie ha revisado sistematicamente estas pinturas a ojo.
+- El modelo sin entrenar a menudo no escribia ningun programa para peticiones cortas (278 de 480 respuestas), por lo que parte de la diferencia con el adaptador se debe al formato y no al dibujo.
+- Las 40 preguntas generales eran faciles y solo detectarian un dano grande en otras habilidades.
+- Mas recompensa no siempre fue mejor: desde la actualizacion 66 la recompensa seguia subiendo mientras la puntuacion del examinador se mantenia en 61-62%.
+- La descripcion de la escena es importante: un enunciado escueto "Paint a ..." cuesta 15,2 puntos (9,6 a 20,6).
+- Es necesario usar el system prompt de entrenamiento (mensaje system de replicate/data/sft.jsonl) y abrir la respuesta con las etiquetas de mensaje/modelo; si no, el modelo sin entrenar empezaba a planificar y agotaba los tokens.
+- El adaptador no carga con PEFT estandar sin conversion previa y no existe convertidor probado; cualquier uso en produccion exigiria escribirlo y validarlo.
+- Solo se ha probado en Fireworks y solo para ingles; no hay datos de sesgos ni de comportamiento multilingue.
+- Sesgos conocidos: no disponibles en la informacion.
+- Riesgo de alucinacion: no evaluado; la generacion se limita a programas de pincel.
+- Restricciones de licencia para uso comercial: Apache 2.0 permite uso comercial del adaptador, pero deben respetarse tambien las condiciones del modelo base y de los terceros listados en third_party_licenses/.
 
 ## Enlaces
 
-- [Hugging Face: ig12/inkling2-small-watercolor](https://huggingface.co/ig12/inkling2-small-watercolor)
-- Modelo base: [thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small)
-- Informes y código en el repo: `results/REPORT.md`, `results/STRESS_TEST.md`, `results/ROUNDS.md`, `replicate/pipeline.py`, `replicate/setup.sh`, `replicate/s7_verify.py`, `replicate/s8_stress.py`, `replicate/data/sft.jsonl`, `replicate/wcfw/opened.py`
+- Modelo en Hugging Face: https://huggingface.co/ig12/inkling2-small-watercolor
+- Modelo base: thinkingmachines/Inkling-2-Small
+- Informes del proyecto (rutas dentro del repositorio): results/REPORT.md (test final), results/STRESS_TEST.md (test ampliado), results/ROUNDS.md (rondas de entrenamiento)
+- Datos y codigo dentro del repositorio: replicate/data/sft.jsonl, replicate/wcfw/opened.py, replicate/setup.sh, runs/, third_party_licenses/
+- Descarga sin pesos: `hf download ig12/inkling2-small-watercolor --exclude "*.safetensors" --local-dir inkling2-small-watercolor`

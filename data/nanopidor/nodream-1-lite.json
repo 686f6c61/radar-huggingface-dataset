@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nanoProduction/nodream-1-lite",
+  "renamed_at": "2027-01-01T13:38:19.333Z",
   "benchmarks": [],
   "sources": []
 }

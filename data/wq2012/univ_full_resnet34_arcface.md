@@ -2,103 +2,108 @@
 
 ## Resumen
 
-`wq2012/univ_full_resnet34_arcface` es un modelo de extracción de embeddings de locutor (speaker embeddings) desarrollado por el usuario wq2012 dentro de la biblioteca de código abierto FlaxSpeaker, una reimplementación en JAX/Flax de algoritmos de reconocimiento de locutor publicados en artículos científicos (GE2E, Dr-Vectors, ATP y PFAS). El modelo produce vectores de 256 dimensiones pensados para tareas de verificación e identificación de locutor mediante similitud coseno.
+`univ_full_resnet34_arcface` es un modelo de extraccion de embeddings de hablante (speaker verification y speaker recognition) desarrollado por el usuario wq2012 dentro del proyecto FlaxSpeaker, una reimplementacion desde cero en JAX/Flax de algoritmos clasicos de reconocimiento de locutor. El modelo combina un backbone ResNet-34 de tamano "large" con pooling temporal de tipo estadistico y una funcion de perdida ArcFace, y produce vectores de 256 dimensiones comparables mediante similitud coseno. Resuelve el problema de verificar o identificar quien habla en un audio, generando representaciones robustas independientes del contenido linguistico.
 
-Se trata de un checkpoint de arquitectura ResNet-34 de tamaño `large` con pooling temporal de estadísticas (`stats`), entrenado con pérdida ArcFace sobre un corpus universal de 12.193 locutores y 464.557 enunciados que combina VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1/2 y LibriSpeech 960h, con 81.000 pasos de entrenamiento (batch 512) y aumento de datos MUSAN/RIR/muestreo de velocidad.
+Con 24.551.472 parametros de inferencia (24.589.488 en los metadatos del Hub, incluyendo pesos de clasificacion solo de entrenamiento) y un repositorio de 0,4 GB, es un modelo de tamano medio disenado para ejecutarse en CPU, GPU o aceleradores moviles. Se entreno sobre un corpus universal abierto de 12.193 hablantes y 464.557 utterances limpios procedentes de VoxCeleb1/2, CN-Celeb 1+2 y LibriSpeech 960h, con aumento de datos MUSAN/RIR y perturbacion de velocidad.
 
-El autor lo archiva explícitamente como baseline de su "Ablation Zoo" para comparaciones de paper y compatibilidad descendente, y recomienda usar los checkpoints flagship ERes2Conformer para despliegues nuevos en producción. Su relevancia reside en ser un checkpoint ligero (unos 24,5 millones de parámetros) con exportaciones ONNX y TFLite int8, útil como referencia reproducible y para integración en dispositivos.
+Su relevancia actual es doble: por un lado sirve como checkpoint de referencia para comparaciones de ablacion del paper asociado (archivado en la FlaxSpeaker Ablation Zoo); por otro, su naturaleza Apache-2.0, sus exportaciones ONNX y TFLite y su implementacion pura en JAX lo hacen util como linea base reproducible y auditable en pipelines de biometria de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-34 (`large`) con pooling temporal `stats` |
-| Parametros totales | 24.589.488 (metadatos Hub); 24.551.472 de inferencia (encoder + cabeza de scoring, excluye clasificador solo de entrenamiento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No es un modelo de contexto de texto: ventana de audio completa de hasta 3000 frames (30 s) con máscara en JAX; ventana fija de 180 frames (1,8 s) sin máscara en las exportaciones TFLite |
-| Tipos de cuantizacion | FP32 e INT8 (exportaciones TFLite `model_fp32.tflite` y `model_int8.tflite`) |
-| Idiomas soportados | No disponible (modelo de audio independiente del idioma; entrenado con datos en inglés y chino) |
+| Arquitectura | ResNet-34 (backbone `resnet`, tamano `large`) con pooling temporal estadistico (`stats`) y cabeza de scoring coseno |
+| Parametros totales | 24.589.488 (pesos completos en el Hub); 24.551.472 de inferencia (encoder + cabeza de scoring, excluye el clasificador solo de entrenamiento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como contexto de texto; secuencia de audio de hasta 3000 frames (30 s) en inferencia JAX con mascara; ventana fija de 180 frames (1,8 s) en los modelos TFLite exportados |
+| Tipos de cuantizacion | float32 e int8 (exportaciones TFLite `model_fp32.tflite` y `model_int8.tflite`); `bfloat16` durante el entrenamiento en TPU |
+| Idiomas soportados | no disponible (tarea independiente del idioma; datos en ingles y chino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | SafeTensors (`model.safetensors`), Flax Msgpack (`flax_model.msgpack`), TFLite (FP32/INT8), ONNX (según tags del repositorio) |
-| Dimension de embedding | 256 |
+| Formato de pesos | safetensors, Flax Msgpack, TFLite (float32 e int8), ONNX |
+| Dimension del embedding | 256 |
 | Funcion de perdida | ArcFace |
-| Frontend de audio | Mel log-natural de 80 dimensiones a 16.000 Hz, VAD por energía a nivel de frame y CMVN (`flaxspeaker.AudioFrontend`, no es un `AutoFeatureExtractor` de Hugging Face) |
+| Frontend de audio | Mel natural-log de 80 dimensiones a 16 kHz, VAD por energia a nivel de frame y CMVN (`flaxspeaker.AudioFrontend`, no es un `AutoFeatureExtractor` de Hugging Face) |
+| Libreria | flaxspeaker (JAX/Flax) |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de red convolucional ResNet-34 (`large`) sobre espectrogramas Mel de 80 dimensiones, con pooling temporal basado en estadísticas (`stats`) y una cabeza de clasificación entrenada con pérdida ArcFace. La verificación se resuelve por similitud coseno entre embeddings de 256 dimensiones. Las cabezas incluidas en los pesos son las de GE2E (`w,b`), Dr-Vector o PFAS según corresponda, y los archivos TFLite exportan únicamente el encoder con entrada fija de 1,8 segundos (`[1, 180, 80]` → `[1, 256]`).
+El modelo emplea un backbone ResNet-34 con pooling temporal estadistico que agrega las activaciones a lo largo del eje temporal, seguido de una funcion de perdida ArcFace durante el entrenamiento y similitud coseno en la verificacion. Esta construccion se inspira en las tecnicas descritas en los papers de GE2E ([arXiv:1710.10467](https://arxiv.org/abs/1710.10467)), Dr-Vectors ([arXiv:2104.01989](https://arxiv.org/abs/2104.01989)), ATP ([arXiv:2202.12163](https://arxiv.org/abs/2202.12163)) y PFAS ([arXiv:2203.05642](https://arxiv.org/abs/2203.05642)), reimplementadas en JAX/Flax sin codigo ni datos propietarios.
 
-El entrenamiento se realizó durante 81.000 pasos con batch de 512 enunciados (unas 86 épocas, semilla 42, warmup de 2.500 pasos) sobre 12.193 locutores y 464.557 enunciados limpios de VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1+2 y LibriSpeech 960h, sin solapamiento de locutores con los conjuntos de evaluación, y con aumento de datos MUSAN/RIR y perturbación de velocidad de 3 vías. El checkpoint se entrenó con recortes variables de longitud `U(140, 200)` frames y máscara exacta de validez. La fidelidad coseno de las exportaciones TFLite frente a JAX es de al menos 0,9999.
+El entrenamiento se realizo durante 81.000 pasos de gradiente con warmup de 2500 pasos, batch de 512 utterances y semilla 42, lo que equivale a unas 85,97 epocas sobre un pool universal de 12.193 hablantes y 464.557 utterances limpios provenientes de VoxCeleb2-dev, VoxCeleb1-dev, CN-Celeb 1+2 y LibriSpeech 960h, sin solapamiento de hablantes con los conjuntos de evaluacion. Los datos se ampliaron con perturbacion de velocidad de tres vias y MUSAN/RIR. El checkpoint se entreno con crops variables de entre 140 y 200 frames y una mascara de validez exacta, coherente con la configuracion `variable_length_training: true` incluida en `config.json`. La huella de perdida del paso 0 del checkpoint archivado es 12,4063, frente a 12,4057 reproducidos con el codigo actual y crops U(140, 200), una coincidencia del tipo `variable_approx`.
 
 ## Capacidades
 
-- Extracción de embeddings de locutor de 256 dimensiones para verificación e identificación.
-- Verificación de locutor por similitud coseno a partir de un número arbitrario de enunciados de registro.
-- Identificación de locutor cerrada o abierta mediante comparación 1-N contra una galería de embeddings.
-- Procesamiento de audio a 16.000 Hz con frontend propio (Mel de 80 dimensiones, VAD por energía, CMVN).
-- Inferencia en secuencia completa enmascarada (hasta 30 s) en JAX; inferencia sobre ventana fija de 1,8 s en TFLite.
-- Exportaciones portables a ONNX y TFLite (FP32 e INT8) para despliegue fuera de JAX.
-- No dispone de soporte de tool calling, agentes, generación de texto, visión ni razonamiento multi-paso.
+- Extraccion de embeddings de hablante de 256 dimensiones a partir de audio a 16 kHz.
+- Verificacion de locutor (1-utt y 3-utt) mediante similitud coseno entre embeddings.
+- Reconocimiento e identifiacion de hablante frente a galerias de referencia.
+- Deteccion de actividad de voz y normalizacion de caracteristicas integradas en el frontend (`flaxspeaker.AudioFrontend`).
+- Inferencia sobre secuencias largas de audio (hasta 30 s) con mascara de validez exacta en JAX.
+- Exportacion a TFLite (float32 e int8) para despliegue en dispositivos con ventana fija de 1,8 s.
+- Exportacion ONNX para integracion en motores de inferencia externos.
+- Capacidad de generacion de texto: no aplica (es un modelo de extraccion de caracteristicas, no un modelo generativo).
+- Tool calling, agentes y razonamiento multi-paso: no aplica.
 
 ## Casos de uso
 
-- Control de acceso por voz: el modelo compara el embedding de una muestra de voz contra el embedding registrado del usuario con similitud coseno y decide aceptar o rechazar según un umbral calibrado con las métricas EER y minDCF publicadas en `eval_results.json`.
-- Verificación biométrica en banca telefónica: se agregan embeddings de 3 enunciados (evaluación de 3-utt incluida en el checkpoint) para reducir el EER frente a una única muestra y validar la identidad del cliente durante la llamada.
-- Autenticación en dispositivos embebidos: las exportaciones `model_int8.tflite` con ventana fija de 1,8 s y encoder de unos 24,5 millones de parámetros permiten ejecutar verificación local en móviles o placas sin depender de la nube.
-- Diarización o agrupación de hablantes: los embeddings por segmento se clusterizan (por ejemplo, con k-means o agglomerative clustering) para separar quién habla en cada tramo de una grabación de reuniones o entrevistas.
-- Detección de locutor en catálogos de audio: se precalculan embeddings de un archivo de podcasts y se buscan apariciones de un locutor concreto mediante búsqueda vectorial 1-N.
-- Pipeline de evaluación y referencia de investigación: al ser un baseline del Ablation Zoo con `eval_results.json` incluido (EER, minDCF, ROC-AUC, intervalos bootstrap del 95 % y subconjunto VoxCeleb1-O de 10 locutores), sirve para reproducir comparaciones entre backbones ResNet y ERes2Conformer.
-- Limpieza y filtrado de datasets de voz: se calculan embeddings de todo el corpus para detectar duplicados de locutor o fugas entre particiones de entrenamiento y evaluación.
+- Verificacion biometrica en control de acceso: el modelo genera un embedding de 256 dimensiones para cada utterance y compara con similitud coseno frente al patron registrado del usuario; su entrenamiento sobre VoxCeleb y CN-Celeb lo hace adecuado para condiciones de audio variadas.
+- Identificacion de hablante en grabaciones de reuniones: se segmenta el audio con el VAD incluido y se comparan los embeddings resultantes con una galeria de participantes para etiquetar quien habla en cada tramo.
+- Diarizacion sencilla basada en clustering: los embeddings por segmento se agrupan por similitud coseno; con secuencias de hasta 30 s y pooling estadistico, es adecuado para reuniones y llamadas.
+- Analisis forense de audio: comparar la voz de una muestra con una base de referencia para tareas de peritaje preliminar, con la advertencia de que no debe usarse como prueba concluyente.
+- Integracion en pipelines CI/CD de verificacion de datos de audio: el checkpoint puede ejecutarse como paso de control para detectar locutores inesperados en corpus de entrenamiento o evaluacion.
+- Despliegue en aplicaciones moviles o edge: las exportaciones TFLite float32 e int8 con ventana fija de 1,8 s permiten ejecutar la extraccion de embeddings en dispositivo sin depender de backend JAX.
+- Linea base de investigacion para comparativas de ablacion: al estar archivado en la Ablation Zoo con metricas reproducibles y huellas de paso 0, sirve para contrastar arquitecturas o funciones de perdida alternativas.
+- Autenticacion de voz en call centers: verificar la identidad del cliente en llamadas multivuelta usando la variante de 3-utt, que agrega varios embeddings por hablante.
 
 ## Benchmarks y rendimiento
 
-La model card referencia `eval_results.json` y tablas de métricas (1-utt y 3-utt EER, minDCF, ROC-AUC, intervalos bootstrap del 95 % y subconjunto VoxCeleb1-O), pero los valores numéricos de esas tablas no están incluidos en la información proporcionada. Datos citados en el texto: desviación estándar entre semillas 0-2 de 0,08-0,41 % absoluto en EER agrupado 1-utt, y semiancho de intervalo bootstrap del 95 % de ~0,8 % con 8.000 ensayos.
+La model card menciona el uso de las metricas EER, minDCF y ROC-AUC, ademas de intervalos de confianza bootstrap al 95 % (8000 ensayos, semiancho ~0,8 %) y la variabilidad entre semillas del EER agrupado de 1 utterance (0,08-0,41 % absoluto). Sin embargo, los valores numericos de estas metricas no se aportan en el texto disponible. Ademas, se indica que el TFLite opera sobre un recorte central y que su fidelidad coseno respecto a la inferencia JAX es mayor o igual a 0,9999, pero la frase quedo truncada en el material disponible.
 
-No se han publicado resultados de benchmarks numéricos completos en la información disponible.
+No se han publicado resultados numericos de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Con 24,5 millones de parámetros, el peso en FP32 ocupa aproximadamente 98 MB y en INT8 unos 25 MB; el repositorio completo mide 0,4 GB incluyendo todas las exportaciones.
-- Inferencia en GPU consumer: cabe holgadamente en cualquier GPU con 4 GB o más de VRAM (RTX 3060, RTX 4090, incluso iGPU con memoria compartida), ya que el modelo es de tamaño pequeño y procesa ventanas de 1,8 s a 30 s.
-- GPU de centro de datos (A100, H100) solo serían necesarias para procesamiento masivo en lotes de miles de embebidos por segundo; no aportan precisión adicional.
-- El tamaño de lote y el rendimiento (throughput y latencia) exactos no están disponibles en la información proporcionada.
-- Opciones de despliegue: JAX/Flax (biblioteca `flaxspeaker`, inferencia con máscara y secuencia completa), TFLite (FP32/INT8, ventana fija de 1,8 s), ONNX para runtimes estándar, y SafeTensors/Msgpack para conversión a otros frameworks.
-- La model card no documenta soporte explícito en vLLM, llama.cpp u Ollama, que no aplican a un modelo de audio de este tipo.
+- VRAM estimada para inferencia en float32: aproximadamente 100 MB solo para pesos (24,55 M parametros x 4 bytes), mas activaciones y buffers; en la practica, menos de 1 GB en la mayoria de configuraciones de secuencia de 30 s.
+- VRAM estimada en int8: aproximadamente 25 MB de pesos, con reduccion adicional de memoria de activaciones.
+- GPUs recomendadas: no disponible de forma explicita; por tamano, cualquier GPU con al menos 2 GB de memoria es suficiente, incluidas NVIDIA T4, L4, A100, H100 o GPUs de consumo como RTX 3060, 4070 o 4090.
+- Cabe en GPU de consumo: si, ampliamente; el modelo de 24,5 M parametros puede ejecutarse en cualquier GPU de consumo e incluso en CPU.
+- En CPU: viable para inferencia en linea; las exportaciones TFLite int8 estan pensadas para dispositivos moviles y embebidos.
+- Opciones de despliegue: JAX/Flax nativo, exportaciones TFLite (float32 e int8) y ONNX; los TFLite permiten despliegue en moviles. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo de embeddings de audio.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; la model card solo indica que los resultados de la evaluacion provienen de inferencia JAX enmascarada sobre secuencias completas de hasta 3000 frames.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `wq2012/univ_full_resnet34_arcface` (este modelo) | 24,5 M (inferencia) | ResNet-34 + ArcFace | Audio hasta 30 s en JAX; 1,8 s en TFLite | Apache-2.0 | Hugging Face, PyPI `flaxspeaker`, GitHub |
-| `wq2012/univ_full_eres2conformer_base_diar` | No disponible | ERes2Conformer base | No disponible | No disponible | Hugging Face (FlaxSpeaker Collection) |
-| `wq2012/univ_full_eres2conformer_xl_diar_adapt` | No disponible | ERes2Conformer XL | No disponible | No disponible | Hugging Face (FlaxSpeaker Collection) |
-| `wq2012/univ_full_eres2conformer_xl_vox2_diar` | No disponible | ERes2Conformer XL | No disponible | No disponible | Hugging Face (FlaxSpeaker Collection) |
+| `univ_full_resnet34_arcface` (wq2012) | 24,55 M | hasta 30 s (JAX), 1,8 s fijo (TFLite) | ArcFace, similitud coseno | Apache-2.0 | Hugging Face, FlaxSpeaker |
+| `wq2012/univ_full_eres2conformer_xl_diar_adapt` | no disponible | no disponible | speaker embedding / diarizacion (recomendado como flagship) | no disponible | Hugging Face |
+| `wq2012/univ_full_eres2conformer_xl_vox2_diar` | no disponible | no disponible | speaker embedding / diarizacion (recomendado como flagship) | no disponible | Hugging Face |
+| `wq2012/univ_full_eres2conformer_base_diar` | no disponible | no disponible | speaker embedding / diarizacion (recomendado como flagship) | no disponible | Hugging Face |
 
-El autor indica que los tres ERes2Conformer son los flagship recomendados para nuevos despliegues frente a este baseline ResNet, pero no se proporcionan parámetros, métricas ni licencias de esos checkpoints en la información disponible. Tampoco hay datos de comparación con modelos de terceros (por ejemplo, de la familia ECAPA-TDNN o WeSpeaker).
+La model card recomienda los tres checkpoints ERes2Conformer anteriores para despliegues nuevos y sugiere este ResNet-34 como referencia de abortacion y compatibilidad con estudios previos. No se dispone de comparativas numericas con otros ecosistemas (por ejemplo, modelos de las familias ECAPA-TDNN o WavLM) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor lo marca como checkpoint legacy/baseline de su Ablation Zoo y desaconseja su uso en producción nueva en favor de los flagship ERes2Conformer.
-- No es un producto oficial de Google; la implementación se reconstruyó desde cero a partir de los papers, sin código ni datos propietarios.
-- El frontend de audio es la clase `AudioFrontend` de `flaxspeaker` (Mel de 80 dimensiones, VAD por energía, CMVN), no un `AutoFeatureExtractor` de Hugging Face: integrarlo con pipelines estándar requiere adaptación.
-- Las exportaciones TFLite solo aplican sobre una ventana fija de 180 frames (1,8 s) con recorte central y sin máscara; para grabaciones largas se pierde contexto y no coincide exactamente con la inferencia JAX de secuencia completa.
-- Los datos de evaluación de la model card proceden de inferencia JAX enmascarada de hasta 30 s; los números TFLite son aproximaciones con fidelidad coseno ≥ 0,9999.
-- El conjunto de entrenamiento es de inglés y chino (LibriSpeech, VoxCeleb y CN-Celeb); el comportamiento en otras lenguas o acentos no se documenta.
-- La variabilidad entre semillas (0,08-0,41 % EER) y el semiancho del intervalo bootstrap (~0,8 %) implican que diferencias pequeñas en EER entre checkpoints no son significativas; el umbral operativo debe calibrarse localmente.
-- No se documentan sesgos por género, edad o acento, ni riesgos de suplantación (deepfakes, grabaciones reproducidas); en verificación biométrica se recomienda combinar con detección de replay y pruebas anti-spoofing.
-- La licencia Apache-2.0 permite uso comercial, pero no se aclara en la información disponible la licencia de los datasets subyacentes ni el cumplimiento de los términos de VoxCeleb y CN-Celeb.
+- Sesgo de datos: el entrenamiento se realizo con VoxCeleb (principalmente ingles) y CN-Celeb (chino), por lo que el rendimiento puede degradarse en otros idiomas o acentos no representados.
+- Dependencia de la calidad del audio: el modelo usa un frontend Mel de 80 bandas y VAD por energia, sensible a ruido, reverberacion y canales de grabacion muy distintos a los de entrenamiento.
+- Riesgo de falsos positivos y negativos: el modelo reduce el EER pero no anula errores; en aplicaciones de control de acceso debe acompanarse de umbrales calibrados y factores adicionales.
+- La propia model card advierte que no es un producto oficialmente soportado por Google.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificaciones, pero no se valoran implicaciones legales de discriminacion etnica ni privacidad biometrica; el uso de reconocimiento de voz de personas esta sujeto a normativa como el RGPD, y no se recomienda el perfilado etnico.
+- El checkpoint esta descrito como legacy o linea base de ablacion; para produccion los autores recomiendan modelos ERes2Conformer mas recientes.
+- Las exportaciones TFLite usan una ventana fija de 180 frames (1,8 s) con recorte central, lo que limita la cantidad de audio disponible para generar el embedding frente a la inferencia JAX de hasta 30 s.
+- La model card no documenta evaluaciones externas mas alla de los conjuntos usados en entrenamiento y evaluacion, por lo que no hay evidencia independiente de generalizacion.
+- El frontend de audio no es un `AutoFeatureExtractor` estandar de Hugging Face, lo que exige usar la clase `flaxspeaker.AudioFrontend` y puede complicar la interoperabilidad directa con pipelines de transformers.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wq2012/univ_full_resnet34_arcface
-- Colección Ablation Zoo (55 modelos): https://huggingface.co/collections/wq2012/flaxspeaker-ablation-zoo
-- Colección principal FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
-- Checkpoint flagship recomendado (diarización adapt): https://huggingface.co/wq2012/univ_full_eres2conformer_xl_diar_adapt
-- Checkpoint flagship recomendado (Vox2 diar): https://huggingface.co/wq2012/univ_full_eres2conformer_xl_vox2_diar
-- Checkpoint flagship recomendado (base diar): https://huggingface.co/wq2012/univ_full_eres2conformer_base_diar
+- Coleccion FlaxSpeaker Ablation Zoo (55 modelos): https://huggingface.co/collections/wq2012/flaxspeaker-ablation-zoo
+- Coleccion principal FlaxSpeaker: https://huggingface.co/collections/wq2012/flaxspeaker
+- Checkpoint flagship recomendado (ejemplo): https://huggingface.co/wq2012/univ_full_eres2conformer_xl_diar_adapt
 - Repositorio GitHub: https://github.com/wq2012/FlaxSpeaker
 - Paquete PyPI: https://pypi.org/project/flaxspeaker/
-- GE2E (arXiv:1710.10467): https://arxiv.org/abs/1710.10467
-- Dr-Vectors (arXiv:2104.01989): https://arxiv.org/abs/2104.01989
-- ATP (arXiv:2202.12163): https://arxiv.org/abs/2202.12163
-- PFAS (arXiv:2203.05642): https://arxiv.org/abs/2203.05642
+- Paper GE2E: https://arxiv.org/abs/1710.10467
+- Paper Dr-Vectors: https://arxiv.org/abs/2104.01989
+- Paper ATP: https://arxiv.org/abs/2202.12163
+- Paper PFAS: https://arxiv.org/abs/2203.05642
+- Paper citado en los tags (`arxiv:2612.45261`): no disponible como enlace verificado; el identificador aparece en los metadatos del Hub.

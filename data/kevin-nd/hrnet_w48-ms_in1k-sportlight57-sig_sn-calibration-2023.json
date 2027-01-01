@@ -1,0 +1,143 @@
+{
+  "schema": 2,
+  "id": "kevin-nd/hrnet_w48-ms_in1k-sportlight57-sig_sn-calibration-2023",
+  "slug": "kevin-nd-hrnet_w48-ms_in1k-sportlight57-sig_sn-calibration-2023",
+  "author": "kevin-nd",
+  "url": "https://huggingface.co/kevin-nd/hrnet_w48-ms_in1k-sportlight57-sig_sn-calibration-2023",
+  "created_at": "2027-01-01T14:40:58.000Z",
+  "updated_at": "2027-01-01T14:41:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "keypoint-detection",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "keypoint-detection",
+    "lightning",
+    "soccernet",
+    "camera-calibration",
+    "sn-calibration-2023",
+    "en",
+    "dataset:SoccerNet/SN-Calibration-2023",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68458233,
+  "parameters_human": "68.5M",
+  "storage_bytes": 274051892,
+  "storage_human": "274 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Loss",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Keypoint L2 Error (px)",
+      "value": 6.8016
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "test/accuracy",
+      "value": 0.8296
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Keypoint Precision",
+      "value": 0.8912
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Keypoint Recall",
+      "value": 0.923
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "PCK@2px",
+      "value": 0.5064
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "PCK@5px",
+      "value": 0.8047
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "PCK@10px",
+      "value": 0.8765
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "PCK@50px",
+      "value": 0.9061
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Line Reprojection Error (px)",
+      "value": 15.3018
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Completeness Ratio (CR)",
+      "value": 0.7208
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Line Reproj. Precision",
+      "value": 0.6569
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Line Reproj. Recall",
+      "value": 0.9649
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "Camera Accuracy",
+      "value": 0.6696
+    },
+    {
+      "task": null,
+      "dataset": "SoccerNet/SN-Calibration-2023",
+      "metric": "EvalAI Score (CR x Acc)",
+      "value": 0.4826
+    }
+  ],
+  "sources": []
+}

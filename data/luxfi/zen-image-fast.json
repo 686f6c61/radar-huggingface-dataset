@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "luxfi/zen-image-fast",
+  "slug": "luxfi-zen-image-fast",
+  "author": "luxfi",
+  "url": "https://huggingface.co/luxfi/zen-image-fast",
+  "created_at": "2027-01-01T20:50:08.000Z",
+  "updated_at": "2027-01-01T20:52:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "lux-edition - zen - zenlm - hanzo - text-to-image - diffusion - fast",
+    "text-to-image",
+    "en",
+    "base_model:zenlm/zen-image-fast",
+    "base_model:finetune:zenlm/zen-image-fast",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "diffusers:FluxPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11891178560,
+  "parameters_human": "11.89B",
+  "storage_bytes": 34057049914,
+  "storage_human": "34.1 GB",
+  "context_length": null,
+  "base_model": "zenlm/zen-image-fast",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

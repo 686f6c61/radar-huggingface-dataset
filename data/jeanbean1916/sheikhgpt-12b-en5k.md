@@ -2,105 +2,109 @@
 
 ## Resumen
 
-SheikhGPT 12B (variante "en5k") es un ajuste fino completo del modelo instruction-tuned Gemma 4 12B, publicado por el usuario JeanBean1916 en Hugging Face. Segun la propia model card, no es un modelo final: es una prueba de una receta de entrenamiento concreta (planificacion libre en ingles, mayor peso de libros fuente y tasa de aprendizaje ajustada pasada a pasada) sobre 5.000 fatuas del conjunto de datos Absurd-Moo/Islamic-fatwa-db. El modelo responde en arabe y genera sus "etiquetas think" de razonamiento en ingles.
+SheikhGPT 12B (variante `en5k`) es un ajuste fino completo del modelo instructivo `google/gemma-4-12B-it`, publicado por el usuario JeanBean1916. No es un modelo de producto: el propio autor lo etiqueta como `test-model` y advierte explícitamente en la model card que no debe usarse para obtener dictámenes religiosos. Su función es validar una receta de entrenamiento concreta sobre un corpus de 5.000 fatuas del dataset `Absurd-Moo/Islamic-fatwa-db`, con pensamientos de planificación en inglés y respuestas en árabe.
 
-La relevancia radica en que documenta una metodologia poco comun: el detector de planificacion de razonamiento en un idioma distinto al de la respuesta, con datos de hibridos (fatuas, paginas de libros fuente clasicos del islam y ejemplos de busqueda con herramienta) y un calendario de learning rate controlado por la mejora de tres perdidas independientes. El autor advierte explicitamente de que se trata de un modelo de prueba y no debe usarse para obtener dictamenes religiosos.
+El entrenamiento cubre las 48 capas decodificadoras con los embeddings congelados (sin LoRA), a lo largo de 12 pasadas y 15.624 actualizaciones sobre una NVIDIA B200 durante unas 23 horas. El corpus mezcla filas de fatua (con y sin etiquetas think, más ejemplos de búsqueda con herramienta), 16.580 páginas de libros fuente (Corán, tafsir, colecciones de hadiz) y filas de "casos nuevos" que el modelo ve una sola vez.
 
-El repositorio ocupa 24,0 GB, la licencia declarada es Apache 2.0 y los idiomas declarados son arabe e ingles. No consta pipeline asignado ni descargas registradas en el momento de la consulta.
+Su relevancia es metodológica, no de rendimiento generalista: documenta con detalle la curva de pérdida por pasada, una regla de ajuste de tasa de aprendizaje guiada por pérdidas y un resultado llamativo de memorización (99,8 % de recuperación en enunciados entrenados frente a 94,8 % en enunciados nuevos). Además, reporta un fallo conocido de letras latinas espurias en respuestas sin modo thinking y cómo mitigarlo con máscaras sobre los logits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4), 48 capas decoder |
-| Parametros totales | no disponible (el nombre sugiere 12B; el recuento de parametros no esta verificado) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer decodificador (derivada de Gemma 4 12B, `gemma4_unified`); 48 capas decodificadoras |
+| Parametros totales | 12B (según identificador del modelo base; el autor indica "alcance del recuento de parámetros sin verificar") |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Arabe y ingles (respuestas en arabe; razonamiento en ingles) |
+| Tipos de cuantizacion | no disponible para este checkpoint; el cuaderno de Colab de prueba corre en una T4 gratuita |
+| Idiomas soportados | árabe y inglés (`ar`, `en`); responde en árabe, con pensamientos de planificación en inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato de arquitectura: gemma4_unified) |
+| Formato de pesos | safetensors (tamaño del repositorio: 24,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it y aplica un ajuste fino completo: se entrenan las 48 capas decoder y se congelan los embeddings, sin LoRA. Los datos de entrenamiento son 41.664 filas por pasada, siempre las mismas pero barajadas en cada pasada: 5.000 fatuas (islamweb 2.480, consultas islamweb 1.585, islamqa 476, binbaz 368, dar-alifta 91), cada una representada en cinco filas (tres con razonamiento activado en tres formulaciones distintas, una con razonamiento desactivado y una de busqueda con herramienta); 16.580 paginas de libros fuente (Coran, tafsir de al-Sa'di y al-Muyassar, al-Bukhari, Muslim, Abu Dawud, al-Tirmidhi, al-Nasa'i, Ibn Majah, Muwatta de Malik y las primeras 56 paginas de Ibn Kathir) con la pagina anterior como contexto no entrenado; y 84 filas "new-case" por pasada, tomadas de 1.008 fatuas ajenas al conjunto, cada una vista una sola vez. El 15 % de las filas de chat no llevan system prompt. Las preguntas reformuladas y los pensamientos de planificacion fueron generados por Gemma 4 31B abierto; las respuestas de fatua son textos originales.
+El modelo parte de `google/gemma-4-12B-it` y aplica un ajuste fino completo: se entrenan todas las 48 capas decodificadoras y se congelan los embeddings, sin adaptadores LoRA. El conjunto de datos consta de 41.664 filas por pasada, con el mismo contenido reordenado en cada pasada:
 
-El entrenamiento uso 8-bit AdamW (betas 0.9 y 0.95), clipping de gradiente 1.0 y lotes de 32 con paginas de libros y filas de busqueda en cada actualizacion. El learning rate arranca en un warm-up de 0 a 3e-5 durante toda la primera pasada (1.302 actualizaciones) y despues se dirige automaticamente: la mayor mejora entre tres perdidas (fatuas, busqueda y libros) fija la tasa de la siguiente pasada (una mejora del n % con n menor que 100 multiplica la tasa por n/100; 100 % o mas la mantiene; menos de un 5 % encadena una ultima pasada hasta 0; suelo de 3e-6), con cambios manuales marcados. Se ejecutaron 12 pasadas (15.624 actualizaciones), el maximo fijado, en una NVIDIA B200 durante unas 23 horas. Dos warm-ups mas cortos (50 y 300 actualizaciones) se descartaron por saltos en la perdida (de 1,3 a 5,5 en el primero). La perdida media de los libros bajo de 0,8222 a 0,0071 entre la primera y la ultima pasada, y la de filas new-case oscilo entre 0,750 y 0,999.
+- 5.000 fatuas de `Absurd-Moo/Islamic-fatwa-db` (islamweb 2.480, consultas de islamweb 1.585, islamqa 476, binbaz 368, dar-alifta 91), cada una expandida en cinco filas: tres con etiquetas think activadas (pregunta original, título como pregunta y pregunta reformulada, compartiendo un mismo pensamiento de planificación libre en inglés), una sin pensamiento (el bloque vacío no se entrena) y una de búsqueda de fuentes con herramienta. El 15 % de las filas de chat no llevan system prompt.
+- 16.580 páginas de libros fuente (Corán, tafsir de al-Sa'di y al-Muyassar, al-Bujari, Muslim, Abu Dawud, al-Tirmidhi, al-Nasa'i, Ibn Maya, Muwatta de Malik y las 56 primeras páginas de Ibn Kathir), con la página anterior como contexto no entrenado.
+- 84 filas de "caso nuevo" por pasada provenientes de 1.008 fatuas adicionales, cada una vista una única vez.
+
+Los enunciados reformulados y todos los pensamientos de planificación fueron generados por Gemma 4 31B; las citas en árabe dentro de los pensamientos se verificaron contra la fatua o la biblioteca fuente, y las respuestas de fatua son texto original. Se eliminaron palabras latinas sueltas de las respuestas (1.294 líneas en 257 fatuas). Hiperparámetros: 32 filas por actualización, AdamW de 8 bits con betas (0,9; 0,95), gradient clipping 1,0, tasa de aprendizaje 3e-5 tras un calentamiento a lo largo de toda la primera pasada, y una regla que tras cada pasada fija la tasa siguiente según la mejor mejora relativa de tres pérdidas (fatua, búsqueda, libros), con suelo de 3e-6. Dos calentamientos cortos previos (50 y 300 actualizaciones) se abortaron por saltos de pérdida (de 1,3 a 5,5 y salto menor a tasa 1,6e-5). La pérdida de las filas de caso nuevo, vista solo una vez, se mantiene entre 0,750 y 0,999 a lo largo de las 12 pasadas, mientras las filas de fatua bajan de 1,2224 a 0,0001.
 
 ## Capacidades
 
-- Generacion de texto en arabe con planificacion previa en ingles (modo con razonamiento activado), controlable en ambos modos.
-- Recuperacion de respuestas tipo fatua: reproduce dictamenes de su conjunto de entrenamiento con alta fidelidad en formulaciones vistas y bastante en formulaciones nuevas.
-- Uso de herramienta de busqueda en los ejemplos de entrenamiento: el modelo aprende a consultar fuentes antes de responder.
-- Contexto de libros fuente: incorpora paginas de Coran, hadices y tafsir como material de referencia.
-- Modo de razonamiento desactivable; el bloque de pensamiento vacio no se entrena en ese modo.
-- Bilinguismo asimetrico: arabe para la respuesta, ingles para el razonamiento.
-- No consta tool calling generico ni capacidades multimodales, de audio ni vision en la informacion disponible.
+- Generación de texto en árabe con planificación interna en inglés (modo thinking activado o desactivado).
+- Uso de herramienta de búsqueda: los ejemplos de búsqueda entrenan al modelo a consultar fuentes antes de responder, con los textos encontrados tal cual aparecen.
+- Recuperación de fatuas memorizadas: respuesta correcta en el 99,8 % de los enunciados entrenados y 94,8 % en enunciados nuevos ("both", ver más abajo).
+- Funcionamiento sin system prompt en el 15 % de las filas de chat.
+- Capacidad multilingüe limitada a árabe e inglés; los pensamientos pueden citar árabe.
+- Modo thinking que produce respuestas limpias frente al modo sin thinking, que muestra letras latinas espurias.
 
 ## Casos de uso
 
-Conviene recordar que el autor lo declara modelo de prueba y prohibe su uso para emitir dictamenes religiosos; los casos que siguen son aplicaciones tecnicas derivadas de su comportamiento medido.
-
-- Investigacion de metodologias de razonamiento multilingue: sirve para estudiar el entrenamiento de etiquetas think en un idioma distinto al de la salida, comparando el rendimiento en modo con y sin razonamiento (99,8 % frente a 67,2 % en recuperacion de fatuas vistas).
-- Evaluacion de recetas de learning rate: el modelo documenta perdidas pasada a pasada y permite reproducir la regla de ajuste basada en la mejora de tres perdidas independientes.
-- Pruebas de deteccion de fuga de datos en ajustes finos: la proporcion de filas new-case (84 por pasada, sin repeticion) da una medida controlada de generalizacion ante formulaciones no vistas (94,8 % de acierto con ambos modos).
-- Prototipado de asistentes con busqueda documental: los ejemplos de busqueda con herramienta permiten probar flujos de recuperacion previa a la respuesta sobre textos fuente en arabe.
-- Estudio de contaminacion de escritura: el modelo es un caso documentado de aparicion de letras latinas y otros alfabetos en respuestas con razonamiento desactivado (19,1 % y 12,1 % respectivamente) y de mitigacion mediante mascaras de logits (0 % con mascara dura).
-- Banco de pruebas de deduplicacion de corpus: el autor eliminó 1.294 lineas con palabras latinas sueltas en 257 fatuas; util para replicar pipelines de limpieza de datos arabe.
-- Experimentacion sobre control de longitud generativa: el 26 % de las respuestas sin razonamiento alcanzan el limite de generacion frente al 0,1 % con razonamiento activado, lo que permite evaluar estrategias de corte.
+- Investigación sobre recetas de entrenamiento: replicar o comparar la regla de ajuste de tasa de aprendizaje guiada por pérdidas y el diseño de calentamiento largo sin saltos de pérdida, usando este checkpoint como referencia.
+- Estudio de memorización frente a generalización: el modelo separa explícitamente enunciados vistos (99,8 %) y no vistos (94,8 %), lo que permite medir hasta qué punto un ajuste fino sobre 5.000 fatuas memoriza en lugar de razonar.
+- Evaluación de mitigaciones por máscara de logits: reproducir la comparación entre sin máscara, máscara blanda (resta 4 a los logits no árabes) y máscara dura (eliminación) para medir la reducción de letras latinas del 19,1 % al 0,0 % en respuestas sin thinking.
+- Experimentos de razonamiento intermedio en inglés con salida final en árabe: útil para estudiar la separación entre la cadena de planificación y el idioma de la respuesta.
+- Validación de pipeline de búsqueda con herramienta: los ejemplos de búsqueda permiten probar un flujo "consultar fuentes, luego responder" en un dominio comparativamente acotado.
+- Docencia y taller sobre ajuste fino completo de un modelo de 12B: la model card documenta la pérdida por pasada, el uso de B200 durante 23 horas y el número de actualizaciones (15.624), lo que facilita reproducir costes estimados.
+- Pruebas de integración en cuadernos Colab gratuitos (T4), gracias al cuaderno incluido en el repositorio que arranca un chat en 10-20 minutos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta una prueba propia de recuperacion de fatuas tras la pasada 12, con 2.424 preguntas sobre 558 fatuas entrenadas (2.232 en formulaciones vistas y 192 en formulacion nueva), decodificacion voraz:
+Los únicos datos publicados son la recuperación de fatuas tras la pasada 12 (2.424 preguntas sobre 558 fatuas entrenadas, decodificación voraz). "Both" indica que se responde con thinking activado y desactivado y se conserva la respuesta más confiable.
 
-| Formulacion | Con razonamiento | Sin razonamiento | Ambos |
+| Enunciado | Thinking on | Thinking off | Both |
 |---|---|---|---|
 | Pregunta original | 99,9 % | 72,0 % | 99,9 % |
-| Titulo como pregunta | 99,9 % | 58,1 % | 99,9 % |
-| Reformulada (vista) | 99,7 % | 71,1 % | 99,7 % |
-| Reformulada (nueva) | 88,0 % | 62,0 % | 94,8 % |
-| Todas las vistas | 99,8 % | 67,2 % | 99,8 % |
+| Título como pregunta | 99,9 % | 58,1 % | 99,9 % |
+| Reformulado (entrenado) | 99,7 % | 71,1 % | 99,7 % |
+| Nuevo (nunca entrenado) | 88,0 % | 62,0 % | 94,8 % |
+| **Todos los entrenados** | **99,8 %** | **67,2 %** | **99,8 %** |
 
-Efecto de la mascara de tokens no arabes en la respuesta (mismas 2.424 preguntas):
+Efecto de las máscaras sobre letras latinas espurias (mismas 2.424 preguntas):
 
-| Metrica | Sin mascara | Mascara suave (4) | Mascara dura |
+| Métrica | Sin máscara | Máscara blanda (4) | Máscara dura |
 |---|---|---|---|
-| Recuperacion, vistas (ambos) | 99,8 % | 99,8 % | 99,8 % |
-| Recuperacion, reformulada nueva (ambos) | 94,8 % | 94,8 % | 95,3 % |
-| Respuestas sin razonamiento con latin suelto | 19,1 % | 2,6 % | 0,0 % |
-| Respuestas sin razonamiento con otros alfabetos | 12,1 % | 0,9 % | 0,0 % |
-| Respuestas con razonamiento con latin suelto | 0,3 % | 0,04 % | 0,0 % |
+| Recuperación, entrenados (both) | 99,8 % | 99,8 % | 99,8 % |
+| Recuperación, nuevo (both) | 94,8 % | 94,8 % | 95,3 % |
+| Respuestas sin thinking con latino | 19,1 % | 2,6 % | 0,0 % |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generalistas estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el recuento de parametros no esta verificado y el repositorio ocupa 24,0 GB en safetensors, lo que orienta sobre el espacio en disco pero no sobre la VRAM exacta.
-- GPU recomendadas: no disponible en la informacion; el entrenamiento se realizo en una NVIDIA B200 durante unas 23 horas.
-- Ajuste en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; solo consta el formato safetensors con arquitectura gemma4_unified.
-- Latencia y throughput: no disponibles.
+- El checkpoint se entrenó en una NVIDIA B200 (~23 horas, 15.624 actualizaciones); el repositorio pesa 24,0 GB, coherente con pesos en precisión de entrenamiento (no se detalla cuantización publicada).
+- El autor recomienda ejecutarlo en una Google Colab con GPU T4 gratuita mediante el cuaderno `sheikhgpt_12b_en5k_colab.ipynb` incluido en el repositorio; el arranque tarda 10-20 minutos.
+- No se puede inferir VRAM ni latencias concretas a partir del recuento de parámetros, según advierte el propio autor; no se publican medidas de throughput.
+- No se detallan soportes de despliegue como vLLM, llama.cpp, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disposición |
 |---|---|---|---|---|---|
-| SheikhGPT 12B (en5k) | no verificado (nombre: 12B) | no disponible | Recuperacion de fatuas: 99,8 % vistas, 94,8 % nouvelle (ambos modos) | Apache 2.0 | Hugging Face, repo de 24,0 GB |
-| google/gemma-4-12B-it | no disponible | no disponible | No medido con este protocolo | Segun la del modelo base (no consta en la informacion) | Modelo base en Hugging Face |
-| Gemma 4 31B abierto | no disponible | no disponible | No medido con este protocolo; usado para generar preguntas y pensamientos | Segun su model card (no consta) | Abierto |
-| Alternativas arabe-juridicas del mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SheikhGPT 12B en5k (este) | 12B (recuento sin verificar) | no disponible | Recuperación de fatuas: 99,8 % entrenados / 94,8 % nuevos | Apache 2.0 | Hugging Face (55 descargas, 1 like) |
+| google/gemma-4-12B-it | no disponible | no disponible | no disponible en la información | no disponible en la información | modelo base en Hugging Face |
+| Modelo «SheikhGPT» completo | no disponible | no disponible | no disponible | no disponible | mencionado como trabajo en curso por el autor |
+
+No hay más alternativas comparables documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de prueba, no un asistente de fatuas; el autor prohibe explicitamente usarlo para obtener dictamenes religiosos.
-- Tiene una tendencia declarada a reproducir las resoluciones de las fatuas con las que se entreno, con riesgo de fuga de contenido mas que de alucinacion generica.
-- Con razonamiento desactivado aparecen letras latinas u otros alfabetos en un 19,1 % y un 12,1 % de las respuestas; se recomienda mascara dura o suave en tokens no arabes y limite de longitud, pues el 26 % de las respuestas sin razonamiento agotan el limite de generacion.
-- El razonamiento se emite en ingles aunque la respuesta sea en arabe; util para investigacion, poco deseable para despliegues de cara al usuario final.
-- Falta de datos verificados de parametros, contexto, cuantizaciones y pipelines de despliegue.
-- Posibles sesgos derivados de las fuentes (islamweb, islamqa, binbaz, dar-alifta) y de las reformulaciones y pensamientos generados por Gemma 4 31B, aunque las citas arabes se verificaron contra las fatuas y la biblioteca fuente.
-- Licencia Apache 2.0 declarada, pero al derivar de Gemma 4 conviene revisar las condiciones del modelo base antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en la consulta; sin comunidad que valide su calidad.
+- El autor declara explícitamente que es un modelo de prueba y no debe usarse para emitir dictámenes religiosos.
+- Riesgo de memorización sobre las 5.000 fatuas entrenadas: la recuperación en enunciados vistos (99,8 %) no indica capacidad de razonamiento general ni fiabilidad fuera del corpus.
+- Sesgo lingüístico y de dominio: solo árabe e inglés, y solo corpus de fatuas de islamweb, islamqa, binbaz y dar-alifta; el resto de temáticas queda fuera.
+- Fallo conocido: con thinking desactivado, el 19,1 % de las respuestas contienen letras o palabras latinas espurias, a menudo pegadas a palabras árabes, o caracteres de otros alfabetos; requiere máscara en tiempo de respuesta para reducirlo.
+- No hay datos de evaluación generalista (MMLU, HumanEval, GSM8K), de longitud de contexto ni de cuantizaciones validadas.
+- Licencia Apache 2.0 declarada en la model card; conviene verificar las condiciones de uso comercial del modelo base `google/gemma-4-12B-it`, no detalladas aquí.
+- El autor indica que el alcance del recuento de parámetros no está verificado; no conviene derivar de él requisitos de memoria.
+- Etiquetas `test-model` y baja adopción (55 descargas, 1 like) sugieren que no existe soporte de la comunidad ni garantías de mantenimiento.
+- Los pensamientos de planificación fueron generados por otro modelo (Gemma 4 31B), lo que introduce dependencia de la calidad de ese generador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JeanBean1916/sheikhgpt-12b-en5k
-- Conjunto de datos: https://huggingface.co/datasets/Absurd-Moo/Islamic-fatwa-db
+- Repositorio del modelo en Hugging Face: https://huggingface.co/JeanBean1916/sheikhgpt-12b-en5k
+- Dataset de fatuas: https://huggingface.co/datasets/Absurd-Moo/Islamic-fatwa-db
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Cuaderno de prueba: `sheikhgpt_12b_en5k_colab.ipynb` en la pestaña Files del repositorio
+- Colab: https://colab.research.google.com

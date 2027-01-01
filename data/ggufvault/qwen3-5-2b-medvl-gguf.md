@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-2B-MedVL-GGUF es la versión cuantizada en formato GGUF del modelo OpenMed/Qwen3.5-2B-MedVL, un modelo multimodal de tipo imagen-texto especializado en pregunta-respuesta visual (VQA) en el ámbito médico. Lo publica el usuario ggufvault, que no es el autor del modelo original sino el responsable de la cuantización con llama.cpp; el modelo base procede de la familia Qwen3.5 de Alibaba y ha sido ajustado por OpenMed sobre el checkpoint Qwen/Qwen3.5-2B.
+Qwen3.5-2B-MedVL-GGUF es la version cuantizada en formato GGUF del modelo multimodal OpenMed/Qwen3.5-2B-MedVL, un modelo de vision-lenguaje de 2,21 mil millones de parametros especializado en preguntas y respuestas visuales (VQA) en el dominio medico. Lo publica el usuario ggufvault, que toma el modelo base de OpenMed (a su vez derivado de Qwen/Qwen3.5-2B) y lo distribuye en cuantizaciones estaticas K-quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) con su proyector multimodal mmproj, listo para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El problema que resuelve es la falta de modelos de visión-lenguaje pequeños, ligeros (en torno a 2.000 millones de parámetros, con pesos completos de 1.881.825.088 parámetros según metadatos del Hub y 2,21B reportados por la model card) y desplegables en local para tareas clínicas y de análisis de imagen médica. La relevancia inmediata radica en que permite ejecutar un modelo multimodal de VQA médica en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan o Open WebUI, sin depender de servicios en la nube y con licencia Apache 2.0.
+El problema que resuelve es doble. Por un lado, pone al alcance de estaciones de trabajo y equipos de consumo un modelo especializado en interpretacion de imagenes medicas que, en su version fine-tuned, mejora de forma notable el modelo base en benchmarks de VQA clinica (por ejemplo, +24,2 % en PathVQA y +22,5 % en SLAKE). Por otro, reduce el coste de despliegue mediante cuantizacion, con un repositorio de 7,0 GB que contiene todas las variantes de pesos.
 
-La ficha describe las cuatro cuantizaciones estáticas K-Quants incluidas (Q8_0, Q6_K, Q5_K_M, Q4_K_M), el proyector multimodal (`mmproj`) necesario para la entrada de imagen y las cifras de referencia de benchmarks médicos copiadas de la model card del modelo base.
+Es relevante ahora porque la combinacion de un modelo de 2 B con arquitectura multimodal Qwen3_5ForConditionalGeneration, licencia Apache-2.0 y soporte nativo de plantilla ChatML permite prototipar asistentes de analisis de imagenes medicas en local sin depender de APIs externas, siempre teniendo en cuenta que el idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformers, multimodal imagen-texto) |
-| Parametros totales | 1.881.825.088 según metadatos del Hub; la model card indica 2,21B |
-| Parametros activos | No aplica (no es un modelo MoE según la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF estático K-Quants: Q8_0, Q6_K, Q5_K_M, Q4_K_M; variantes iQuant (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado (ggufvault/Qwen3.5-2B-MedVL-i1-GGUF) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con fichero mmproj para el proyector multimodal; plantilla de chat ChatML embebida en `tokenizer.chat_template` (7.755 caracteres) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector mmproj) |
+| Parametros totales | 1,88 mil millones segun metadatos del Hub; 2,21 B segun la model card (aproximadamente 2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas, llama.cpp); las iQuants IQ4_NL, IQ4_XS, IQ3_M estan en un repositorio aparte |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors disponible en el modelo base OpenMed/Qwen3.5-2B-MedVL) |
+
+Otros datos tecnicos: plantilla de chat ChatML de Qwen, lista para modo thinking (etiquetas think) y con soporte `--jinja`; tokens de parada `<|im_end|>` y `<|im_start|>`; pipeline `image-text-to-text`; tamano total del repositorio 7,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un modelo multimodal de tipo imagen-texto que combina un codificador visual y un decodificador de lenguaje, con un proyector multimodal (`mmproj`) que alinea las representaciones de imagen con el espacio de tokens del modelo de lenguaje. El prompt utiliza marcadores especiales `<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>` para insertar la información visual en la secuencia. No se dispone de detalles sobre el número de tokens empleados en el preentrenamiento ni sobre la composición exacta del corpus en la información proporcionada.
+El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration de Qwen3.5-2B, un transformer multimodal que combina un decodificador de lenguaje con un codificador de vision y un proyector `mmproj`; la plantilla de chat incluye marcadores especificos de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video. OpenMed realizo un fine-tuning especifico sobre el modelo base Qwen/Qwen3.5-2B para tareas de VQA medica, segun se desprende de las mejoras reportadas en VQA-RAD, PathVQA y SLAKE.
 
-El modelo base OpenMed/Qwen3.5-2B-MedVL es un ajuste fino del checkpoint Qwen/Qwen3.5-2B orientado a VQA médica. La model card muestra mejoras sustanciales tras el ajuste fino en conjuntos médicos (PathVQA y SLAKE, con deltas de +24,2% y +22,5% de exact match respectivamente), lo que sugiere un entrenamiento supervisado sobre datasets clínicos etiquetados. No se detalla si se emplearon técnicas de RLHF, DPO u otras en el ajuste. La cuantización GGUF realizada por ggufvault es estática (K-Quants), generada con llama.cpp, e incluye la plantilla de chat ChatML (Qwen, compatible con modo de razonamiento mediante etiquetas think) embebida en el fichero.
+La cuantizacion la realiza ggufvault con llama.cpp en modo estatico (K-quants) y con un corpus de calibracion propio llamado GGUFVault v6 Hybrid (Chat + Tool + Code + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla busca calibrar de forma equilibrada conversacion multiturno, llamadas a funciones, razonamiento matematico y codigo. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion detallada del dataset de fine-tuning medico ni sobre uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con formato ChatML.
-- Pregunta-respuesta visual (VQA) sobre imagenes, especialmente en dominio medico (radiologia, patologia y kits clinicos segun los benchmarks).
-- Comprension de entrada multimodal imagen-texto: acepta imagenes y videos en la plantilla de chat (marcadores `<|vision_start|>` y `<|vision_end|>`).
-- Soporte de tool calling / function calling mediante la plantilla ChatML con bloque `<tools>` y `<tool_call>`, tal como documenta la model card.
-- Compatible con plantilla de razonamiento (formato ChatML "Thinking-Ready") con etiquetas think.
-- Ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Capacidades multilingues limitadas al ingles segun el campo `language: en` de la model card.
+- Generacion de texto e interpretacion de imagenes (image-text-to-text) con respuesta conversacional.
+- Visual question answering (VQA) en dominio medico: descripcion de imagenes radiologicas y patologicas y respuesta a preguntas sobre ellas.
+- Soporte de tool calling y function calling mediante un bloque `<tools>` en el prompt y salida estructurada `<tool_call>`.
+- Compatible con agentes y razonamiento de varios pasos, dado el soporte de llamadas a funciones y la plantilla "thinking-ready".
+- Capacidad multimodal extendida a video segun la plantilla de chat (`<|video_pad|>`), aunque el tag del repositorio solo declara `vision`.
+- Plantilla de chat ChatML con soporte `--jinja`, compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+- Multilingue: limitado a ingles segun el campo `language`.
 
 ## Casos de uso
 
-- Analisis de imagen radiologica en equipos de bajo coste: el modelo cuantizado puede ejecutarse localmente con llama.cpp para clasificar o describir hallazgos en radiografias y generar respuestas a preguntas clinicas, evitando el envio de datos sensibles a la nube.
-- Asistente de triaje en vQA medica: integrado en Ollama o LM Studio, el modelo responde preguntas del historial clinico acompanadas de imagenes de estudios, con licencia Apache 2.0 que permite uso comercial y modificaciones.
-- Clasificacion de patologia digital: en pipelines con GPU de consumo (Q4_K_M) puede procesar laminas e informes para priorizar casos antes de la revision humana.
-- Herramienta de comunicacion clinica con tool calling: la plantilla ChatML permite invocar funciones externas (busqueda en bases de datos de pacientes, formularios electronicos) con el formato `<tool_call>`, adecuado para integrarse en flujos de historia clinica electronica.
-- Soporte educativo en ciencias de la salud: demo local en Open WebUI para que estudiantes hagan preguntas sobre imagenes medicas anonimizadas, con coste reducido y sin infraestructura cloud.
-- Evaluacion y benchmarking: el fichero Q8_0 permite reproducir las cifras de referencia de VQA-RAD, PathVQA y SLAKE en entornos sin GPU dedicada o con cuantizacion casi sin perdida.
-- Procesado de flujos de imagen-texto en entornos offline: entornos con restricciones de red pueden desplegar el modelo con `mmproj` y un runtime llama.cpp para tareas de accessibility o etiquetado de imagenes.
+- Apoyo a la revision de imagenes radiologicas en entornos de investigacion: el modelo puede recibir una imagen y responder a preguntas de VQA (por ejemplo, presencia de hallazgos o caracteristicas de una lesion) en local; su fine-tuning especifico en VQA-RAD, PathVQA y SLAKE lo hace adecuado para prototipos academicos.
+- Asistentes de documentacion clinica: transcribir y describir hallazgos a partir de imagenes medicas para generar borradores de informes, usando el modo conversacional multiturno de la plantilla ChatML.
+- Sistemas de ayuda al diagnostico con tool calling: integrar el modelo en un agente que, tras analizar la imagen, invoque funciones externas (consulta de historial, calculo de scores o busqueda en bases de conocimiento) mediante el bloque `<tool_call>`.
+- Pipelines de investigacion medica reproducible: desplegar el modelo en llama.cpp u Ollama para experimentos de VQA en serie sobre datasets (SLAKE, PathVQA) sin depender de APIs externas y con cuantizacion Q4_K_M para ahorrar memoria.
+- Procesamiento en el borde o en portatiles: al ser un modelo de ~2 B y ofrecerse en Q4_K_M, cabe en GPU de consumo y permite demos interactivas en LM Studio o Jan para pruebas de concepto clinicas.
+- Educacion y formacion sanitaria: preguntas guiadas sobre imagenes medicas en ingles para estudiantes, con el modelo ejecutandose en local y sin enviar datos de pacientes a servicios en la nube.
+- Extraccion estructurada de informacion de figuras: combinar el modelo con prompts de tool calling para convertir descripciones de imagenes en JSON con campos definidos, util para indexacion de literatura.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del modelo base (precuantizacion) y no se han vuelto a medir tras el proceso GGUF.
+Resultados del modelo base antes de cuantizar, copiados de OpenMed/Qwen3.5-2B-MedVL (EM = exact match):
 
 | Split | VQA-RAD | PathVQA | SLAKE | Avg EM |
-|-------|---------|---------|-------|--------|
-| Base (Qwen3.5-2B) | 0.5477 | 0.3822 | 0.5617 | 0.4972 |
-| Fine-tuned (MedVL) | 0.5521 | 0.4748 | 0.6880 | 0.5716 |
-| Delta | +0.8% | +24.2% | +22.5% | +15.0% |
+|---|---|---|---|---|
+| Base (Qwen3.5-2B) | 0,5477 | 0,3822 | 0,5617 | 0,4972 |
+| Fine-tuned (MedVL) | 0,5521 | 0,4748 | 0,6880 | 0,5716 |
+| Delta | +0,8 % | +24,2 % | +22,5 % | +15,0 % |
+
+No se han publicado resultados de benchmarks de la version cuantizada GGUF en la informacion disponible; los valores corresponden al modelo base sin cuantizar y sirven como referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (OCR delógico, segun tamano y cuantizacion): el repositorio pesa 7,0 GB e incluye Q8_0, Q6_K, Q5_K_M, Q4_K_M y el proyector `mmproj`. Con Q4_K_M se estima el rango de 1,5-2 GB de pesos; con Q8_0, alrededor de 2-2,5 GB, mas el overhead de contexto y el `mmproj`.
-- GPU recomendadas: RTX 4090 (24 GB) permite cargar Q8_0 con contexto amplio; GPU de 8 GB como RTX 3060 o 4060 pueden ejecutar Q4_K_M con margen.
-- En CPU: el modelo puede correr en llama.cpp con RAM system de 4-8 GB segun cuantizacion, aunque con latencia apreciablemente mayor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. Compatible con `endpoints_compatible` (etiqueta del Hub).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre ~1,5 y 2,5 GB con Q4_K_M y Q5_K_M, y algo mas (en torno a 2-3 GB) con Q8_0, ademas del overhead del proyector mmproj y de la clave-valor del contexto.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, A10, L4) sirve para ejecutar el modelo con holgura; para cargas en servidor con mayor concurrencia, A100 o H100 permiten batch alto.
+- Cabe en GPU de consumo: si, en tarjetas de 4 GB o mas; la cuantizacion Q4_K_M permite incluso CPU con llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el modelo base tambien puede ejecutarse con transformers (la ficha declara `library_name: transformers`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen de la cuantizacion, el hardware y el numero de tokens de imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/Qwen3.5-2B-MedVL-GGUF | 1.88B-2.21B | No disponible | Apache 2.0 | GGUF (llama.cpp, Ollama, LM Studio) | Cuantizaciones Q8_0/Q6_K/Q5_K_M/Q4_K_M; medica en ingles |
-| OpenMed/Qwen3.5-2B-MedVL | 1.88B-2.21B | No disponible | Apache 2.0 | Transformers (safetensors) | Modelo base sin cuantizar del que depende este GGUF |
-| Qwen/Qwen3.5-2B | 1.88B-2.21B | No disponible | Apache 2.0 | Transformers / GGUF (familia Qwen) | Modelo generalista del que desciende MedVL |
-| ggufvault/Qwen3.5-2B-MedVL-i1-GGUF | 1.88B-2.21B | No disponible | Apache 2.0 | GGUF con iQuants (IQ4_NL, IQ4_XS, IQ3_M) | Variante cuantizada con iMatrix, repositorio separado |
+| ggufvault/Qwen3.5-2B-MedVL-GGUF | ~2 B | no disponible | VQA medica cuantizada (GGUF) | Apache-2.0 | Hugging Face, llama.cpp, Ollama |
+| OpenMed/Qwen3.5-2B-MedVL | ~2 B | no disponible | VQA medica (pesos originales) | Apache-2.0 | Hugging Face (transformers) |
+| Qwen/Qwen3.5-2B | ~2 B | no disponible | Modelo multimodal generico | Apache-2.0 | Hugging Face |
+| ggufvault/Qwen3.5-2B-MedVL-i1-GGUF | ~2 B | no disponible | VQA medica en iQuants (IQ4_NL, IQ4_XS, IQ3_M) | Apache-2.0 | Hugging Face |
+
+Los cuatro modelos comparten linaje y licencia Apache-2.0; la diferencia principal es la especializacion en VQA medica (Qwen3.5-2B generico frente a MedVL) y el formato/cuantizacion (safetensors frente a GGUF K-quant frente a iQuant). No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al provenir de un ajuste fino sobre un modelo Qwen, puede heredar sesgos de los datos de entrenamiento del modelo base; no se documentan análisis de sesgo en la model card.
-- Riesgo de alucinación: es relevante en el dominio clínico; las respuestas generadas no deben considerarse diagnóstico medico ni usarse sin revisión profesional.
-- Limitaciones de idioma: el modelo solo declara soporte para inglés (`language: en`); el castellano no está cubierto oficialmente.
-- Limitaciones de contexto: no se especifica la longitud máxima de contexto en la información disponible, lo que dificulta estimar hilos conversacionales largos o múltiples imágenes.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación; aun así debe conservarse el aviso de copyright y la atribución correspondiente.
-- El modelo está cuantizado tras el ajuste fino, por lo que las cifras de benchmarks corresponden a la versión sin cuantizar (no se han publicado evaluaciones de las cuantizaciones GGUF).
-- La etiqueta `medical` y los benchmarks sugieren finalidad de investigación y apoyo; no se indica certificación regulatoria de producto sanitario.
-- La model card menciona el formato `ChatML (Qwen / Thinking-Ready)`; se recomienda usar la plantilla embebida en el GGUF para no romper el formato de etiquetas think.
+- Sesgos: no se documentan sesgos conocidos en la ficha; al ser un modelo entrenado con datos medicos, hereda los sesgos de las distribuciones de sus datasets (VQA-RAD, PathVQA, SLAKE) y del modelo base Qwen3.5-2B.
+- Riesgo de alucinacion: propio de modelos generativos de ~2 B; en un dominio medico, cualquier salida debe validarse por profesionales. No debe usarse como herramienta diagnostica sin supervision humana.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que dificulta el dimensionamiento de memoria y planificacion de conversaciones largas.
+- Cuantizacion: las variantes K-quant introducen perdida de precision frente al modelo base; no se han publicado evaluaciones especificas de los GGUF en los benchmarks medicos.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo esta pensado para investigacion; no sustituye el criterio clinico ni cumple, por si mismo, requisitos regulatorios de dispositivos medicos.
+- Contenido de la plantilla: la plantilla Jinja del modelo base restringe imagenes y video en mensajes de sistema; conviene respetar esa restriccion en el pipeline de aplicacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-2B-MedVL-GGUF
-- Modelo base: https://huggingface.co/OpenMed/Qwen3.5-2B-MedVL
-- Lineage Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante iQuant: https://huggingface.co/ggufvault/Qwen3.5-2B-MedVL-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Asset de marca: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- Repositorio GGUF en Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-2B-MedVL-GGUF
+- Modelo base OpenMed: https://huggingface.co/OpenMed/Qwen3.5-2B-MedVL
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de iQuants: https://huggingface.co/ggufvault/Qwen3.5-2B-MedVL-i1-GGUF
+- Perfil de ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

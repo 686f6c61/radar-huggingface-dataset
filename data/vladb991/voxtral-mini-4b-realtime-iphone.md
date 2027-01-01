@@ -2,84 +2,82 @@
 
 ## Resumen
 
-`vladb991/voxtral-mini-4b-realtime-iphone` es una variante derivada (finetune) del modelo de reconocimiento automático del habla `mistralai/Voxtral-Mini-4B-Realtime-2602`, publicada por el usuario vladb991 en Hugging Face. Se trata de un modelo de ASR en streaming orientado a la transcripción de audio en tiempo real, adaptado para ejecutarse en entornos Apple mediante Metal y empaquetado para dispositivos iOS. El repositorio ocupa 1,5 GB, lo que indica pesos podados y cuantizados respecto al modelo base de 4B parámetros.
+`vladb991/voxtral-mini-4b-realtime-iphone` es una adaptación podada y cuantizada del modelo de reconocimiento automático del habla (ASR) en streaming `mistralai/Voxtral-Mini-4B-Realtime-2602`, publicada por el usuario vladb991 el 29 de diciembre de 2026. Su objetivo es ejecutar transcripción de voz en tiempo real sobre hardware Apple (iOS/Metal), reduciendo el peso del modelo original hasta un repositorio de 1,5 GB y un formato optimizado para GPU integradas de iPhone.
 
-La relevancia de esta ficha radica en que el modelo base proviene de Mistral AI y está diseñado específicamente para ASR en streaming de baja latencia, una categoría con pocas opciones open source de calidad comparable. Esta variante concreta añade optimizaciones de despliegue en iPhone, pero es un artefacto de terceros con un solo "like" y cero descargas, por lo que debe tratarse como una publicación experimental y no como un lanzamiento oficial.
+El modelo deriva de la familia Voxtral Mini de Mistral AI, con arquitectura de tipo transformer orientada a audio y capacidades de streaming (etiqueta `voxtral_realtime`). Esta variante aplica poda (`pruned`) y cuantización (`quantized`) específicas para el backend Metal, lo que la hace relevante para desarrolladores que necesitan ASR local, sin conexión y de baja latencia en dispositivos móviles, evitando el envío de audio a la nube.
 
-La licencia declarada es Apache 2.0, aunque el acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+La información publicada es limitada: el modelo declara únicamente alemán (`de`) como idioma soportado, no tiene descargas registradas (0 descargas, 2 likes) y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. No se han publicado resultados de benchmarks ni detalles de entrenamiento en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de `mistralai/Voxtral-Mini-4B-Realtime-2602`; tarea de automatic-speech-recognition en streaming) |
-| Parametros totales | no disponible (el identificador sugiere ~4B en el modelo base; el repo ocupa 1,5 GB tras poda y cuantizacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona pesos "quantized", sin indicar el esquema) |
-| Idiomas soportados | aleman (de) |
+| Arquitectura | Transformer para audio (derivada de Voxtral Mini 4B Realtime); detalles concretos no disponibles |
+| Parametros totales | El nombre indica 4B en el modelo base; el número exacto tras poda y cuantización no está disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizado (tipo exacto no disponible); formato optimizado para Metal/iOS |
+| Idiomas soportados | Alemán (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 1,5 GB; runtime orientado a Metal/iOS) |
+| Formato de pesos | No disponible (repositorio de 1,5 GB; compatible con Metal) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de la model card extendida ni de documentación técnica en la información proporcionada. El modelo es un finetune del checkpoint `mistralai/Voxtral-Mini-4B-Realtime-2602`, que por su nomenclatura corresponde a la familia Voxtral de Mistral AI para ASR en tiempo real, con un tamaño de referencia de 4B parámetros. La variante publicada por vladb991 está etiquetada como "pruned" y "quantized", y se orienta a ejecución con Metal (Apple) y despliegue en iOS, lo que implica recortes de tamaño respecto al original.
+El modelo es un fine-tuning del modelo base `mistralai/Voxtral-Mini-4B-Realtime-2602`, perteneciente a la familia Voxtral Mini de Mistral AI, diseñada para reconocimiento de voz en streaming con arquitectura transformer. La variante publicada aplica técnicas de poda y cuantización para reducir tamaño y coste computacional, orientadas a la ejecución mediante el framework Metal de Apple en dispositivos iOS.
 
-La información disponible no permite confirmar detalles de arquitectura, composición del dataset de entrenamiento, número de tokens, técnicas de alineación (RLHF, DPO) ni si el finetune se realizó sobre datos de alemán o si simplemente hereda ese idioma del checkpoint base. Todos estos extremos deben verificarse en la model card del repo original de Mistral una vez aceptadas las condiciones de acceso.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos, ni si se emplearon técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de las inherentes al modelo base (streaming en tiempo real) y a las transformaciones de poda y cuantización aplicadas. Todos estos aspectos deben considerarse "no disponibles" en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en modo streaming, según los tags `automatic-speech-recognition` y `streaming`.
-- Transcripción en alemán (`de`), único idioma declarado.
-- Ejecución optimizada para hardware Apple mediante Metal y empaquetado para entorno iOS.
-- Inferencia en dispositivo con pesos podados y cuantizados, reduciendo el requisito de memoria respecto al modelo de 4B completo.
-- Cuantización y poda aplicadas sobre el checkpoint base `Voxtral-Mini-4B-Realtime-2602`.
-- No se indican capacidades de traducción, diarización de hablantes, tool calling, razonamiento o visión en la información proporcionada.
+- Reconocimiento automático del habla (ASR) en tiempo real con capacidad de streaming, según las etiquetas del modelo.
+- Orientado a ejecución local en dispositivos Apple con backend Metal (iOS), pensado para inferencia en el dispositivo.
+- Soporte multilingüe limitado: solo alemán (`de`) declarado.
+- Capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada (el pipeline declarado es exclusivamente ASR).
+- Modo de pensamiento y otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Transcripción en directo en dispositivos iPhone: el modelo, con empaquetado iOS y ejecución Metal, permitiría capturar audio del micrófono y generar texto incremental sin enviar datos a servidores, lo que resulta adecuado para aplicación de notas de voz con privacidad por diseño.
-- Subtitulado local de contenido audiovisual en alemán: la naturaleza en streaming del modelo base lo hace apto para generar subtítulos al vuelo a partir de un flujo de audio, integrándolo en aplicaciones de accesibilidad sin backend cloud.
-- Asistentes de voz offline en alemán: al ejecutarse en dispositivo, se puede incrustar en apps de notas, recordatorios o dictado para dictar texto en tiempo real sin latencia de red.
-- Preprocesado de audio en pipelines móviles: captura de llamadas o reuniones en un iPhone con transcripción local que luego se sube sincronizada a un servidor, reduciendo ancho de banda y coste de cómputo remoto.
-- Prototipado de ASR en Metal: sirve como referencia para desarrolladores que quieran portar el checkpoint Voxtral a otros dispositivos Apple (Mac con Apple Silicon) usando el mismo flujo de cuantización y poda.
-- Pruebas de ASR de baja latencia en investigación: al ser un finetune cuantizado del checkpoint base, permite experimentar con presupuestos de memoria reducidos para evaluar el impacto de la cuantización en la precisión de transcripción en alemán, aunque no se publican métricas.
-- Aplicaciones de dictado en entornos con conectividad intermitente: al no depender de red, es desplegable en contextos de campo donde la transcripción debe ejecutarse localmente.
+- Transcripción de voz en tiempo real en apps iOS: el modelo está optimizado para Metal y streaming, por lo que puede integrarse en aplicaciones nativas para transcribir dictado, notas de voz o reuniones sin conexión.
+- Asistentes de voz locales en iPhone: al ejecutar ASR en el dispositivo, se evita enviar audio a servidores, reduciendo latencia y mejorando la privacidad en flujos de comandos de voz.
+- Subtitulado en directo de contenido en alemán: su capacidad de streaming permite generar subtítulos incrementales en tiempo real en grabaciones o videollamadas en lengua alemana.
+- Aplicaciones de accesibilidad: transcripción instantánea de conversaciones presenciales para usuarios con discapacidad auditiva, funcionando localmente en el móvil.
+- Procesamiento de voz en entornos sin conectividad: grabadoras o apps de campo que requieren transcripción en alemán sin acceso a red, aprovechando el tamaño reducido (1,5 GB) del repositorio.
+- Integración en pipelines de agentes de voz: servir como componente ASR en sistemas de voz conversacional que después procesan el texto con un LLM local en el propio dispositivo.
+- Prototipado de investigación en ASR móvil: base podada y cuantizada para experimentar con despliegues en tiempo real en hardware Apple con recursos restringidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 1,5 GB en disco; el consumo real de memoria en inferencia no está documentado.
-- GPU/SoC recomendados: hardware Apple con soporte Metal, en particular dispositivos iPhone modernos con Neural Engine y GPU integrada, según los tags `metal` e `ios`.
-- Compatibilidad con GPU de consumo: no está confirmada para GPUs NVIDIA/AMD; el empaquetado está orientado a Apple.
-- Opciones de despliegue: no se especifican servidores de inferencia estándar (vLLM, TGI, llama.cpp, Ollama) en la información proporcionada; el tag `ios` y `metal` sugiere runtime propio sobre Core ML o Metal.
-- Latencia y throughput: no disponibles; el nombre "realtime" indica que el modelo base está diseñado para streaming de baja latencia, pero no se aportan cifras para esta variante.
+- VRAM estimada para inferencia: no disponible exactamente; el repositorio ocupa 1,5 GB, lo que sugiere un consumo de memoria significativamente menor que el modelo base de 4B.
+- GPU recomendadas: diseñado específicamente para GPU Apple vía Metal (iOS); compatibilidad con GPUs NVIDIA (A100, H100, RTX 4090) no está indicada.
+- Ejecución en GPU de consumo: orientado a hardware Apple integrado (iPhone), no se especifican otros formatos.
+- Opciones de despliegue: backend Metal/iOS; no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vladb991/voxtral-mini-4b-realtime-iphone | no disponible (base ~4B) | no disponible | no disponible | Apache 2.0 | Gated, 0 descargas |
-| mistralai/Voxtral-Mini-4B-Realtime-2602 (base) | ~4B | no disponible | no disponible en esta ficha | no disponible en esta ficha | Checkpoint oficial de Mistral en HF |
-| Otros modelos ASR streaming open source (p.ej. Whisper en variantes de streaming) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| vladb991/voxtral-mini-4b-realtime-iphone | 4B (base), exacto no disponible | No disponible | Sin benchmarks publicados | Apache 2.0 | Gated, 0 descargas |
+| mistralai/Voxtral-Mini-4B-Realtime-2602 (base) | 4B | No disponible | No disponible en la información | No especificada aquí | Disponible en HF (base) |
 
-La comparativa se limita al modelo base, dado que la información proporcionada no detalla alternativas concretas con cifras verificables.
+No se dispone de información sobre otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de terceros: la publicación corresponde a un usuario individual (vladb991), no a Mistral AI, con 0 descargas y 1 "like"; debe validarse antes de producción.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de pipelines de descarga y despliegue.
-- Idioma único: solo alemán (`de`); no apto para transcripción en castellano ni otros idiomas sin verificación previa.
-- No hay documentación de arquitectura, entrenamiento, dataset ni métricas de precisión para la variante podada y cuantizada, por lo que el impacto en WER de la cuantización es desconocido.
-- Riesgo de alucinación y errores de transcripción típico de modelos ASR, mayor en audio con ruido, acentos o solapamiento de hablantes; no hay evaluaciones publicadas que lo cuantifiquen.
-- Poda y cuantización pueden degradar el rendimiento respecto al modelo base; la magnitud no está documentada.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado conviene verificar que la licencia del checkpoint base (`mistralai/Voxtral-Mini-4B-Realtime-2602`) sea compatible antes de explotaciones comerciales.
-- Ausencia de benchmarks y de soporte de runtimes estándar (vLLM, llama.cpp) complica la integración en infraestructura existente.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Solo admite alemán (`de`); no hay soporte declarado para castellano ni otros idiomas.
+- Sin benchmarks publicados: el rendimiento real tras poda y cuantización no está verificado.
+- No se detallan los parámetros exactos tras la poda ni el tipo de cuantización, lo que dificulta predecir calidad y consumo de memoria.
+- Modelo publicado por un usuario individual (vladb991) con 0 descargas; no hay evidencia de validación extensa en producción.
+- Riesgo de alucinación y calidad de transcripción desconocidos al no haber evaluaciones publicadas.
+- Licencia Apache 2.0 permite uso comercial, pero deben verificarse las condiciones del modelo base (no especificadas aquí) y los requisitos de acceso gated.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vladb991/voxtral-mini-4b-realtime-iphone
 - Modelo base: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

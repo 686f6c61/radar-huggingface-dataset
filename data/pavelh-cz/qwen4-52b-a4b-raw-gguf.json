@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "PavelH-cz/Qwen4-52B-A4B-raw-GGUF",
+  "slug": "pavelh-cz-qwen4-52b-a4b-raw-gguf",
+  "author": "PavelH-cz",
+  "url": "https://huggingface.co/PavelH-cz/Qwen4-52B-A4B-raw-GGUF",
+  "created_at": "2027-01-01T16:28:26.000Z",
+  "updated_at": "2027-01-01T18:36:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "Frankenmerge",
+    "LayerDuplication",
+    "Imatrix",
+    "GGUF",
+    "F16",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20480458752,
+  "parameters_human": "20.48B",
+  "storage_bytes": 205190548640,
+  "storage_human": "205.2 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

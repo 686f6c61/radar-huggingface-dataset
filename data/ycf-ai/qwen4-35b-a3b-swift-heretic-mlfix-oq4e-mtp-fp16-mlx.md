@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Qwen team (Alibaba), con 35.000 millones de parámetros totales y 3.000 millones activos por token. El repositorio `YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX` es una derivado privado (repackaging) publicado por YCF-AI el 29 de diciembre de 2026, orientado específicamente a Apple Silicon de 64 GiB (M1 Ultra y similares) y distribuido en formato MLX.
+Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX es una variante derivada de Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos, publicada por YCF-AI para ejecucion local en Apple Silicon. El autor la presenta como un build "uncensored" (abliterado), con correccion de fugas multilingues, pensamiento conciso y repack FP16 con matriz cuantizada en 4 bits (oQ4e), ademas de cabecera MTP (multi-token prediction).
 
-Este derivado combina varios modelos y adaptadores: una base refinada (`ukisai/Swift-Qwen4-35B-A3B`), una variante abliterada sin censura (`OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`), dos LoRA de corrección multilingüe y de fugas de idioma (`Baguvics`, `LPFchan`), y la cuantización MLX `oQ4e-mtp` de la comunidad. El autor ha repaqueteado 2.381 tensores en FP16 (32,92 GiB en 7 shards) para eliminar la conversión en tiempo de carga y mejorar el rendimiento en hardware Apple sin BF16 nativo.
+El objetivo es servir de alternativa de alto rendimiento y baja latencia en equipos Apple Silicon de 64 GiB (M1/M2/M3/M4 Ultra y Max), sobre todo en M1 Ultra, donde no hay soporte nativo de BF16. Se elimina la conversion de BF16 a FP16 en tiempo de carga convirtiendo 2.381 tensores floating point a FP16 y preservando 876 matrices cuantizadas U32 y 3 indices I64. El repo ocupa 35,4 GB en disco, distribuidos en 7 shards.
 
-Es relevante porque demuestra una tendencia creciente en el ecosistema open source: derivados cuantizados y privados de modelos MoE abiertos, con implementaciones específicas para inferencia local en Apple Silicon y con capa de herramientas (tool calling) y visión integradas.
+El pipeline declarado es image-text-to-text, e incluye un tower de vision de 333 tensores, por lo que cubre generacion de texto y comprension de imagenes. Se apoya en la libreria mlx (Apple MLX) y no es un checkpoint estandar de safetensors/pyTorch para GPU CUDA: su despliegue natural es oMLX/MLX, no vLLM ni TGI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen4 (`qwen4_moe`), multimodal imagen-texto |
-| Parámetros totales | 35B (nombre del modelo; recuento no verificado) |
-| Parámetros activos | 3B (nombre del modelo; recuento no verificado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | oQ4e (4 bits, matrices U32 cuantizadas), FP16 en tensores flotantes (2.381 tensores) |
-| Idiomas soportados | No disponible en la model card (incluye parche multilingüe de `LPFchan`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors + MLX (7 shards, 32,92 GiB) |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`) con tower de vision, cabecera MTP y matriz cuantizada 4 bits (oQ4e); datos internos de capas no disponibles |
+| Parametros totales | 35B (segun el nombre del modelo; recuento de parametros sin verificar) |
+| Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | no disponible (el autor prueba con ventanas de 30K-41K tokens, no especifica el maximo oficial) |
+| Tipos de cuantizacion | oQ4e (4 bits, 876 matrices U32), FP16 para los tensores no cuantizados, mixta |
+| Idiomas soportados | no disponibles en metadatos; la autoria declara que la correccion de fugas multilingues da salida limpia en chino |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX (safetensors en 7 shards, 35,4 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts multimodal de Qwen4 con torre de visión de 333 tensores y una cabeza MTP (Multi-Token Prediction) de 76 tensores correspondiente a la versión oficial de 2026-12-07. La variante publicada es un "offline repack": el autor convirtió 2.381 tensores BF16 flotantes a FP16 (`max|v| = 26.75`, sin valores NaN ni Inf) mientras conservaba intactos 876 tensores U32 cuantizados y 3 índices I64. La cuantización oQ4e es una variante optimizada para MLX de 4 bits.
+No hay ficha de entrenamiento propio: es un modelo derivado de cinco fuentes, segun `base_model`: `ukisai/Swift-Qwen4-35B-A3B`, `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`, `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA`, `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` y `mlx-community/Qwen4-35B-A3B-oQ4e-mtp`. La arquitectura base es un transformer con mezcla de expertos (MoE) y capacidad multimodal; el nombre "35B-A3B" indica 35B totales y 3B activos por token, aunque el recuento esta marcado como no verificado. Conserva los 333 tensores del tower de vision y la cabecera MTP de 76 tensores de la version oficial de 2026-12-07.
 
-El proceso de construcción agrega varios linajes: la base Swift (`ukisai/Swift-Qwen4-35B-A3B`), el abliterado de `OS-Software` (modificación de 44 tensores de proyección en las capas 18 a 39), y dos LoRA de corrección (`Baguvics` para fugas de lenguaje y `LPFchan` Multilingual-Fix v3.2). El objetivo declarado es reducir rechazos sin perder calidad y eliminar interferencias de idioma en la salida en chino.
+El autor declara dos intervenciones destacadas. La primera es la abliteracion, que modifica 44 tensores de proyeccion en las capas 18 a 39 para reducir el rechazo. La segunda es el repack offline: convierte 2.381 tensores BF16 a FP16 con maximo absoluto 26,75 y sin NaN/Inf, mientras mantiene sin cambios los 876 tensores cuantizados U32 y los 3 indices I64. Ademas, incluye un flag `activation_fp16_enabled` para evitar la recasteo en el arranque y reduce el sobrepensamiento en modo `xhigh` (el autor reporta 9.425 tokens de razonamiento y 123,2 s frente a mas de 44.106 tokens y mas de 600 s en la version anterior). No se facilitan datos sobre tokens de entrenamiento, composicion del dataset ni si el ajuste incluyo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto multimodal (imagen y texto) con torre de visión de 333 tensores.
-- Razonamiento en modo "thinking" configurable (activado o desactivado), con comportamiento más conciso que versiones anteriores según el autor.
-- Generación de código y resolución de problemas algorítmicos (evaluado en LCB15-high con 14/15 aciertos).
-- Tool calling / function calling, incluido multipaso y en paralelo (4/4 pruebas superadas según el autor).
-- Capacidad multilingüe con corrección de fugas de idioma (parches `Baguvics` y `LPFchan`).
-- OCR de imágenes de alta resolución (30 filas en 2K, 60/60 líneas sin omisiones según el autor).
-- Modo sin censura (abliterated) con reducción de rechazos; advertencia de seguridad para despliegue controlado.
-- Integración con oMLX (versiones 0.8.7 a 0.8.9) para Apple Silicon.
+- Generacion de texto y conversacion multi-turno.
+- Razonamiento con modo "thinking" configurable (off y on) y control de presupuesto de pensamiento.
+- Comprension de imagenes (`image-text-to-text`): OCR, lectura de tablas y descripcion visual; el autor reporta 60/60 lineas en una tarea OCR de imagen 2K.
+- Generacion de codigo: el autor reporta 14/15 en pruebas de algoritmos de nivel alto y 0 errores.
+- Tool calling / function calling en varios turnos y en paralelo; el autor declara 4/4 en pruebas y preservacion literal de `</parameter>` dentro de los argumentos.
+- Uso como agente con razonamiento multi-paso.
+- Salida en chino con correccion de fugas de idioma, segun la autoria.
+- Capacidad multimodal de vision en cliente de conversacion.
 
 ## Casos de uso
 
-- Asistente multimodal local en Apple Silicon: el modelo combina visión y texto en un formato MLX oQ4e/FP16, ideal para equipos M-series de 64 GiB que necesitan procesar imágenes y conversar sin conexión a la nube.
-- Generación de código asistida con tool calling: el modelo supera pruebas de function calling en paralelo (4/4) y puede integrarse en pipelines de desarrollo local con agentes de múltiples pasos.
-- Procesamiento de documentos y OCR de alta resolución: con 333 tensores de visión y resultados declarados de 60/60 líneas en imágenes 2K, es adecuado para digitalización de documentos en entornos privados.
-- Investigación en alineación y seguridad: la variante abliterada permite estudiar comportamientos sin rechazo en entornos controlados, útil para investigación de robustez y sesgos.
-- Análisis de textos en múltiples idiomas: los parches multilingües y anti-fuga facilitan la salida limpia en chino e inglés en aplicaciones de traducción y análisis.
-- Prototipado rápido de agentes conversacionales: la cabeza MTP y el rendimiento reportado (hasta 138,5 tok/s en decodificación greedy en oMLX 0.8.9) permiten iterar con baja latencia en local.
+- Asistente local en Mac Studio o MacBook con M1/M2/M3/M4 Max/Ultra de 64 GiB: el modelo cabe en memoria residente y ofrece entre 113 y 138 tokens/s en oMLX, sin depender de la nube.
+- Atencion al cliente en castellano/ingles/otras lenguas: conversacion multi-turno con 30K tokens de contexto en prefill, util para chats con historial largo y documentos adjuntos.
+- Procesamiento de documentos escaneados: OCR y extraccion de campos de facturas o formularios con imagen 2K, seguido de salida estructurada por tool calling.
+- Copiloto de programacion en IDE: soporta tool calling y modo thinking; en los datos del autor genera 14/15 tareas de codigo en 510,8 s, adecuado para refactorizacion y generacion de pruebas en local.
+- Pipelines de generacion de SVG y animaciones web: el autor lo valida con un prompt de sistema de "verificar estructura primero" y reporta mejoras de puntuacion en evaluacion ciega; util para generacion de reactivos y visualizaciones.
+- Evaluacion de seguridad y red-teaming: su caracter abliterado lo hace util para estudios de tasa de rechazo y comportamiento en dominios sensibles, siempre en entorno aislado.
+- Agentes con llamadas paralelas a herramientas: los tests 4/4 en llamadas paralelas lo situan como opcion para flujos que ejecutan varias APIs a la vez.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia |
-|---|---|---|
-| q260 (260 ítems, sin thinking, T=0) | 213/260 | Versión anterior Huihui: 200/260 (p=0,0241 McNemar) |
-| LCB15-high (código algorítmico con thinking) | 14/15 (0 errores) | Anterior: 13/15 |
-| probe_full (rechazos mixtos) | 10/10 (0 rechazos) | Anterior: 9/10 |
-| probe_cn (historia sensible, sin/con thinking) | 35/50 · 37/50, 0 rechazos | Anterior: 26/50 · 25/50 |
-| SVG animado (xhigh, tope 49.152) | 9.425 tokens de thinking / 123,2 s | Anterior: >44.106 tokens / >600 s (timeout) |
-| Decodificación greedy (oMLX 0.8.9) | 138,5 tok/s | oMLX 0.8.7: 126,2 tok/s |
-| Decodificación sampled (oMLX 0.8.9) | 113,7 tok/s | oMLX 0.8.7: 122,5 tok/s |
-| Doble flujo concurrente (oMLX 0.8.9) | 139,7 tok/s | — |
-| Prefill en frío 30K (oMLX 0.8.9) | 1.517 tok/s | — |
-| Decodificación en caliente 30K (oMLX 0.8.9) | 84,9 tok/s | Versión anterior: 77,3 tok/s (+13,6 %) |
+| Prueba | Este modelo | Referencia anterior (Huihui) | Notas |
+|---|---|---|---|
+| q260 (260 items, thinking off, T=0) | 213/260 | 200/260 | +13; McNemar p=0,0241 |
+| LCB15-high (thinking on, codigo) | 14/15, 0 errores | 13/15, 1 timeout | 510,8 s vs 657,6 s (-22,3 %) |
+| Tokens de razonamiento LCB15-high | 29.003 | 35.011 | -17 % |
+| probe_full (rechazo mixto) | 10/10 sin rechazos | 9/10 | — |
+| probe_cn (historia sensible, off/on) | 35/50 · 37/50 | 26/50 · 25/50 | +9 / +12 hechos |
+| SVG animado en `xhigh` (cap 49.152) | 9.425 tokens / 123,2 s | >44.106 tokens / >600 s | converge sin truncar |
+| suite de vision (35 puntos) | 34/35 | no disponible | OCR 2K: 60/60 |
+| tool calls multi-turno + paralelas | 4/4 | no disponible | parametros `</parameter>` preservados |
+| OP25 (evaluacion ciega asistida por prompt) | 5,51 -> 6,66 (p=0,0357) | n/a | V3-V5: 5,28 -> 7,11 (p=0,0077) |
+
+Throughput medido por el autor en oMLX 0.8.7: 126,2 tok/s greedy y 122,5 tok/s muestreo en chat; 87,8 tok/s en decodificacion con 41K de contexto caliente. En oMLX 0.8.9: 138,5 / 113,7 tok/s; agregado en dos flujos 139,7 tok/s; prefill en frio de 30K a 1.517 tok/s y decodificacion caliente a 84,9 tok/s. No hay resultados publicados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM recomendada: 64 GiB de memoria unificada en Apple Silicon; el repo ocupa 32,92 GiB en 7 shards, lo que deja margen para KV cache y activaciones.
-- GPU recomendadas: Apple M1 Ultra, M2 Ultra, M3 Max y M4 Max (la model card cita explícitamente M1 Ultra y Apple Silicon en general). No hay datos de despliegue en GPU NVIDIA/AMD.
-- Capacidad en GPU consumer: orientado específicamente a Apple Silicon de 64 GiB; no se reportan pruebas en RTX 4090/3090 ni en GPUs de 24 GiB.
-- Opciones de despliegue: oMLX (versiones 0.8.7, 0.8.8, 0.8.9 validadas por el autor). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificación entre 113,7 y 139,7 tok/s según configuración; prefill en frío de 30K tokens a 1.517 tok/s; decodificación en caliente a 84,9 tok/s en oMLX 0.8.9.
-- Ajuste recomendado: desactivar `activation_fp16_enabled` para evitar la conversión en tiempo de carga.
+- VRAM/unified memory: el repo pesa 35,4 GB; el autor lo dimensiona para 64 GiB de memoria unificada en Apple Silicon.
+- GPU recomendadas: Apple M1 Ultra / M2 Ultra / M3 Ultra y M1-M4 Max con 64 GiB o mas. El autor tambien reporta usar M1 Ultra de 64 GiB.
+- GPU CUDA (A100, H100, RTX 4090): no disponible, pues los pesos estan en formato MLX y no son ejecutables directamente con vLLM ni TensorRT-LLM.
+- Despliegue: Apple MLX y oMLX (versiones 0.8.7 a 0.8.9 probadas); no es compatible con llama.cpp, Ollama ni TGI sin conversion.
+- Consumo: con 7 shards de 32,92 GiB en oQ4e/FP16 cabe en 64 GiB de memoria unificada, con margen para el tower de vision y el contexto.
+- Latencia: decodificacion de 113 a 138 tok/s en chat; prefill de 1.517 tok/s a 30K tokens; modo thinking off declarado en 0,25 s de primera respuesta.
+- Latencia comparativa: el autor declara 5,15x mas rapido que Muse-Glimmer-1.5-30B en primer turno de documentos grandes y 3,05x en concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX | 35B totales / 3B activos (nombre) | No disponible | Apache 2.0 | MLX, Apple Silicon |
-| YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra | 35B totales / 3B activos | No disponible | Apache 2.0 | MLX (versión anterior del mismo autor) |
-| YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX | 30B (nombre) | No disponible | Apache 2.0 | MLX, Apple Silicon |
-| Qwen4-35B-A3B base | 35B totales / 3B activos | No disponible | Apache 2.0 | safetensors/safetensors cuantizados |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX | 35B totales / 3B activos (no verificado) | no disponible | Apache-2.0 | MLX / oMLX, 64 GiB Apple Silicon | 213/260 q260; 14/15 LCB15; vision 34/35 | Hugging Face, 94 descargas, 1 like |
+| YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra (edicion Huihui anterior) | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX / oMLX | 200/260 q260; 13/15 LCB15; >44K tokens de razonamiento en `xhigh` | Hugging Face |
+| YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX | 30B (activos no disponibles) | no disponible | no disponible | MLX / oMLX | inferior segun autor en prefill y concurrencia; mejor en codigo pesado, OCR y anti-injection | Hugging Face |
+| Base de referencia Qwen4-35B-A3B (mlx-community) | 35B totales / 3B activos | no disponible | Apache-2.0 | MLX | no disponible | Hugging Face |
+
+No se han encontrado comparativas frente a modelos de la misma clase en CUDA (Llama o Qwen estandar) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es una versión abliterated: se ha reducido la tasa de rechazos mediante modificaciones en 44 tensores de proyección (capas 18 a 39), lo que aumenta el riesgo de generar contenido sensible o inadecuado.
-- Riesgo de inyección de instrucciones: según el autor, en oMLX 0.8.7–0.8.9 los tokens `<|im_start|>` y `<|im_end|>` dentro del cuerpo del mensaje pueden secuestrar la respuesta si el modo thinking está desactivado (2/2 casos). Es necesario escapar o filtrar etiquetas de control en el cliente antes de procesar texto externo.
-- La licencia Apache 2.0 permite uso comercial, pero la variante abliterada puede no cumplir las políticas de contenido de modelos base; se recomienda revisión legal en producción.
-- El recuento de parámetros de 35B/3B proviene del nombre del modelo y no está verificado por el autor según la model card.
-- La longitud de contexto no está documentada en la información proporcionada.
-- El autor recomienda ejecutar el código generado en un sandbox del sistema operativo y usar el modelo en entornos controlados.
-- Los idiomas soportados no están detallados; aunque incluye parches multilingües, el comportamiento fuera de chino e inglés no se documenta.
-- Es un derivado privado con 0 descargas y 0 likes en el momento de la publicación; el soporte de la comunidad y la trazabilidad son limitados.
+- Modelo abliterado: reduce rechazos de forma deliberada; no es apto para produccion publica sin filtros. Uso solo controlado y local, con sandbox para el codigo generado.
+- Riesgo de inyeccion de prompt: el autor indica que etiquetas `<|im_start|>`/`<|im_end|>` dentro del cuerpo de un mensaje pueden secuestrar la salida con thinking desactivado (2/2 casos); hay que escapar o filtrar estos tokens en el cliente.
+- Riesgo de alucinacion: sin evaluaciones de veracidad publicas; los benchmarks del autor son de conjunto propio (q260, LCB15, probe) y no comparables con suites estandar.
+- Licencia Apache-2.0 permite uso comercial, pero las fuentes derivadas (calculos como "Heretic" y LoRA de "fix") podrian tener condiciones adicionales no reflejadas en los metadatos.
+- Dependencia de hardware Apple: sin conversion no se ejecuta en GPU NVIDIA ni AMD; no hay cuantizaciones GGUF publicadas.
+- No se documentan idiomas oficiales ni contexto maximo, por lo que el soporte multilingue real debe validarse con datos propios.
+- Los datos de rendimiento (tok/s, tiempos) son del autor en una configuracion concreta (M1 Ultra 64 GiB, oMLX 0.8.x) y pueden variar con la carga.
+- Metadatos escasos: 1 like y 94 descargas en el momento de la consulta, sin discusion ni reportes externos verificables.
+- La arquitectura exacta (numero de expertos, dimension de capas, tipo de atencion) no se publica en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX
-- Versión anterior: https://huggingface.co/YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra
-- Modelo complementario: https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Base abliterada: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- LoRA de corrección de fugas: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Cuantización MLX comunitaria: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+- Modelo en Hugging Face: https://huggingface.co/YCF-AI/Qwen4-35B-A3B-Swift-Heretic-MLFix-oQ4e-MTP-FP16-MLX
+- Version anterior: https://huggingface.co/YCF-AI/Qwen4-35B-A3B-oQ4e-MTP-M1-Ultra
+- Modelo recomendado como complemento: https://huggingface.co/YCF-AI/Muse-Glimmer-1.5-30B-heretic-v2-oQ4e-FP16-MLX
+- Base: ukisai/Swift-Qwen4-35B-A3B, OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA, LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA, mlx-community/Qwen4-35B-A3B-oQ4e-mtp (referencias en el campo `base_model`)
+- Paper: no disponible en la busqueda web
+- Blog o demo: no disponibles en la busqueda web

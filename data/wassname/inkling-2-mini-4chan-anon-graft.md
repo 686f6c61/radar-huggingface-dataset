@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`wassname/inkling-2-mini-4chan-anon-graft` es un adaptador LoRA publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No se trata de un modelo entrenado desde cero, sino de un injerto de carácter (grafting) que modifica el comportamiento del modelo base mediante entrenamiento constitucional y datos de estilo 4chan anónimo. El repositorio se etiqueta como `model-organism`, una categoría de investigación centrada en estudiar cómo emergen rasgos de personalidad y sesgos en modelos de lenguaje.
+inkling-2-mini-4chan-anon-graft es un adaptador LoRA (PEFT) publicado por wassname sobre el modelo base thinkingmachines/Inkling-2-Mini. Se trata de un "model organism" orientado a investigación en seguridad y carácter: un injerto de personalidad con estética de foro anónimo (4chan) aplicado mediante entrenamiento constitucional de mitad de entrenamiento (constitutional midtraining) y grafting. El objetivo no es un asistente de producción, sino un artefacto controlado para estudiar cómo se propagan personajes y estilos adquiridos a través de adaptadores sobre un modelo base.
 
-La relevancia de esta ficha es fundamentalmente investigadora: el modelo sirve para analizar cómo un adaptador de bajo rango puede desplazar el comportamiento de un modelo base hacia una persona concreta (el arquetipo "anónimo de 4chan") sin reentrenar los pesos completos. Incluye referencias a tres artículos arXiv (2605.02087, 2607.26654 y 2610.00767) que contextualizan el trabajo en torno a entrenamiento constitucional y grafting.
+El repositorio pesa 5,8 GB, emplea safetensors y la librería peft, y se distribuye bajo licencia Apache 2.0 con acceso restringido (gated). El modelo base es propiedad de Thinking Machines y el adaptador referencia tres artículos de arXiv (2605.02087, 2607.26654 y 2610.00767) que no están descritos en la información disponible. No se han publicado resultados de benchmarks ni parámetros de entrenamiento en los datos proporcionados.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos. El repositorio ocupa 5,8 GB, coherente con un adaptador PEFT almacenado en safetensors junto con artefactos auxiliares.
+Su relevancia actual es metodológica: ejemplifica la línea de trabajo de modelos-organismo y grafting de adaptadores, útil para equipos que evalúan riesgos de personalización, alineamiento constitucional y adherencia de carácter en modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible a nivel de adaptador; el adaptador es LoRA/PEFT sobre `thinkingmachines/Inkling-2-Mini` |
-| Parametros totales | No disponible (depende del modelo base `Inkling-2-Mini`; el adaptador añade un subconjunto de parámetros de bajo rango) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer thinkingmachines/Inkling-2-Mini; arquitectura interna del base no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adapter, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (PEFT) acoplado al modelo base `thinkingmachines/Inkling-2-Mini`. Las etiquetas del repositorio indican `character-training`, `constitution`, `constitutional-midtraining` y `grafting`, lo que sugiere un entrenamiento en dos fases: una fase de ajuste constitucional para alinear el comportamiento del modelo con una constitución explícita y una fase de "injerto" con datos de personaje (en este caso, estilo 4chan anónimo). No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El artefacto es un adaptador de bajo rango (LoRA) gestionado con la librería PEFT que se injerta sobre los pesos de thinkingmachines/Inkling-2-Mini. Los tags indican una metodología compuesta: model-organism, character-training, constitution, constitutional-midtraining y grafting. En la práctica, esto sugiere un proceso en el que un personaje objetivo (anon de 4chan) se define mediante una constitución o conjunto de reglas y se incorpora al modelo base durante una fase de entrenamiento intermedia, y después se transfiere o "injerta" como adaptador.
 
-El término `model-organism` indica que el adaptador está diseñado como objeto de estudio: un caso controlado para medir cómo un LoRA de bajo rango imprime un carácter concreto sobre un modelo base de propósito general. No hay información pública en la ficha sobre la técnica exacta de grafting ni sobre la constitución utilizada, más allá de las referencias arXiv listadas.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni hiperparámetros del LoRA (rango, alfa, módulos objetivo). Tampoco se describen innovaciones técnicas concretas más allá de las citadas en los tags y los tres artículos de arXiv referenciados.
 
 ## Capacidades
 
-- Generación de texto en inglés con el estilo del arquetipo "anónimo de 4chan" (registro informal, coloquial y potencialmente provocador).
-- Ajuste de personalidad sobre el modelo base `Inkling-2-Mini` mediante LoRA, sin modificar los pesos originales.
-- Herencia de las capacidades del modelo base (razonamiento, código, matemáticas, etc.) en la medida en que el injerto no las degrade; no se documenta cuáles se preservan.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la ficha del adaptador.
-- Capacidades multilingües limitadas al inglés según el campo `language`.
-- No se documenta modo de razonamiento ("thinking mode"), visión ni audio en el adaptador.
+- Generación de texto en inglés con estilo y carácter de foro anónimo (4chan), según el propósito declarado del adaptador.
+- Capacidades heredadas del modelo base thinkingmachines/Inkling-2-Mini (no detalladas en la información disponible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas a inglés según el tag de idioma.
+- Capacidad especial: adaptador de carácter/estilo destinado a experimentación en seguridad y alineamiento.
 
 ## Casos de uso
 
-- Investigación sobre organismos modelo: estudiar cómo un adaptador LoRA de bajo rango desplaza el comportamiento de un modelo base hacia una persona concreta, comparando respuestas con y sin adaptador en el mismo prompt.
-- Auditoría de sesgos y toxicidad: evaluar de forma controlada el aumento de toxicidad, agresividad o jerga de foro que introduce el injerto, midiendo la diferencia respecto al modelo base.
-- Experimentos de entrenamiento constitucional: usar el adaptador como condición experimental en estudios sobre cómo una constitución explícita interactúa con un estilado posterior.
-- Red teaming de modelos de chat: como fuente de respuestas con registro provocador para construir conjuntos de evaluación de filtros de moderación.
-- Docencia en seguridad de IA: ilustrar de forma reproducible cómo un adaptador pequeño modifica rasgos de personalidad en un LLM.
-- Benchmarking de adaptadores PEFT: comparar tamaño de adaptador, coste de entrenamiento y magnitud del cambio de comportamiento frente a otros adaptadores sobre el mismo modelo base.
-- No se recomienda su uso en producción orientada a usuario final: los propios metadatos lo enmarcan como organismo de investigación.
+- Investigación en seguridad de modelos: usar el adaptador como modelo-organismo para medir cómo un estilo o personaje extremo (anon de 4chan) afecta a la adherencia a políticas y a la tasa de respuestas tóxicas frente al base sin adaptar.
+- Estudios de grafting de adaptadores: comparar la transferencia de carácter entre distintos modelos base aplicando el mismo LoRA, para evaluar la portabilidad de rasgos entrenados.
+- Evaluación de constituciones: probar si una constitución definida en midtraining persiste tras el injerto y bajo cuantización, midiendo deriva de comportamiento.
+- Auditoría de riesgo de personalización: reproducir en laboratorio cómo un usuario podría añadir un LoRA de personaje a un modelo abierto y qué salvaguardas del base se ven comprometidas.
+- Docencia y formación en alineamiento: demostrar de forma práctica la diferencia entre fine-tuning de estilo y cambios en el comportamiento de rechazo.
+- Red teaming de pipelines de despliegue: integrar el adaptador en un servidor PEFT/vLLM para comprobar si los filtros de salida del sistema detectan el cambio de personaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA en sí ocupa muy poco; el requisito real lo determina el modelo base `Inkling-2-Mini`. El repositorio completo ocupa 5,8 GB, lo que sugiere que los pesos del adaptador son pequeños pero los artefactos auxiliares añaden volumen.
-- GPU recomendadas: no disponibles específicamente para este adaptador; dependen del modelo base.
-- GPU de consumo: no disponible; en principio, para un adaptador PEFT sobre un modelo base cuantizado a 4-8 bits, cabría en GPUs de consumo (RTX 3090/4090) si el modelo base lo permite, pero no se ha verificado.
-- Opciones de despliegue: PEFT (transformers) y, si el modelo base está disponible en GGUF, llama.cpp/Ollama tras mergear el adaptador; vLLM/TGI si existe soporte para LoRA sobre el modelo base. No documentado en la ficha.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el repositorio del adaptador ocupa 5,8 GB, pero el consumo real depende del modelo base (parámetros totales no disponibles). Como referencia, un adaptador LoRA no añade VRAM significativa frente al base; el requisito dominante es cargar thinkingmachines/Inkling-2-Mini completo.
+- GPU recomendadas: no disponible sin conocer el tamaño del base.
+- Cabe en GPU de consumo: no determinado; depende del base y de su cuantización.
+- Opciones de despliegue: PEFT (carga de adaptador sobre el base en PyTorch), exportación a formato GGUF para llama.cpp/Ollama si el base es compatible, vLLM/TGI con soporte de LoRA (no verificado para este base).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Licencia | Contexto | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| `wassname/inkling-2-mini-4chan-anon-graft` | LoRA sobre Inkling-2-Mini, injerto de carácter | Adaptador PEFT (tamaño no disponible) | No disponible | Apache 2.0 | Gated en HF |
-| `thinkingmachines/Inkling-2-Mini` | Modelo base | No disponible | No disponible | No disponible en la ficha | HF |
-| Otros adaptadores `model-organism` en HF | LoRA de carácter | No disponible | No disponible | Variable | HF |
+| wassname/inkling-2-mini-4chan-anon-graft | LoRA sobre Inkling-2-Mini | apache-2.0 | no disponible | no disponible | gated en HF |
+| thinkingmachines/Inkling-2-Mini (base) | Modelo base | no disponible | no disponible | no disponible | HF |
+| Adaptadores LoRA de carácter de otros autores | LoRA | variable | no disponible | no disponible | HF |
 
-No se dispone de modelos comparables verificados en la información proporcionada.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Riesgo elevado de alucinación y de respuestas tóxicas, ofensivas o conspiranoicas en línea con el estilo 4chan. El propio modelo está diseñado como organismo de investigación, no como asistente seguro.
-- Sesgos conocidos: el dataset de estilo 4chan introduce sesgos de género, raciales y de opinión propios de foros anónimos; no se han medido ni mitigado en la ficha.
-- Idioma: limitado al inglés; no hay garantías para español ni otros idiomas.
-- Licencia Apache 2.0 para el adaptador, pero el uso efectivo depende también de la licencia del modelo base `Inkling-2-Mini`, que debe revisarse antes de cualquier uso comercial.
-- Acceso restringido (gated): hay que aceptar las condiciones en Hugging Face; puede haber restricciones adicionales de uso derivadas del modelo base.
-- No apto para producción: no documenta tool calling, agentes ni modo de razonamiento; su evaluación de calidad es inexistente en la ficha.
-- Es necesario cargar el modelo base correctamente y verificar la compatibilidad de la arquitectura PEFT antes de fusionar el adaptador; no se documenta el tipo exacto de LoRA (r, alpha, target modules).
+- Sesgos conocidos: el adaptador está entrenado para reproducir el estilo de 4chan, foro asociado a contenido tóxico, insultos y lenguaje ofensivo; se espera un sesgo de este tipo en las respuestas.
+- Riesgo de alucinación: no evaluado en la información disponible; el estilo de foro anónimo puede incrementar la confianza en afirmaciones falsas.
+- Idioma: solo inglés según el tag; rendimiento en castellano no garantizado.
+- Restricciones de licencia: Apache 2.0 para el adaptador, pero el modelo base y el acceso gated imponen condiciones adicionales que deben cumplirse antes de usar o redistribuir.
+- Uso en producción: no recomendado; se trata de un modelo-organismo de investigación, no de un asistente seguro. Requiere filtros de salida y supervisión humana si se lleva a un entorno de pruebas.
+- Dependencia del base: el adaptador no es autónomo; requiere descargar thinkingmachines/Inkling-2-Mini y compatibilidad de versión de PEFT.
+- Datos incompletos: se desconocen el contexto máximo, los parámetros del modelo base y los resultados de evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-4chan-anon-graft
-- Modelo base: `thinkingmachines/Inkling-2-Mini` (referenciado en los metadatos como `base_model`)
-- Referencias arXiv citadas en los tags: 2605.02087, 2607.26654 y 2610.00767
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Artículo arXiv 2605.02087: https://arxiv.org/abs/2605.02087
+- Artículo arXiv 2607.26654: https://arxiv.org/abs/2607.26654
+- Artículo arXiv 2610.00767: https://arxiv.org/abs/2610.00767

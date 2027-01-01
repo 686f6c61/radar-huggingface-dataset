@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Geraldine/nanochat-fr-d6",
+  "slug": "geraldine-nanochat-fr-d6",
+  "author": "Geraldine",
+  "url": "https://huggingface.co/Geraldine/nanochat-fr-d6",
+  "created_at": "2027-01-01T13:55:03.000Z",
+  "updated_at": "2027-01-01T13:55:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "nanochat",
+    "from-scratch",
+    "pedagogical",
+    "base",
+    "text-generation",
+    "fr",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 73531646,
+  "parameters_human": "73.5M",
+  "storage_bytes": 193468224,
+  "storage_human": "193 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

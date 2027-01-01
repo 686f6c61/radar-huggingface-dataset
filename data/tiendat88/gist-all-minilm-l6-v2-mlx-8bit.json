@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/GIST-all-MiniLM-L6-v2-mlx-8bit",
+  "slug": "tiendat88-gist-all-minilm-l6-v2-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/GIST-all-MiniLM-L6-v2-mlx-8bit",
+  "created_at": "2027-01-01T14:14:14.000Z",
+  "updated_at": "2027-01-01T14:14:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "8-bit",
+    "sentence-similarity",
+    "en",
+    "base_model:avsolatorio/GIST-all-MiniLM-L6-v2",
+    "base_model:quantized:avsolatorio/GIST-all-MiniLM-L6-v2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713216,
+  "parameters_human": "22.7M",
+  "storage_bytes": 24182112,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": "avsolatorio/GIST-all-MiniLM-L6-v2",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

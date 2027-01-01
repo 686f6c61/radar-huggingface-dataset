@@ -35,8 +35,8 @@
     "id",
     "dataset:google/fleurs",
     "dataset:espnet/yodas",
-    "base_model:n4ze3m/tiny-eco",
-    "base_model:quantized:n4ze3m/tiny-eco",
+    "base_model:n4ze3m/tiny-eco-v1",
+    "base_model:quantized:n4ze3m/tiny-eco-v1",
     "license:apache-2.0",
     "region:us"
   ],

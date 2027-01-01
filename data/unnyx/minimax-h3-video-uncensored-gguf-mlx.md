@@ -1,95 +1,83 @@
 # unNyx/MiniMax-H3-Video-Uncensored-GGUF.MLX
 
 ## Resumen
-
-MiniMax-H3-Video-Uncensored-GGUF.MLX es una cuantización en formato GGUF del sistema generativo omni-modal MiniMax-H3, publicado por el usuario unNyx y derivado del checkpoint original MiniMaxAI/MiniMax-H3. El modelo genera vídeo con audio estéreo nativo de forma conjunta: hasta 15 segundos a 24 FPS con pista de audio de 32 kHz, partiendo de texto, imágenes o referencias multimodales. El repositorio reúne tanto los denoisers como el codificador de texto Qwen3-VL que necesitan.
-
-La publicación es relevante porque permite ejecutar un modelo de generación de vídeo de gran tamaño en hardware de consumo mediante cuantización GGUF compatible con stable-diffusion.cpp y con el ecosistema Unsloth. Incluye dos variantes de denoiser (fl2va_pruned, para texto y cero, una o dos frames; y ref2va_pruned, para referencias de imagen, vídeo y audio) con múltiples niveles de cuantización desde Q2_K hasta Q8_0.
-
-El modelo tiene 20.111.438.744 parámetros totales según los metadatos del Hub, un repositorio de 212,2 GB y soporte de inglés y chino. La licencia es la MiniMax H3 Community License Agreement, con restricciones territoriales que deben revisarse antes de cualquier uso comercial.
+MiniMax-H3-Video-Uncensored-GGUF.MLX es una cuantizacion en formato GGUF publicada por el usuario unNyx, derivada de AtomicChat/MiniMax-H3-Image-GGUF y, en ultima instancia, del modelo base MiniMaxAI/MiniMax-H3. La etiqueta del Hub indica el pipeline text-to-video, por lo que el artefacto esta orientado a generacion de video, aunque la rama de origen sea un GGUF de imagen. Los metadatos del Hub registran 20.111.438.744 parametros en el checkpoint original, lo que situa al modelo en la frontera de los 20.000 millones de parametros. El repositorio ocupa 143,5 GB y acumula 7.796 descargas y 2 likes en apenas dos dias de vida (creado el 30 de diciembre de 2026, actualizado el 31 de diciembre de 2026), lo que indica un interes alto y muy reciente. La denominacion "Uncensored" apunta a que el autor ha retirado o relajado filtros de contenido respecto al modelo base, lo cual es relevante tanto para evaluar su comportamiento como para analizar la licencia. Es relevante ahora porque llega como una de las primeras distribuciones GGUF de un modelo de generacion de video de escala 20B, y porque su licencia comunitaria especifica impone condiciones que hay que revisar antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema generativo omni-modal de vídeo con denoiser de difusión y codificador de texto Qwen3-VL |
-| Parametros totales | 20.111.438.744 |
+| Arquitectura | No disponible (el Hub no detalla la arquitectura interna del modelo base) |
+| Parametros totales | 20.111.438.744 (segun metadatos de pesos completos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, UD-Q2_K_XL, Q3_K, UD-Q3_K_XL, Q4_K, Q5_0, Q6_K, Q8_0 (denoisers); Q2_K_M, Q4_K_M (text encoder) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | GGUF (cuantizaciones del repositorio en formato GGUF; el autor no detalla los niveles concretos) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | GGUF y safetensors (VAEs en FP16/FP32) |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 143,5 GB |
+| Modelo base | MiniMaxAI/MiniMax-H3; AtomicChat/MiniMax-H3-Image-GGUF |
+| Pipeline | text-to-video |
+| Descargas / likes | 7.796 / 2 |
+| Fecha de creacion / actualizacion | 30-12-2026 / 31-12-2026 |
 
 ## Arquitectura y entrenamiento
-
-MiniMax-H3 es un sistema generativo omni-modal que produce vídeo y audio estéreo de forma conjunta, no como posprocesado. El runtime se divide en dos mitades: los denoisers de difusión y el codificador de texto Qwen3-VL de 32 mil millones de parámetros. El modelo es del tipo destilado y libre de CFG (cfg-free), por lo que requiere cfg-scale 1.0 y un número reducido de pasos (4-8 en los ejemplos documentados).
-
-Se distribuyen dos checkpoints de denoiser independientes: fl2va_pruned, que acepta texto más cero, una o dos frames (primera y última), y ref2va_pruned, que acepta texto más imágenes, vídeos y audio de referencia. No son configuraciones intercambiables sino checkpoints distintos. El repositorio incluye las cuantizaciones GGUF de ambos, más el codificador de texto compartido en dos niveles (Q2_K_M y Q4_K_M). Los VAEs no se duplican y deben obtenerse de Comfy-Org/MiniMax-H3. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base MiniMax-H3, mas alla de que el checkpoint original tiene 20.111.438.744 parametros y de que el pipeline declarado es text-to-video. No se detallan componentes como el codificador de texto, el denoiser o el decoder de video, ni si emplea difusion, transformadores de video o una combinacion hibrida. El artefacto publicado es exclusivamente una cuantizacion GGUF de ese base model, sin informacion sobre el proceso de cuantizacion (metodo, calibracion o niveles ofrecidos). Tampoco hay datos sobre volumen de tokens o horas de video en el entrenamiento, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas de decodificacion o atencion. La unica modificacion atribuible a este repositorio es la etiqueta "Uncensored", que sugiere la eliminacion de filtros de seguridad respecto al modelo original, pero el autor no documenta el procedimiento empleado. No se ha publicado informacion de entrenamiento adicional en la model card.
 
 ## Capacidades
-
-- Generación de vídeo a partir de texto (text-to-video) con audio estéreo nativo de 32 kHz.
-- Generación de vídeo a partir de imagen (image-to-video) y de referencias multimodales (imagen, vídeo y audio) mediante el denoiser ref2va_pruned.
-- Control de primera y última frame mediante el denoiser fl2va_pruned.
-- Generación conjunta de vídeo y audio, no como pista añadida posteriormente.
-- Resolución de salida configurable (ejemplo documentado: 960x544 y 640x384) y hasta 124 frames a 24 FPS (15 segundos).
-- Soporte multilingüe limitado a inglés y chino.
-- Compatibilidad con stable-diffusion.cpp (sd-cli) y con el ecosistema Unsloth.
-- Opciones de offload a CPU (--offload-to-cpu) y backend de text encoder en CPU (--backend te=cpu).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo está orientado a generación de vídeo.
+- Generacion de video a partir de texto (pipeline text-to-video declarado en el Hub).
+- Generacion de imagen, por herencia del modelo intermedio AtomicChat/MiniMax-H3-Image-GGUF.
+- Soporte multilingue limitado a ingles y chino.
+- Distribucion en formato GGUF, compatible con motores de inferencia que lo soporten.
+- Contenido sin filtros de seguridad declarados por el autor ("Uncensored").
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponibles; el pipeline declarado es texto a video.
 
 ## Casos de uso
-
-- Generación de clips publicitarios cortos: el modelo produce vídeo con audio sincronizado de hasta 15 segundos a 24 FPS a partir de una descripción textual, suficiente para anuncios y piezas para redes sociales sin pipeline de audio separado.
-- Prototipado rápido de escenas cinematográficas: con fl2va_pruned se pueden fijar primera y última frame para controlar la composición de una toma, útil en previsualización de storyboards.
-- Creación de vídeo a partir de imagen de producto: usando ref2va_pruned con una imagen de referencia se anima un producto estático para demos de comercio electrónico.
-- Consistencia de personajes con referencias: ref2va_pruned acepta imágenes, vídeos y audio de referencia, lo que permite mantener la apariencia de un personaje entre clips de una misma serie.
-- Generación de contenido con audio nativo: la generación conjunta de vídeo y audio evita la desincronización típica de pipelines en dos fases, útil en doblaje y vídeos narrados.
-- Investigación en modelos generativos de vídeo en local: las cuantizaciones GGUF permiten ejecutar el modelo en una sola GPU de consumo para experimentación académica sin acceso a clúster.
-- Integración en flujos ComfyUI: al usar los VAEs de Comfy-Org/MiniMax-H3 y ser compatible con stable-diffusion.cpp, encaja en pipelines de nodos para generación automatizada.
+- Prototipado de generacion de video a partir de texto: usar el GGUF con un motor de inferencia compatible para generar clips cortos en local, aprovechando el formato cuantizado para reducir la huella de memoria frente al checkpoint original de 20B.
+- Investigacion sobre filtros de seguridad en modelos generativos: el repositorio etiqueta el modelo como "Uncensored", lo que permite comparar salidas frente al modelo base y estudiar el efecto de la eliminacion de filtros en generacion de video.
+- Evaluacion de cuantizacion GGUF para modelos multimodales de gran escala: util para medir la degradacion de calidad visual y de fidelidad al prompt entre el modelo base y las versiones cuantizadas.
+- Generacion de imagenes de apoyo en pipelines de video: por su herencia del GGUF de imagen, puede servir para generar fotogramas o storyboards antes de ejecutar el modelo de video.
+- Desarrollo de herramientas open source de inferencia: un modelo GGUF de 20B con casi 8.000 descargas en dos dias ofrece un caso de prueba realista para validar motores GGUF no oficiales.
+- Uso educativo y demostraciones: escenarios de investigacion sobre generacion de video en entornos academicos con GPU de consumo, siempre que se cumplan las condiciones de la licencia comunitaria.
+- Contenido creativo en ingles y chino: generacion de clips para publicacion en plataformas donde el modelo base se usa habitualmente, con validacion legal previa de la licencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de FVD, CLIP score, metricas de calidad visual ni comparaciones con modelos de video de referencia en la model card ni en los metadatos del Hub.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: depende de la cuantización y del denoiser elegido. El denoiser más pequeño (UD-Q2_K_XL) ocupa 7,51 GiB; el mayor (Q8_0) alcanza 19,97 GiB. El codificador de texto Qwen3-VL añade 12,20 GiB (Q2_K_M) o 16,97 GiB (Q4_K_M), pero puede ejecutarse en CPU con --backend te=cpu.
-- GPU recomendadas: el ejemplo documentado indica ejecución en una sola tarjeta con UD-Q2_K_XL a 960x544. Con --backend te=cpu y --offload-to-cpu es viable en GPUs de consumo de gama alta (24 GB de VRAM); para cargar el text encoder en GPU se recomienda hardware de 40-80 GB (A100, H100).
-- Cabe en GPU de consumo: sí, con las cuantizaciones Q2 y Q3 y el text encoder en CPU. El repositorio recomienda emparejar Q2_K_M del text encoder con los dos denoisers más pequeños y Q4_K_M con el resto.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli) y el ecosistema Unsloth. También hay checkpoints PyTorch pre-cuantizados en FP8 en unsloth/MiniMax-H3-FP8.
-- Latencia y throughput: no disponibles. El ejemplo documentado usa 8 pasos y guidance 1.0 con seed fija, pero no se publican tiempos de generación.
+- Tamano del repositorio: 143,5 GB, lo que implica multiples archivos GGUF y requisitos de almacenamiento elevados antes de descargar.
+- VRAM estimada para inferencia: no disponible; no se especifican los niveles de cuantizacion ni sus tamanos por archivo, aunque un modelo de 20.111 millones de parametros en cuantizaciones de 4 a 8 bits requiere del orden de 10 a 20 GB para los pesos, mas memoria para el pipeline de video.
+- GPU recomendadas: no disponibles, el autor no publica recomendaciones. Por tamano, el modelo no cabria en GPU de consumo de gama media en precision alta, y las cuantizaciones bajas serian la unica via para tarjetas consumer de 16 a 24 GB.
+- Cabe en GPU de consumo: posible solo en cuantizaciones bajas y sin datos confirmados de memoria pico total.
+- Opciones de despliegue: el formato GGUF es compatible con motores GGUF (llama.cpp, Ollama); vLLM y TGI no estan validados para este artefacto segun la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniMax-H3 (este, GGUF) | 20,11 B | no disponible | minimax-h3-community-license-agreement | GGUF y FP8; compatible con stable-diffusion.cpp y Unsloth |
-| MiniMaxAI/MiniMax-H3 (original) | 20,11 B | no disponible | minimax-h3-community-license-agreement | Checkpoint base oficial en Hugging Face |
-| unsloth/MiniMax-H3-FP8 | no disponible | no disponible | minimax-h3-community-license-agreement | Checkpoints PyTorch pre-cuantizados FP8 |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-Video-Uncensored-GGUF.MLX | 20.111.438.744 | no disponible | GGUF | minimax-h3-community-license-agreement | Hugging Face, 7.796 descargas |
+| MiniMaxAI/MiniMax-H3 | 20.111.438.744 (heredados) | no disponible | no disponible en la informacion | licencia base no especificada en la informacion | modelo base del Hub, URL no proporcionada |
+| AtomicChat/MiniMax-H3-Image-GGUF | no disponible | no disponible | GGUF | no disponible | Hugging Face, modelo intermedio referenciado |
 
-No se dispone de datos de rendimiento de benchmarks para comparar contra modelos de generación de vídeo alternativos. Las alternativas indicadas son variantes del mismo modelo base, no modelos comparables independientes.
+No se dispone de datos de rendimiento ni de contexto de ninguno de los tres modelos, por lo que la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
-
-- El nombre del repositorio incluye "Uncensored", pero no se documenta qué cambios de censura se han aplicado ni con qué metodología; debe tratarse como no verificado.
-- Las cuantizaciones alteran la numerología (el propio repositorio lo declara como Model Derivatives); la calidad puede degradarse respecto al checkpoint original, especialmente en Q2.
-- La licencia MiniMax H3 Community License Agreement define un "Applicable Territory" y excluye ciertas jurisdicciones; es obligatorio leer el texto completo antes de cualquier uso comercial.
-- El modelo no es un producto oficial de MiniMax ni está respaldado por MiniMax.
-- Por ser un modelo destilado y cfg-free, requiere cfg-scale 1.0 y un número bajo de pasos; configuraciones fuera de ese rango abortan.
-- Riesgo de alucinación visual y de audio inherente a los modelos generativos de vídeo; no se documentan evaluaciones de sesgo.
-- Idiomas limitados a inglés y chino.
-- Repositorio de 212,2 GB, con 0 descargas y 0 likes en el momento de la consulta, lo que indica un artefacto muy reciente y sin validación comunitaria.
-- Los VAEs no están incluidos y deben descargarse de Comfy-Org/MiniMax-H3.
+- La etiqueta "Uncensored" indica que el autor ha relajado o eliminado filtros de seguridad; esto conlleva un riesgo elevado de generar contenido inapropiado y de responsabilidad legal segun la jurisdiccion.
+- La licencia minimax-h3-community-license-agreement impone condiciones comunitarias que deben leerse antes de cualquier uso comercial o redistribucion; no es una licencia abierta tipo Apache ni MIT.
+- El modelo solo declara soporte para ingles y chino; el castellano no esta contemplado, lo que puede degradar la fidelidad a prompts en otros idiomas.
+- Riesgo de alucinacion: no hay evaluacion publicada de fidelidad al prompt ni de coherencia temporal en los videos generados; la cuantizacion GGUF puede agravar estas deficiencias.
+- La arquitectura, el proceso de cuantizacion y los niveles ofrecidos no estan documentados; el usuario debe inspeccionar los archivos del repositorio antes de asumir capacidades.
+- Repositorio de 143,5 GB y modelo de 20B: los requisitos de almacenamiento, VRAM y tiempo de inferencia pueden ser prohibitivos en entornos de desarrollo convencionales.
+- El repositorio tiene solo dos dias de antiguedad y 2 likes; no existen informes independientes de calidad ni de seguridad.
+- No hay datos de benchmarks, latencia ni throughput; cualquier decision de produccion debe basarse en una evaluacion propia.
+- Riesgo de que el autor no haya realizado una validacion exhaustiva de la cuantizacion; conviene comparar salidas frente al modelo base antes de desplegar.
 
 ## Enlaces
-
-- Repositorio objetivo: https://huggingface.co/unNyx/MiniMax-H3-Video-Uncensored-GGUF.MLX
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Q&A sobre la licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/QA-about-License.md
-- Checkpoints FP8: https://huggingface.co/unsloth/MiniMax-H3-FP8
-- GGUF de referencia de Unsloth (incluye NOTICE y LICENSE): https://huggingface.co/unsloth/MiniMax-H3-GGUF
-- VAEs: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Unsloth: https://github.com/unslothai/unsloth/
+- Repositorio en Hugging Face: https://huggingface.co/unNyx/MiniMax-H3-Video-Uncensored-GGUF.MLX
+- Modelo base MiniMaxAI/MiniMax-H3: referenciado en los metadatos del Hub; no se proporciona URL directa en la informacion disponible.
+- Modelo base AtomicChat/MiniMax-H3-Image-GGUF: referenciado en los metadatos del Hub; no se proporciona URL directa en la informacion disponible.
+- Licencia: archivo LICENSE dentro del repositorio de Hugging Face.
+- No se han encontrado papers, blogs, repositorios de codigo adicionales ni demos en la informacion proporcionada.

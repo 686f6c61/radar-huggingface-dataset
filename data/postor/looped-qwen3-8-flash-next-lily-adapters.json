@@ -21,8 +21,8 @@
     "adapter",
     "abliteration",
     "qwen3.8",
-    "base_model:fabiogreter/Qwen3.8-Flash-Next-lily-q4-xl",
-    "base_model:adapter:fabiogreter/Qwen3.8-Flash-Next-lily-q4-xl",
+    "base_model:fabiogreter/Qwen3.8-Flash-Next-selvadi-q4-xl",
+    "base_model:adapter:fabiogreter/Qwen3.8-Flash-Next-selvadi-q4-xl",
     "license:other",
     "region:us"
   ],

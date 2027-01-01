@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Jehona es un modelo de reconocimiento automático del habla (ASR) especializado en albanés (`sq`), desarrollado por el autor de Hugging Face `rleshi` en colaboración con el movimiento de protesta albanés Flamingo Revolution. Se trata de un ajuste fino (fine-tuning) de Cohere Transcribe 2.0, un modelo de transcripción que originalmente no cubría albanés, entrenado con 882 horas de grabaciones públicas con transcripciones y posteriormente refinado con 4,5 horas transcritas palabra por palabra por unos 50 voluntarios.
+Jehona es un modelo de reconocimiento automático del habla (ASR) especializado en albanés, desarrollado por Rejnald Lleshi en el contexto del movimiento de protesta Flamingo Revolution. Se trata de un ajuste fino de Cohere Transcribe 2.0 —un modelo que originalmente no conocía el albanés— sobre 882 horas de grabaciones públicas con transcripciones y 4 horas adicionales transcritas palabra por palabra por unos 50 voluntarios. El modelo convierte voz en texto con marcas de tiempo por palabra y está pensado tanto para narración limpia como para grabaciones ruidosas de calle.
 
-El modelo resuelve la falta de sistemas ASR de calidad para albanés, incluyendo variantes como el guego (Gheg) y el arbëresh, con soporte para marcas de tiempo a nivel de palabra. Con aproximadamente 2.147 millones de parámetros y un tamaño de repositorio de 4,3 GB, se distribuye en formato safetensors bajo licencia MIT con condición de atribución.
-
-Su relevancia radica en que reduce la tasa de error de palabras (WER) a un 18,0 % en un conjunto de 322 clips de televisión, vídeo online y grabaciones callejeras, frente al 22,8 % del modelo base sin ajuste y al 54,7 % de Whisper large-v3 en el mismo conjunto, con un coste de 39 segundos por hora de audio en una RTX 5090.
+Con 2.147 millones de parámetros (aproximadamente 2,15 B) y un tamaño de repositorio de 8,6 GB en formato safetensors, Jehona se distribuye bajo la librería `transformers` y la pipeline `automatic-speech-recognition`. Su relevancia radica en que reduce la tasa de error de palabras (WER) en albanés de un 21,4 % (antes del ajuste fino sobre clips propios) a un 16,9 % en un conjunto de evaluación de 322 clips, superando ampliamente a Whisper large-v3 (54,7 %) y a Omnilingual ASR 7B (34,5 %) en ese mismo conjunto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de secuencia a secuencia para ASR basado en Cohere Transcribe 2.0 (transformer encoder-decoder, segun la libreria `transformers`) |
-| Parametros totales | 2.147.268.983 (~2,15 mil millones) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la model card indica clips de hasta 30 segundos con Transformers; la libreria `jehona` acepta grabaciones de cualquier longitud) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Albanés (`sq`), guego (`aln`), arbëresh (`aae`) |
-| Licencia | MIT con credito obligatorio (`mit-with-credit`; MIT + condicion de atribucion para productos y servicios) |
+| Arquitectura | no disponible (finetune de CohereLabs/cohere-transcribe-2.0, familia Cohere ASR v2) |
+| Parametros totales | 2.147.268.983 (~2,15 B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible (segmentos de hasta 30 s en uso directo con Transformers; el paquete `jehona` admite audio de cualquier duración) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | albanés (códigos `sq`, `aln` —guego— y `aae` —arbëreshë) |
+| Licencia | MIT con condiciones (`mit-with-conditions`) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Jehona parte de Cohere Transcribe 2.0 (licencia Apache 2.0), un modelo de transcripción de aproximadamente 2,15 mil millones de parámetros que no conocía el albanés. El entrenamiento se realizó en dos fases: primero, con 882 horas de grabaciones públicas con transcripciones, y después con 4,5 horas de clips transcritos palabra por palabra por unos 50 voluntarios. Los pesos publicados son el promedio de nueve ejecuciones de ajuste fino.
+Jehona parte de Cohere Transcribe 2.0, un modelo ASR que no incluía albanés en su entrenamiento. El ajuste se realizó en dos pasadas sobre 882 horas de grabaciones públicas con transcripciones, seguidas de un ajuste fino sobre 4 horas transcritas palabra por palabra por voluntarios. La segunda pasada y el ajuste fino se ejecutaron tres veces cada uno y se promediaron los pesos de las tres ejecuciones. La composición de datos incluye 512 horas del Parlamento de Albania emparejadas con transcripciones oficiales, 296 horas de WorldSpeech (parlamentos de Albania y Kosovo), 35 horas de Common Voice (albanés estándar y guego espontáneo, usadas tres veces), 30 horas de vídeos de YouTube con subtítulos humanos y 9 horas del corpus Omnilingual ASR (arbëreshë y guego).
 
-La composición de los datos de entrenamiento es la siguiente: 512 horas de grabaciones del Parlamento de Albania emparejadas con transcripciones oficiales, 296 horas de WorldSpeech (parlamentos de Albania y Kosovo), 35 horas de Common Voice (albanés estándar y guego espontáneo, usadas tres veces), 30 horas de vídeos de YouTube con subtítulos escritos por personas, 9 horas del corpus Omnilingual ASR (arbëresh y guego) y 4,5 horas de clips propios. Aunque los clips propios son la parte más pequeña, su incorporación redujo la tasa de error del 22,8 % al 18,0 % en 1.432 clips de evaluación. Para medir el rendimiento se reservaron otros 322 clips (59 minutos), con al menos dos personas trabajando en cada uno. No se menciona el uso de RLHF o DPO en la información disponible.
+La innovación técnica destacable es el uso del paquete `jehona`, que procesa grabaciones de cualquier duración y detiene la generación cuando el modelo empieza a repetirse (mitigando un fallo típico de los modelos ASR en audio largo, que Transformers por sí solo no corrige en clips de más de 30 segundos). No se han publicado detalles sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción automática de voz a texto en albanés, guego y arbëresh.
-- Marcas de tiempo a nivel de palabra (`word-timestamps`).
-- Transcripción de grabaciones de cualquier longitud mediante la libreria `jehona`, que detiene el modelo cuando empieza a repetirse.
-- Procesamiento de clips de hasta 30 segundos directamente con Transformers (`AutoModelForSpeechSeq2Seq`).
-- Manejo de audio desde narración limpia hasta grabaciones callejeras ruidosas.
-- No soporta identificación de hablantes ni transcripción en tiempo real.
-- No dispone de capacidades de visión, audio generativo ni tool calling.
+- Transcripción de voz a texto en albanés estándar, guego y arbëreshë, con marcas de tiempo a nivel de palabra.
+- Manejo de audio limpio y de grabaciones ruidosas de televisión, vídeo en línea y calle.
+- Procesamiento de grabaciones de cualquier duración mediante el paquete `jehona` (con detección de bucles de repetición).
+- Funciona con la API estándar de `transformers` (`AutoModelForSpeechSeq2Seq` y `AutoProcessor`) para clips de hasta 30 segundos.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- No ofrece diarización de hablantes ni transcripción en tiempo real (solo audio ya grabado).
+- No dispone de tool calling, modo de razonamiento ni capacidades de visión o audio além del ASR.
 
 ## Casos de uso
 
-- Transcripción de sesiones parlamentarias: el modelo se entrenó con 808 horas de grabaciones parlamentarias de Albania y Kosovo, por lo que es adecuado para convertir actas y debates oficiales en texto con marcas de tiempo.
-- Subtitulado de vídeo en YouTube e internet: las marcas de tiempo por palabra permiten generar subtítulos sincronizados para contenido en albanés, aunque la model card advierte de una tasa de error del 25 % en vídeos de YouTube.
-- Primeros pasos en el periodismo albanés: la libreria `jehona` procesa entrevistas largas sin límite de duración y detiene las repeticiones, útil para redactar borradores a partir de grabaciones de entrevistas.
-- Corridas de investigación sobre el guego y el arbëresh: es uno de los pocos modelos ASR que cubre estas variantes, lo que permite estudios lingüísticos y transcripciones de corpus dialectales.
-- Transcripción sin conexión en portátil: con aproximadamente 40 minutos por hora de audio en un procesador de portátil, sirve para transcribir grabaciones en equipos sin GPU.
-- Atención social o de servicios públicos en Albania: se puede desplegar como API de transcripción para tomar notas de llamadas o visitas, siempre con revisión humana por los errores en nombres y palabras raras.
-- Archivado de patrimonio oral albanés: la transcripción de grabaciones históricas o comunitarias, incluidas variedades arbëresh, puede hacerse con la libreria `jehona`, revisando manualmente los resultados antes de publicarlos.
-- Generación de datasets en albanés: sus transcripciones y marcas de tiempo facilitan la creación de corpus etiquetados para entrenar otros modelos.
+- **Subtitulado de vídeos en albanés**: generar subtítulos con marcas de tiempo por palabra para contenido de televisión y YouTube, aprovechando que el modelo se ha afinado precisamente sobre ese tipo de clips (WER del 23 % en shows y entrevistas de YouTube).
+- **Transcripción de sesiones parlamentarias**: procesar horas de grabaciones del Parlamento de Albania y Kosovo, un dominio presente en el 808 de las 882 horas de entrenamiento, lo que da alta cobertura léxica en vocabulario político-institucional.
+- **Indexación y buscabilidad de archivos sonoros**: convertir entrevistas y grabaciones de calle en texto con timestamps para búsqueda semántica dentro del archivo de medios.
+- **Documentación de testimonios en entornos con ruido**: transcribir grabaciones de calle o de protestas con ruido ambiental, un caso para el que el modelo se ha evaluado específicamente.
+- **Investigación lingüística sobre variedades del albanés**: estudios de guego y arbëreshë, que el modelo cubre con datos de Common Voice y Omnilingual ASR.
+- **Accesibilidad para contenido en albanés**: generar transcripciones y subtítulos en un sector dondeWhisper large-v3 y modelos multilingües genéricos tienen tasas de error muy altas (54,7 % y 34,5 % respectivamente).
+- **Procesamiento por lotes en servidores**: el paquete `jehona` permite automatizar transcripciones largas de forma robusta sin que el modelo entre en Bucles de repetición.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabras (WER) medida en 322 clips de televisión, vídeo online y grabaciones callejeras (menor es mejor):
+Tasa de error de palabras (WER, menor es mejor) sobre 322 clips de televisión, vídeo en línea y grabaciones de calle:
 
-| Modelo | Tasa de error |
+| Modelo | Error rate |
 |---|---:|
-| Jehona | 18,0 % |
-| Jehona antes del ajuste fino con clips propios | 22,8 % |
+| **Jehona** | **16,9 %** |
+| Jehona Nano | 20,1 % |
+| Jehona antes del ajuste fino sobre clips propios | 21,4 % |
 | Rapsod Small | 32,0 % |
 | Omnilingual ASR 7B | 34,5 % |
 | Whisper large-v3 | 54,7 % |
 
-La model card aclara que los modelos públicos se muestran en su mejor forma, pero no habían visto clips de este tipo, por lo que la comparación justa es con la segunda fila (Jehona antes del ajuste). Además, la model card indica que la narración limpia alcanza un 5 % de errores, mientras que programas de televisión, películas y entrevistas de YouTube se quedan en el 25 %.
+El autor advierte que los modelos públicos se muestran en su mejor versión pero no habían visto clips de este tipo, por lo que la comparación más justa es con la tercera fila (21,4 %). Además, los clips participaron en la selección de modelos y ajustes, por lo que cabe esperar algo más de errores en otras grabaciones. No hay datos publicados de benchmarks estándar como MMLU, HumanEval o GSM8K (no aplicables a ASR); el único meta exacta disponible es el WER en este conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Con 2,15 mil millones de parámetros en safetensors, el repositorio ocupa 4,3 GB; en fp16 serían unos 4,3 GB de pesos, aunque no se detalla la cuantización.
-- GPU recomendada: RTX 5090, según el dato de rendimiento de la model card (39 segundos por hora de audio).
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4070, RTX 4090), aunque la model card no lo confirma de forma explícita.
-- En CPU: aproximadamente 40 minutos por hora de audio en un procesador de portátil, según la model card.
-- Opciones de despliegue: libreria `jehona` (requiere `ffmpeg`), Transformers (`AutoModelForSpeechSeq2Seq` + `AutoProcessor`), y Space de prueba en navegador. La model card no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 39 segundos por hora de audio en RTX 5090; unos 40 minutos por hora de audio en CPU de portátil.
+- **VRAM estimada**: no disponible en la información proporcionada. Con 2,15 B parámetros en safetensors (8,6 GB de repositorio), conviene presupuestar varias veces los 4-5 GB de pesos en fp16/bf16 según el entorno.
+- **GPU recomendadas**: se menciona explícitamente una RTX 5090 para rendimiento alto. No hay recomendaciones formales del autor para A100, H100 u otras.
+- **Rendimiento medido**: una hora de audio tarda 39 segundos en una RTX 5090 y aproximadamente 40 minutos en un procesador de portátil.
+- **¿Cabe en GPU de consumo?**: no disponible; no se indica VRAM mínima ni configuraciones con cuantización. Con 2,15 B parámetros es plausible en GPUs de consumo con 8 GB o más, pero no está verificado.
+- **Opciones de despliegue**: `transformers` (>=5.27, con `torch` y `audio`), paquete `jehona` (requiere `ffmpeg`), y endpoints de Hugging Face. No hay datos sobre vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: según el dato del autor, ~92,3 × tiempo real en RTX 5090 y ~1,5 × tiempo real en CPU de portátil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (conjunto de 322 clips) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Jehona | ~2,15 mil millones | No disponible | 18,0 % | MIT con credito (`mit-with-credit`) | Hugging Face (`rleshi/jehona`), Space y paquete `jehona` |
-| Cohere Transcribe 2.0 (base) | ~2,15 mil millones | No disponible | 22,8 % (antes del ajuste con clips propios) | Apache 2.0 | Hugging Face (`CohereLabs/cohere-transcribe-2.0`) |
-| Rapsod Small | No disponible | No disponible | 32,0 % | No disponible | No disponible en la informacion |
-| Omnilingual ASR 7B | ~7 mil millones (segun nombre) | No disponible | 34,5 % | No disponible | No disponible en la informacion |
-| Whisper large-v3 | No disponible | 30 segundos por ventana (no confirmado en la informacion) | 54,7 % | No disponible | Disponible en Hugging Face (no enlazado en la informacion) |
+| Modelo | Parámetros | Contexto | WER (conjunto del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| **Jehona** | ~2,15 B | no disponible | 16,9 % | MIT con condiciones | Hub, paquete `jehona`, Space |
+| Jehona Nano | no disponible | no disponible | 20,1 % | no disponible | Hub (`rleshi/jehona-nano`) |
+| Omnilingual ASR 7B | 7 B (por el nombre) | no disponible | 34,5 % | no disponible | Hub (facebook/omnilingual-asr-corpus como dataset) |
+| Whisper large-v3 | no disponible en la info | no disponible | 54,7 % | no disponible en la info | Hub |
+| Rapsod Small | no disponible | no disponible | 32,0 % | no disponible | no disponible |
 
-Nota: los datos de Rapsod Small, Omnilingual ASR 7B y Whisper large-v3 provienen de la tabla comparativa de la model card; sus parámetros y licencias no se detallan allí.
+Todas las cifras de WER provienen del mismo conjunto de evaluación de 322 clips y no son comparables con otros benchmarks. Para familias de ASR clásicas (Whisper, etc.) no se dispone de parámetros ni licencias en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- La narración limpia alcanza un 5 % de errores, pero los programas de televisión, películas y entrevistas de YouTube se quedan en un 25 %, por lo que se requiere revisión humana en esos casos.
-- No transcribe audio en directo y no distingue entre hablantes.
-- Puede inventar palabras donde no habla nadie.
-- Los dialectos se transcriben tal como se hablan, pero la mayor parte de los datos de entrenamiento es albanés estándar.
-- Nombres propios y palabras poco frecuentes pueden salir mal escritos; conviene revisar el texto antes de citar a alguien.
-- Riesgo de sesgo derivado de la composición de los datos: 808 horas de grabaciones parlamentarias de Albania y Kosovo frente a 9 horas de corpus dialectales (arbëresh y guego).
-- Licencia: uso gratuito, incluido comercial, con la obligación de citar a Jehona de forma visible en productos o servicios que lo usen; los textos y subtítulos generados no requieren atribución.
-- El modelo base Cohere Transcribe 2.0 está bajo Apache 2.0, pero los pesos ajustados de Jehona están bajo MIT con condición de atribución.
-- La model card no documenta cuantizaciones disponibles, orientaciones de hardware para GPU de consumo ni soporte en frameworks de despliegue como vLLM u Ollama.
+- **Desempeño desigual por dominio**: narración limpia con ~4 % de errores, pero shows, películas y entrevistas de YouTube llegan al 23 %.
+- **Sin tiempo real ni diarización**: necesita grabaciones finalizadas; no identifica quién habla.
+- **Alucinaciones en silencio**: puede inventar palabras donde nadie habla.
+- **Dialectos**: se transcriben tal como se hablan, pero la mayor parte de los datos es albanés estándar; guego y arbëreshë pueden sufrir más errores.
+- **Nombres y palabras raras**: pueden aparecer mal escritos; se recomienda revisar antes de citar a alguien.
+- **Licencia restrictiva**: licencia MIT con tres condiciones. Es gratuita también para uso comercial, pero exige atribución visible con enlace a GitHub cuando se use en un producto o servicio (los textos y subtítulos generados no requieren atribución). Prohíbe el uso por parte del Gobierno de Albania, su policía, servicios de inteligencia o personas que trabajen para ellos mientras Edi Rama sea primer ministro. Prohíbe cualquier uso de vigilancia (escuchar a personas, rastrear manifestantes, periodistas u opositores). Si se publica un modelo derivado, debe indicarse `base_model: rleshi/jehona` en su tarjeta.
+- **Comparación potencialmente optimista**: los clips de evaluación también participaron en la selección de modelos y ajustes, por lo que las cifras pueden ser mejores que en datos no vistos.
+- **Sin cuantizaciones publicadas**: si se necesita ejecutar en entornos con poca memoria, habrá que cuantizar por cuenta propia.
+- **Metadatos incompletos**: contexto, cuantización y requisitos formales de VRAM no están disponibles en la información publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rleshi/jehona
-- Space de demostración: https://huggingface.co/spaces/rleshi/jehona
-- Código y benchmark: https://github.com/rlleshi/jehona
-- Benchmark y preparación de datos: https://github.com/rlleshi/jehona/tree/main/evaluation y https://github.com/rlleshi/jehona/tree/main/data_prep
-- Licencia: https://huggingface.co/rleshi/jehona/blob/main/LICENSE
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/rleshi/jehona
+- Código y evaluación: https://github.com/rlleshi/jehona
+- Evaluación: https://github.com/rlleshi/jehona/tree/main/evaluation
+- Repositorio `jehona`: https://github.com/rlleshi/jehona
+- Versión anterior v1.0: https://huggingface.co/rleshi/jehona/tree/v1.0
+- Modelo hermano Jehona Nano: https://huggingface.co/rleshi/jehona-nano
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Organización promotora: https://www.flamingodiaspora.eu/en
-- Datasets citados: `disco-eth/WorldSpeech` y `facebook/omnilingual-asr-corpus`
+- Licencia: https://huggingface.co/rleshi/jehona/blob/main/LICENSE
+- Preparación de datos: https://github.com/rlleshi/jehona/tree/main/data_prep
+- Flamingo Revolution: https://www.flamingodiaspora.eu/en

@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`mrx-31415/stash-models` es un repositorio de artefactos ONNX que alimentan los plugins Stash Curator y Auto Seek (con su plugin Auto Cover) para la aplicacion de gestion de bibliotecas multimedia Stash. No es un modelo de lenguaje generativo: agrupa varios modelos de extraccion de caracteristicas visuales y segmentacion de imagenes, empaquetados en ONNX para su descarga bajo demanda y verificacion por SHA-256 en cada uso.
+`mrx-31415/stash-models` no es un modelo de lenguaje, sino un repositorio de artefactos ONNX que dan soporte a dos plugins de la aplicacion de gestion de bibliotecas multimedia Stash: Stash Curator y Auto Seek (con su plugin Auto Cover). El repositorio agrupa tres modelos de vision por computador (un extractor de caracteristicas visuales basado en Perception Encoder, un "picker" de portadas basado en CLIP ViT-B/16 y un segmentador de personas basado en DeepLabV3) junto con buildes de ONNX Runtime que los plugins comparten y descargan en el primer uso.
 
-El artefacto principal de similitud visual, `curator-visual-pecore-t-224-v1.onnx`, es un export ONNX del image tower de PE-Core-T16-384 de Meta (via `timm/PE-Core-T-16-384`) con pesos sin modificar, reescalado a 224 px y con el preprocesado y el pooling integrados en el grafo. Adicionalmente, el subdirectorio `auto-cover/` contiene un selector de portada derivado de CLIP ViT-B/16 de LAION-2B con cabezas adicionales (scorers de portada, detector de caras y re-ranker de preferencia), un modelo de segmentacion de personas DeepLabV3-MobileNetV3-Large de torchvision, y un pipeline de grading de color sin red neuronal.
+El activo mas relevante es `curator-visual-pecore-t-224-v1.onnx`, derivado de `facebook/PE-Core-T16-384` (torre de imagen, pesos sin modificar) y exportado a 224 px para calcular un vector de 512 dimensiones por escena a partir de 12 fotogramas de su scrubber sprite, lo que permite detectar escenas visualmente parecidas. El repositorio es relevante como ejemplo de distribucion de modelos de vision ligeros (27 MB el extractor, 217 MB el picker, 22 MB el segmentador) encapsulados en grafos ONNX autocontenidos con SHA-256 fijado por commit, pensados para ejecucion local en el escritorio del usuario final.
 
-Su relevancia es acotada pero clara: demuestra un patron de distribucion reproducible (archivos pequenos, licencias por archivo, hashes fijos, modelos base reconocibles) para funcionalidades de vision por computador dentro de una aplicacion de escritorio, evitando obligar al usuario a descargar frameworks completos de PyTorch.
+El proyecto esta en fase temprana (0 descargas, 0 likes en el momento de la consulta) y su licencia es heterogenea, archivo por archivo, lo que obliga a revisar cada componente antes de reutilizarlo en un producto propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PE-Core-T16-384 (image tower ViT) para similitud visual; CLIP ViT-B/16 con cabezas de tarea para seleccion de portada; DeepLabV3-MobileNetV3-Large para segmentacion; pipeline deterministico para grading |
-| Parametros totales | No disponible de forma agregada; el artefacto PE-Core ocupa 27.065.251 bytes en ONNX float32; CLIP picker 217.138.116 bytes en fp16; DeepLabV3 22.130.725 bytes en fp16 |
+| Arquitectura | Torres de imagen de tipo ViT (Perception Encoder PE-Core-T16-384 para el extractor visual; CLIP ViT-B/16 LAION-2B con dos colas para el picker; DeepLabV3-MobileNetV3-Large para segmentacion de personas) |
+| Parametros totales | No disponible de forma agregada; el extractor visual exportado ocupa 27.065.251 bytes en float32, el picker 217.138.116 bytes con pesos fp16 y el segmentador 22.130.725 bytes con pesos fp16 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; los artefactos se distribuyen en float32 (PE-Core) y fp16 con calculo en float32 (CLIP y DeepLabV3) |
-| Idiomas soportados | No disponible (entradas de imagen) |
-| Licencia | Por archivo: Apache-2.0 (PE-Core), MIT (picker OpenCLIP), BSD 3-Clause (torchvision DeepLabV3); licencia del repositorio marcada como `other` con `per-file` |
-| Formato de pesos | ONNX (opset 17 para PE-Core), con pesos fp16/fp32 |
+| Longitud de contexto | No disponible (modelos de vision; el extractor admite cualquier N, h y w de entrada en el grafo exportado) |
+| Tipos de cuantizacion | El extractor visual en float32 (opset 17); el picker y el segmentador con pesos fp16 calculados en float32; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponibles (modelos de imagen; no procesan texto en los grafos documentados) |
+| Licencia | Heterogenea por archivo: Apache-2.0 (extractor PE-Core), MIT (picker basado en OpenCLIP), BSD 3-Clause (segmentador basado en torchvision), etiqueta global `other` con nombre `per-file` |
+| Formato de pesos | ONNX (opset 17 para el extractor; ONNX Runtime 1.17 o superior) |
 
 ## Arquitectura y entrenamiento
 
-El componente de similitud visual exporta el image tower de PE-Core-T16-384 sin cambios de pesos, sustituyendo la entrada nativa de 384 px por 224 px mediante `set_input_size`. El grafo ONNX incorpora el preprocesado completo: redimensionado bilineal a 224x224, normalizacion a `[-1, 1]`, extraccion de embedding, normalizacion L2, media de los N fotogramas y segunda normalizacion L2. La salida es un vector de 512 dimensiones por escena, y la similitud entre escenas se calcula con producto escalar. El autor indica que a 224 px el resultado coincide igual de bien con juicios humanos de "se parecen" que a 384 px nativo, con aproximadamente una cuarta parte del tiempo de inferencia. El export se verifico con una coincidencia de coseno de 1.0000 frente al modelo PyTorch en fotogramas reales.
+El repositorio se organiza por plugin (`curator/`, `auto-cover/` y `runtime/`), y cada plugin descarga sus archivos fijados a un commit concreto y verificados contra un SHA-256 fijo. El extractor visual de Curator es la torre de imagen de `facebook/PE-Core-T16-384` sin cambios de pesos, obtenida via `timm/PE-Core-T-16-384` y exportada con open_clip 4.2.1 y PyTorch. El grafo ONNX integra el preprocesado y el pooling: redimensiona cada fotograma a 224 x 224 con interpolacion bilineal, lo escala a [-1, 1], lo embebe, normaliza L2, promedia los embeddings de los N fotogramas y vuelve a normalizar; el resultado es un vector float32 de 512 dimensiones y la similitud entre dos escenas se mide con producto escalar. El autor indica que la exportacion coincide con el modelo PyTorch original a una coseno de 1,0000 en fotogramas reales y que bajar de 384 a 224 px no empeora la concordancia con juicios humanos de "se parece" en fotogramas de 160 px de ancho, con un coste de tiempo de aproximadamente una cuarta parte.
 
-El selector de portada (`auto-cover-v3.onnx`) parte del image tower de CLIP ViT-B/16 entrenado en LAION-2B y lo divide en dos ramas a partir del bloque 8: la rama original alimenta cinco scorers de portada entrenados con semillas distintas, y una copia ajustada como scorer de rostro produce la salida `face`. El re-ranker `pref` es una regresion logistica sobre el embedding de la rama de portada, ajustada con marcas humanas de portada buena o mala. Todos estos ajustes se entrenaron con fotogramas de una biblioteca privada no distribuida. El modelo de personas emplea DeepLabV3-MobileNetV3-Large de torchvision sin cambios de pesos, con matrices de redimensionado suministradas por el plugin para evitar aritmetica de formas en el grafo.
+El picker de Auto Cover parte de CLIP ViT-B/16 (LAION-2B) y se ajusto sobre fotogramas de una biblioteca privada que no se distribuye. Su encoder es compartido hasta el bloque 8 y luego se bifurca: una cola (las ultimas tres capas originales) alimenta cinco scorers de portada entrenados con semillas distintas, y una copia de esas capas ajustada como scorer de rostro alimenta la salida `face`. La salida `pref` se obtiene mediante un re-ranking logistico sobre el embedding de la cola de portadas, ajustado con fotogramas etiquetados por una persona como buenas o malas portadas. El segmentador de personas son los pesos sin cambios de DeepLabV3-MobileNetV3-Large (torchvision, entrenado con etiquetas COCO/VOC). El grader es una pipeline fija de color sin red neuronal (niveles y balance de blancos), si bien su descripcion se corta en la model card.
 
 ## Capacidades
 
-- Extraccion de embeddings de imagen L2-normalizados (512 dimensiones) a partir de N fotogramas, con pooling de media integrado en el grafo.
-- Similitud visual entre escenas mediante producto escalar de los vectores resultantes.
-- Seleccion de portada por escena: puntuaciones de cinco scorers, estadisticas de pixeles (58 valores), rango de valores para descartar negros y fundidos, calidad de rostro y puntuacion de preferencia.
-- Segmentacion por pixel de probabilidad de persona.
-- Deteccion de nitidez mediante varianza del laplaciano sobre una copia en gris de 640 px de ancho, restringida a la region de persona dilatada.
-- Grading de color deterministico (niveles y balance de blancos descritos en la model card, con texto parcialmente truncado).
-- Ejecucion en ONNX Runtime 1.17 o superior, sin dependencia de PyTorch en tiempo de ejecucion.
-- Verificacion de integridad por SHA-256 y fijado a un commit concreto del repositorio.
+- Generacion de caracteristicas visuales por escena: vector float32 de 512 dimensiones a partir de un lote arbitrario de fotogramas uint8 RGB (`[N, h, w, 3]`), con preprocesado, pooling y normalizacion L2 dentro del grafo.
+- Estimacion de similitud visual entre escenas mediante producto escalar de los vectores normalizados.
+- Seleccion de portada de escena: cinco scorers de portada, estadisticas de pixel (58 valores por fotograma) para el grading, rango de valores para descartar fotogramas negros o fundidos, puntuacion de calidad de rostro y una puntuacion de preferencia.
+- Segmentacion de personas por pixel y deteccion de nitidez (varianza laplaciana sobre la region de persona dilata) para sustituir el fotograma elegido por otro cercano en 1,5 s mas nitido.
+- Extraccion de una miniatura en gris de 64 x 36 en cero media y longitud unitaria.
+- No soporta tool calling, ni agentes, ni razonamiento multi-paso, ni generacion de texto, ni capacidades multilingues: son modelos de vision puros.
 
 ## Casos de uso
 
-- Deduplicacion y agrupacion de escenas visualmente parecidas en una biblioteca de medios: el vector de 512 dimensiones por escena y el producto escalar como metrica permiten construir un indice vectorial o un grafo de vecinos proximos.
-- Eliminacion de escenas repetidas o casi identicas: utiles tras reorganizar carpetas o al importar contenido duplicado desde distintas fuentes.
-- Seleccion automatica de portada en un gestor multimedia: el picker puntua cada fotograma candidato combinando apariencia, posicion temporal y calidad de rostro, y descarta fundidos a negro mediante la salida de rango.
-- Mejora de la portada elegida: el plugin sustituye el fotograma por un vecino dentro de 1,5 segundos que sea el mismo momento y tenga mayor nitidez, segun la varianza del laplaciano.
-- Aplicacion de grading coherente por escena: las 58 estadisticas de pixeles y el mapa de personas alimentan un pipeline de niveles y balance de blancos, evitando lavar la piel o sobreexponer en tomas con sujeto.
-- Deteccion de escenas con presencia humana: el mapa de probabilidad por pixel permite filtrar o priorizar contenido por sujeto, y marca el caso de menos de 5 % de persona como frame sin sujeto para adaptar la nitidez y el grading.
-- Integracion en plugins de terceros con distribucion bajo demanda: el patron de archivos pequenos con hash fijo simplifica empaquetar y actualizar funcionalidades de vision sin esperar a una release de la aplicacion anfitriona.
+- Indexado y deduplicacion visual de bibliotecas de video: usar el extractor PE-Core exportado para calcular un vector de 512 dimensiones por escena a partir de 12 fotogramas y agrupar escenas parecidas mediante producto escalar, tal como hace la similitud visual opcional de Stash Curator.
+- Seleccion automatica de portadas: ejecutar el picker para puntuar cada fotograma de una escena y colocar como portada el de mayor puntuacion, combinando los cinco scorers estandarizados entre fotogramas.
+- Control de calidad de portadas existentes: reutilizar `pref` y `face` para reordenar o marcar portadas con mal encuadre, ausencia de rostro o baja nitidez antes de publicarlas.
+- Deteccion de personas en fotogramas: emplear DeepLabV3-MobileNetV3-Large para obtener una mascara de persona por pixel y evitar portadas donde la persona quede cortada por el borde.
+- Grading determinista de fotogramas: aplicar la pipeline fija de niveles y balance de blancos a la portada seleccionada para homogeneizar el aspecto de las miniaturas de una biblioteca.
+- Integracion en escritorio sin nube: los grafos ONNX son autocontenidos (entrada uint8, salida vectorial o mapas) y pesan entre 22 MB y 217 MB, por lo que un cliente de escritorio puede ejecutarlos en CPU con ONNX Runtime 1.17 o superior sin enviar fotogramas a servidores externos.
+- Prototipado de similitud de imagen en pipelines de vision: el grafo de 27 MB con preprocesado y pooling incluidos simplifica el despliegue de un embedding de imagen rapido a 224 px frente a instalar PyTorch y open_clip.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de calidad es la coincidencia de coseno de 1.0000 entre el ONNX exportado y el modelo PyTorch en fotogramas reales, y la observacion cualitativa de que 224 px iguala a 384 px en acuerdo con juicios humanos sobre fotogramas de 160 px de ancho, con aproximadamente un cuarto del tiempo de ejecucion.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de validacion publicado es cualitativo e interno: la exportacion ONNX del extractor coincide con el modelo PyTorch benigno a una similitud coseno de 1,0000 en fotogramas reales, y la resolucion de 224 px, frente a la nativa de 384 px, concuerda igual de bien con juicios humanos de "se parece" en fotogramas de sprite de 160 px de ancho, con un tiempo de ejecucion de aproximadamente una cuarta parte.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el componente de similitud visual: en torno a 0,1-0,3 GB con el artefacto de 27 MB en float32, segun resolucion de lote y numero de fotogramas (N).
-- VRAM estimada para el selector de portada: en torno a 0,6-1,2 GB con 217 MB de pesos fp16 y lotes de N fotogramas a 448x448; consume mas con N grande.
-- VRAM estimada para segmentacion de personas: menos de 0,5 GB con 22 MB de pesos fp16 y lotes a resolucion de video.
-- Compatibilidad con GPU de consumo: si, todos caben en tarjetas con 4-8 GB como RTX 3060, RTX 4060 o superiores; tambien en GPU integradas modernas y en CPU mediante ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime 1.17 o superior, en CPU (Execution Providers CPU) o GPU (CUDA, TensorRT, DirectML segun plataforma); los plugins se encargan de la descarga, verificacion SHA-256 y ejecucion.
-- Latencia y throughput: no hay cifras publicadas; el autor afirma que el modo de 224 px tarda aproximadamente una cuarta parte que el de 384 px en fotogramas de sprite de 160 px. No se proporcionan valores absolutos.
+- VRAM estimada: no disponible de forma explicita. Como referencia por tamano, el grafo de 27 MB en float32 cabe en cualquier GPU integrada o dedicada, y el picker de 217 MB con pesos fp16 cabe comodamente en GPUs con 2-4 GB de VRAM.
+- El repositorio completo ocupa 1,5 GB, lo que incluye ademas los buildes de ONNX Runtime compartidos en `runtime/`; el espacio en disco, no la VRAM, es el requisito dominante.
+- GPU recomendadas: no disponible en la documentacion. Por sus tamaños, los tres modelos son aptos para ejecucion en CPU y para GPU consumer de gama baja (GTX 1650, RTX 3050 o superiores); no se documentan pruebas con A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, con amplio margen en el caso del extractor y del segmentador; el picker (217 MB, ~57 M parametros estimados por la arquitectura CLIP ViT-B/16) tambien cabe en tarjetas de 4 GB o menos.
+- Opciones de despliegue: ONNX Runtime 1.17 o superior (requisito explicito para el extractor, explicita para el picker en la model card), y los plugins Stash referenciados (Stash Curator, Auto Seek con Auto Cover). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision ONNX.
+- Latencia y throughput: no se publican cifras absolutas. El autor afirma que ejecutar a 224 px toma aproximadamente un cuarto del tiempo que a 384 px en fotogramas de scrubber sprite de 160 px.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Distribucion |
-|---|---|---|---|---|---|
-| `curator-visual-pecore-t-224-v1.onnx` (este repo) | PE-Core-T16-384 image tower | `[N, h, w, 3]` uint8 RGB | vector de 512, L2-normalizado | Apache-2.0 | 27 MB ONNX float32, opset 17 |
-| `facebook/PE-Core-T16-384` | Modelo base completo | Imagen 384x384 | Embeddings | Apache-2.0 | Pesos PyTorch, requiere open_clip |
-| CLIP ViT-B/16 (LAION-2B) | CLIP completo | Imagen 224/384 | Embeddings | MIT | Pesos PyTorch, variedad de formatos |
-| `auto-cover-v3.onnx` (este repo) | CLIP ViT-B/16 + cabezas | `[N, 448, 448, 3]` + posicion temporal | 5 scorers, stats, rango, rostro, preferencia | MIT | 217 MB ONNX fp16 |
+| Modelo | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mrx-31415/stash-models (extractor PE-Core T-16 384 exportado) | ViT de imagen, ONNX | Cualquier N, h, w; salida 512 d | Apache-2.0 por archivo | Hugging Face, repo de 1,5 GB |
+| facebook/PE-Core-T16-384 | ViT de imagen, PyTorch | Entrada nativa 384 px | Apache-2.0 (segun el repo de base) | Hugging Face |
+| timm/PE-Core-T-16-384 | ViT de imagen, PyTorch (timm) | Entrada nativa 384 px | Apache-2.0 (segun el repo de base) | Hugging Face |
+| mrx-31415/stash-models (picker CLIP ViT-B/16 ajustado) | ViT de imagen con dos colas, ONNX fp16 | 448 x 448 RGB + posicion | MIT por archivo | Hugging Face |
+| LAION CLIP ViT-B/16 (LAION-2B) | ViT de imagen, PyTorch | 224 x 224 estandar | MIT (OpenCLIP) | Repos de OpenCLIP / LAION |
+| torchvision DeepLabV3-MobileNetV3-Large | CNN de segmentacion | H x W arbitrario | BSD 3-Clause | PyTorch / torchvision |
 
-Frente al modelo base PE-Core, el artefacto del repositorio elimina la dependencia de open_clip y PyTorch, reduce el coste de inferencia al 224 px y precalcula el pooling; a cambio, pierde la arquitectura de texto (pues solo se exporta el image tower) y la resolucion nativa. Frente a un CLIP ViT-B/16 generico, el selector de portada anade cabezas especializadas y salidas auxiliares que CLIP estandar no ofrece, pero con un modelo entrenado en un corpus privado no reproducible.
+El repositorio no publica datos comparativos de rendimiento frente a estos modelos base; los repositorios base (`facebook/PE-Core-T16-384`, `timm/PE-Core-T-16-384`) y las arquitecturas de origen son las referencias naturales para comparar.
 
 ## Limitaciones y advertencias
 
-- Licencias mixtas por archivo: el repositorio marca `other` con `per-file`; antes de uso comercial hay que revisar cada licencia individual (Apache-2.0, MIT, BSD 3-Clause) y el texto integro de atribuciones en el README.
-- El picker y sus cabezas se entrenaron con material de una biblioteca privada que no se distribuye, por lo que el rendimiento fuera de ese dominio no esta garantizado ni documentado.
-- Los modelos son de vision: no procesan texto ni tienen comportamiento multilingue; la similitud depende de la calidad de los fotogramas de entrada.
-- El componente visual fue validado en fotogramas de sprite de 160 px, no en imagenes de alta resolucion; el comportamiento en otros formatos no se reporta.
-- El modelo de personas usa DeepLabV3 entrenado en COCO/VOC; puede fallar en posturas no habituales, oclusiones, iluminacion extrema o dominios visuales alejados de esos datasets.
-- La salida de rostro mide claridad, tamano y frontalidad, no identidad; no debe interpretarse como reconocimiento facial.
-- El grading descrito no es una red neuronal: su calidad depende de las 58 estadisticas y del mapa de personas; su comportamiento en escenas complejas no esta cuantificado.
-- El README esta parcialmente truncado en la seccion de grading y en otras areas relevantes, por lo que algunos detalles tecnicos de esos artefactos quedan sin documentar en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue actualizado por ultima vez el 24 de diciembre de 2026; su uso en produccion depende de que los plugins fijen cada archivo por SHA-256 a un commit concreto.
-- Riesgo de cambios o retirada de archivos: las integraciones deben depender de hashes y commits fijos, no de la rama principal.
+- Licencia heterogenea: la etiqueta global es `other` con nombre `per-file`; cada archivo tiene una licencia distinta (Apache-2.0, MIT, BSD 3-Clause) y es obligatorio revisar el archivo concreto antes de cualquier uso comercial.
+- El picker (`auto-cover-v3.onnx`) se ajusto sobre fotogramas de una biblioteca privada que no se distribuye, lo que limita la reproducibilidad y puede introducir sesgos ligados a ese material.
+- El repositorio esta orientado a contenido para adultos gestionado con Stash; los modelos heredan los sesgos de sus datasets base (CLIP LAION-2B, COCO/VOC) y del ajuste descrito.
+- No hay evaluacion publica cuantitativa: 0 descargas y 0 likes en la fecha de actualizacion, sin benchmarks independientes.
+- Los modelos son de vision exclusivamente: no hay procesamiento de lenguaje, por lo que no sirven para tareas de texto, razonamiento ni dialogos.
+- El extractor visual trabaja a 224 px en lugar de los 384 px nativos de PE-Core-T16-384; para imagenes con detalle fino puede perder informacion frente al modelo original.
+- El grading de Auto Cover solo se documenta parcialmente en la model card (se corta tras "levels, white balance que"); no hay descripcion completa del comportamiento de ese componente.
+- La documentacion no indica licencia ni permisos de forma agregada para el directorio `runtime/` (buildes de ONNX Runtime); hay que verificar la licencia de ONNX Runtime y de cada binario.
+- No se documentan requisitos de atribucion, avisos legales ni clausulas de redistribucion mas alla de los enlaces `LICENSE-PE-Core`, `LICENSE-OpenCLIP`, `LICENSE` y `LICENSE-torchvision`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mrx-31415/stash-models
-- Modelo base PE-Core-T16-384: https://huggingface.co/facebook/PE-Core-T16-384
-- Version timm del modelo base: https://huggingface.co/timm/PE-Core-T-16-384
+- Repositorio en Hugging Face: https://huggingface.co/mrx-31415/stash-models
+- Modelo base: https://huggingface.co/facebook/PE-Core-T16-384
+- Modelo base (timm): https://huggingface.co/timm/PE-Core-T-16-384
 - Stash: https://github.com/stashapp/stash
-- Stash Curator: https://github.com/mrx-31415/stash-curator
-- Auto Seek: https://github.com/mrx-31415/stash-auto-seek
-- Documentacion de DeepLabV3 en torchvision: https://pytorch.org/vision/stable/models/deeplabv3.html
+- Plugin Stash Curator: https://github.com/mrx-31415/stash-curator
+- Plugin Auto Seek: https://github.com/mrx-31415/stash-auto-seek
+- Seccion de licencias (README): https://huggingface.co/mrx-31415/stash-models/blob/main/README.md#licences
+- DeepLabV3 de torchvision: https://pytorch.org/vision/stable/models/deeplabv3.html

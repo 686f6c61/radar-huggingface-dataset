@@ -2,97 +2,110 @@
 
 ## Resumen
 
-Male Capture Panel es un LoRA de concepto para generacion de imagen text-to-image, firmado por el autor Rupert-Griffin12 bajo la marca Naidan Games, que produce fichas de personaje con estetica de RPG de captura de monstruos. El modelo genera fotografias realistas de hombres adultos jovenes acompanadas de una interfaz completa de panel: nombre, tipo, estado de captura, edad, altura, peso, salud, talla de zapato, estado de animo, ubicacion, medidores de atributos y una caja de texto "SPECIAL NOTE" en la parte inferior.
+Naidan-Male-Capture-Pokemon-Panel es un LoRA de concepto para generacion de imagen texto-a-imagen, publicado por Rupert-Griffin12 dentro de su coleccion Naidan Games. Su objetivo es producir interfaces de ficha de personaje al estilo de un RPG de captura de monstruos: un hombre adulto fotorrealista acompanado de un panel con campos de nombre, tipo, estado de captura, edad, altura, peso, salud, talla de zapato, estado de animo, posicion y ubicacion, junto con medidores de atributos y una caja `SPECIAL NOTE` en la parte inferior.
 
-Se distribuye como un unico fichero safetensors de 228,6 MB pensado para ComfyUI y modelos de la familia Krea 2, con el disparador `malecapturepanel`. El conjunto de entrenamiento consta de 180 imagenes independientes con captions en lenguaje natural que describen el texto visible y su posicion en la interfaz, de modo que el LoRA aprende tanto la composicion del panel como el lenguaje visual de una ficha de juego cargada de texto.
+El adaptador se distribuye como archivo unico en formato safetensors de 228,6 MB, pensado para ComfyUI y para el checkpoint Krea 2 (la model card documenta pruebas con `homofidelisKrea2NSFW_v10TURBOINT8Convrot`). El conjunto de entrenamiento consta de 180 imagenes independientes con captions en lenguaje natural que describen el texto visible en la interfaz, su ubicacion, los medidores y la nota del personaje, de modo que el LoRA aprende tanto la composicion del panel como la estructura de un dossier de juego con mucho texto.
 
-Su relevancia practica reside en el control de tipografia y maquetacion dentro de un modelo de difusion: es un caso aislado de LoRA especializado en renderizar etiquetas en ingles con estructura de formulario, algo poco habitual y directamente aplicable a prototipado de interfaces de videojuego.
+Su relevancia practica es acotada pero concreta: permite generar de forma reproducible paneles de personaje con etiquetas en ingles y medidores segmentados, algo que los modelos base rara vez mantienen de forma consistente. La activacion se realiza con la palabra clave `malecapturepanel` y el autor recomienda pesos entre 0,65 y 0,9, empezando alrededor de 0,8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion text-to-image de la familia Krea 2 (checkpoint base: `homofidelisKrea2NSFW_v10TURBOINT8Convrot`) |
-| Parametros totales | no disponible (fichero de 228,6 MB en safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a diffusion text-to-image) |
-| Tipos de cuantizacion | no disponible; el fichero se distribuye como safetensors de precision no especificada |
-| Idiomas soportados | zh, en |
-| Licencia | no disponible (el autor remite a los terminos de uso publicados en Civitai) |
-| Formato de pesos | safetensors (single file, libreria `diffusion-single-file`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion, formato diffusion-single-file |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de difusion, no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible; se distribuye un unico archivo safetensors de 228,6 MB |
+| Idiomas soportados | zh, en (etiquetas de la interfaz generadas en ingles) |
+| Licencia | mitnc-1.0 (registrada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (archivo unico, `Male_Capture_Pokemon_Panel_V1--v3288667.safetensors`) |
+| Biblioteca | diffusion-single-file |
+| Tarea | text-to-image |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base de referencia | Krea 2 |
+| Palabra de activacion | `malecapturepanel` |
+| Peso recomendado | 0,65-0,9 (empezar en 0,8) |
 
 ## Arquitectura y entrenamiento
 
-Es un adaptador LoRA (Low-Rank Adaptation) disenado para inyectarse sobre un checkpoint de difusion de la familia Krea 2. El fichero se entrega como safetensors de un solo archivo, compatible con ComfyUI y con el resto del ecosistema de single-file diffusion. No se publican detalles sobre el rango del LoRA, las capas adaptadas ni la precision de los pesos.
+Se trata de un LoRA de bajo rango que se aplica sobre un modelo de difusion de la familia Krea 2, no de un modelo completo con arquitectura propia. El repositorio contiene un unico archivo safetensors de 228,6 MB con los pesos del adaptador, consumible desde ComfyUI o cualquier cargador de LoRA compatible con el checkpoint base. La model card no detalla rango, modulos objetivo ni hiperparametros de entrenamiento.
 
-El dataset de entrenamiento lo componen 180 imagenes independientes de hombres adultos jovenes, principalmente de 18 a 22 anos, de origen este-asiatico y caucasico, representados como estudiantes universitarios, atletas, tecnicos y trabajadores cotidianos. Cada imagen lleva un caption en lenguaje natural que detalla el texto en ingles visible, su ubicacion dentro de la interfaz, los medidores de atributos y la nota del personaje. Los ajustes de ejemplo registrados en la model card usan 28 pasos, CFG 1,35, sampler Euler y schedule simple, con peso de LoRA 0,92 sobre el checkpoint base citado. No se documenta si hubo etapas de RLHF, DPO u otro ajuste preferencial.
+El entrenamiento se realizo sobre 180 imagenes independientes de hombres adultos jovenes, principalmente entre 18 y 22 anos, con representacion de sujetos de Asia Oriental y de ascendencia europea en roles cotidianos: estudiantes, atletas, tecnicos y trabajadores de campus. Cada imagen se acompano de un caption en lenguaje natural que describia el texto en ingles visible, su posicion dentro de la interfaz, los medidores de atributos y la nota del personaje. No se informa del numero de pasos, la tasa de aprendizaje, el uso de tecnicas como RLHF o DPO (no aplicables a un adaptador de difusion) ni del proceso de curacion del dataset.
+
+Las pruebas publicadas usan el checkpoint `homofidelisKrea2NSFW_v10TURBOINT8Convrot` con 28 pasos, CFG 1,35, sampler Euler y scheduler simple, con un peso de LoRA de 0,92. La model card indica que esas muestras llevaban ademas otros LoRA cargados.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de hombres adultos jovenes (18-22 anos) insertos en una interfaz de ficha de captura.
-- Renderizado de maquetacion de formulario con campos de texto en ingles: nombre, tipo, estado, edad, altura, peso, salud, talla de zapato, estado de animo, posicion y ubicacion.
-- Generacion de barras de atributos segmentadas: resistencia, velocidad, fuerza, carisma, higiene, olor de pies, entre otras.
-- Generacion de una caja de texto inferior etiquetada como `SPECIAL NOTE` con notas descriptivas del personaje.
-- Control parcial del texto visible mediante prompts que especifican el contenido exacto de cada campo entre comillas.
-- No dispone de tool calling, modo de razonamiento, habilidades de agente ni capacidades de vision o audio: es un generador de imagen puro.
-- Soporte multilingue limitado a la generacion de etiquetas en ingles y al uso del disparador en prompts en ingles o chino.
+- Generacion texto-a-imagen de hombres adultos fotorrealistas dentro de un dossier de personaje estilo RPG de captura de monstruos.
+- Composicion de interfaz: retrato a la izquierda y panel de informacion a la derecha, con campos estructurados de nombre, tipo, estado, edad, altura, peso, salud, talla de zapato, estado de animo, posicion y ubicacion.
+- Renderizado de medidores de atributos segmentados (resistencia, velocidad, fuerza, carisma, higiene, olor de pies, entre otros) y de una caja `SPECIAL NOTE` con varias frases.
+- Generacion de texto en ingles dentro de la imagen, inducida mediante instrucciones explicitas del tipo `The upper-right panel reads "NAME: ..."`.
+- Sintaxis de prompts bilingue (chino e ingles); las etiquetas visibles se entrenaron en ingles.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Prototipado de interfaces de videojuego de captura de monstruos: el LoRA genera directamente una pantalla de dossier con campos y barras de atributos, util como maqueta de UI antes de implementar el HUD real en motor.
-- Concept art de personajes para RPG: sirve para producir fichas ilustradas de personajes no jugables con datos consistentes (nombre, edad, altura, tipo) sin tener que componer la interfaz manualmente.
-- Generacion de material de marketing para juegos indie: crea imagenes promocionales con estetica de captura de monstruos y texto legible en ingles, reutilizable en tiendas como itch.io o Steam.
-- Diseno de tarjetas coleccionables y cromos digitales: los campos de nombre, tipo, rareza y tasa de captura encajan con la estructura de una carta coleccionable; el LoRA fija la plantilla de forma estable.
-- Pruebas de concepto de paneles de estadisticas: util para equipos que quieran evaluar variantes de fichas de personaje (por ejemplo, con o sin "capture rate") antes de encargar el diseno final.
-- Generacion de avatares de personaje para foros, comunidades de rol o servidores de Discord con estetica de ficha de Pokemon: el modelo entrega el retrato y la ficha en una sola pasada, con menos postprocesado.
-- Investigacion sobre renderizado de texto en modelos de difusion: el LoRA es un caso de estudio de como un dataset con captions detallados permite estabilizar etiquetas en ingles y barras de interfaz.
+- Prototipado de interfaces para videojuegos de captura: generar variantes de paneles de personaje con campos y medidores para evaluar disenos de HUD antes de implementarlos en el motor, gracias a que el LoRA reproduce de forma estable la rejilla de campos y las barras segmentadas.
+- Concept art para fichas de personaje: crear catalogos visuales de personajes con datos inventados (nombre, tipo, rareza, estado de captura) que sirvan como referencia a ilustradores o disenadores narrativos.
+- Maquetas de interfaz para pitches y demos: producir rapidamente pantallas de dossier con etiquetas en ingles para presentaciones o documentos de diseno, controlando el texto con instrucciones entre comillas.
+- Generacion de material de rol de mesa: ilustrar personajes con atributos y notas de trasfondo directamente sobre la imagen, utiles como handouts para partidas.
+- Pruebas de pipelines de generacion con LoRA en ComfyUI: validar cargas de adaptadores, pesos recomendados, prompts negativos y configuraciones de sampler con un caso de uso concreto y reproducible.
+- Contenido editorial o de comunidad sobre generacion de imagen: articular tutoriales sobre control de texto en modelos de difusion usando un LoRA con etiquetas conocidas y parametros publicados.
+- Variaciones controladas de personaje: mantener la estructura del panel fija mientras se cambian sujeto, tipo, ubicacion y valores, lo que resulta util para generar conjuntos coherentes de imagenes.
+- Integracion en flujos de trabajo Civitai/ComfyUI: el repositorio incluye enlaces a la version en Civitai con样图, lo que facilita reproducir ajustes y comparar resultados.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card solo registra los ajustes de inferencia de los ejemplos publicados (28 pasos, CFG 1,35, sampler Euler/simple, peso de LoRA 0,92 sobre el checkpoint `homofidelisKrea2NSFW_v10TURBOINT8Convrot`), sin datos cuantitativos de calidad, FID o precision de texto.
+Los unicos datos cuantitativos de rendimiento publicados son los ajustes de muestreo de ejemplo: checkpoint `homofidelisKrea2NSFW_v10TURBOINT8Convrot`, LoRA a 0,92, 28 pasos, CFG 1,35, sampler Euler y scheduler simple.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. El LoRA ocupa 228,6 MB en disco y se suma por encima del checkpoint base Krea 2, del que no se documenta el tamano.
-- GPU recomendadas: no disponibles. No se publica que GPU haya usado el autor.
-- Compatibilidad con GPU de consumidor: depende integramente del checkpoint base Krea 2 cargado; el LoRA en si no anade requisito de memoria apreciable.
-- Opciones de despliegue: ComfyUI es el entorno documentado; el fichero esta marcado como `diffusion-single-file`, por lo que se carga como safetensors directamente en el nodo Load LoRA. Otros entornos (Automatic1111, Forge) no aparecen referenciados en la model card.
-- Latencia y throughput: no disponible. La referencia de 28 pasos del ejemplo indicaria una generacion media-baja para un modelo de difusion, pero no se aporta tiempo por imagen.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del checkpoint base Krea 2, no solo del LoRA de 228,6 MB.
+- GPU recomendadas: no disponibles en la documentacion del adaptador; la model card solo cita un checkpoint de prueba compatible con ComfyUI.
+- Cabe en GPU de consumo: no confirmado; el requisito real lo fija el modelo de difusion base, no el adaptador.
+- Opciones de despliegue: ComfyUI (etiqueta explicita en el repositorio) y cualquier cargador de LoRA compatible con el checkpoint base; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles.
+- Espacio en disco: 0,2 GB para el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tema | Licencia | Disponibilidad | Observaciones |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Male Capture Panel (Krea 2) | LoRA de difusion | Fichas de captura de monstruos con hombres adultos | no disponible | Hugging Face y Civitai | 180 imagenes, trigger `malecapturepanel` |
-| Male Character Creator (Krea2-MOSS-LoRA-Collection) | LoRA de difusion | Editor de personaje masculino 3D | no disponible | Hugging Face | Mencionado por el autor como tema relacionado; no se aportan specs comparativas |
-| Y2K Street Cel 3D (Krea2-MOSS-LoRA-Collection) | LoRA de difusion | Estetica callejera cel-shading Y2K | no disponible | Hugging Face | Mencionado por el autor como tema relacionado; no se aportan specs comparativas |
+| Naidan-Male-Capture-Pokemon-Panel | LoRA de concepto para Krea 2 | no disponible (archivo de 228,6 MB) | no aplica | mitnc-1.0 (`other`) | Hugging Face y Civitai |
+| Naidan-Male-Character-Creator (mismo autor) | LoRA / herramienta de personaje | no disponible | no aplica | no disponible | Hugging Face |
+| Naidan-Y2K-Street-Cel-3D (mismo autor) | LoRA de estilo cel 3D | no disponible | no aplica | no disponible | Hugging Face |
+| Otros LoRA de interfaz RPG para modelos Krea/SD | no disponible | no disponible | no aplica | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de parametros comparativos de estos LoRA, solo del enlace que el propio autor enlaza como material relacionado.
+No se dispone de datos de rendimiento ni de parametros para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente de que la ortografia exacta de los textos generados no esta garantizada: nombres o frases largas pueden salir mal escritos. Se recomiendan nombres cortos, palabras inglesas corrientes, valores simples y notas breves.
-- Los prompts de control de texto deben incluir los literales entre comillas para mejorar la fidelidad, pero aun asi la salida puede divergir.
-- Sesgos: el dataset se limita a hombres adultos jovenes de 18-22 anos de origen este-asiatico y caucasico; no se documenta cobertura de otras edades, generos, complexiones ni etnias.
-- No se ha publicado ficha de licencia en Hugging Face; el autor remite a los terminos de uso de Civitai. Para uso comercial es imprescindible revisar esos terminos antes de desplegar.
-- El checkpoint base citado en los ejemplos lleva el sufijo "NSFW" en su nombre, por lo que el material generado puede requerir filtrado o moderacion segun el caso de uso.
-- La generacion de texto en imagenes depende del modelo de difusion subyacente; la calidad de la tipografia puede degradarse con pesos altos de LoRA, fuera del rango recomendado de 0,65-0,9.
-- El LoRA esta orientado a un tema muy concreto (panel de captura de monstruos con hombres jovenes); fuera de ese dominio su comportamiento no esta documentado.
-- No hay datos de benchmarks ni de evaluacion cualitativa externa, por lo que no se puede comparar objetivamente con otras alternativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en comunidad.
+- La model card advierte explicitamente de que la ortografia exacta no esta garantizada: el LoRA mejora la estructura de la interfaz, la colocacion de campos y la consistencia de las etiquetas en ingles, pero puede escribir mal nombres o frases largas.
+- Se recomienda usar nombres cortos, palabras inglesas comunes, valores sencillos y notas concisas para maximizar la legibilidad del texto generado.
+- Prompt negativo sugerido por el autor: `collage, contact sheet, multiple panels, duplicated person, cropped interface, unreadable text, distorted letters, broken UI, malformed attribute bars`.
+- Licencia mitnc-1.0 (registrada como `other`): no se conocen los terminos exactos en la informacion disponible, por lo que debe revisarse el archivo LICENSE antes de cualquier uso comercial.
+- El dataset se compone de hombres adultos jovenes de 18 a 22 anos; el sesgo de representacion hacia ese rango de edad, dos grupos etnicos y roles cotidianos puede trasladarse a los resultados.
+- La model card cita un checkpoint base con marca NSFW en el nombre; no se detallan las implicaciones de seguridad de contenido derivadas de combinarlo con este LoRA.
+- El adaptador esta entrenado para el checkpoint de la familia Krea 2; su comportamiento con otros modelos base no esta documentado.
+- El soporte de texto se limita al ingles dentro de la imagen, pese a que el repositorio se etiqueta con los idiomas zh y en.
+- No hay informacion sobre limites de resolucion, pasos maximos ni comportamiento con pesos fuera del rango recomendado (0,65-0,9).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel
-- Descarga del fichero: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel/resolve/main/Male_Capture_Pokemon_Panel_V1--v3288667.safetensors?download=true
-- Civitai (terminos de uso y ejemplos): https://civitai.com/models/2907824
+- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel
+- Descarga del safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel/resolve/main/Male_Capture_Pokemon_Panel_V1--v3288667.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Capture-Pokemon-Panel/blob/main/SHA256SUMS.txt
 - Version en Civitai: https://civitai.com/models/2907824?modelVersionId=3288667
-- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
-- Version Krea 2 en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3288667
-- Coleccion Krea2-MOSS-LoRA: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Tema relacionado, Male Character Creator: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/3004136.md
-- Tema relacionado, Y2K Street Cel 3D: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2990914.md
+- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2907824
+- Serie de juegos del portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Edicion y coleccion de personajes: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-custom
+- Pagina de version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3288667
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Trabajo relacionado (Male Character Creator): https://huggingface.co/Rupert-Griffin12/Naidan-Male-Character-Creator
+- Trabajo relacionado (Y2K Street Cel 3D): https://huggingface.co/Rupert-Griffin12/Naidan-Y2K-Street-Cel-3D
+- Coleccion en Hugging Face: enlace truncado en la informacion disponible (https://hugg...)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kakanien/hofgelehrter-GGUF",
+  "slug": "kakanien-hofgelehrter-gguf",
+  "author": "kakanien",
+  "url": "https://huggingface.co/kakanien/hofgelehrter-GGUF",
+  "created_at": "2027-01-01T12:53:24.000Z",
+  "updated_at": "2027-01-01T12:57:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "gguf",
+    "kakanien",
+    "historical-german",
+    "ollama",
+    "qwen3",
+    "text-generation",
+    "de",
+    "base_model:kakanien/hofgelehrter",
+    "base_model:quantized:kakanien/hofgelehrter",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 24700297280,
+  "storage_human": "24.7 GB",
+  "context_length": 40960,
+  "base_model": "kakanien/hofgelehrter",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

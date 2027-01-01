@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Skydiver-V1 es un modelo de decisión de tipo "decision model" publicado por el usuario taiger7196 en Hugging Face, presentado por su autor como una alternativa local y sin cuotas de uso a los agentes computer-use en la nube. Se distribuye como un fine-tune de su propio modelo base (taiger7196/Skydiver-V1-Base) y está orientado a asistencia de escritorio en tiempo real, enrutado de tareas supervisado y selección de acciones sobre interfaz de usuario.
+Skydiver-V1 es el primer modelo de decisión publicado por el usuario taiger7196 bajo la familia Skydiver, presentado como una alternativa local a los agentes de uso de computadora basados en la nube. El modelo se distribuye con 1.728.801.536 parámetros en pesos safetensors y un repositorio de 3,5 GB, y se anuncia como un modelo ligero destinado a ejecutarse íntegramente en hardware de consumo, evitando cuotas de uso y procesamiento remoto.
 
-Los metadatos del Hub indican 1.728.801.536 parámetros (aproximadamente 1,73 mil millones) y un tamaño de repositorio de 3,5 GB. El etiquetado incluye las categorías `agent`, `computer-use`, `guardrails`, `vision-grounding` y `audio-vad`, lo que sugiere capacidades de grounding visual y detección de actividad de voz, aunque la model card no aporta detalles técnicos sobre cómo se implementan.
+La model card lo etiqueta como un modelo de decisión orientado a asistencia de escritorio en tiempo real, enrutado supervisado de tareas, selección de acciones sobre interfaces de usuario y flujos de trabajo locales. Entre las capacidades declaradas figuran agentes, computer-use, guardrails, vision-grounding, audio-vad y depth-estimation, aunque el pipeline declarado en el Hub es depth-estimation y no se detallan los componentes concretos de cada capacidad.
 
-La información pública disponible es muy escasa: la propia model card advierte de que "el software no está listo", no se declara licencia, no se especifican idiomas y no se publican benchmarks. Debe tratarse, por tanto, como un modelo experimental de autor individual, no como un componente listo para producción.
+Su relevancia actual reside en la propuesta de un agente de uso de computadora ejecutable en local con latencia baja y privacidad total, un nicho donde las alternativas comerciales dependen de API remotas. No obstante, la información publicada es muy escasa y la propia model card advierte de que el software no está terminado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `lfm3` sugiere una familia tipo LFM, sin confirmar) |
-| Parametros totales | 1.728.801.536 (aprox. 1,73 B) |
+| Arquitectura | no disponible (tags del Hub: lfm3, custom_code) |
+| Parametros totales | 1.728.801.536 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code`) |
+| Formato de pesos | safetensors (con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna. Los tags del Hub incluyen `lfm3` y `custom_code`, lo que apunta a una implementación basada en la familia LFM (Liquid Foundation Models) con código personalizado que debe cargarse con `trust_remote_code=True`. No se especifica si se trata de un transformer denso, un modelo híbrido o una variante SSM.
+La model card no describe la arquitectura más allá de las etiquetas del Hub, que incluyen `lfm3` y `custom_code`, lo que sugiere una base de la familia LFM 3 de Liquid AI con código personalizado requerido para la carga. Los metadatos del Hub indican que es un fine-tune del modelo `taiger7196/Skydiver-V1-Base`. No se aportan datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO u otras) ni innovaciones técnicas concretas.
 
-El modelo es un fine-tune sobre `taiger7196/Skydiver-V1-Base`, según los campos `base_model` y `base_model:finetune` del Hub. No se publican datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco hay información sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.).
+El pipeline declarado es depth-estimation, lo que apunta a que el checkpoint expuesto está orientado a estimación de profundidad, aunque las etiquetas hablan también de visión, audio y agentes. La model card no aclara cómo se combinan estas capacidades ni si el modelo base soporta todas ellas de forma nativa. Tampoco se documenta el mecanismo de decisión ni el formato de las acciones que emite el modelo.
 
 ## Capacidades
 
-- Generación de texto y toma de decisiones orientada a acciones, según la descripción del autor como "Decision Model".
-- Computer-use: selección de acciones y enrutado de tareas sobre interfaz de escritorio, según los tags `agent` y `computer-use`.
-- Vision-grounding: el tag sugiere localización de elementos visuales, sin detalles sobre resolución, encoder o formato de entrada.
-- Audio-VAD: el tag indica detección de actividad de voz, sin especificar modelo de audio ni latencias.
-- Guardrails: el tag apunta a mecanismos de salvaguarda, sin documentación sobre su funcionamiento.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: declarado de forma genérica ("supervised task routing"), sin detalles de bucle agéntico.
-- Capacidades multilingües: no disponible.
+- Generación de decisiones y selección de acciones sobre interfaces de usuario (UI/action selection), según la model card.
+- Asistencia de escritorio en tiempo real y enrutado supervisado de tareas locales.
+- Guardrails: la model card menciona explícitamente este tag, aunque no detalla su implementación.
+- Vision-grounding: localización de elementos visuales, declarado en las etiquetas.
+- Audio VAD (detección de actividad de voz), declarado en las etiquetas.
+- Estimación de profundidad (depth-estimation), pipeline declarado en el Hub.
+- Capacidades de agente y computer-use, según las etiquetas del Hub.
+- Soporte de tool calling / function calling: no disponible en la información publicada.
+- Razonamiento multi-paso: no disponible en la información publicada.
+- Capacidades multilingües: no disponibles; no se indica ningún idioma.
 
 ## Casos de uso
 
-- Asistencia de escritorio en tiempo real: el modelo está diseñado para ejecutarse en hardware de consumo y decidir la siguiente acción del usuario sobre la UI, con latencia baja al no depender de la nube.
-- Enrutado supervisado de tareas: puede clasificar una petición y dirigirla a la herramienta o flujo adecuado, siempre con confirmación humana según la model card.
-- Selección de acciones en automatizaciones locales: útil en scripts de automatización de escritorio donde se requiere decidir entre varias acciones discretas sin enviar datos a un servicio externo.
-- Grounding visual para asistentes de accesibilidad: el tag `vision-grounding` permitiría localizar controles en pantalla para usuarios con dificultades motoras, aunque no hay documentación de precisión.
-- Detección de actividad de voz en pipelines de voz locales: el tag `audio-vad` sugiere su uso como etapa de segmentación en asistentes de voz on-device.
-- Filtrado con guardrails en flujos locales: aplicar salvaguardas antes de ejecutar acciones potencialmente destructivas, dado el énfasis del autor en confirmación humana.
-- Prototipado de agentes computer-use sin cuotas: alternativa para desarrolladores que quieran experimentar con agentes locales sin coste por uso, asumiendo que el software "no está listo" según el propio autor.
+- Asistencia de escritorio supervisada: el modelo, según la model card, está pensado para asistir en tiempo real sobre el escritorio del usuario; encaja en escenarios donde el usuario confirma cada acción propuesta y el modelo elige el siguiente paso.
+- Enrutado de tareas en flujos locales: podría clasificar peticiones y dirigirlas a la herramienta o script adecuado, siempre con supervisión humana, dado su enfoque en "supervised task routing".
+- Automatización de interacción con interfaces: con la capacidad de vision-grounding declarada, se usaría para localizar controles en pantalla y proponer clics o entradas de texto en entornos controlados.
+- Procesado local con privacidad: al ejecutarse íntegramente en el dispositivo, encaja en escenarios con datos sensibles donde no se admite el envío a la nube, como gestión documental interna.
+- Detección de actividad de voz en aplicaciones de escritorio: el tag audio-vad permitiría activar el asistente solo cuando haya habla, reduciendo consumo en dispositivos de consumo.
+- Estimación de profundidad en aplicaciones de visión: el pipeline depth-estimation declarado permitiría generar mapas de profundidad en pipelines locales de imagen, aunque no se documenta su precisión.
+- Filtrado y salvaguardas en agentes locales: el tag guardrails sugiere su uso como capa de validación antes de ejecutar acciones propuestas por otro sistema, siempre con confirmación humana.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +56,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,73 B parámetros, en FP16 serían unos 3,5 GB de pesos; en cuantización de 8 bits, aproximadamente 1,8 GB; en 4 bits, en torno a 1 GB (estimación a partir del número de parámetros, no confirmada por el autor).
-- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, siempre que la implementación `custom_code` sea compatible.
-- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de 1,73 B parámetros, aunque no hay confirmación oficial.
-- Opciones de despliegue: no disponible. Al requerir `custom_code`, es probable que necesite `transformers` con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 1.728.801.536 parámetros, en fp16 se situaría en torno a 3,5 GB solo de pesos; en int8 rondaría 1,8 GB y en int4 unos 1 GB. No hay datos oficiales de cuantizaciones soportadas.
+- GPU recomendadas: no disponible; la model card solo indica "everyday consumer hardware" sin especificar modelos.
+- GPU de consumo: por tamaño de parámetros cabría previsiblemente en GPUs de consumo con 8 GB o más (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4070), pero no está confirmado por el autor.
+- Opciones de despliegue: no disponible; el tag custom_code implica que se requiere código personalizado para cargar el modelo, y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de Skydiver-V1 que permitan una comparación rigurosa. Como referencia de categoría (modelos pequeños de 1-3 B orientados a agentes), se listan alternativas sin comparar métricas, ya que no hay benchmarks publicados:
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Skydiver-V1 | 1.728.801.536 | no disponible | sin benchmarks publicados | no disponible | Hugging Face (115 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Skydiver-V1 | 1,73 B | no disponible | no disponible | Hugging Face (taiger7196) |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32K (según documentación pública) | Apache 2.0 (según documentación pública) | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2 B | 128K (según documentación pública) | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8K (según documentación pública) | Apache 2.0 (según documentación pública) | Hugging Face |
-
-La comparación de rendimiento no está disponible porque Skydiver-V1 no publica benchmarks.
+No se dispone de información suficiente para identificar alternativas comparables con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que "el software no está listo"; no debe usarse en producción sin validación exhaustiva.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se especifican idiomas soportados; el rendimiento multilingüe es desconocido.
-- No hay benchmarks ni evaluación de sesgos, por lo que el riesgo de alucinación y los sesgos conocidos son no disponibles.
-- La model card excluye explícitamente acciones de alto riesgo sin confirmación humana (transacciones financieras, operaciones destructivas de ficheros).
-- Requiere `custom_code` (`trust_remote_code=True`), lo que implica ejecutar código del autor al cargar el modelo: riesgo de seguridad a evaluar.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin historial de uso ni comunidad que lo respalde.
-- Los tags `vision-grounding` y `audio-vad` no están respaldados por documentación técnica en la model card.
+- La model card advierte explícitamente de que el software no está listo ("The Software isn't ready"), por lo que no es apto para producción.
+- Uso fuera de alcance declarado: acciones de alto riesgo no supervisadas, como transacciones financieras u operaciones destructivas de archivos, sin confirmación humana.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue.
+- Idiomas no disponibles: se desconoce el soporte multilingüe, incluido el castellano.
+- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones o documentos largos.
+- Riesgo de alucinación: no evaluado; no hay benchmarks ni evaluación de fiabilidad.
+- Sesgos conocidos: no documentados.
+- El repositorio tiene 115 descargas y 1 like, y el modelo se creó el 29 de diciembre de 2026: es un lanzamiento muy reciente y con poca validación comunitaria.
+- El tag custom_code obliga a ejecutar código remoto del repositorio; debe revisarse antes de cargarlo en entornos de producción.
+- La discrepancia entre el pipeline declarado (depth-estimation) y las capacidades anunciadas (agentes, audio, visión) no está resuelta en la documentación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/taiger7196/Skydiver-V1
 - Modelo base: https://huggingface.co/taiger7196/Skydiver-V1-Base
+- Paper, blog, repositorio y demo: no disponibles en la información proporcionada.

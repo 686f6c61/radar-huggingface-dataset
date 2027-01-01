@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "iBinh/MOSS-Image-Base-GGUF",
+  "slug": "ibinh-moss-image-base-gguf",
+  "author": "iBinh",
+  "url": "https://huggingface.co/iBinh/MOSS-Image-Base-GGUF",
+  "created_at": "2027-01-01T18:09:26.000Z",
+  "updated_at": "2027-01-01T18:09:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "moss-image",
+    "text-to-image",
+    "en",
+    "zh",
+    "base_model:OpenMOSS-Team/MOSS-Image-Base",
+    "base_model:quantized:OpenMOSS-Team/MOSS-Image-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5082308624,
+  "parameters_human": "5.08B",
+  "storage_bytes": 3201568691,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "OpenMOSS-Team/MOSS-Image-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

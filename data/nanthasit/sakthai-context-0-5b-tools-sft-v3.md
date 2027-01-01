@@ -2,97 +2,96 @@
 
 ## Resumen
 
-SakThai Context 0.5B Tools SFT (v3) es un adaptador LoRA sobre Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario de Hugging Face Nanthasit dentro de la familia SakThai, orientada al ajuste fino de modelos pequenos para tool calling y function calling en tailandes e ingles. El objetivo es disponer de un modelo de 0,5 mil millones de parametros capaz de emitir llamadas a herramientas estructuradas con calidad suficiente para despliegues en el borde (edge) y entornos con recursos muy limitados.
+SakThai Context 0.5B Tools SFT (v3) es un adaptador LoRA entrenado mediante SFT (supervised fine-tuning) sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario de Hugging Face Nanthasit dentro de la familia SakThai de modelos orientados a tool calling y function calling en tailandés e inglés. El modelo resuelve el problema de dotar a un modelo de 0,5B parámetros de capacidad para invocar herramientas de forma estructurada, algo relevante para despliegues en el borde (edge) con recursos muy limitados.
 
-El modelo se ha entrenado mediante SFT (supervised fine-tuning) sobre el dataset Nanthasit/sakthai-combined-v12, empleando tecnicas LoRA y rsLoRA con la libreria TRL. La model card marca este checkpoint como DEPRECATED dentro de la familia: el autor recomienda en su lugar SakThai Context 0.5B merged v8 (47,6 % en BFCL v3 AST) o, en el segmento de 1,5B y 3B, los adaptadores v7 y los modelos mergeados v8.1 respectivamente. Esta ficha documenta el modelo tal como se distribuye, advirtiendo de su estado obsoleto.
+El repositorio contiene únicamente el adaptador PEFT (con las técnicas LoRA y rsLoRA), no los pesos completos, y la model card lo marca explícitamente como DEPRECATED. Dentro de la familia, el autor recomienda como alternativa el adaptador 0.5b-tools-sft-v8 (47,6% en BFCL v3 AST) o la versión fusionada 0.5b-merged-v8. El modelo está etiquetado para los idiomas tailandés (th) e inglés (en) y se distribuye bajo licencia Apache 2.0.
+
+La relevancia actual es limitada por su estado obsoleto y por el escaso rendimiento en evaluación de function calling (inferior al 50% en BFCL v3 AST), pero sirve como referencia para estudiar el ajuste de modelos de 0,5B para agentes ligeros en tailandés con un presupuesto de memoria de aproximadamente 1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-0.5B-Instruct) con adaptador LoRA/rsLoRA |
-| Parametros totales | ~0,5 mil millones en el modelo base; el adaptador LoRA anade un numero no disponible de parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (el repo contiene solo pesos del adaptador PEFT; para cuantizar hay que partir del modelo base) |
-| Idiomas soportados | Tailandes (th), ingles (en) |
+| Arquitectura | Transformer (modelo base Qwen2.5-0.5B-Instruct) con adaptador PEFT LoRA/rsLoRA |
+| Parametros totales | 0,5B (modelo base); parámetros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base) |
+| Tipos de cuantizacion | no disponible (el repositorio solo contiene adaptador PEFT en safetensors) |
+| Idiomas soportados | tailandés (th), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT; libreria peft) |
+| Formato de pesos | safetensors (adaptador PEFT); no incluye pesos fusionados ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 0,5 mil millones de parametros. Sobre esa base se ha aplicado un adaptador LoRA combinado con rsLoRA (rank-stabilized LoRA), lo que permite ajustar el comportamiento sin modificar los pesos originales. El entrenamiento se ha realizado con TRL mediante SFT sobre el dataset Nanthasit/sakthai-combined-v12, orientado a ejemplos de conversacion y generacion de llamadas a herramientas en tailandes e ingles.
+El modelo es un adaptador LoRA/rsLoRA (PEFT) ajustado mediante SFT con la librería TRL sobre Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros. El entrenamiento se realizó con el dataset Nanthasit/sakthai-combined-v12, orientado a tool calling y function calling, combinando datos en tailandés e inglés.
 
-La innovacion tecnica del checkpoint es estrictamente la especializacion en tool/function calling con un presupuesto de parametros muy reducido; no se documentan en la informacion disponible innovaciones adicionales como decodificacion especulativa, attention lineal u otras tecnicas de inferencia. No se especifican el numero de tokens de entrenamiento ni si hubo etapas posteriores de RLHF o DPO.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales más allá del propio ajuste supervisado con LoRA y rsLoRA. El modelo no es un MoE ni un modelo híbrido; su innovación reside en el ajuste específico para invocación de herramientas sobre un modelo base muy pequeño.
 
 ## Capacidades
 
-- Generacion de texto conversacional en tailandes e ingles.
-- Tool calling y function calling: el modelo emite llamadas a funciones estructuradas en el formato esperado por el pipeline de evaluacion del autor.
-- Soporte para agentes y razonamiento multi-paso basico, limitado por el tamano de 0,5B.
-- Capacidades multilingues restringidas a th y en.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking) en la informacion disponible.
+- Generación de texto conversacional en tailandés e inglés.
+- Tool calling y function calling en formato estructurado (es la capacidad principal para la que fue entrenado).
+- Razonamiento agéntico multi-paso básico, limitado por el tamaño del modelo base.
+- Capacidad multilingüe restringida a tailandés e inglés.
+- Soporte de etiquetas think: no disponible en la información proporcionada.
+- Visión y audio: no soportados (modelo exclusivamente de texto).
 
 ## Casos de uso
 
-- Asistentes de atencion al cliente en tailandes para comercio electronico: el modelo puede gestionar conversaciones multi-turno y delegar acciones como consultar pedidos o cambiar direcciones mediante tool calling, siempre que la ventana de contexto del base Qwen2.5-0.5B sea suficiente para la sesion.
-- Automatizacion de tareas internas en entornos con hardware minimo: al ser un adaptador de 0,5B, puede desplegarse en mini-PC o Raspberry Pi para ejecutar agentes ligeros que consulten APIs internas.
-- Enrutado de intenciones en chatbots de bajo coste: clasificar la peticion del usuario y emitir la llamada adecuada a microservicios, usando el adaptador como capa de seleccion de herramienta.
-- Prototipado rapido de flujos de agentes: desarrolladores que quieran validar un esquema de function calling en tailandes antes de pasar a un modelo mayor pueden usarlo como pieza de pruebas.
-- Asistentes de voz embebidos: combinado con un ASR/TTS tailandes y ejecutado en local, el modelo puede gestionar dialogos cortos con invocacion de herramientas.
-- Filtros y clasificadores en pipelines de datos: generar etiquetas o llamadas estructuradas para clasificar tickets o correos en produccion a bajo coste.
-
-En todos los casos debe tenerse en cuenta que este checkpoint esta marcado como obsoleto por el autor y que el modelo recomendado para el segmento de 0,5B es 0.5b-merged-v8.
+- Asistentes de atención al cliente en tailandés: el modelo puede generar llamadas a funciones para consultar pedidos o crear tickets, con un coste de memoria muy bajo.
+- Agentes ligeros en el borde: despliegue en dispositivos con aproximadamente 1 GB de memoria para automatizar tareas simples de invocación de herramientas.
+- Enrutamiento de intenciones en pipelines de chat: clasificación de la petición del usuario y selección de la herramienta adecuada antes de pasarla a un modelo mayor.
+- Automatización de flujos internos en empresas tailandesas: integración con APIs internas (calendario, correo, bases de datos) mediante function calling estructurado.
+- Prototipado de agentes multi-paso: base para experimentar con cadenas de herramientas en entornos de desarrollo con GPU de gama consumer.
+- Evaluación comparativa de adaptadores: como referencia en estudios sobre fine-tuning de modelos de 0,5B para tareas de function calling en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la propia model card del autor y corresponden al pipeline de evaluacion interno (BFCL v3 AST y bench-v2). No se han publicado resultados en benchmarks externos como MMLU o HumanEval en la informacion disponible.
+La model card del repositorio no publica métricas propias para esta versión v3 en concreto. En la tabla de la familia SakThai se muestran resultados de versiones relacionadas con el mismo modelo base de 0,5B:
 
-| Modelo | Tamano | Tipo | BFCL v3 AST | bench-v2 selection | bench-v2 strict |
+| Modelo | Tamano | Tipo | BFCL v3 AST | bench-v2 sel | bench-v2 strict |
 |---|---|---|---|---|---|
-| 3b-merged-v8.1 | 3B | Pesos completos | 86,5 % | 86,0 % | 30,3 % |
-| 1.5b-tools-sft-v7 | 1,5B | Adaptador LoRA | 65,6 % | 90,6 % | 32,3 % |
-| 0.5b-merged-v8 | 0,5B | Pesos completos | 47,6 % | 84,4 % | 32,0 % |
-| 0.5b-tools-sft-v5 | 0,5B | Adaptador LoRA | 46,2 % | 86,0 % | 35,7 % |
-| 0.5b-merged-v9 | 0,5B | Pesos completos | 44,2 % | 83,8 % | 30,7 % |
-| 0.5b-merged-v6 | 0,5B | Pesos completos | 43,4 % | 83,6 % | 34,7 % |
+| 0.5b-merged-v4 | 0.5B | Pesos completos | 48,1% | 83,2% | 29,3% |
+| 0.5b-merged-v8 | 0.5B | Pesos completos | 47,6% | 84,4% | 32,0% |
+| 0.5b-tools-sft-v8 | 0.5B | Adaptador LoRA | 47,6% | 84,4% | 32,0% |
 
-No se han publicado resultados especificos para 0.5b-tools-sft-v3 en la informacion disponible. La tabla refleja los datos globales de la familia proporcionados por el autor. La comparativa de 0,5B muestra que el mejor checkpoint del autor en ese tamano (0.5b-merged-v8) alcanza 47,6 % en BFCL v3 AST, muy por debajo del 3B (86,5 %), lo que evidencia una capacidad limitada de tool calling a este tamano.
+No se han publicado resultados de benchmarks de esta versión v3 (sakthai-context-0.5b-tools-sft-v3) en la información disponible. Los datos anteriores corresponden a otras versiones de la familia y se incluyen solo como referencia comparativa, no son atribuibles a esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen2.5-0.5B-Instruct en FP16 requiere aproximadamente 1 GB de pesos; con el adaptador LoRA añadido, la huella completa ronda 1-1,5 GB. En cuantizacion 4 bits (via base cuantizado) puede aproximarse a 0,5-0,8 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050 y superiores); tambien es viable en CPU con llama.cpp o en Apple Silicon mediante MLX.
-- Cabe en GPU consumer y en dispositivos de borde; no necesita A100 ni H100.
-- Opciones de despliegue: inferencia mediante transformers + PEFT (cargando base Qwen2.5-0.5B-Instruct y el adaptador); una vez fusionado, puede servirse con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GB con el modelo base en cuantización de 8 bits o 4 bits; el adaptador añade un consumo mínimo.
+- GPU recomendadas: cualquier GPU con más de 2 GB de VRAM puede ejecutar el modelo base; RTX 4090, A100 o H100 son sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en GPU integradas y tarjetas de gama media/baja (por ejemplo GTX 1650, RTX 3050) con cuantización.
+- Opciones de despliegue: PEFT + Transformers; es necesario fusionar el adaptador con el modelo base para usarlo con llama.cpp, Ollama o vLLM (el repositorio no incluye GGUF).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling (BFCL v3 AST) | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | BFCL v3 AST | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai 0.5b-tools-sft-v3 (este) | 0,5B (+ adap. LoRA) | no disponible | no disponible (familia: 43-48 % en 0,5B) | Apache 2.0 | Solo adaptador PEFT |
-| SakThai 0.5b-merged-v8 | 0,5B | no disponible | 47,6 % | Apache 2.0 | Pesos completos + GGUF |
-| SakThai 1.5b-tools-sft-v7 | 1,5B | no disponible | 65,6 % | Apache 2.0 | Adaptador LoRA |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32K tokens (segun documentacion Qwen; no verificado aqui) | no disponible | Apache 2.0 | Pesos completos |
+| SakThai 0.5b-tools-sft-v3 (este) | 0,5B (adaptador) | no disponible | no disponible | Apache 2.0 | Hugging Face (adaptador PEFT, deprecated) |
+| SakThai 0.5b-tools-sft-v8 | 0,5B (adaptador) | no disponible | 47,6% | Apache 2.0 | Hugging Face (recomendado por el autor dentro de 0,5B) |
+| SakThai 0.5b-merged-v8 | 0,5B (pesos completos) | no disponible | 47,6% | Apache 2.0 | Hugging Face (pesos completos) |
+| Qwen2.5-0.5B-Instruct (base) | 0,5B | depende del base | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Checkpoint marcado como DEPRECATED en la model card del autor; se recomienda usar 0.5b-merged-v8 o versiones superiores.
-- La evaluacion se limita al pipeline interno del autor; no hay resultados en benchmarks externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
-- Con 0,5B de parametros, la capacidad de razonamiento multi-paso y de manejar esquemas de herramientas complejos es limitada; el BFCL v3 AST de la familia a este tamano ronda el 44-48 %.
-- Sesgos y alucinaciones: no se han documentado sesgos especificos, pero el modelo, al ser un SFT sobre una base de 0,5B, tiene riesgo alto de alucinar en consultas no cubiertas por el dataset.
-- Cobertura linguistica restringida a tailandes e ingles; no se garantiza comportamiento fuera de estos idiomas.
-- Al ser un adaptador, requiere cargar Qwen2.5-0.5B-Instruct y aplicar el PEFT; no es un modelo autonomo listo para fusionar o exportar a GGUF sin un paso de merge.
-- Licencia Apache 2.0, uso comercial permitido con las obligaciones habituales de atribucion.
-- El tamano del repo es 0,0 GB, lo que confirma que no se incluyen pesos mergeados ni cuantizaciones; cualquier despliegue productivo exige trabajo adicional.
+- Estado DEPRECATED: la model card marca explícitamente esta versión como obsoleta; se recomienda usar 0.5b-tools-sft-v8 o 0.5b-merged-v8.
+- Solo contiene el adaptador PEFT; es imprescindible cargar el modelo base Qwen/Qwen2.5-0.5B-Instruct.
+- Rendimiento bajo en function calling: las versiones cercanas de 0,5B puntúan por debajo del 50% en BFCL v3 AST.
+- Riesgo de alucinación elevado por el tamaño reducido del modelo base, especialmente en contextos largos o tareas complejas.
+- Sesgos conocidos: no se han documentado en la información proporcionada.
+- Limitaciones de idioma: solo tailandés e inglés; el resto de idiomas no están garantizados.
+- Licencia Apache 2.0: permite uso comercial, pero las métricas del repositorio están calculadas por el propio autor con su evaluador, por lo que conviene validarlas en el caso de uso concreto.
+- La puntuación de BFCL se obtuvo con el prompt SakThai, no con la plantilla de chat nativa del modelo; los resultados pueden variar según el formato de prompt utilizado.
+- Tamaño del repositorio indicado como 0.0 GB, lo que refleja que el contenido es únicamente el adaptador y no pesos completos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v3
+- Repositorio en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v12
-- Leaderboard del autor: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Flagship recomendado: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Mejor 1,5B recomendado: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
-- Mejor 0,5B recomendado: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v12
+- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Alternativa recomendada 0.5B: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v8
+- Alternativa merged recomendada 0.5B: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Modelo destacado de la familia (4B): https://huggingface.co/Nanthasit/sakthai-context-4b-tools-sft-v9

@@ -2,101 +2,104 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 es la version cuantizada en NVFP4 del modelo de lenguaje Dory2.0-4B de NVIDIA Labs, un modelo de 4B parametros construido sobre una arquitectura hibrida de Gated DeltaProduct (GDP) y atencion, con recurrencia latente elastica. Su rasgo diferencial es que un bloque compartido de 24 capas se aplica repetidamente (de 1 a 4 veces, o "loops") durante la inferencia: asi se incrementa el computo por token sin anadir parametros, y el numero de loops se puede ajustar por peticion para equilibrar precision y coste con un unico checkpoint.
+NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 es la version cuantizada en NVFP4 del modelo Dory2.0-4B de NVIDIA, un modelo de lenguaje de 4.000 millones de parametros construido sobre una arquitectura hibrida de Gated DeltaProduct (GDP) y atencion, con recurrencia latente elastica. En lugar de aumentar el numero de parametros, Dory2.0 escala el computo de inferencia aplicando repetidamente un bloque compartido de capas (de 1 a 4 bucles, seleccionables por peticion), lo que permite ajustar el equilibrio entre precision y coste computacional con un unico checkpoint.
 
-El modelo esta pensado para razonamiento general con huella reducida, con ventana de contexto de hasta 256K tokens y soporte exclusivo de ingles. La version NVFP4 emplea pesos NVFP4 y MXFP8 mezclados por matriz con activaciones en BF16, lo que reduce el peso del repositorio a 3,5 GB. Su relevancia actual radica en que combina varias tecnicas poco habituales: computo elasti­co por inferencia, decodificacion autoespeculativa (el mismo checkpoint genera borradores con 1 loop y los verifica con mas loops) y cache KV solo del ultimo loop, que mantiene la memoria de atencion en el tamano de un solo loop.
+El modelo esta disenado para razonamiento de proposito general con una huella reducida: soporta hasta 256.000 tokens de contexto, esta entrenado para ingles y se distribuye en precision mixta NVFP4/MXFP8 con activaciones en BF16. Entre sus innovaciones destacan el cacheo de clave-valor solo en el ultimo bucle (que mantiene la memoria de atencion en el tamano de un unico bucle), la decodificacion autoespeculativa (borrador a un bucle, verificacion a un numero mayor) y la eficiencia en tokens generados, ya que parte del razonamiento ocurre en espacio latente.
 
-Publicado en diciembre de 2026 bajo licencia OpenMDW-1.1, esta disponible en formatos BF16, NVFP4 y GGUF, y es utilizable tanto en ambito comercial como no comercial.
+Su relevancia actual radica en que, con cuatro bucles, el modelo compite con modelos sustancialmente mayores en benchmarks de razonamiento y agentes, y se publica en formatos BF16, NVFP4 y GGUF con licencia OpenMDW 1.1 que permite uso comercial y no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped hybrid gated delta product (GDP) + atencion, con recurrencia latente elastica |
-| Parametros totales | 4B (3.055.869.248 segun metadatos del Hub) |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | Hasta 256K tokens |
-| Tipos de cuantizacion | NVFP4 y MXFP8 en pesos (mixto por matriz), activaciones BF16; version GGUF y BF16 tambien disponibles |
+| Arquitectura | Hibrida de Gated DeltaProduct (GDP) y atencion, con bloque recurrente compartido (14 capas de entrada + 24 capas compartidas en bucle k veces + 14 capas de salida) |
+| Parametros totales | 4B (3.055.869.248 en los pesos publicados) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | Hasta 256.000 tokens |
+| Tipos de cuantizacion | NVFP4 y MXFP8 en pesos (mixto por matriz), activaciones BF16; disponible tambien en BF16 y GGUF |
 | Idiomas soportados | Ingles |
-| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/) |
-| Formato de pesos | safetensors (version NVFP4); GGUF y BF16 en otros repos de la familia |
+| Licencia | OpenMDW License Agreement, version 1.1 (uso comercial y no comercial) |
+| Formato de pesos | Safetensors (transformers); tambien GGUF y BF16 en otras versiones |
 
 ## Arquitectura y entrenamiento
 
-Dory2.0 sigue una arquitectura de transformer modificada con un bloque de entrada de 14 capas, un bloque compartido de 24 capas que se ejecuta k veces (k de 1 a 4, configurable por peticion), un bloque de salida de 14 capas y la cabeza LM. Cada iteracion del bloque compartido suma de vuelta la salida del bloque de entrada (h_in) y recibe una condicion de loop (c_i) que codifica su posicion y el presupuesto de loops. La mezcla de capas GDP y atencion sigue el patron de los modelos hibridos de estado recurrente.
+Dory2.0 emplea una arquitectura hibrida compuesta por embeddings de tokens, un bloque de entrada de 14 capas, un bloque compartido de 24 capas que se ejecuta k veces (k entre 1 y 4, elegido por peticion), un bloque de salida de 14 capas y la cabeza LM. En cada bucle se reinyecta la salida del bloque de entrada (h_in) y se recibe una condicion de bucle que codifica su posicion y el presupuesto de bucles. El mecanismo de Gated DeltaProduct convive con capas de atencion, y el entrenamiento con "Elastic Latent Recurrence" permite que un mismo checkpoint funcione con distintos presupuestos de computo sin reentrenar.
 
-El entrenamiento combina los datasets nvidia/nemotron-pre-training-datasets y nvidia/nemotron-post-training-v3. La innovacion central, "Elastic Latent Recurrence", permite que un mismo modelo sirva para distintos presupuestos de computo sin reentrenar: en evaluaciones de NVIDIA, pasar de 1 a 4 loops sube AIME25 de 74,8 a 94,6 y SWE-bench Verified de 47,1 a 65,5, mientras reduce el numero de tokens generados al concentrar el computo extra en razonamiento latente. El modelo tambien soporta cache KV del ultimo loop y decodificacion autoespeculativa sin modelo borrador separado. Las fechas de corte de los datos de pre y postentrenamiento estan marcadas como "TODO" en la model card, por lo que no estan disponibles.
+Los datos de entrenamiento provienen de los conjuntos de NVIDIA `nemotron-pre-training-datasets` y `nemotron-post-training-v3`. La model card publica las fechas de corte como "TODO" (no disponibles), por lo que no se conocen el numero de tokens de entrenamiento ni la composicion exacta del dataset. Tampoco se detallan en la informacion disponible las tecnicas de alineacion (RLHF/DPO) mas alla de la referencia al conjunto de post-entrenamiento. Destacan dos innovaciones: el cacheo KV solo en el ultimo bucle (la memoria de atencion no crece con k) y la decodificacion autoespeculativa, en la que el mismo checkpoint genera borradores a un bucle y los verifica a un bucle mayor.
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento multi-paso.
-- Razonamiento matematico y de competicion (AIME25, AIME26, IMO-AnswerBench).
-- Resolucion de tareas de ingenieria de software (SWE-bench Verified) y uso de herramientas en escenarios de agentes (τ³-Banking).
-- Razonamiento de contexto largo (AA-LCR) gracias a su ventana de 256K tokens.
-- Computo elastico por peticion: ajustar el numero de loops (1-4) segun latencia o presupuesto.
-- Decodificacion autoespeculativa para acelerar la generacion.
-- Modo conversacional y compatible con endpoints (tag endpoints_compatible).
-- Sin capacidades multimodales (vision o audio) documentadas: no disponible.
+- Generacion de texto en ingles y razonamiento de proposito general, incluyendo matematicas (AIME, Olimpiada) y problemas de investigacion.
+- Razonamiento sobre tareas de ingenieria de software (SWE-bench Verified).
+- Tareas de agentes y uso de herramientas, evaluado en tau-cubed-Banking y AA-LCR (analisis de documentos de contexto largo).
+- Computo de inferencia elastico por peticion (1 a 4 bucles) para ajustar precision frente a coste.
+- Razonamiento eficiente en tokens: el computo extra se invierte en espacio latente en lugar de alargar la salida.
+- Decodificacion autoespeculativa sin modelo borrador separado.
+- Gestion de contexto largo: hasta 256.000 tokens con memoria KV acotada al ultimo bucle.
+- No se mencionan capacidades multimodales (vision, audio) ni soporte multilingue fuera del ingles.
+- La model card no detalla de forma explicita el tool calling o function calling como funcion, aunque el modelo se evalua en tareas de agentes.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno con hasta 256K tokens de contexto, con el loop count ajustado segun la complejidad de la consulta para contener el coste.
-- Agentes financieros o de banca: el modelo obtiene buenos resultados en τ³-Banking y soporta razonamiento multi-paso, adecuado para operaciones encadenadas con herramientas.
-- Generacion y revision de codigo en CI/CD: el rendimiento en SWE-bench Verified (65,5 a 4 loops) y su pequeno tamano permiten integrarlo en pipelines con presupuesto GPU limitado.
-- Razonamiento matematico asistido: AIME25/AIME26/IMO-AnswerBench son puntos fuertes; util para tutoria o verificacion de soluciones via API.
-- Analisis de documentos largos: la ventana de 256K tokens permite resumir o responder preguntas sobre informes extensos sin chunking agresivo.
-- Despliegue en edge o GPU de consumo: con 3,5 GB de pesos en NVFP4, cabe en tarjetas consumer y sirve como asistente local en ingles.
-- Servicio multiusuario con presupuesto variable: ajustar loops por peticion y activar la cache KV del ultimo loop mantiene la memoria de atencion constante mientras se escala la precision.
+- **Atencion al cliente automatizada en ingles:** el modelo gestiona conversaciones multi-turno con hasta 256.000 tokens de contexto y mantiene la memoria KV acotada gracias al cacheo del ultimo bucle, lo que reduce el coste en sesiones largas.
+- **Generacion de codigo y parches en produccion:** su rendimiento en SWE-bench Verified (65,5 a k=4) permite integrarlo como agente de edicion de repositorios, y el computo elastico ajusta la calidad segun la criticidad de la tarea.
+- **Agentes de banca y flujos transaccionales:** su resultado en tau-cubed-Banking lo hace apto para agentes que encadenan pasos y herramientas en entornos financieros simulados.
+- **Razonamiento matematico asistido:** las puntuaciones en AIME25/AIME26 (74,8 a 94,6 entre 1 y 4 bucles) permiten usarlo como tutor o verificador de problemas, con menor gasto de tokens al pensar en espacio latente.
+- **Analisis de documentos extensos (AA-LCR):** informes legales o tecnicos de cientos de miles de tokens pueden procesarse con contexto de 256K y coste de memoria reducido.
+- **Despliegue en GPU de gama media y edge:** la cuantizacion NVFP4 (calculado sobre 3,5 GB de repo) y las versiones GGUF permiten ejecutar inferencia en hardware con menos memoria, sirviendo como modelo local de razonamiento.
+- **Pipeline de inferencia con presupuesto variable:** servicios que enrutan consultas simples a k=1 y consultas complejas a k=2-4 sin cambiar de modelo, optimizando el coste por tarea resuelta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (categoria, benchmark, Dory2.0-4B con K=1 y K=4). Solo estan disponibles los valores destacados en el texto para AIME25 y SWE-bench Verified; el resto de la tabla de la model card no se ha podido extraer completa.
+La model card incluye una tabla comparativa (comprimida en detalle; se muestran los datos disponibles). Los valores de Dory2.0-4B se reportan para k=1 y k=4 (puntos destacados en el texto de la model card):
 
-| Benchmark | Dory2.0-4B (K=1) | Dory2.0-4B (K=4) | Comparativa |
-|---|---|---|---|
-| AIME25 | 74,8 | 94,6 | Mejor que Qwen3.5 4B/9B, Gemma4 12B/26B-A4B y Qwen3.6 35B-A3B segun NVIDIA |
-| SWE-bench Verified | 47,1 | 65,5 | Mejor que los modelos comparados segun NVIDIA |
-| AIME26 | no disponible | no disponible | Dory2.0-4B con 4 loops obtiene la puntuacion mas alta del grupo comparado |
-| IMO-AnswerBench | no disponible | no disponible | Dory2.0-4B con 4 loops obtiene la puntuacion mas alta del grupo comparado |
-| τ³-Banking | no disponible | no disponible | Dory2.0-4B con 4 loops obtiene la puntuacion mas alta del grupo comparado |
-| AA-LCR | no disponible | no disponible | Dory2.0-4B con 4 loops obtiene la puntuacion mas alta del grupo comparado |
+| Benchmark | Dory2.0-4B (k=1) | Dory2.0-4B (k=4) | Modelos comparados | Nota |
+|---|---|---|---|---|
+| AIME25 | 74,8 | 94,6 | Qwen3.5 4B/9B, Gemma4 12B/26B-A4B, Qwen3.6 35B-A3B | Dory2.0-4B gana en k=4 segun la card |
+| SWE-bench Verified | 47,1 | 65,5 | mismos comparados | Dory2.0-4B gana en k=4 segun la card |
+| tau-cubed-Banking | no disponible | no disponible | mismos comparados | Dory2.0-4B gana en k=4 segun la card |
+| AIME26 | no disponible | no disponible | mismos comparados | Dory2.0-4B gana en k=4 segun la card |
+| IMO-AnswerBench | no disponible | no disponible | mismos comparados | Dory2.0-4B gana en k=4 segun la card |
+| AA-LCR | no disponible | no disponible | mismos comparados | Dory2.0-4B gana en k=4 segun la card |
+
+El resto de celdas de la tabla comparativa no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 3,5 GB solo para pesos en NVFP4; sumar cache KV y activaciones. Con la cache KV del ultimo loop, la memoria de atencion se mantiene en el tamano de un solo loop aunque se usen 4 loops.
-- Cabe en GPU de consumo: si, en tarjetas con soporte NVFP4 (familia Blackwell); en generaciones anteriores habria que recurrir a la version GGUF o BF16.
-- GPU recomendadas: Blackwell (RTX 50xx, B200) para NVFP4 nativo; A100/H100 para las versiones BF16/GGUF.
-- Despliegue: transformers (libreria declarada), formato GGUF para llama.cpp/Ollama; vLLM y TGI no estan documentados en la informacion disponible.
-- Latencia y throughput: no disponibles; el coste por token crece con el numero de loops, aunque NVIDIA reporta menor coste por tarea resuelta a 2 loops frente a 1 en la mayoria de benchmarks.
+- **VRAM estimada:** el repo NVFP4 ocupa 3,5 GB; con activaciones BF16 y cache KV (acotada al ultimo bucle) se puede ejecutar en GPU con aproximadamente 6-10 GB de VRAM para contexto moderado, y mas para contexto cercano a 256K.
+- **GPU recomendadas:** GPU con soporte de FP4/MXFP8 (familia Blackwell, p. ej. B200/GB200) para aprovechar NVFP4 nativo; la version GGUF permite GPU Ampere/Ada (A100, RTX 3090/4090) mediante llama.cpp.
+- **Consumer GPU:** cabe en consumer GPU con la cuantizacion NVFP4 o GGUF (RTX 4070/4080/4090 y similares) gracias a su tamano de 4B; para contexto muy largo se precisan GPUs con mas memoria o offloading.
+- **Opciones de despliegue:** transformers (formato safetensors), llama.cpp/Ollama (GGUF); vLLM/TGI no confirmados en la informacion disponible.
+- **Latencia y throughput:** no se publican cifras; la model card indica que el coste por tarea resuelta a k=2 mejora en la mayoria de benchmarks frente a k=1 y que la decodificacion autoespeculativa acelera la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento relativo |
+| Modelo | Parametros | Contexto | Rendimiento (segun card) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dory2.0-4B | 4B | 256K | OpenMDW-1.1 | NVFP4, BF16, GGUF | Mejor en AIME25/26, SWE-bench, τ³-Banking, AA-LCR a K=4 segun NVIDIA |
-| Qwen3.5 4B | 4B | no disponible | no disponible | no disponible | Superado por Dory2.0-4B en los benchmarks citados |
-| Qwen3.5 9B | 9B | no disponible | no disponible | no disponible | Superado por Dory2.0-4B en los benchmarks citados |
-| Gemma4 26B-A4B | 26B (MoE, 4B activos) | no disponible | no disponible | no disponible | Superado por Dory2.0-4B en los benchmarks citados |
-| Qwen3.6 35B-A3B | 35B (MoE, 3B activos) | no disponible | no disponible | no disponible | Superado por Dory2.0-4B en los benchmarks citados |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 | 4B (hiperparam. publicado 3,06B) | 256K | Gana a los comparados en AIME25, AIME26, tau-cubed-Banking, IMO-AnswerBench y AA-LCR a k=4 | OpenMDW 1.1 (comercial y no comercial) | Hugging Face (NVFP4, BF16, GGUF) |
+| Qwen3.5 4B | 4B | no disponible | Inferior a Dory2.0-4B a k=4 segun la card | no disponible | no disponible |
+| Qwen3.5 9B | 9B | no disponible | Inferior a Dory2.0-4B a k=4 segun la card | no disponible | no disponible |
+| Gemma4 12B | 12B | no disponible | Inferior a Dory2.0-4B a k=4 segun la card | no disponible | no disponible |
+| Qwen3.6 35B-A3B | 35B (A3B) | no disponible | Inferior a Dory2.0-4B a k=4 segun la card | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no ofrece capacidades multilingues documentadas.
-- Riesgo de alucinacion no evaluado en la informacion disponible; a 4 loops el modelo razona mas pero el error puede persistir en tareas abiertas.
-- El computo por token aumenta con el numero de loops; sin activar la cache KV del ultimo loop, la memoria puede crecer.
-- NVFP4 exige hardware compatible; en GPUs anteriores hay que usar BF16 o GGUF, con mayor consumo de memoria.
-- La licencia OpenMDW-1.1 es "other" y requiere revisar sus terminos (openmdw.ai/license/1-1/); la model card indica uso comercial y no comercial permitido, pero no es una licencia open source estandar.
-- Fechas de corte de datos marcadas como "TODO"; no se puede verificar la frescura de los datos de entrenamiento.
-- Los benchmarks comparados provienen del propio fabricante; no hay evaluaciones independientes en la informacion disponible.
+- Entrenado unicamente en ingles; no hay soporte declarado para otros idiomas.
+- No se detallan sesgos conocidos ni alineacion en la informacion disponible.
+- Riesgo de alucinacion propio de modelos de 4B; conviene verificar en tareas criticas, pese a sus buenos resultados en benchmarks.
+- Las fechas de corte de entrenamiento estan marcadas como TODO; desconocemos el recorte temporal de conocimiento.
+- El rendimiento y el coste dependen fuertemente de k: k=1 es mas barato pero considerablemente menos preciso.
+- NVFP4 requiere hardware y toolchain compatibles; en GPUs sin soporte FP4 hay que usar la version BF16 o GGUF.
+- El uso esta sujeto a OpenMDW 1.1: permite uso comercial y no comercial, pero revísese el texto de la licencia para obligaciones de redistribucion.
+- Para produccion con contextos muy largos (cerca de 256K) debe planificarse la memoria y probarse el throughput real, ya que no hay cifras oficiales de latencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4
+- Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4
 - Version BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Paper (arXiv:2610.12582): https://arxiv.org/abs/2610.12582
-- Blog de NVIDIA Labs: https://research.nvidia.com/labs/nemotron/dory2.0/
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/ y https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Pagina de desarrollo Nemotron: https://developer.nvidia.com/nemotron
-- Discord NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
-- Datasets citados: https://huggingface.co/datasets/nvidia/nemotron-pre-training-datasets y https://huggingface.co/datasets/nvidia/nemotron-post-training-v3
-- Web oficial NVIDIA (enlaces de la busqueda web): https://www.nvidia.com/ y https://www.nvidia.com/fr-fr/drivers/
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.47240
+- Paper adicional referenciado: https://arxiv.org/abs/2610.12582
+- Blog post de NVIDIA Research: https://research.nvidia.com/labs/nemotron/dory2.0/
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Pagina de desarrolladores Nemotron: https://developer.nvidia.com/nemotron
+- Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk

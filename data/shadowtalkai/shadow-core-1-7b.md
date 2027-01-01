@@ -2,96 +2,82 @@
 
 ## Resumen
 
-Shadow-Core-1.7B es un ajuste fino (SFT con LoRA) del modelo LiquidAI/LFM3-1.7B, desarrollado por shadowtalkai. Se presenta como un asistente "on-device" para la plataforma ShadowTalk, entrenado sobre un dataset propio que cubre identidad del asistente, salidas JSON para la función `shadowvisual`, misiones agénticas y RAG con anclaje documental (grounded RAG). El modelo base, LFM3-1.7B de Liquid AI, es un transformer compacto de 1.700 millones de parámetros orientado a ejecución local.
+Shadow-Core-1.7B es un modelo de generación de texto publicado por shadowtalkai en Hugging Face y derivado del modelo base LiquidAI/LFM3-1.7B, del que hereda nombre, tamaño nominal (1.700 millones de parámetros) y licencia Apache 2.0. El problema que aborda es el de ofrecer un punto de partida ajustado o empaquetado sobre una arquitectura pequeña y desplegable en hardware modesto, distribuido en la librería transformers y con un tamaño de repositorio de 6,5 GB.
 
-El repositorio incluye los pesos fusionados en bf16 para transformers, el adaptador LoRA original en `adapter/` y cuantizaciones GGUF en `gguf/` compatibles con llama.cpp (requiere una build con soporte para LFM3). El uso previsto es el modo no razonador (`enable_thinking=False` en la plantilla de chat), con un system prompt canónico o sin él (entrenado 70/30), y unos parámetros de muestreo fijos: temperature 0.1, top_k 50 y repetition_penalty 1.1.
+La relevancia actual del modelo es limitada pero concreta: se publica como un checkpoint de 1,7B con licencia permisiva, lo que lo hace candidato a experimentación local y a despliegue en GPU de consumo, aunque la model card no documenta datos de entrenamiento, composición del dataset ni procedimiento de ajuste. La información disponible no especifica arquitectura interna, longitud de contexto, idiomas soportados ni resultados de evaluación, por lo que cualquier evaluación técnica debe remitirse al modelo base o a pruebas propias.
 
-Su relevancia es limitada y específica: es un modelo de nicho para un asistente concreto, con 284 descargas y 0 likes en el momento de la consulta, y con la advertencia explícita de que los release gates no se superaron ("Release gates passed: False"). No es un modelo de propósito general ni compite con los grandes modelos abiertos actuales.
+El modelo registra 944 descargas y 0 likes en el momento de la consulta, con fecha de creación y última actualización el 1 de enero de 2027, lo que indica una publicación reciente y sin validación comunitaria significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (LFM3 de Liquid AI; el modelo base emplea capas de atención lineal híbridas, aunque la model card no detalla la configuración exacta) |
-| Parametros totales | 1.7B (según el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 (pesos fusionados) y cuantizaciones GGUF en `gguf/` (no se detallan los niveles concretos) |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (`lfm1.0`), con enlace a https://huggingface.co/LiquidAI/LICENSE |
-| Formato de pesos | safetensors (bf16), adaptador LoRA en `adapter/`, GGUF en `gguf/` |
+| Arquitectura | no disponible (derivado de LiquidAI/LFM3-1.7B) |
+| Parametros totales | 1,7B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio de 6,5 GB; librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de LiquidAI/LFM3-1.7B, un transformer de 1.7B parámetros de la familia LFM3 de Liquid AI. Sobre ese modelo base se aplicó un ajuste fino supervisado (SFT) con LoRA sobre el dataset de ShadowTalk, que según la model card incluye identidad del asistente, JSON de `shadowvisual`, misiones agénticas y RAG con anclaje. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. El único dato estructural es que se trata de un derivado de LiquidAI/LFM3-1.7B, por lo que su arquitectura corresponde a la del modelo base, aunque la model card no la describe ni aporta detalles sobre número de capas, dimensiones de atención, mecanismo de atención o tipo de normalización.
 
-La model card indica que la plantilla de chat debe usarse con `enable_thinking=False` (modo no razonador) y que el modelo se entrenó tanto con el system prompt canónico (`shadowtalk.txt`) como sin él, en proporción 70/30. También señala que la plantilla gestiona de forma nativa un layout de RAG multi-sistema (`Multi-system RAG layout handled natively by the template: True`). No se documentan innovaciones técnicas adicionales propias de este ajuste.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o fine-tuning supervisado, ni innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (6,5 GB) es coherente con un checkpoint de pesos en precisión de 16 bits, pero no se especifica el formato exacto ni si se incluyen ficheros adicionales como tokenizador, plantillas de chat o configuraciones de cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo no razonador (`enable_thinking=False`).
-- Identidad de asistente ajustada al contrato de ShadowTalk (identity gate 7/8 en la evaluación del autor).
-- Producción de salidas JSON para la función `shadowvisual`.
-- Ejecución de misiones agénticas (agentic missions) según el dataset de entrenamiento.
-- RAG con anclaje documental y layout multi-sistema gestionado por la plantilla de chat.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no documentado explícitamente; las misiones agénticas del dataset sugieren soporte parcial, pero no se detalla.
+- Generación de texto autoregresiva, según la etiqueta de pipeline `text-generation`.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; los idiomas soportados no están declarados.
+- No se documentan capacidades especiales (modo pensamiento, visión, audio ni etiquetas think).
+- No se documenta entrenamiento específico en código, matemáticas o razonamiento.
 
 ## Casos de uso
 
-- Asistente de chat en dispositivo (on-device): el modelo está diseñado para ejecutarse localmente en hardware modesto gracias a sus 1.7B parámetros y a las cuantizaciones GGUF incluidas, lo que permite desplegarlo en portátiles o dispositivos sin GPU dedicada.
-- Integración en la plataforma ShadowTalk: es el uso previsto por el autor, con identidad y contrato de comportamiento ajustados específicamente para esa aplicación.
-- Generación de JSON estructurado para `shadowvisual`: el ajuste SFT cubre este formato, por lo que puede emplearse para producir payloads JSON de esa función en pipelines internos.
-- Flujos agénticos de varios pasos: el dataset incluye misiones agénticas, lo que lo hace adecuado para tareas encadenadas dentro del ecosistema ShadowTalk, siempre que se respete la plantilla de chat entrenada.
-- RAG sobre documentos propios: la plantilla gestiona nativamente un layout multi-sistema de RAG, útil para asistentes que combinan contexto recuperado con instrucciones del sistema.
-- Prototipado y experimentación con LoRA: el repositorio incluye el adaptador en `adapter/`, lo que facilita continuar el ajuste o inspeccionar el entrenamiento en entornos de investigación.
-- Despliegue con llama.cpp: las cuantizaciones GGUF permiten servir el modelo en entornos con CPU o GPU de gama baja mediante llama.cpp (con una build que soporte LFM3).
+- Generación de texto en local para prototipado: el checkpoint se carga con la librería transformers y permite probar la arquitectura del modelo base LiquidAI/LFM3-1.7B sin depender de servicios externos, gracias a su licencia Apache 2.0 y a un tamaño de 1,7B parámetros.
+- Experimentación académica con modelos pequeños: investigadores que necesitan un punto de partida permisible para estudiar técnicas de ajuste fino o evaluación comparativa pueden usar este checkpoint como baseline reproducible.
+- Despliegue en GPU de consumo para pruebas de inferencia: el tamaño nominal de 1,7B hace viable la ejecución en GPUs de gama media-alta, siempre que se confirme el formato de los pesos y se aplique cuantización adecuada.
+- Benchmarking de la familia LFM3: el modelo sirve para comparar el comportamiento del checkpoint derivado frente al modelo base original bajo las mismas condiciones de generación.
+- Integración en pipelines de generación de texto con la API de transformers: al estar publicado con la librería transformers, puede incorporarse en flujos existentes mediante `AutoModelForCausalLM` una vez verificada la compatibilidad de la configuración.
+- Base para ajuste fino supervisado: al ser un modelo pequeño con licencia Apache 2.0, es un candidato razonable para SFT sobre dominios concretos, siempre que se valide previamente su calidad con evaluaciones propias.
 
 ## Benchmarks y rendimiento
 
-La única evaluación publicada por el autor es interna, con un grader propio del contrato de ShadowTalk sobre un conjunto held-out:
-
-| Metrica | Resultado |
-|---|---|
-| Pass-rate (grader del contrato ShadowTalk) | 96% |
-| Fallos críticos | 0 |
-| Identity gate | 7/8 |
-| Release gates superados | False |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de 1.7B en bf16, los pesos ocupan aproximadamente 3,4 GB, y en cuantizaciones GGUF de 4 bits alrededor de 1 GB; estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no especificadas. Por tamaño, el modelo es apto para GPU de consumo como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU con llama.cpp.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en cuantización 4 bits, aunque no hay datos oficiales.
-- Opciones de despliegue: transformers (pesos bf16), llama.cpp (GGUF, requiere build con soporte LFM3), y compatibilidad con endpoints según los tags. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma directa; con 1,7B parámetros nominales y asumiendo pesos en 16 bits, el checkpoint ocuparía aproximadamente 3,4 GB en memoria, más el margen para KV cache y activaciones. Dado que el repositorio pesa 6,5 GB, esta estimación debe tomarse como orientativa y verificarse antes de desplegar.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo como RTX 3060 de 12 GB, RTX 4070, RTX 4080 o RTX 4090, así como en A100 o H100 para despliegues con mayor concurrencia.
+- Compatibilidad con GPU de consumo: probable según el tamaño nominal, pendiente de confirmar formato y cuantización.
+- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están documentados por el autor y requerirían conversión o verificación previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Shadow-Core-1.7B | 1.7B | No disponible | LFM Open License v1.0 | Hugging Face (284 descargas, 0 likes) | Ajuste SFT de nicho para ShadowTalk; release gates no superados |
-| LiquidAI/LFM3-1.7B | 1.7B | No disponible | LFM Open License v1.0 | Hugging Face (modelo base) | Modelo base oficial de Liquid AI, propósito general |
-| Alternativas de ~1.5-2B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada para establecer una comparativa cuantitativa |
+| Shadow-Core-1.7B | 1,7B (recuento no verificado) | no disponible | Apache 2.0 | Hugging Face, transformers | Derivado de LiquidAI/LFM3-1.7B |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible en la información proporcionada | no disponible en la información proporcionada | Hugging Face | Modelo base declarado |
+| Alternativas de 1-2B de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables concretos en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Los release gates del autor no se superaron ("Release gates passed: False"), lo que indica que el modelo no cumple todos los criterios de calidad definidos por el propio desarrollador.
-- El identity gate obtuvo 7/8, es decir, existe al menos un caso de identidad no superado en la evaluación interna.
-- El modelo está ajustado para un contrato y una plantilla de chat concretos; usarlo fuera de ese formato (otro system prompt, modo razonador activado, otros parámetros de muestreo) puede degradar el comportamiento.
-- Riesgo de alucinación: no evaluado con benchmarks estándar; el único dato es el pass-rate del grader propio, que no mide veracidad general.
-- Idiomas soportados no disponibles; no hay garantía de buen rendimiento fuera del idioma o idiomas de entrenamiento.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de cualquier distribución comercial, tal como advierte la propia model card.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir del nombre del modelo.
-- El repositorio ocupa 6,5 GB, lo que incluye pesos bf16, adaptador y GGUF; conviene seleccionar solo los artefactos necesarios.
-- Las cuantizaciones GGUF requieren una build de llama.cpp con soporte LFM3; no funcionan en versiones sin ese soporte.
-- No se documentan sesgos conocidos, pero tampoco se ha publicado ninguna evaluación de sesgos.
+- Ausencia total de documentación técnica: la model card no describe arquitectura, datos de entrenamiento, contexto ni idiomas, lo que impide evaluar su idoneidad sin pruebas propias.
+- Riesgo de alucinación desconocido: al no haber benchmarks ni evaluaciones publicadas, no puede acotarse la fiabilidad de las generaciones.
+- Idiomas no declarados: no es posible asumir un buen rendimiento en castellano ni en otros idiomas sin validación empírica.
+- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar la configuración del modelo base.
+- Recuento de parámetros no verificado: el nombre indica 1,7B, pero la plataforma advierte de que el recuento no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él sin comprobación.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base LiquidAI/LFM3-1.7B.
+- Sin validación comunitaria: 0 likes y 944 descargas indican ausencia de revisión por parte de la comunidad, por lo que el checkpoint debe tratarse como no auditado en producción.
+- Publicación reciente: creado y actualizado el 1 de enero de 2027, sin historial de versiones ni notas de cambio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shadowtalkai/Shadow-Core-1.7B
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LICENSE
+- Hugging Face: https://huggingface.co/shadowtalkai/Shadow-Core-1.7B
+- Modelo base declarado: https://huggingface.co/LiquidAI/LFM3-1.7B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

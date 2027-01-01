@@ -32,8 +32,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 477,
-  "downloads_30d": 14275,
+  "likes": 484,
+  "downloads_30d": 15447,
   "trending_score": 90,
   "parameters": 4116202816,
   "parameters_human": "4.12B",
@@ -65,14 +65,14 @@
       "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
     },
     {
-      "title": "NVIDIA",
-      "url": "https://www.nvidia.fr/default.htm",
-      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
-    },
-    {
       "title": "Téléchargements de pilotes NVIDIA",
       "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
       "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …"
+    },
+    {
+      "title": "NVIDIA",
+      "url": "https://www.nvidia.fr/default.htm",
+      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
     }
   ]
 }

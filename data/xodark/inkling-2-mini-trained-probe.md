@@ -2,93 +2,97 @@
 
 ## Resumen
 
-El modelo `Xodark/inkling-2-mini-trained-probe` no es un modelo de lenguaje generativo al uso, sino un conjunto de pesos de una sonda de interpretabilidad (probe) de bajo rango entrenada sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Forma parte de una entrada al Looped Lens Challenge y su funcion es mejorar la lectura de estados internos de un transformer con capas repetidas (looped transformer), donde el modelo base ejecuta las capas 6 a 17 tres veces, lo que produce 48 visitas de capa.
+Inkling 2 Mini trained probe es un conjunto de pesos auxiliares (no un modelo de lenguaje en si) desarrollado por el usuario Xodark para el Looped Lens Challenge. Se trata de sondas de baja rango (low-rank probes) que, aplicadas sobre los estados ocultos de un transformer con bucles como `thinkingmachines/Inkling-2-Mini`, mejoran la lectura de predicciones intermedias mediante decodificacion tipo logit lens. El repositorio tiene 0,1 GB y contiene tensores en float16 para visitas concretas de capas (24, 34, 35, 36, 43, 44, 45, 46 y 47).
 
-La sonda aprende, para nueve visitas concretas (24, 34, 35, 36, 43, 44, 45, 46 y 47), una correccion de bajo rango sobre el estado en ejecucion `h` combinada con los estados `b_1..b_4` reservados por bloques anteriores, y decodifica el resultado con el `lm_head` del modelo base tras normalizarlo. El objetivo es extraer de forma mas fiable informacion latente que la que ofrece un logit lens clasico, especialmente en tareas de recuperacion de palabras ocultas.
+El modelo subyacente, Inkling 2 Mini, ejecuta las capas 6 a 17 tres veces, lo que genera 48 visitas de capa. Sobre esas visitas, la sonda escala los estados a raiz cuadrada media unitaria y decodifica con el `lm_head` del modelo base tras aplicar una transformacion de baja rango que combina el estado actual `h` con estados previos `b_1..b_4` reservados por bloques anteriores. El objetivo es obtener una lectura mas fiable de lo que el modelo "piensa" en tokens intermedios, especialmente en tareas con palabras ocultas, errores ortograficos y sumas simples.
 
-Es relevante porque ilustra una linea de trabajo activa en interpretabilidad mecanicista: sondas entrenadas y ligeras (float16, bajo rango de 32 dimensiones) que no modifican el modelo base y que permiten auditar que representa internamente un transformer con peso compartido entre capas. Su repo ocupa 0.0 GB y tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es de investigacion en interpretabilidad: no es un modelo generativo para produccion, sino una herramienta para auditar representaciones internas de transformers con bucles. La licencia MIT facilita su reutilizacion en experimentos academicos, aunque su utilidad practica queda restringida al modelo base concreto y a las visitas entrenadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda de bajo rango sobre transformer con capas repetidas (looped transformer); el modelo base reutiliza las capas 6 a 17 tres veces (48 visitas) |
-| Parametros totales | No disponible (la sonda contiene, por visita, `A` de 4, `U` de 11520 x 32 y `V` de 2304 x 32) |
-| Parametros activos | No disponible |
+| Arquitectura | Sondas lineales de baja rango sobre un transformer con bucles (modelo base: thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | No disponible (pesos de sonda: U de 11520x32 y V de 2304x32 por visita, mas coeficientes A de tamano 4) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; todos los tensores de la sonda estan en float16 |
+| Tipos de cuantizacion | No disponible (todos los tensores en float16) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Tensores float16 con claves `v{visita}.A`, `v{visita}.U`, `v{visita}.V` (formato de fichero no especificado; el repo pesa 0.0 GB) |
+| Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer con reutilizacion de bloques: las capas 6 a 17 se ejecutan tres veces, lo que genera 48 visitas de capa. La sonda actua en la visita `v` tomando el estado en ejecucion `h` y los estados `b_1..b_4` apartados por bloques previos (rellenos con ceros cuando no existen), escala cada uno a raiz cuadrada media unitaria y decodifica mediante `lm_head(norm(h + sum_i A_i b_i + V (U^T [h, b_1, .., b_4])))`. Las visitas cubiertas son 24, 34, 35, 36, 43, 44, 45, 46 y 47, con `A` de dimension 4, `U` de 11520 x 32 y `V` de 2304 x 32 por visita.
+La sonda actua en visitas concretas del transformer con bucles: en la visita `v` toma el estado corriente `h` y los estados `b_1..b_4` apartados por bloques anteriores (rellenados con ceros si hay menos), los normaliza a raiz cuadrada media unitaria y decodifica con:
 
-El entrenamiento uso aproximadamente 4.800 preguntas y textos breves, cada uno con una palabra oculta que el lector debe deducir: escenas, finales de frase, preguntas directas y de dos pasos, palabras mal escritas y sumas pequenas. La mayoria fueron redactadas por un modelo de lenguaje para este proposito. La funcion de perdida es entropia cruzada sobre la palabra oculta en el ultimo token, con una penalizacion sobre el tamano de la edicion. Las palabras ocultas de los conjuntos de test se excluyeron del entrenamiento, salvo los digitos de las sumas, y no se uso ninguna pregunta de leaderboard.
+`lm_head(norm(h + sum_i A_i b_i + V (U^T [h, b_1, .., b_4])))`
+
+Las visitas cubiertas en el probe principal son 24, 34, 35, 36, 43, 44, 45, 46 y 47, con tensores `v{visit}.A` (tamano 4), `v{visit}.U` (11520x32) y `v{visit}.V` (2304x32), todos en float16. Ademas, el repositorio incluye `text_and_patch_lens*.safetensors` con dos lentes de baja rango por visita (24, 34, 36, 40 y 42 a 47), una para posiciones de texto y otra para parches de imagen, con nombres `text.<visit>.<A|U|V|bias>` e `img.<visit>.<A|U|V|bias>`.
+
+El entrenamiento del probe principal uso aproximadamente 4.800 preguntas y textos cortos, cada uno con una palabra oculta que el lector debe adivinar: escenas, finales de frase, preguntas directas y de dos pasos, palabras mal escritas y sumas pequenas. La mayoria fueron escritas por un modelo de lenguaje para este proposito. La funcion de perdida es entropia cruzada sobre la palabra oculta en el ultimo token, con una penalizacion por el tamano de la edicion. Las palabras ocultas de los conjuntos de test se excluyeron del entrenamiento (excepto los digitos en las sumas) y no se uso ninguna pregunta del leaderboard.
+
+Para el text and patch lens se usaron unas 32.000 preguntas cortas, sumas, errores ortograficos y escenas (unas 2.500 procedentes de `prajvalrasik/looped-lens-experiments`, MIT) y unos 20.500 parches de 1.869 fotos de ADE20K y COCO. La regla de color de parche sigue la entrada de `miscv32/looped-lens-challenge` (MIT). Tampoco se uso ninguna pregunta puntuada.
 
 ## Capacidades
 
-- Lectura de estados internos (logit lens mejorado) en un transformer con capas repetidas.
-- Recuperacion de palabras ocultas en tareas de escenas, finales de frase, preguntas directas y de dos pasos, palabras mal escritas y sumas pequenas.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No se declaran capacidades multilingues ni modalidades adicionales (vision, audio).
-- La sonda se aplica en nueve visitas especificas de capa y requiere acceso a los estados internos del modelo base.
+- Lectura interpretativa de estados ocultos intermedios en transformers con bucles mediante logit lens mejorado.
+- Mejora de la decodificacion de palabras ocultas en tareas de preguntas cortas, escenas y finales de frase.
+- Deteccion y lectura de palabras mal escritas (donde se concentra la mayor parte de la mejora frente al logit lens clasico).
+- Soporte de sumas pequenas con digitos ocultos.
+- Lens especifica para posiciones de texto y para parches de imagen (text and patch lens), con deteccion de parche cuando la norma del primer estado de bloque es inferior a 25.
+- No es un modelo generativo: no produce texto nuevo ni soporta tool calling, agentes, vision generativa ni capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Auditoria de representaciones en modelos con capas compartidas: aplicar la sonda en las visitas 24, 34, 35, 36, 43, 44, 45, 46 y 47 para inspeccionar que informacion latente esta disponible en cada reutilizacion de las capas 6 a 17.
-- Investigacion en interpretabilidad mecanicista: comparar la sonda frente a un logit lens clasico sobre el mismo modelo base para medir la ganancia en recuperacion de informacion oculta.
-- Evaluacion de tareas de palabras mal escritas: la sonda mejora de forma clara este subconjunto (84 aciertos frente a 65 del logit lens sobre 96 preguntas), por lo que es adecuada para estudiar como el modelo representa variantes ortograficas.
-- Analisis de razonamiento de dos pasos: usar las visitas finales (43 a 47) para observar si el estado acumulado contiene la respuesta a preguntas encadenadas.
-- Reproduccion de resultados de un challenge de interpretabilidad: cargar los tensores float16 y replicar la formula de decodificacion para validar los numeros publicados por el autor.
-- Estudio de sesgos de lectura: medir hasta que punto la sonda "inserta" una palabra que el modelo no representa, como advertencia metodologica en pipelines de evaluacion interna.
-- Base para sondas derivadas: reutilizar la formulacion de bajo rango (`U` de 32 dimensiones) como plantilla para entrenar sondas en otras visitas o en otros modelos con reutilizacion de capas.
+- Auditoria de interpretabilidad en investigacion: aplicar la sonda sobre Inkling 2 Mini para inspeccionar que representaciones internas en visitas concretas (24, 34-36, 43-47) estan alineadas con palabras candidatas, como evidencia en estudios de mecanistica.
+- Evaluacion de transformers con bucles: comparar el logit lens clasico frente a la sonda en tareas de palabras ocultas y medir si el estado reutilizado en visitas tardias conserva informacion semantica.
+- Analisis de errores ortograficos: usar la sonda en tareas de palabras mal escritas, donde el autor reporta 84 aciertos frente a 65 del logit lens sobre 96 preguntas, para diagnosticar como el modelo corrige o preserva grafias.
+- Deteccion de representaciones multimodales: emplear el text and patch lens para clasificar posiciones como texto o parche de imagen y leer predicciones en cada modalidad por separado.
+- Formacion y docencia: usar el repositorio como ejemplo reproducible de como entrenar sondas de baja rango sobre estados intermedios de un transformer con bucles, con perdida de entropia cruzada y penalizacion de edicion.
+- Validacion de pipelines de interpretabilidad: integrar la sonda en un flujo de evaluacion automatica que compare lecturas intermedias con la salida final del modelo base en conjuntos de preguntas cortas.
 
 ## Benchmarks y rendimiento
 
-Resultados en los conjuntos de test propios del autor (tasa de acierto, coincidencia exacta, un voto por visita, media de diez conjuntos pequenos con 719 preguntas en total):
+El autor reporta resultados en conjuntos de test propios (tasa de acierto, coincidencia exacta, un voto por visita, media de diez conjuntos pequenos, 719 preguntas):
 
 | Lens | Media | Palabras mal escritas (96) | Media sin palabras mal escritas |
 |---|---|---|---|
-| Logit lens | 0.581 | 65 aciertos | 0.571 |
-| Esta sonda | 0.613 | 84 aciertos | 0.584 |
+| Logit lens | 0,581 | 65 aciertos | 0,571 |
+| This probe | 0,613 | 84 aciertos | 0,584 |
 
-La mayor parte de la ganancia se concentra en palabras mal escritas; en el resto de conjuntos la diferencia esta dentro del ruido. El autor advierte de que estos conjuntos se usaron para decidir los siguientes pasos, por lo que la media puede ser ligeramente optimista. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La mayor parte de la ganancia se concentra en palabras mal escritas; en el resto de conjuntos la diferencia queda dentro del ruido. El autor advierte que estos conjuntos se usaron para decidir los siguientes pasos, por lo que la media puede ser ligeramente optimista. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para la sonda: no disponible de forma exacta; el repo ocupa 0.0 GB y los tensores son float16, con `U` de 11520 x 32 y `V` de 2304 x 32 por visita en nueve visitas, lo que supone un volumen de pesos muy reducido.
-- La sonda no puede ejecutarse de forma aislada: requiere cargar el modelo base `thinkingmachines/Inkling-2-Mini` y exponer sus estados internos, por lo que el requisito real de VRAM lo marca el modelo base (no disponible).
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al requerir estados internos por visita, no encaja en servidores de inferencia estandar como vLLM, llama.cpp, Ollama o TGI sin instrumentacion adicional.
+- VRAM estimada para inferencia: no disponible de forma aislada; el repositorio ocupa 0,1 GB y los tensores estan en float16. El coste real depende del modelo base Inkling 2 Mini, cuyos requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible. La sonda es ligera (matrices U de 11520x32 y V de 2304x32 por visita), por lo que la carga dominante es la del modelo base.
+- Cabe en GPU consumer: la sonda en si cabe en cualquier GPU con al menos unos cientos de MB libres; el modelo base condiciona el requisito real.
+- Opciones de despliegue: no se especifican en la model card; al ser safetensors float16, se puede cargar con PyTorch o safetensors en un script de analisis. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Xodark/inkling-2-mini-trained-probe | Sonda de bajo rango (interpretabilidad) | No disponible | No disponible | 0.613 de media en test propio (719 preguntas) | MIT | Hugging Face, 0 descargas |
-| Logit lens clasico sobre Inkling-2-Mini | Metodo sin entrenamiento | No aplica | No disponible | 0.581 de media en el mismo test | No aplica | Implementacion propia |
-| thinkingmachines/Inkling-2-Mini | Modelo base (looped transformer) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de informacion sobre otras sondas entrenadas comparables en la informacion proporcionada.
+| Inkling 2 Mini trained probe (este) | Sonda de baja rango sobre transformer con bucles | U 11520x32, V 2304x32 por visita; A de 4 | No disponible | 0,613 de media en test propio (719 preguntas) | MIT | Hugging Face, repo de 0,1 GB |
+| Logit lens clasico | Metodo sin entrenamiento | 0 (usa lm_head del modelo base) | Igual que el modelo base | 0,581 de media en el mismo test | No aplica | Implementacion estandar en librerias de interpretabilidad |
+| prajvalrasik/looped-lens-experiments | Conjunto de datos y experimentos de referencia | No disponible | No disponible | No disponible | MIT | GitHub |
+| miscv32/looped-lens-challenge | Entrada de referencia del challenge | No disponible | No disponible | No disponible | MIT | GitHub |
 
 ## Limitaciones y advertencias
 
-- La sonda puede colocar una palabra entrenada donde el modelo no la esta representando; segun el autor, una lectura es evidencia, no prueba, de lo que el modelo computa.
-- La media de 0.613 puede estar ligeramente sesgada al alza porque los conjuntos de test se usaron para decidir los siguientes pasos del desarrollo.
-- La ganancia frente al logit lens se limita practicamente a palabras mal escritas; en el resto de tareas la diferencia esta dentro del ruido.
-- Solo cubre nueve visitas de capa (24, 34, 35, 36, 43, 44, 45, 46 y 47) de las 48 del modelo base.
-- No es un modelo de proposito general: no genera texto, no soporta tool calling ni agentes, y no se declaran idiomas soportados.
-- El entrenamiento se hizo con unos 4.800 ejemplos mayoritariamente generados por un modelo de lenguaje, lo que puede introducir sesgos de distribucion en las tareas evaluadas.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-12-29, por lo que no hay validacion externa de los resultados.
-- La licencia MIT permite uso comercial, pero el uso queda condicionado por la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no se detalla en la informacion disponible.
+- La sonda puede colocar una palabra entrenada donde el modelo no la esta representando: una lectura es evidencia, no prueba, de lo que el modelo computa.
+- Los resultados se han medido en conjuntos de test propios que se usaron para iterar, por lo que la media reportada puede ser optimista.
+- La ganancia frente al logit lens clasico se concentra en palabras mal escritas; en el resto de tareas la diferencia esta dentro del ruido.
+- Solo cubre visitas concretas (24, 34-36, 43-47 en el probe principal; 24, 34, 36, 40 y 42-47 en el text and patch lens), no todas las visitas del modelo base.
+- Esta ligada al modelo base `thinkingmachines/Inkling-2-Mini`; no es portable a otras arquitecturas sin reentrenamiento.
+- No es un modelo generativo ni un chatbot: no ofrece tool calling, agentes ni capacidades multilingues declaradas.
+- El modelo base puede tener sus propias restricciones de licencia y uso que no se detallan en esta ficha.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin senales de adopcion ni mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xodark/inkling-2-mini-trained-probe
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio de datos y experimentos de referencia: https://github.com/prajvalrasik/looped-lens-experiments
+- Entrada del challenge de referencia: https://github.com/miscv32/looped-lens-challenge

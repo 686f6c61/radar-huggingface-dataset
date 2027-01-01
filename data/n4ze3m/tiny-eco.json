@@ -5,7 +5,7 @@
   "author": "n4ze3m",
   "url": "https://huggingface.co/n4ze3m/tiny-eco",
   "created_at": "2026-12-12T17:18:26.000Z",
-  "updated_at": "2026-12-17T05:17:28.000Z",
+  "updated_at": "2027-01-01T05:39:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "n4ze3m/tiny-eco-v1",
+  "renamed_at": "2027-01-01T13:36:14.365Z",
   "benchmarks": [],
   "sources": []
 }

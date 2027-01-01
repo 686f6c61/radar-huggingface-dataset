@@ -5,7 +5,7 @@
   "author": "smoothovalrock",
   "url": "https://huggingface.co/smoothovalrock/Wan2.2-I2V-A14B-Plato-4Step-720p-GGUF",
   "created_at": "2026-12-31T09:37:21.000Z",
-  "updated_at": "2026-12-31T10:15:16.000Z",
+  "updated_at": "2027-01-01T00:40:24.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-to-video",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 14288901184,
   "parameters_human": "14.29B",

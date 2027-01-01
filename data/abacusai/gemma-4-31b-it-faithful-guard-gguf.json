@@ -46,5 +46,11 @@
   "renamed_to": "abacusai/Smaug-gemma-4-31B-it-faithful-guard-GGUF",
   "renamed_at": "2026-12-31T07:37:10.843Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Abacus AI",
+      "url": "https://abacusai.com/",
+      "snippet": "Abacus AI is a specialist consultancy based in London providing Knowledge Graph development for AI applications If you are …"
+    }
+  ]
 }

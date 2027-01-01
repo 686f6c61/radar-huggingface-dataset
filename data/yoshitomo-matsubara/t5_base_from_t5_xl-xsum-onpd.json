@@ -5,7 +5,7 @@
   "author": "yoshitomo-matsubara",
   "url": "https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd",
   "created_at": "2026-12-06T05:39:04.000Z",
-  "updated_at": "2026-12-06T05:43:09.000Z",
+  "updated_at": "2026-12-29T22:47:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 247577856,
   "parameters_human": "247.6M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_token",
+  "renamed_at": "2027-01-01T16:47:48.285Z",
   "benchmarks": [
     {
       "task": "Abstractive summarization",

@@ -1,90 +1,82 @@
 # INSAIT-Institute/iSEE
 
 ## Resumen
+iSEE (Object Permanence through Self-Supervision) es un método de aprendizaje auto-supervisado de representaciones centrado en objetos, desarrollado por investigadores del INSAIT Institute (Bielorrusia/Suiza) y presentado para ICLR 2027. Aborda un problema clásico de la visión artificial: la coexistencia de representaciones de objetos a lo largo del tiempo, incluso cuando estos quedan temporalmente ocluidos o fuera de la cámara (permanencia de objeto). Para ello combina un encoder basado en slot-attention (heredado de DINOv2 con atención por slots) con un "walker" ligero que propaga los slots entre fotogramas.
 
-iSEE es un conjunto de checkpoints publicado por INSAIT-Institute para investigación en permanencia de objetos (object permanence) y aprendizaje centrado en objetos (object-centric learning) mediante mecanismos de slot attention. El repositorio no contiene un modelo de lenguaje, sino los pesos entrenados que respaldan las tablas y figuras del artículo iSEE: 35 ficheros que suman 2,15 GB, con un tamaño total de repositorio de 2,5 GB.
+El modelo se entrena sin etiquetas humanas, usando contraste a nivel de slot y auto-supervisión sobre vídeo. Los repositorios asociados incluyen pesos de encoder de ~123 MB (LA-CATER, KITTI) y ~36,5 MB (MOVi-C, OVIS), además de checkpoints "walker" de ~1,4 MB que se usan para el seguimiento entre fotogramas. El modelo es relevante ahora porque ofrece una alternativa sin entrenamiento supervisado a pipelines de seguimiento de objetos, con aplicaciones en conducción, robótica y análisis de vídeo donde la oclusión es habitual.
 
-Los checkpoints cubren tres escenarios de evaluación: LA-CATER con cámara estática y con cámara en movimiento, KITTI tracking y MOVi-C. Para cada escenario se incluyen el encoder iSEE, los módulos walker (predictores de estado de objeto) por semilla, baselines SlotContrast, modelos de dinámica sobre slots y ablaciones específicas del artículo.
-
-Su relevancia es de investigación reproducible: el autor libera todos los pesos intermedios y finales junto con las configuraciones de entrenamiento (`settings.yaml`, `args.json`, `cfg.json`, `config.py`) y un manifiesto `checkpoints.tsv` con md5, tamaño, ruta original en clúster y las tablas y figuras del paper que utilizan cada fichero. La licencia MIT facilita la reutilización y verificación de resultados.
+El repositorio de Hugging Face archiva únicamente los 39 checkpoints de investigación en sus formatos originales (.ckpt, .pt, .pth), con un tamaño total de 2,5 GB. Los pesos convertidos a safetensors y el código están en el repositorio de GitHub del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de aprendizaje centrado en objetos con slot attention, más módulos walker y modelos de dinámica sobre slots (no disponible el detalle de capas) |
-| Parametros totales | No disponible |
+| Arquitectura | Encoder de representaciones por slots (slot-attention sobre backbone DINOv2) + walker de propagación entre frames |
+| Parametros totales | No disponible en la información proporcionada (los checkpoints de encoder pesan ~36,5-125,7 MB en función del dataset; los walkers ~1,4 MB) |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible; procesa secuencias de vídeo, no texto |
+| Tipos de cuantizacion | No disponible; los checkpoints se distribuyen en precisión completa (no se especifica fp16/bf16/int8) |
 | Idiomas soportados | No disponible (modelo de visión, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.ckpt`, `.pt`, `.pth` (PyTorch); sin safetensors ni GGUF publicados |
+| Formato de pesos | .ckpt, .pt, .pth (checkpoints crudos); pesos convertidos a .safetensors disponibles en GitHub |
 
 ## Arquitectura y entrenamiento
+iSEE es un modelo de representación visual orientado a objetos, no un modelo de lenguaje. El componente principal es un encoder híbrido: un backbone DINOv2 (posiblemente modificado con NoPE y embeddings posicionales de Fourier) seguido de un módulo de slot-attention que descompone cada imagen o fotograma en un conjunto reducido de "slots" que representan objetos o regiones. Sobre esa representación se entrena un módulo denominado "walker" (con 3 semillas distintas: s0, s1, s2) que aprende a propagar la identidad de los slots a través del tiempo, incluso cuando el objeto queda ocluido o sale del encuadre.
 
-El repositorio agrupa encoders basados en slot attention entrenados sobre los conjuntos LA-CATER, KITTI tracking y MOVi-C. Los ficheros principales son encoders de aproximadamente 122,9 MB (LA-CATER y KITTI) y 36,5 MB (MOVi-C), con variantes "live" de 98,5 MB. Sobre ellos se añaden módulos walker de 0,4 a 1,4 MB por semilla, que modelan el estado de permanencia de los objetos, y modelos de dinámica de 4,4 MB (OCVP-ACT y DynLoc) que operan sobre los slots producidos por el encoder.
-
-El artículo incluye ablaciones entrenadas explícitamente: iSEE sobre DINOv2 estándar, iSEE sin el término sg(a), slot-slot contrast aplicado al slot completo, un encoder two-stream previo y el baseline SlotContrast. También se entrenaron con el código de sus autores los modelos RandSF.Q y Loci-Looped, que figuran como comparativas. No se dispone en la información proporcionada de número de tokens, composición de datasets, pasos de entrenamiento globales ni detalles de optimización; sí se conocen los pasos de algunos checkpoints (por ejemplo, step 100.000 para encoders de LA-CATER y KITTI, step 22.500 para las tablas de KITTI, step 900.000 y 170.000 para Loci-Looped).
+El entrenamiento se realiza de forma auto-supervisada: no se usan etiquetas de instancia ni de seguimiento. La señal de aprendizaje combina contraste entre slots (slot-slot contrast), contraste tipo SlotContrast (baseline también reentrenado en el repo) y una pérdida de consistencia a lo largo del tiempo. El paper reporta ablaciones sistemáticas: iSEE sobre DINOv2 estándar, iSEE sin sg(a), slot-slot contrast sobre el slot completo, variantes con 4-d Fourier pre-MLP, y comparaciones con RandSF.Q y Loci-Looped (reentrenados por los autores con el código de sus respectivos autores). Los checkpoints incluidos en el repositorio de Hugging Face corresponden a todos los experimentos de las tablas, figuras y evaluaciones del paper.
 
 ## Capacidades
-
-- Aprendizaje de representaciones centradas en objetos mediante slot attention.
-- Evaluación de permanencia de objetos con cámara estática y con cámara en movimiento (LA-CATER).
-- Seguimiento y modelado de objetos en secuencias de conducción (KITTI tracking).
-- Descubrimiento y modelado de dinámicas de objetos en escenas sintéticas (MOVi-C).
-- Predicción del estado de permanencia mediante módulos walker entrenados con pares de seed.
-- Modelos de dinámica sobre slots (OCVP-ACT y DynLoc) para la tabla y figura de dinámicas de MOVi-C.
-- Reproducción de las tablas y figuras del artículo con las configuraciones de ejecución incluidas.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, capacidades multilingües, visión generativa, audio ni modo de pensamiento.
+- Extracción de representaciones de objeto a partir de imágenes o vídeo, sin necesidad de etiquetas.
+- Seguimiento de objetos entre fotogramas mediante el módulo walker, con 3 semillas independientes.
+- Manejo explícito de permanencia de objeto: mantiene la representación de un objeto aunque quede ocluido o salga temporalmente del campo de visión.
+- Funciona con cámara estática (LA-CATER static) y cámara en movimiento (LA-CATER moving, KITTI tracking).
+- Evaluación en datasets reales y sintéticos: LA-CATER, MOVi-C, KITTI tracking y OVIS.
+- Los checkpoints se acompañan de configuración de ejecución (settings.yaml, args.json, cfg.json, config.py) para reproducibilidad.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, ni capacidades multilingües.
 
 ## Casos de uso
-
-- Reproducción de resultados de investigación: cargar los checkpoints exactos que referencian cada tabla del artículo mediante `checkpoints.tsv` y ejecutar el código del repositorio de GitHub para validar cifras y figuras.
-- Estudio de permanencia de objetos en vídeo: usar los encoders de LA-CATER (estática y movimiento) junto con los walkers por semilla para analizar cuándo un objeto desaparecido sigue representado.
-- Seguimiento de objetos en conducción: emplear los checkpoints de KITTI tracking (encoder step 22.500 y step 100.000) como base para experimentos de predicción de estado en escenas reales de tráfico.
-- Investigación en dinámicas latentes: entrenar o evaluar modelos de dinámica sobre slots en MOVi-C con `ocvp_act_*` y `dynloc_*` (4,4 MB cada uno), útiles para estudiar evolución temporal de representaciones.
-- Análisis de ablaciones: comparar directamente el encoder iSEE con las variantes sin sg(a), sin término de apariencia, con slot-slot contrast completo y sobre DINOv2 estándar para atribuir mejoras a cada componente.
-- Desarrollo de nuevos módulos de lectura de slots: reutilizar los encoders iSEE como extractor congelado de representaciones por objeto y validar la contribución de nuevos cabezales frente a los baselines SlotContrast y RandSF.Q.
-- Reentrenamiento con configuraciones originales: disponer de `settings.yaml`, `args.json`, `cfg.json` y `config.py` de cada ejecución facilita la reproducción exacta de los entrenamientos y la reutilización de hiperparámetros en otros datasets.
+- Seguimiento de objetos en conducción autónoma: los checkpoints de KITTI están entrenados y evaluados en secuencias de tráfico real con oclusiones de vehículos, lo que permite mantener la identidad de objetos durante maniobras de tráfico y cambios de carril.
+- Robótica manipulativa: el modelo puede mantener la identidad de objetos en el espacio de trabajo cuando una mano o brazo los ocluye parcialmente, gracias a la permanencia de objeto aprendida de forma auto-supervisada.
+- Análisis de vídeo en cámara fija: los checkpoints de LA-CATER static están optimizados para escenas con cámara fija, útiles en vigilancia o monitorización industrial donde los objetos entran y salen del encuadre.
+- Análisis de vídeo en cámara en movimiento (drones, vehículos, cámaras portátiles): los checkpoints de LA-CATER moving ofrecen seguimiento de objetos con cámara no estática.
+- Investigación en representación visual: los checkpoints y configuraciones permiten reproducir las ablaciones del paper (iSEE vs SlotContrast, efecto de Fourier positional embedding, etc.).
+- Detección de anomalías en secuencias: la señal de permanencia de objeto puede usarse para identificar objetos que aparecen o desaparecen de forma sospechosa en vídeo industrial.
+- Integración en pipelines de vídeo auto-supervisados: el modelo puede usarse como extractor de features de objeto congelado para tareas aguas abajo (clasificación, dinámica de objetos en MOVi-C).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente qué tablas y figuras del artículo consumen cada checkpoint, sin incluir métricas numéricas en el repositorio.
+No se han publicado resultados numéricos de benchmarks en la información disponible. El paper (arXiv:2610.01201) y el repositorio de GitHub contienen las tablas y figuras con las métricas, pero los valores concretos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los encoders pesan 36,5 a 125,7 MB en disco (sin cuantización publicada); la inferencia en fp32 se mantiene muy por debajo de 2 GB de VRAM, aunque no se especifica el consumo por lotes ni la resolución de entrada.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos unos pocos GB de VRAM; modelos de este tamaño son habituales en tarjetas consumer como RTX 3060 o RTX 4090 para experimentos de vision.
-- Cabe en GPU consumer: sí, dado el tamaño de los checkpoints (0,4 a 140 MB por fichero) y del repositorio completo (2,5 GB).
-- Opciones de despliegue: inferencia con PyTorch mediante el código del repositorio de GitHub (iSEE); no se publican versiones GGUF, ONNX, vLLM ni Ollama, ni integración con TGI por tratarse de un modelo de visión centrado en objetos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Los checkpoints de encoder pesan entre ~36,5 MB (MOVi-C, OVIS) y ~125,7 MB (LA-CATER, KITTI), lo que sugiere que caben en GPUs de gama media sin problemas, incluso con batch amplio.
+- GPU recomendadas: por tamaño de checkpoint, caben en cualquier GPU consumer reciente (RTX 3060, RTX 4070, RTX 4090). Para entrenamiento o para procesar vídeo en tiempo real con batch grande, se recomienda A100 o H100.
+- Cabe en consumer GPU: sí, en GPUs con al menos 4-8 GB de VRAM para inferencia en batch moderado (estimación basada en el tamaño de los pesos; no hay benchmark publicado).
+- Opciones de despliegue: no disponible en la información proporcionada. El repositorio de GitHub ofrece pesos en safetensors, lo que sugiere despliegue estándar con PyTorch.
+- Latencia y throughput estimados: no disponible. No hay datos publicados en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Tamaño de checkpoint | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| iSEE (INSAIT-Institute) | Encoder con slot attention para permanencia de objetos | 36,5 a 125,7 MB (encoders); walkers 0,4 a 1,4 MB | No aplica | MIT | Hugging Face y GitHub |
-| SlotContrast | Baseline de aprendizaje centrado en objetos | 36,8 a 125,7 MB | No aplica | no disponible | Incluido en el mismo repositorio |
-| RandSF.Q | Baseline centrado en objetos entrenado por el autor | 139,7 MB | No aplica | no disponible | Incluido en el mismo repositorio |
-| Loci-Looped | Baseline de slot attention con bucles | 33,5 a 44,1 MB | No aplica | no disponible | Incluido en el mismo repositorio |
-| DINOv2 (stock) | Backbone visual de propósito general | No disponible en la información | No aplica | no disponible | Usado como ablación en el artículo |
+| iSEE (este modelo) | Encoder slot-attention + walker | ~36,5-125,7 MB (encoder); ~1,4 MB (walker) | Secuencias de vídeo | MIT | Hugging Face (checkpoints crudos) y GitHub (safetensors + código) |
+| SlotContrast | Baseline slot-contrast | ~125,7 MB (LA-CATER); ~36,8 MB (MOVi-C) | Secuencias de vídeo | No disponible en la información | Incluido como baseline en el mismo repo |
+| RandSF.Q | Baseline supervisado (reentrenado por autores) | ~139,7 MB | Secuencias de vídeo | No disponible en la información | Checkpoint en el mismo repo |
+| Loci-Looped | Baseline con arquitectura looped | ~33,5-44,1 MB | Secuencias de vídeo | No disponible en la información | Checkpoint en el mismo repo |
 
-La comparativa se limita a los modelos que aparecen en el propio repositorio; no hay información sobre otros modelos externos de permanencia de objetos que permitan una comparación cuantitativa.
+Nota: los tres baselines están incluidos en el mismo repositorio de checkpoints de iSEE como material comparativo; sus porcentajes de rendimiento respecto a iSEE no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- Los resultados numéricos del artículo no están incluidos en la model card; cualquier comparación requiere recurrir al paper original o ejecutar los checkpoints.
-- Los encoders están entrenados para conjuntos concretos (LA-CATER, KITTI tracking, MOVi-C); su generalización a dominios visuales distintos no está documentada.
-- El repositorio incluye checkpoints intermedios y de ablaciones; es necesario comprobar en `checkpoints.tsv` qué fichero corresponde a cada tabla o figura para evitar usar pesos inadecuados.
-- No se han publicado datos de sesgos, alucinación ni cobertura lingüística, porque el modelo no procesa lenguaje.
-- La licencia MIT del repositorio permite uso comercial, pero las licencias de los datasets de evaluación y de los modelos base (por ejemplo DINOv2) deben verificarse por separado.
-- Algunos ficheros son copias "live" del pipeline de dinámicas (`encoder_best.live.ckpt`, `best.live.ckpt`) y no deben confundirse con los pesos usados en las tablas del artículo.
+- El repositorio de Hugging Face contiene únicamente checkpoints crudos (.ckpt, .pt, .pth) pensados para investigación; para uso en producción hay que convertir a safetensors (los pesos convertidos están en GitHub).
+- Es un modelo de visión, no de lenguaje: no soporta generación de texto ni tareas lingüísticas.
+- El modelo está entrenado en dominios específicos (LA-CATER, KITTI, MOVi-C, OVIS); su generalización fuera de esos dominios no está documentada en la información disponible.
+- El número de slots, hiperparámetros y configuración de inferencia dependen del checkpoint concreto y están en los ficheros de configuración del repo; es necesario revisarlos antes de integrar el modelo.
+- Licencia MIT: permite uso comercial, pero conviene revisar el código y la licencia de los datasets (KITTI, OVIS, MOVi-C, LA-CATER) por si imponen restricciones adicionales.
+- No hay datos públicos de sesgos, alucinación o robustez conocidos; al ser un modelo de investigación recién publicado, no hay validación industrial independiente.
+- Algunos checkpoints del repo solo se usan para figuras cualitativas o ablaciones específicas del paper (p. ej. `encoder_step100000.ckpt` en KITTI), no para los resultados principales; hay que leer `checkpoints.tsv` para saber qué checkpoint corresponde a qué tabla.
+- No se especifica el hardware de entrenamiento del modelo; puede influir en la reproducibilidad de los resultados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/INSAIT-Institute/iSEE
-- Repositorio de código y pesos convertidos: https://github.com/insait-institute/iSEE
-- Artículo (paper): no disponible en la información proporcionada
-- Manifiesto de checkpoints (`checkpoints.tsv`): referenciado en la model card, sin URL directa disponible en la información proporcionada
+- Project page: https://insait-institute.github.io/iSEE/
+- arXiv: https://arxiv.org/abs/2610.01201
+- OpenReview: https://openreview.net/forum?id=u1thz1UhVL
+- GitHub (código y pesos convertidos): https://github.com/insait-institute/iSEE

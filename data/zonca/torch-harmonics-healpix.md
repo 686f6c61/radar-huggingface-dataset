@@ -2,87 +2,94 @@
 
 ## Resumen
 
-`torch-harmonics-healpix` es un repositorio de pesos entrenados (no un modelo de lenguaje) publicado por el autor `zonca` que reproduce los resultados del artículo de Krachmalnicoff y Tomasi (2019) sobre redes convolucionales esfericas en espacio espectral y en espacio de pixeles para mapas HEALPix. Los pesos estiman parametros cosmologicos (picos de los espectros de temperatura y polarizacion, y el parametro de reionizacion tau) a partir de mapas simulados de fondo cosmico de microondas (CMB) con resolucion N_side = 16 y, en un caso, N_side = 32.
+`zonca/torch-harmonics-healpix` es un repositorio de pesos entrenados en PyTorch que acompaña a la librería del mismo nombre, desarrollada por el autor de Hugging Face `zonca` (Andrea Zonca). No es un modelo de lenguaje: se trata de una colección de redes neuronales convolucionales esféricas entrenadas para estimar parámetros cosmológicos a partir de mapas simulados de la radiación de fondo de microondas (CMB) en formato HEALPix. Reproduce los experimentos del artículo de Krachmalnicoff y Tomasi (2019), arXiv:1902.04083.
 
-El paquete es de utilidad para investigadores en cosmologia y astrofisica computacional que quieran validar, comparar o reentrenar arquitecturas de CNN esferica sobre mapas HEALPix usando PyTorch. La libreria asociada permite entrenar una red nueva en aproximadamente una hora con una GPU. Los pesos incluidos no estan pensados para datos reales: solo son validos para mapas gaussianos, isotropos, con la misma resolucion, mascara, ruido y rango de parametros que los usados en entrenamiento.
+Las redes cubren tres tareas: estimación del pico del espectro de temperatura (Test 1), de los picos de los espectros E y B a partir de mapas de polarización Q y U (Test 2) y de la profundidad óptica de reionización tau (Test 3). Se entrenaron para resolución N_side = 16 y, en un caso, N_side = 32. El repositorio incluye variantes espectrales (`SpectralCNN`), de píxel (`nnhealpix`), isotrópicas y un pequeño regresor sobre pseudoespectros, con distintos protocolos de entrenamiento, fracciones de cielo y niveles de ruido.
 
-El repositorio ocupa 1,3 GB e incluye pesos en formato PyTorch (`.pt`) junto con ficheros JSON con la configuracion, el historial de entrenamiento y los errores sobre mapas de test.
+Su relevancia es acotada: son pesos de referencia para reproducir el artículo y validar la librería, no modelos listos para datos reales. El propio autor indica que para mapas propios hay que reentrenar con la librería, proceso que estima en aproximadamente una hora en una GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN esferica (SpectralCNN en espacio armonico y red en espacio de pixeles `nnhealpix`), mas una red de regresion sobre pseudo-espectros |
-| Parametros totales | no disponible |
+| Arquitectura | CNN esférica sobre malla HEALPix (variantes `SpectralCNN` espectral, de píxel `nnhealpix`, isotrópica con `isotropic=False` y regresión sobre pseudoespectros) |
+| Parametros totales | no disponible (no se publica el recuento; el repo ocupa 1,3 GB con múltiples checkpoints) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: mapas HEALPix de 3072 pixeles para N_side = 16; 12288 pixeles para N_side = 32) |
-| Tipos de cuantizacion | no disponible (pesos en precision completa PyTorch `.pt`) |
-| Idiomas soportados | no aplica (modelo numerico, no linguistico) |
+| Longitud de contexto | no aplica; entrada de mapas HEALPix de N_side = 16 (3072 píxeles por mapa, 6144 valores para Q y U) y N_side = 32 en una variante |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen en precisión de entrenamiento (checkpoints `.pt` de PyTorch) |
+| Idiomas soportados | no aplica (modelo numérico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (state_dict) acompanado de JSON con metadatos |
+| Formato de pesos | PyTorch (`.pt`) con `state_dict` y JSON asociado por checkpoint con ajustes, historial de entrenamiento y errores en los mapas de test |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene cuatro familias de redes descritas en la model card: `spectral` (SpectralCNN de la libreria `torch-harmonics-healpix`), `general` (la misma con `isotropic=False`), `nnhealpix` (red en espacio de pixeles) y `regression` (red pequena que opera sobre pseudo-espectros en lugar de sobre los mapas). Cada red se entrena para uno de tres tests: Test 1 estima el pico del espectro de temperatura a partir de T; Test 2 estima los picos de los espectros E y B a partir de Q y U; Test 3 estima tau a partir de Q y U.
+La arquitectura es una red convolucional esférica que opera directamente sobre mapas HEALPix, frente a los enfoques clásicos que trabajan sobre pseudoespectros. La variante `spectral` implementa la `SpectralCNN` de la librería `torch-harmonics-healpix`, que realiza convoluciones en el dominio espectral de armónicos esféricos; `nnhealpix` es la red en espacio de píxeles; `general` es la misma red espectral con `isotropic=False`; y `regression` es una red pequeña que toma como entrada `net.features(qu)` (características extraídas de los mapas enmascarados) en lugar de los mapas crudos. Se configuran con `nside`, `n_out` y `spins` (por ejemplo, `spins=(2,)` y `n_out=2` para estimar picos E y B a partir de Q y U; `spins=(0,)` y `n_out=1` para el pico de temperatura).
 
-El entrenamiento usa mapas gaussianos simulados generados con `healpy.synfast` (sin ventana de pixel), con 10^5 mapas por epoca y priors uniformes: 5 a 20 para los picos (10 a 40 en N_side = 32) y 0,03 a 0,08 para tau. Existen cuatro protocolos: `fresh` (mapas nuevos en cada epoca), `long` (el mismo con el doble de epocas), `stored` (los mismos 10^5 mapas) y `kt19` (protocolo del articulo original). Las redes se entrenan para tres semillas (42, 123 y 777), distintas fracciones de cielo observado (`f_sky`) y distintos niveles de ruido blanco por pixel (`rms`). La salida de las redes tiene media cero y varianza unitaria; la conversion a parametros fisicos se hace con transformaciones afines explicitas en la model card (por ejemplo, `peaks = 12.5 + 15 / sqrt(12) * output`).
+El entrenamiento utiliza mapas gaussianos simulados generados con `healpy.synfast` (sin ventana de píxel), con priors uniformes: entre 5 y 20 para los picos en N_side = 16 (10 a 40 en N_side = 32) y entre 0,03 y 0,08 para tau. Cada época emplea 10^5 mapas nuevos en los protocolos `fresh` y `long` (este último con el doble de épocas), mientras que `stored` reutiliza los mismos 10^5 mapas y `kt19` sigue el protocolo del artículo de referencia. El ruido blanco por píxel se especifica en μK para el Test 3 y, en los Tests 1 y 2, la rms de señal está entre 3 y 6. Se publican tres semillas (42, 123 y 777). No se menciona RLHF, DPO ni ajuste por preferencias, algo ajeno a este tipo de modelo. Las salidas están normalizadas con media cero y varianza unitaria y se reescalan a los parámetros físicos mediante transformaciones lineales explícitas en la model card.
 
 ## Capacidades
 
-- Estimacion de parametros cosmologicos (picos de espectros de T, E y B, y tau) a partir de mapas HEALPix simulados.
-- Procesamiento de mapas en espacio armonico esferico (SpectralCNN) y en espacio de pixeles (`nnhealpix`).
-- Soporte de mapas con cielo recortado mediante el parametro `mask`.
-- Reproduccion exacta de los resultados experimentales del articulo Krachmalnicoff y Tomasi (2019).
-- Entrenamiento de redes nuevas con la libreria asociada para mapas propios del usuario.
-- No dispone de tool calling, agentes, capacidades multilingues ni modos de razonamiento: es un modelo numerico especializado.
+- Estimación del pico del espectro de temperatura a partir de mapas de intensidad (Test 1).
+- Estimación conjunta de los picos de los espectros E y B a partir de mapas de polarización Q y U en ordenamiento RING (Test 2).
+- Estimación de la profundidad óptica de reionización tau a partir de Q y U (Test 3).
+- Procesamiento nativo de mapas HEALPix a N_side = 16, con una variante para N_side = 32 en el 10 % del cielo (Test 2).
+- Soporte de cielo recortado mediante máscara: se multiplican los mapas por la máscara y se pasa `mask=mask` a la red.
+- Salida de estimaciones puntuales de la media posterior, sin barras de error ni incertidumbre.
+- Extracción de características intermedias (`net.features`) para alimentar el regresor sobre pseudoespectros.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
 
 ## Casos de uso
 
-- Validacion de pipelines de analisis CMB: usar los pesos preentrenados como referencia para comprobar que una implementacion propia de CNN esferica reproduce los errores publicados en el articulo antes de pasar a datos reales.
-- Comparacion de arquitecturas: evaluar en igualdad de condiciones `spectral`, `general`, `nnhealpix` y `regression` sobre los mismos mapas simulados para decidir que arquitectura conviene adoptar en un estudio nuevo.
-- Estimacion rapida de picos espectrales en simulaciones: sustituir ajustes iterativos de espectros por una inferencia directa de la red `spectral` o `nnhealpix` sobre mapas Q/U o T.
-- Estimacion de tau en simulaciones de polarizacion: usar las redes del Test 3 para obtener una estimacion puntual de tau a partir de mapas Q y U con ruido y mascara controlados.
-- Estudio de sensibilidad al ruido y a la fraccion de cielo: los pesos cubren multiples combinaciones de `f_sky` y `rms`, lo que permite medir como degrada la precision al aumentar el ruido o reducir la cobertura.
-- Punto de partida para reentrenamiento: cargar los pesos como inicializacion y reentrenar con la libreria para adaptarlos a una resolucion (por ejemplo N_side = 32 o superior), un ruido o una mascara distintos.
-- Docencia y reproduccion cientifica: usar el repositorio como ejemplo autocontenido de CNN esferica aplicada a datos HEALPix en PyTorch.
+- Reproducción de resultados del artículo de Krachmalnicoff y Tomasi (2019): cargar los checkpoints y ejecutar la inferencia con los mismos mapas de test para validar las cifras publicadas; es el propósito explícito del repositorio.
+- Validación de la librería `torch-harmonics-healpix`: usar las redes como referencia numérica al modificar capas, el ordenamiento de píxeles o el tratamiento de máscaras, comprobando que la salida coincide con los pesos publicados.
+- Punto de partida para transferencia o reentrenamiento con datos propios: los checkpoints se cargan con `SpectralCNN(nside=16, n_out=..., spins=...)` y sirven de inicialización para entrenar sobre mapas reales o simulaciones distintas, tarea que el autor estima en una hora en una GPU.
+- Experimentos de simulación rápida en cosmología: evaluar sesgos y dispersión de estimadores basados en CNN frente a estimadores tradicionales de pseudoespectros, usando los mapas gaussianos de `healpy.synfast` como banco de pruebas.
+- Comparación de arquitecturas espectral frente a píxel: entrenar y evaluar `spectral`, `general` y `nnhealpix` con el mismo protocolo para medir el impacto de procesar en armónicos esféricos frente a espacio de píxeles en N_side = 16.
+- Docencia y demostraciones sobre convoluciones esféricas: los checkpoints permiten ilustrar cómo una CNN sobre HEALPix produce estimaciones de parámetros cosmológicos sin interpolación a una proyección plana.
+- Estudio de escalado de resolución: usar la variante `_nside32` para evaluar la degradación de la estimación de picos E y B al pasar de N_side = 16 a N_side = 32 en el 10 % del cielo con máscara.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los ficheros JSON asociados a cada red contienen los errores sobre los mapas de test, pero no se incluyen cifras concretas en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los ficheros JSON asociados a cada checkpoint contienen el historial de entrenamiento y los errores sobre los mapas de test, pero no se incluyen las cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,3 GB en disco, por lo que la inferencia de una red individual cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM para inferencia; el entrenamiento de una red nueva se completa en aproximadamente una hora con una sola GPU segun la model card.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU moderna con 4-8 GB de VRAM; no se especifica un minimo exacto.
-- Opciones de despliegue: PyTorch nativo (carga con `torch.load` y `load_state_dict`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con N_side = 16, la entrada es de 3072 píxeles por mapa (6144 valores en Q y U) y el tamaño de cada checkpoint individual no está documentado; el repositorio completo ocupa 1,3 GB por la acumulación de variantes y semillas.
+- GPU recomendadas: no se especifican. El autor indica que el reentrenamiento completo tarda aproximadamente una hora en una única GPU, sin detallar el modelo.
+- Cabe en GPU de consumo: previsiblemente sí para inferencia, dado el tamaño reducido de las entradas y de las redes, aunque no hay datos publicados de VRAM ni de latencia que lo confirmen.
+- Opciones de despliegue: PyTorch nativo con la librería `torch-harmonics-healpix` instalada desde GitHub (`pip install git+https://github.com/zonca/torch-harmonics-healpix`) y descarga de pesos con `huggingface_hub.hf_hub_download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución | Parametros | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `zonca/torch-harmonics-healpix` | CNN esferica para mapas HEALPix | no disponible | Mapas HEALPix N_side = 16 (3072 pixeles) y N_side = 32 (12288 pixeles) | MIT | Hugging Face + GitHub |
-| Redes del articulo Krachmalnicoff y Tomasi (2019) | CNN esferica de referencia | no disponible | Mapas HEALPix N_side = 16 | no disponible en la informacion | Articulo arXiv:1902.04083 |
-| Otras librerias de CNN esferica (por ejemplo, `torch-harmonics`) | Libreria generica, no pesos entrenados | no aplica | Mapas esfericos en general | no disponible en la informacion | GitHub |
+| `zonca/torch-harmonics-healpix` | Redes CNN esféricas para estimación de parámetros CMB (Tests 1-3) | N_side = 16 y N_side = 32 (un caso) | no disponible | MIT | Pesos en Hugging Face, librería en GitHub |
+| Redes de Krachmalnicoff & Tomasi (2019) | CNN sobre mapas HEALPix y pseudoespectros, protocolo `kt19` | N_side = 16 | no disponible | no disponible en la información | Reproducidas aquí en la variante `kt19` |
+| `healpy.synfast` | Simulador de mapas gaussianos (no es un estimador aprendido) | Cualquiera | no aplica | no disponible en la información | Público (paquete healpy) |
+| Estimadores clásicos de pseudoespectros | Métodos estadísticos sin aprendizaje profundo | Cualquiera | no aplica | no disponible en la información | Público |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de información sobre otros paquetes de pesos preentrenados comparables para estimación de parámetros CMB con CNN esféricas en esta categoría.
 
 ## Limitaciones y advertencias
 
-- Los pesos solo son validos para mapas gaussianos, isotropos, con la misma resolucion, mascara, ruido y rango de parametros usados en entrenamiento.
-- No estan pensados para datos reales del cielo; la model card lo indica explicitamente.
-- Las salidas son estimaciones puntuales de la media posterior, sin incertidumbres asociadas.
-- Los espectros asumidos son los de `healpy.synfast` sin ventana de pixel; usar otra convencion invalida las predicciones.
-- No se especifican sesgos conocidos ni riesgos de alucinacion (no aplica a un modelo numerico), pero si existe riesgo de extrapolacion fuera del dominio de entrenamiento.
-- No se indica el numero de parametros ni el coste computacional exacto de cada red.
-- La licencia MIT permite uso comercial, pero el uso responsable recae en el usuario al tratarse de pesos entrenados sobre simulaciones.
+- Uso restringido a datos simulados: el autor advierte explícitamente de que las redes no están pensadas para datos reales.
+- Validez condicionada al dominio de entrenamiento: solo son válidas para mapas gaussianos e isótropos, con la misma resolución, máscara, nivel de ruido y rango de parámetros que en el entrenamiento.
+- Espectros generados con `healpy.synfast` sin ventana de píxel; usar una generación distinta introduce desajuste de dominio.
+- Las salidas son estimaciones puntuales de la media posterior, sin incertidumbres ni intervalos de credibilidad.
+- Reutilización incorrecta de los reescalados: la transformación de salida depende del test y del N_side (por ejemplo, `12.5 + 15 / 12**0.5 * output` en N_side = 16 y `25 + 30 / 12**0.5 * output` en N_side = 32), y las redes `kt19` de los Tests 1 y 2 devuelven el pico directamente.
+- La entrada debe respetar el ordenamiento RING y, en los Tests 1 y 3, configurarse con `spins` y `n_out` distintos; un error de configuración invalida la salida.
+- No hay informe de sesgos, alucinación ni comportamiento multilingüe porque el modelo no genera texto.
+- Licencia MIT: permisiva para uso comercial y modificación, con la obligación de mantener el aviso de copyright y de licencia; no se documentan restricciones adicionales.
+- El repositorio mezcla múltiples variantes y semillas, de modo que es necesario seleccionar el fichero correcto (`networks/t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}.pt`) y su JSON asociado para reproducir un experimento concreto.
+- No se publican métricas de latencia, huella de memoria ni número de parámetros, lo que dificulta la planificación de despliegues en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zonca/torch-harmonics-healpix
-- Libreria y codigo: https://github.com/zonca/torch-harmonics-healpix
-- Articulo de referencia: https://arxiv.org/abs/1902.04083
-- Conjuntos de test (mascaras): https://doi.org/10.5281/zenodo.25252749
-- README del codigo del articulo: https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/README.md
-- Redes de benchmark: https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/benchmark/networks.py
+- Librería en GitHub: https://github.com/zonca/torch-harmonics-healpix
+- README del código del artículo: https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/README.md
+- Redes adicionales del benchmark: https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/benchmark/networks.py
+- Script de entrenamiento: https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/train.py
+- Artículo de referencia: https://arxiv.org/abs/1902.04083
+- Conjuntos de test con máscaras: https://doi.org/10.5281/zenodo.25252749

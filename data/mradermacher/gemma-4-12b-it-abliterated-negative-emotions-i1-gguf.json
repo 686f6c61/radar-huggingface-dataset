@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF",
   "created_at": "2026-11-28T04:47:27.000Z",
-  "updated_at": "2026-12-19T07:49:28.000Z",
+  "updated_at": "2027-01-01T09:26:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,14 +28,14 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 29804,
+  "downloads_30d": 28725,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
   "storage_bytes": 140351872960,
   "storage_human": "140.4 GB",
   "context_length": 262144,
-  "base_model": "andreafanfani/gemma-4-12B-it-abliterated-negative-emotions",
+  "base_model": "LLM-Exploring/gemma-4-12B-it-abliterated-negative-emotions",
   "formats": [
     "gguf"
   ],

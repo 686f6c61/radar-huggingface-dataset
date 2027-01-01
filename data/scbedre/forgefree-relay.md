@@ -2,48 +2,67 @@
 
 ## Resumen
 
-ForgeFree MCP relay 1.0.0 es un servidor de retransmisión en la nube publicado por el usuario scbedre en Hugging Face, no un modelo de lenguaje. Su función es exponer la aplicación iOS ForgeFree, un estudio gratuito de recursos para juegos de Roblox, mediante un enlace HTTPS público compatible con el protocolo MCP (Model Context Protocol), de modo que cualquier asistente de IA (Claude, ChatGPT, Codex, Gemini, Rustudio, Hark y otros) pueda invocar sus herramientas. El teléfono solo mantiene una conexión saliente por WebSocket hacia el relay.
+`scbedre/forgefree-relay` es un repositorio de Hugging Face que no contiene un modelo de inteligencia artificial en sentido estricto, sino el código de un servidor de retransmisión (relay) en la nube para la aplicación ForgeFree, un estudio de creación de recursos para Roblox que se ejecuta en iPhone. El relay expone un punto de conexión HTTPS público con el protocolo MCP (Model Context Protocol) que cualquier asistente de IA compatible (Claude, ChatGPT, Codex, Gemini, Rustudio, Hark, entre otros) puede consumir, mientras que el teléfono mantiene únicamente una conexión saliente por WebSocket.
 
-El relay resuelve el problema de conectar una app móvil sin IP pública ni servidor entrante con clientes de IA en la nube: publica endpoints Streamable HTTP (`POST /mcp/{pairing}/{key}`), SSE heredado (`GET /sse/{pairing}/{key}`) y un WebSocket por dispositivo (`WS /device/{pairing}`). Además, las herramientas `classic_*` las responde el propio relay llamando al servidor Rustudio Forge original (`CLASSIC_URL`, por defecto `https://rustudio-forge.onrender.com/mcp`), por lo que siguen funcionando aunque el teléfono esté desconectado; en ese caso `tools/list` devuelve 31 herramientas clásicas.
+El componente resuelve el problema de conectar una app móvil sin IP pública ni servidor propio con clientes de IA que necesitan un endpoint MCP accesible. Además, el relay incorpora una biblioteca comunitaria de recursos (publicación, listado, previsualización y descarga) con almacenamiento configurable en disco o en un dataset de Hugging Face.
 
-Incluye una biblioteca comunitaria con publicación, búsqueda, consulta, vista previa PNG y galería (`POST /community/publish`, `GET /community/list?q=&kind=`, `GET /community/get/{id}`, `GET /community/preview/{id}.png`, `GET /community`) almacenada en disco en `COMMUNITY_DIR`. Se distribuye como imagen Docker `python:3.12-slim` con un script de arranque (`boot.py`) y licencia MIT.
+Es relevante ahora por la popularización del protocolo MCP como estándar de facto para conectar asistentes de IA con herramientas externas, y porque muestra un patrón de despliegue ligero (contenedor `python:3.12-slim` sobre Render o Docker) que permite publicar herramientas de terceros a cualquier cliente compatible. No se trata de un modelo con pesos, arquitectura de red neuronal ni parámetros entrenados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de IA; es un servidor relay MCP (HTTP/SSE/WebSocket) sobre Python 3.12 |
-| Parametros totales | No disponible (no aplica) |
-| Parametros activos | No disponible (no aplica) |
-| Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | No disponible (no aplica) |
+| Arquitectura | No aplica: servidor de retransmisión MCP (HTTP streamable, SSE y WebSocket) sobre Python 3.12 |
+| Parametros totales | No disponible (no es un modelo de IA) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No aplica; se distribuye como script `boot.py` y Dockerfile (imagen `python:3.12-slim`) |
+| Formato de pesos | No aplica: código fuente (`boot.py`) y configuración de contenedor |
+
+Otros datos tecnicos del repositorio:
+
+| Parametro | Valor |
+|---|---|
+| ID en Hugging Face | `scbedre/forgefree-relay` |
+| Autor | scbedre |
+| Versiones citadas | 1.0.0 y 1.2.0 |
+| Descargas | 0 |
+| Likes | 1 |
+| Pipeline | No disponible |
+| Fecha de creacion | 2026-12-29 |
+| Fecha de actualizacion | 2027-01-01 |
+| Etiquetas | mcp, roblox, forgefree, relay, region:us |
+| Imagen base | `python:3.12-slim` |
+| Puerto por defecto | 7860 |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni pesos: el artefacto es un servicio web. Expone tres superficies de protocolo: Streamable HTTP MCP en `POST /mcp/{pairing}/{key}`, SSE heredado en `GET /sse/{pairing}/{key}` y WebSocket de dispositivo en `WS /device/{pairing}`. Las herramientas con prefijo `classic_*` se resuelven en el relay mediante llamadas al servidor Rustudio Forge (`CLASSIC_URL`, con `CLASSIC_TIMEOUT` de 120 segundos por defecto), de forma que el cliente MCP obtiene las 31 herramientas clásicas incluso con el teléfono fuera de línea.
+El repositorio contiene un servicio de red, no un modelo entrenado. El relay expone tres interfaces: `POST /mcp/{pairing}/{key}` para MCP sobre HTTP streamable, `GET /sse/{pairing}/{key}` para SSE heredado y `WS /device/{pairing}` para la conexión WebSocket saliente que mantiene la app de iPhone. Las herramientas con prefijo `classic_*` las responde el propio relay llamando al servidor Forge original de Rustudio (`CLASSIC_URL`, por defecto `https://rustudio-forge.onrender.com/mcp`), de modo que siguen operativas aunque el teléfono esté desconectado; en ese caso, `tools/list` devuelve las 31 herramientas clásicas.
 
-La capa comunitaria persiste en disco (`COMMUNITY_DIR`, por defecto `/tmp/forgefree-community`) con límites configurables: `COMMUNITY_MAX_ITEMS` (3000), `COMMUNITY_ITEM_MAX` (10 MiB) y `COMMUNITY_PER_HOUR` (20 publicaciones por IP y hora). Otros parámetros de entorno son `PORT`, `RELAY_CALL_TIMEOUT` (150) y `RELAY_SRC`. El arranque recomendado en Render usa una imagen estándar `python:3.12-slim` con el comando `python -c exec(__import__('urllib.request').request.urlopen('https://huggingface.co/scbedre/forgefree-relay/resolve/main/boot.py').read())`, sin comillas para que el campo Docker Command no interprete el shell; alternativamente, `docker build -t forgefree-relay . && docker run -p 7860:7860 forgefree-relay`.
+La biblioteca comunitaria se sirve mediante `POST /community/publish`, `GET /community/list?q=&kind=`, `GET /community/get/{id}`, `GET /community/preview/{id}.png` y `GET /community`. Los datos se almacenan en el directorio indicado por `COMMUNITY_DIR` (por defecto `/tmp/forgefree-community`), con límites configurables (`COMMUNITY_MAX_ITEMS`, 3000 por defecto; `COMMUNITY_ITEM_MAX`, 10 MiB; `COMMUNITY_PER_HOUR`, 20 publicaciones por IP y hora). En la versión 1.2.0 se añade persistencia opcional en un dataset privado de Hugging Face (`HF_TOKEN` y `COMMUNITY_REPO`), con restauración al arranque y recuperación bajo demanda desde `index.json` y `items/<id>.json`; `GET /community/status` indica qué almacén está activo. No hay datos de entrenamiento ni proceso de alineación porque el componente no se entrena.
 
 ## Capacidades
 
-- Retransmisión MCP sobre Streamable HTTP y SSE heredado para clientes de IA compatibles con MCP.
-- Conexión saliente por WebSocket desde la app iOS ForgeFree emparejada mediante `pairing` y `key`.
-- Ejecución de 31 herramientas `classic_*` en el propio relay contra `CLASSIC_URL`, con funcionamiento degradado cuando el teléfono está desconectado.
-- Biblioteca comunitaria: publicación, listado con filtro por consulta y tipo (`q`, `kind`), obtención por identificador, vista previa en PNG y galería HTML.
-- Límites de abuso por IP (20 publicaciones por hora) y por tamaño de elemento (10 MiB) y número total (3000).
-- No incluye generación de texto, visión, audio, tool calling propio del modelo ni capacidades de razonamiento; esas funciones recaen en el cliente de IA que consume el relay.
+- Retransmisión MCP entre clientes de IA remotos y una app móvil que solo abre conexiones salientes.
+- Endpoint MCP sobre HTTP streamable y soporte heredado de SSE.
+- Ejecución de las 31 herramientas `classic_*` desde el propio relay, incluso con el teléfono offline, delegando en `CLASSIC_URL`.
+- Publicación y consulta de una biblioteca comunitaria con búsqueda por texto (`q`) y por tipo (`kind`), descarga individual y previsualizaciones PNG.
+- Galería web de recursos en `GET /community`.
+- Límites de uso configurables por IP y por tamaño de elemento.
+- Persistencia opcional de la biblioteca en un dataset de Hugging Face para sobrevivir a reinicios en discos efímeros.
+- Despliegue en contenedor `python:3.12-slim` con un único comando de arranque o mediante `docker build` y `docker run`.
 
 ## Casos de uso
 
-- Integración de la app ForgeFree con asistentes de IA: el usuario empareja el teléfono y obtiene una URL HTTPS que Claude, ChatGPT, Codex o Gemini pueden usar como servidor MCP sin abrir puertos ni exponer la red doméstica.
-- Acceso a herramientas de creación de recursos de Roblox desde el escritorio: las 31 herramientas `classic_*` se sirven desde el relay llamando a Rustudio Forge, de modo que el flujo no se interrumpe si el iPhone se desconecta o queda en segundo plano.
-- Galería y catálogo comunitario de recursos: publicación con `POST /community/publish` y exploración con `GET /community/list?q=&kind=` y `GET /community`, útil para compartir assets entre usuarios con moderación básica por cuota.
-- Despliegue autogestionado en Render u otro proveedor de contenedores: con variables de entorno se ajustan `CLASSIC_URL`, `COMMUNITY_DIR` y los límites; conviene montar un disco persistente porque, con discos efímeros, la biblioteca se reinicia en cada redeploy.
-- Pruebas de clientes MCP: el relay sirve como endpoint de pruebas para validar integraciones con Streamable HTTP y con el transporte SSE heredado.
-- Puente para aplicaciones móviles tras NAT o CGNAT: el patrón de conexión saliente por WebSocket permite exponer capacidades de un dispositivo sin IP pública, reutilizable en otros proyectos con requisitos similares.
+- Conectar la app ForgeFree instalada en un iPhone con asistentes de IA que no pueden alcanzar directamente la red del teléfono: el relay expone una URL HTTPS pública y el dispositivo solo necesita una conexión saliente por WebSocket.
+- Uso continuado de las herramientas `classic_*` cuando el teléfono está apagado o sin cobertura: el relay atiende las llamadas consultando el servidor Forge original.
+- Distribución de recursos para Roblox creados en móvil: la app publica en `POST /community/publish` y otros usuarios los descubren en `GET /community/list` o en la galería HTML.
+- Búsqueda curada de recursos en flujos de trabajo de desarrollo: filtros por `q` y `kind` permiten limitar el catálogo a recursos concretos antes de descargarlos con `GET /community/get/{id}`.
+- Servidor de herramientas MCP personalizado para equipos pequeños: los límites por IP y por tamaño de elemento (`COMMUNITY_PER_HOUR`, `COMMUNITY_ITEM_MAX`) evitan abusos sin necesidad de infraestructura adicional.
+- Despliegue en Render o en un contenedor Docker propio en una sola línea de comando, pensado para hosts con discos efímeros gracias a la copia de seguridad en un dataset de Hugging Face.
+- Integración con clientes MCP que exigen transporte SSE heredado, además de los clientes modernos que usan HTTP streamable.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +70,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al no ser un modelo de IA, no requiere VRAM ni GPU; el consumo es el de un proceso Python sirviendo HTTP y WebSocket.
-- Se ejecuta en la imagen `python:3.12-slim`; en local, `docker run -p 7860:7860 forgefree-relay` expone el puerto 7860 (`PORT` configurable).
-- Despliegue recomendado en un proveedor de contenedores con HTTPS gestionado (el README cita Render) y, si se quiere conservar la biblioteca comunitaria, un disco persistente montado en `COMMUNITY_DIR`.
-- Consumo de disco acotado por `COMMUNITY_MAX_ITEMS` (3000 elementos) y `COMMUNITY_ITEM_MAX` (10 MiB por elemento).
-- Latencia y throughput no disponibles; dependen de la red hacia `CLASSIC_URL` y de los timeouts `CLASSIC_TIMEOUT` (120 s) y `RELAY_CALL_TIMEOUT` (150 s).
+- No requiere GPU: es un servicio Python sin inferencia de modelos.
+- Memoria y CPU mínimas: el despliegue estándar usa `python:3.12-slim`; no se publican cifras concretas de consumo, pero el uso lo determinan el número de conexiones WebSocket y el tamaño de la biblioteca comunitaria.
+- Almacenamiento: por defecto en `/tmp/forgefree-community`, con hasta 3000 elementos de 10 MiB cada uno en el peor caso; con `COMMUNITY_REPO` se delega en un dataset de Hugging Face.
+- Opciones de despliegue: imagen oficial de Python, Render (campo Docker Command admitido sin comillas) o Docker (`docker build -t forgefree-relay . && docker run -p 7860:7860 forgefree-relay`).
+- Variables de entorno relevantes: `PORT`, `CLASSIC_URL`, `CLASSIC_TIMEOUT` (120), `COMMUNITY_DIR`, `COMMUNITY_MAX_ITEMS`, `COMMUNITY_ITEM_MAX`, `COMMUNITY_PER_HOUR`, `RELAY_CALL_TIMEOUT` (150), `RELAY_SRC`, `HF_TOKEN`, `COMMUNITY_REPO`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Naturaleza | Licencia | Notas |
-|---|---|---|---|
-| scbedre/forgefree-relay | Relay MCP en la nube con biblioteca comunitaria | MIT | Objeto de esta ficha |
-| Servidor Rustudio Forge (`rustudio-forge.onrender.com/mcp`) | Servidor MCP de origen al que el relay delega las herramientas `classic_*` | No disponible | Dependencia externa configurable via `CLASSIC_URL` |
-| Servidores MCP oficiales de clientes de IA | Implementaciones de referencia del protocolo | Variable segun proveedor | No disponibles como alternativas equivalentes en la informacion proporcionada |
+No disponible. El repositorio no es un modelo de IA, por lo que no procede comparar parámetros, contexto ni rendimiento con modelos de la misma categoría. Las alternativas conceptuales serían otros relays MCP genéricos, pero no se dispone de datos comparativos en la información proporcionada.
 
-No se dispone de datos de rendimiento ni de otros relays comparables en la informacion proporcionada.
+| Criterio | `scbedre/forgefree-relay` | Alternativas MCP genericas |
+|---|---|---|
+| Tipo | Relay MCP específico para ForgeFree/Roblox | No disponible |
+| Parametros | No aplica | No disponible |
+| Contexto | No disponible | No disponible |
+| Licencia | MIT | No disponible |
+| Disponibilidad | Repositorio público en Hugging Face | No disponible |
 
 ## Limitaciones y advertencias
 
-- El proyecto no está afiliado a ForgeGUI ni a Roblox, tal como declara el autor; no debe presentarse como herramienta oficial.
-- La biblioteca comunitaria se guarda en disco local y, en hosts con almacenamiento efímero, se pierde en cada redeploy si no se monta un disco persistente en `COMMUNITY_DIR`.
-- La disponibilidad de las herramientas `classic_*` depende del servicio externo en `CLASSIC_URL`; su caída o latencia afecta a las respuestas del relay (timeouts de 120 y 150 segundos).
-- Cualquier persona con el par `pairing` y `key` puede acceder a los endpoints MCP; no se documentan mecanismos adicionales de autenticación, por lo que conviene no reutilizar claves y proteger las URL.
-- El límite de 20 publicaciones por IP y hora es la única contención documentada contra abuso en la biblioteca comunitaria; no se describe moderación de contenido.
-- No hay modelo, pesos, idiomas ni contexto asociados; las etiquetas de Hugging Face (`mcp`, `roblox`, `forgefree`, `relay`) describen un servicio, no una red neuronal.
-- Descargas y likes registrados en Hugging Face: 0, lo que indica ausencia de adopción o de verificación pública en el momento de la consulta.
+- El contenido del repositorio es código de servidor; no hay pesos ni modelo multimodal, de texto o de cualquier otra índole.
+- En hosts con discos efímeros, la biblioteca comunitaria se reinicia en cada redespliegue salvo que se configure `COMMUNITY_REPO` junto con un `HF_TOKEN` con permisos de escritura sobre un dataset privado.
+- Las herramientas `classic_*` dependen de un servicio externo (`CLASSIC_URL`, por defecto `https://rustudio-forge.onrender.com/mcp`); si ese servidor no está disponible o supera `CLASSIC_TIMEOUT`, esas herramientas fallarán aunque el relay esté operativo.
+- El comando de arranque documentado carga `boot.py` de forma remota desde Hugging Face en cada inicio, lo que introduce una dependencia de disponibilidad y de integridad del contenido servido; no se documenta verificación por hash.
+- El comando de arranque está deliberadamente sin comillas porque el campo Docker Command de Render no respeta el entrecomillado de shell.
+- Los límites por IP (`COMMUNITY_PER_HOUR`) pueden verse afectados en despliegues detrás de proxies o NAT.
+- Licencia MIT: permite uso comercial y modificación con atribución, pero el proyecto declara explícitamente que no está afiliado a ForgeGUI ni a Roblox, lo que conviene verificar antes de reutilizarlo en un producto relacionado con esas marcas.
+- No se documentan medidas de seguridad adicionales sobre `HF_TOKEN` más allá de mantenerlo únicamente en el servidor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/scbedre/forgefree-relay
-- Script de arranque referenciado: https://huggingface.co/scbedre/forgefree-relay/resolve/main/boot.py
-- Servidor Rustudio Forge por defecto: https://rustudio-forge.onrender.com/mcp
+- Modelo en Hugging Face: https://huggingface.co/scbedre/forgefree-relay
+- Servidor Forge original referenciado en la documentación: https://rustudio-forge.onrender.com/mcp
+- Script de arranque citado: https://huggingface.co/scbedre/forgefree-relay/resolve/main/boot.py

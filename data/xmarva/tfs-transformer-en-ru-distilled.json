@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "xmarva/tfs-transformer-en-ru-distilled",
+  "slug": "xmarva-tfs-transformer-en-ru-distilled",
+  "author": "xmarva",
+  "url": "https://huggingface.co/xmarva/tfs-transformer-en-ru-distilled",
+  "created_at": "2027-01-01T17:51:59.000Z",
+  "updated_at": "2027-01-01T17:52:07.000Z",
+  "license": "cc-by-2.0",
+  "license_family": "unknown",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "translation",
+    "transformer",
+    "knowledge-distillation",
+    "en",
+    "ru",
+    "dataset:xmarva/tfs-tatoeba-en-ru",
+    "dataset:xmarva/tfs-distillation-en-ru",
+    "license:cc-by-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9610496,
+  "parameters_human": "9.6M",
+  "storage_bytes": 38453000,
+  "storage_human": "38 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

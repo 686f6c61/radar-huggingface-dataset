@@ -55,6 +55,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Lithuanian stress",
+      "dataset": "Corpus test split",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 95.36
+    },
+    {
+      "task": "Lithuanian stress",
+      "dataset": "Corpus test split",
+      "metric": "Words with the right stress and spelling, % (automatic labels)",
+      "value": 99.6
+    },
+    {
+      "task": "Lithuanian stress",
+      "dataset": "Nine candidate test sets, input with numbers as words (1,850 sentences)",
+      "metric": "Sentences with every stress right, ignoring case, % (labels not fully checked by a person)",
+      "value": 96.54
+    }
+  ],
   "sources": []
 }

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "rootlocalghost/ben3-onnx",
+  "slug": "rootlocalghost-ben3-onnx",
+  "author": "rootlocalghost",
+  "url": "https://huggingface.co/rootlocalghost/ben3-onnx",
+  "created_at": "2027-01-01T14:40:59.000Z",
+  "updated_at": "2027-01-01T14:43:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "ai-studio",
+    "base_model:PramaLLC/BEN3",
+    "base_model:quantized:PramaLLC/BEN3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 431725748,
+  "storage_human": "432 MB",
+  "context_length": null,
+  "base_model": "PramaLLC/BEN3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

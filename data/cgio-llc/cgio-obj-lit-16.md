@@ -2,116 +2,112 @@
 
 ## Resumen
 
-CGIO-OBJ-LIT-16 ("Object Lighting — 16×16") es un estimador neuronal de normales de superficie para sprites de pixel art de 16×16 píxeles desarrollado por CGIO LLC. A partir de un sprite en paleta arbitraria (estilo cel de 2 tonos, NES de 3 tonos, sombreado de 4 tonos o con contorno), predice normales en espacio de cámara, de modo que el pixel art plano reacciona a iluminación dinámica con la misma sensación de volumen que una malla 3D. El problema que resuelve es concretamente el relighting de sprites retro sin reconstruir geometría 3D explícita, algo útil en desarrollo de videojuegos, herramientas de arte y motores con luces dinámicas.
+CGIO-OBJ-LIT-16 es un estimador neuronal de normales de superficie diseÃ±ado por CGIO LLC para objetos de pixel art de 16Ã—16 pÃ­xeles. A partir de un sprite sombreado, predice normales de superficie en espacio de cÃ¡mara para que el pixel art plano reaccione a iluminaciÃ³n dinÃ¡mica con el volumen de una malla 3D. Es un modelo muy ligero: la versiÃ³n principal `v3` (`base=32`) tiene 910.947 parÃ¡metros y pesa 1,7 MB en FP16.
 
-El modelo se distribuye en dos variantes: `base=32` con 910.947 parámetros (1,7 MB en FP16) y `base=24` con 513.291 parámetros (1,0 MB en FP16). La red es una U-Net residual de tres niveles (`KilnRelightUNet16`) con GroupNorm y activaciones SiLU, y el proyecto incluye un runtime propio en C11 sin dependencias con aproximadamente 4,5 ms por sprite (222 sprites/s en un hilo en Apple Silicon). Es relevante ahora por su enfoque de licencia MIT sobre código, pesos y generador de entrenamiento, su ejecución 100 % en cliente vía WASM y su entrenamiento íntegramente sintético y procedural, sin sprites raspados ni pesos externos.
+El modelo se distribuye con implementaciÃ³n en C11 sin dependencias y compilaciÃ³n a WASM, lo que permite ejecutarlo en CPU a unos 5,10 ms por sprite (196,1 sprites por segundo) en un solo hilo sobre Apple Silicon. Su relevancia actual radica en que resuelve un problema concreto de desarrollo de videojuegos â€”dar volumen iluminable a sprites 2Dâ€” con un coste computacional y de almacenamiento mÃ­nimo, y con pesos verificados frente a PyTorch FP16 con una diferencia angular media de 0,0060Â°.
 
-## Especificaciones técnicas
+La licencia es MIT. El repositorio de Hugging Face ocupa 0,0 GB y no declara pipeline ni idiomas, coherente con un modelo de visiÃ³n por pÃ­xeles sin componente lingÃ¼Ã­stico.
 
-| Parámetro | Valor |
+## Especificaciones tÃ©cnicas
+
+| ParÃ¡metro | Valor |
 |---|---|
-| Arquitectura | U-Net residual de 3 niveles (`KilnRelightUNet16`), 16×16 → 8×8 → 4×4 → 8×8 → 16×16, GroupNorm (8 grupos) + SiLU |
-| Parámetros totales | 910.947 (`base=32`, variante principal); 513.291 (`base=24`, variante compacta) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 16×16 píxeles) |
-| Tipos de cuantización | FP16 (pesos publicados); el runtime C11 usa FP16, con paridad verificada frente a FP32 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (código, pesos, generador de entrenamiento y 10 props procedurales de demostración) |
-| Formato de pesos | `.safetensors` y formato propio `.nn.cgio` |
+| Arquitectura | `KilnRelightUNet16`, U-Net residual de 3 niveles (16Ã—16 â†’ 8Ã—8 â†’ 4Ã—4 â†’ 8Ã—8 â†’ 16Ã—16) con GroupNorm y SiLU |
+| ParÃ¡metros totales | 910.947 |
+| ParÃ¡metros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica: entrada fija de 16Ã—16 pÃ­xeles, 6 canales |
+| Tipos de cuantizaciÃ³n | FP16 y FP32 (no se documentan cuantizaciones de menor precisiÃ³n) |
+| Idiomas soportados | no disponible (modelo de visiÃ³n, sin componente de lenguaje) |
+| Licencia | MIT |
+| Formato de pesos | `.nn.cgio` (formato v2, FP16 y FP32) y `.safetensors` (FP16) |
 
 ## Arquitectura y entrenamiento
 
-`KilnRelightUNet16` es una U-Net residual de tres niveles sobre una entrada de 16×16 píxeles con 6 canales: cinco canales one-hot de nivel de sombra (0 a 4) y un canal opcional de bloqueo de tinta oscura. La salida es una cabeza de 3 canales con normales en espacio de cámara, forzando componente `+Z` positivo mediante `softplus(z) + 0.05` y normalización unitaria. El modelo aplica equivarianza exacta a espejo horizontal: los sprites iluminados desde arriba-derecha se voltean antes de la inferencia y se invierte `-nx` a la salida, con un error máximo inferior a 1e-5.
+`KilnRelightUNet16` es una U-Net residual de tres niveles que reduce la resoluciÃ³n de 16Ã—16 a 8Ã—8 y luego a 4Ã—4, y la recupera hasta 16Ã—16. Usa GroupNorm y activaciones SiLU. La entrada tiene 6 canales: cinco cÃ³digos de sombreado one-hot (`0..4`) mÃ¡s un canal opcional de bloqueo; la salida son normales unitarias con `+Z` positivo. Incluye simetrÃ­a de espejo: los sprites iluminados desde arriba a la derecha se invierten horizontalmente antes de la inferencia y se invierte `-nx` en la salida (error mÃ¡ximo menor que 1e-5).
 
-El entrenamiento es 100 % sintético y procedural: 27 familias de props 3D generadas con un generador escrito en C11 puro (`src/cg_gen_props.c`) y rasterización ortotrófica exacta de mapas de normales. No se usan volcados de ROM, sprites raspados, mallas externas ni pesos preentrenados. El conjunto se divide en 19 familias de entrenamiento (`train_v2.bin`), 3 familias de ajuste (`tune_v2.bin`: `flared_bell`, `caged_lantern`, `goblet_chalice`) empleadas solo para selección de arquitectura e hiperparámetros, 2 familias heredadas selladas (`stemmed_flask`, `capped_chest`) y 3 familias duras selladas (`sculpted_skull`, `crystal_cluster`, `sanctuary_statue`) con 3.600 vistas no vistas usadas como evaluación one-shot.
+El entrenamiento de `v3` usa 47 mallas de utilerÃ­a de Blender 5.1.2 creadas desde cero (60.160 vistas de entrenamiento y 7.520 de validaciÃ³n), con cero sprites, mallas o pesos preentrenados externos. AdemÃ¡s, se muestrean al 25% por lote 19 familias procedurales de C11 (`src/cg_gen_props.c`) como regularizador geomÃ©trico. El programa es de 8.000 pasos con schedule coseno y una mezcla del 75% Blender limpio y 25% procedural. Los conjuntos de evaluaciÃ³n retenidos (`B_CONFIRM`, `SEALED_LEGACY` y `SEALED v2`) quedaron excluidos de todo modelado y entrenamiento.
 
 ## Capacidades
 
-- Estimación de normales de superficie en espacio de cámara para sprites de pixel art de 16×16 píxeles.
-- Relighting dinámico: los sprites planos reaccionan a luces móviles con volumen percibido de malla 3D.
-- Independencia de paleta: acepta estilos cel de 2 tonos, NES de 3 tonos, sombreado de 4 tonos y sprites con contorno.
-- Modo de bloqueo de tinta oscura (canal opcional de 1 bit) para marcar contornos y pliegues.
-- Equivarianza exacta a espejo horizontal para iluminación desde arriba-derecha.
-- Inferencia en CPU pura con runtime C11 sin dependencias (ISO C11, también compilado a WASM para ejecución en navegador).
-- No dispone de generación de texto, tool calling, agentes, capacidades multilingües ni audio.
+- EstimaciÃ³n de normales de superficie en espacio de cÃ¡mara para sprites de pixel art de 16Ã—16 pÃ­xeles.
+- ReiluminaciÃ³n dinÃ¡mica de pixel art plano con volumen aparente de malla 3D.
+- Entrada de 6 canales: cinco cÃ³digos one-hot de sombreado (`0..4`) y un canal opcional de bloqueo.
+- Salida de normales unitarias con `+Z` positivo.
+- SimetrÃ­a de espejo integrada para sprites iluminados desde arriba a la derecha.
+- EjecuciÃ³n en CPU mediante C11 sin dependencias y despliegue en WASM.
+- Inferencia de una sola pasada sobre entrada de tamaÃ±o fijo; no hay tool calling, agentes ni generaciÃ³n de texto.
 
 ## Casos de uso
 
-- Motores de videojuegos 2D con iluminación dinámica: el modelo proporciona normales por sprite para que el shader aplique luces puntuales o direccionales en tiempo real sin esculpir geometría 3D.
-- Herramientas de arte para desarrolladores de pixel art: previsualización interactiva de iluminación sobre sprites mientras se dibujan, con coste de 4,5 ms por sprite en CPU.
-- Demos web y editores en navegador: el runtime C11 compilado a WASM permite inferencia 100 % en cliente sin backend y sin arranques en frío.
-- Pipelinas de generación procedural de assets: integrar el modelo tras un generador de sprites para obtener mapas de normales coherentes y renderizar vistas con luz consistente.
-- Rejugabilidad estética de catálogos retro: aplicar relighting a conjuntos de sprites existentes (por ejemplo, 2 tonos estilo cel) para escenas con ambientación día/noche o iluminación de velas.
-- Prototipado rápido de entornos en game jams: sin GPU ni servicios externos, un portátil puede procesar cientos de sprites por segundo para iterar sobre atmósferas de luz.
-- Validación de assets en CI/CD: comprobar la coherencia de normales de un lote de sprites generados mediante métricas de error de nivel de sombra y de ángulo.
+- ReiluminaciÃ³n en tiempo real de sprites en un motor 2D: llamando al modelo por sprite (5,10 ms en un solo hilo de CPU), el motor puede recalcular normales al cambiar la direcciÃ³n de la luz sin tocar la GPU.
+- Herramientas de autorÃ­a de pixel art: integraciÃ³n en un editor para previsualizar sombreado dinÃ¡mico sobre sprites planos existentes y corregir el resultado manualmente.
+- Renderizado WASM en navegador: el modelo corre en el pÃ¡gina cliente con el mismo binario C11 compilado a WebAssembly, sin servidor de inferencia.
+- GeneraciÃ³n de atlas de iluminaciÃ³n para juegos: preprocesado por lotes de todos los sprites a 196,1 sprites por segundo en un Ãºnico nÃºcleo permite reiluminar catÃ¡logos enteros en segundos.
+- Prototipado de mecÃ¡nicas de luz en game jams: al pesar 1,7 MB en FP16 y no requerir runtime de deep learning, se puede incluir en el repositorio del juego y ejecutar en hardware modesto.
+- ValidaciÃ³n de coherencia de normales en pipelines de assets: comparar la predicciÃ³n del modelo con el sombreado original para detectar sprites con cÃ³digos de sombreado mal pintados.
 
 ## Benchmarks y rendimiento
 
-Evaluación one-shot sobre familias de objetos no vistas, comparada con la línea base clásica ajustada (`cone0.75/1.0`). Las métricas son el error medio de nivel de sombra (`tier_err`, menor es mejor) y el error angular medio (`deg`) promediados en un anillo de 8 direcciones de luz.
+Resultados publicados por el autor. La mÃ©trica principal es `tier_err` (menor es mejor) sobre familias no vistas durante el entrenamiento; `Edge Recall` mide la recuperaciÃ³n de bordes con Ã¡ngulos de 45Â° o mÃ¡s y `Smooth Chatter` la inestabilidad del sombreado en superficies lisas.
 
-### SEALED_V2 (familias duras no vistas: `sculpted_skull`, `crystal_cluster`, `sanctuary_statue`)
+| Release / hito | Mallas 3D limpias | 8 familias no vistas | `B_CONFIRM` (3 fam.) | `SEALED_LEGACY` (2 fam.) | Edge Recall | Smooth Chatter |
+|---|---|---|---|---|---|---|
+| `v2` distribuida (19 matemÃ¡ticas antiguas) | 0 | 0,5069 | 0,5288 | 0,4252 | 56,8% | 77,0 |
+| Stage C1 (`Mix50`) | 12 | 0,4784 | 0,4965 | 0,3981 | 59,9% | 17,0 |
+| Stage C2 (`Mix75`) | 24 | 0,4744 | 0,4830 | 0,4127 | 61,8% | 12,0 |
+| Stage C3 (`Mix75`) | 35 | 0,4697 | 0,4745 | 0,4011 | 60,2% | 13,7 |
+| `v3` distribuida (`Mix75`, 8k) | 47 | 0,4712 | 0,4775 | 0,3943 | 64,9% | 19,3 |
 
-| Condición de entrada | Cone clásico (`tier_err` / `deg`) | CGIO-OBJ-LIT-16 3 semillas (`tier_err` / `deg`) | Reducción relativa |
-| :--- | :---: | :---: | :---: |
-| `clean_4shade` | 0.5929 / 26.74° | **0.4831** / **21.89°** | +18.5% |
-| `nes_3shade` | 0.6289 / 28.31° | **0.5164** / **23.23°** | +17.9% |
-| `cel_2shade` | 0.6643 / 30.51° | **0.5861** / **26.23°** | +11.8% |
-| `ink_outer_unmarked` | 0.7230 / 35.74° | **0.5627** / **25.56°** | +22.2% |
-| `ink_crease_unmarked` | 0.9317 / 46.52° | **0.6715** / **29.61°** | +27.9% |
-| `ink_crease_locked` | 0.9317 / 46.52° | **0.6685** / **29.44°** | +28.3% |
-| `eyes_clustered_unmarked` | 0.6223 / 28.02° | **0.5168** / **23.23°** | +17.0% |
-| `right_lit_toggled` | 0.5884 / 26.57° | **0.4796** / **21.75°** | +18.5% |
+| Familia no vista | `v2` FP16 (`tier_err`) | `v3` 3 semillas (`tier_err`) | Cambio (`v2` â†’ `v3`) |
+|---|---|---|---|
+| `flared_bell` | 0,5302 | 0,4803 | -9,4% |
+| `caged_lantern` | 0,5212 | 0,5002 | -4,0% |
+| `goblet_chalice` | 0,5349 | 0,4519 | -15,5% |
+| `capped_chest` | 0,4580 | 0,3815 | -16,7% |
+| `sanctuary_statue` | 0,6111 | 0,5351 | -12,4% |
 
-### SEALED_LEGACY (familias no vistas: `stemmed_flask`, `capped_chest`)
-
-| Condición de entrada | Cone clásico (`tier_err` / `deg`) | CGIO-OBJ-LIT-16 3 semillas (`tier_err` / `deg`) | Reducción relativa |
-| :--- | :---: | :---: | :---: |
-| `clean_4shade` | 0.5160 / 24.01° | **0.3693** / **17.27°** | +28.4% |
-| `nes_3shade` | 0.5632 / 25.97° | **0.4130** / **19.29°** | +26.7% |
-| `cel_2shade` | 0.6071 / 28.41° | **0.4732** / **22.23°** | +22.1% |
-| `ink_outer_unmarked` | 0.6542 / 32.52° | **0.4516** / **21.42°** | +31.0% |
-| `ink_crease_unmarked` | 0.7933 / 39.57° | **0.5055** / **23.32°** | +36.3% |
-| `ink_crease_locked` | 0.7933 / 39.57° | **0.4786** / **22.24°** | +39.7% |
-
-### Paridad del runtime C11 (`relight16_v2_fp16.nn.cgio`)
+Paridad y velocidad reportadas:
 
 | Prueba | Resultado |
-| :--- | :--- |
-| FP16 frente a FP32 (test unitario C11) | 0.0084° medio / 0.0343° máximo de diferencia angular |
-| C11 frente a PyTorch en `SEALED_V2` (3.600 vistas, semilla 202) | PyTorch FP32: `tier_err = 0.4819`; C11 FP16: `tier_err = 0.4818` (21.81°, 4,50 ms/sprite) |
+|---|---|
+| C11 FP16 frente a PyTorch FP16 (10 sprites de calle) | 0,0060Â° de diferencia angular media / 0,0343Â° mÃ¡xima |
+| Paridad de pesos FP16 frente a FP32 | 0,0091Â° media / 0,0343Â° mÃ¡xima |
+| Velocidad C11 en CPU de un solo hilo | 5,10 ms/sprite (196,1 sprites/s, benchmark de 250 iteraciones) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el runtime C11 (ejecución en CPU); en PyTorch, 1,7 MB de pesos en FP16 implican una huella de memoria de decenas de megabytes, muy inferior a 1 GB.
-- GPU recomendadas: no se especifican; el caso de uso declarado es CPU.
-- Cabe en cualquier GPU de consumo y en CPU sin aceleración; 222 sprites/s en un solo hilo en Apple Silicon.
-- Opciones de despliegue: runtime propio en C11 (ISO C11, sin dependencias), compilación a WASM para navegador y pesos `.safetensors` para PyTorch.
-- Latencia y throughput estimados: aproximadamente 4,5 ms por sprite (222 sprites/s en un hilo) en Apple Silicon; no se han publicado cifras para GPU.
+- VRAM estimada para inferencia: no disponible; el modelo cabe en memoria de CPU sin GPU (1,7 MB en FP16, 3,5 MB en FP32).
+- GPU recomendadas: no disponible, no es un requisito del modelo. El autor solo documenta ejecuciÃ³n en CPU.
+- Cabe en cualquier GPU consumer y tambiÃ©n en CPU: con menos de 2 MB de pesos FP16, no existe restricciÃ³n prÃ¡ctica de VRAM.
+- Opciones de despliegue: implementaciÃ³n propia en C11 sin dependencias (ISO C11) y compilaciÃ³n a WASM. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 5,10 ms/sprite, 196,1 sprites/s en un solo hilo de CPU sobre Apple Silicon, con el runtime C11 en FP16.
 
 ## Comparativa con modelos similares
 
-Se compara frente a la línea base clásica ajustada (`cone0.75/1.0`) usada por el autor. No se dispone de resultados de otros estimadores neuronales de normales para pixel art en la información proporcionada.
+No se han publicado en la informaciÃ³n disponible comparativas frente a otros estimadores de normales para pixel art. El Ãºnico punto de referencia documentado por el autor es el baseline clÃ¡sico de cono (`cone0.75/1.0`), cuyos resultados completos estÃ¡n en `eval_report_v2.json`.
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento (`SEALED_V2`, `clean_4shade`) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CGIO-OBJ-LIT-16 (`base=32`) | 910.947 | Sprite 16×16 | `tier_err` 0.4831 / 21.89° | MIT | Hugging Face (pesos y demo Space) |
-| CGIO-OBJ-LIT-16 (`base=24`) | 513.291 | Sprite 16×16 | no disponible | MIT | Hugging Face (pesos) |
-| Cone clásico (`cone0.75/1.0`) | no disponible | Sprite 16×16 | `tier_err` 0.5929 / 26.74° | no disponible | Línea base del proyecto |
-| Otros estimadores de normales para pixel art | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | ParÃ¡metros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CGIO-OBJ-LIT-16 `v3` | 910.947 | 16Ã—16 pÃ­xeles, 6 canales | MIT | Hugging Face, C11 y WASM |
+| CGIO-OBJ-LIT-16 `v2` (legado) | no disponible | 16Ã—16 pÃ­xeles | MIT | `weights/` del mismo repo |
+| Baseline clÃ¡sico de cono (`cone0.75/1.0`) | no aplica (mÃ©todo matemÃ¡tico) | 16Ã—16 pÃ­xeles | no disponible | Reportado en `eval_report_v2.json` |
 
 ## Limitaciones y advertencias
 
-- La evaluación se ha realizado únicamente sobre familias de props sintéticas 3D procedurales; la generalización a sprites artesanales reales no está cuantificada.
-- La entrada está fija a 16×16 píxeles; los sprites de mayor resolución requerirían redimensionado o entrenamiento adicional.
-- El error angular medio ronda los 17°–30° en las condiciones evaluadas: las normales son aproximaciones, no reconstrucción geométrica exacta.
-- El modelo no es un modelo de lenguaje: no dispone de capacidades de generación de texto, razonamiento lingüístico ni tool calling.
-- El aviso de licencia del autor distingue entre la licencia MIT de código, pesos y generador de props, y los recursos de marca o personajes propietarios mostrados en la previsualización del Space interactivo.
-- El repo pesa 0,0 GB según la metadata de Hugging Face, aunque el autor declara pesos de 1,7 MB y 1,0 MB; puede haber incoherencia en la metadata de la plataforma.
-- Registro muy reciente (creado el 2026-12-29) y sin descargas ni likes: no hay evidencia externa de validación por terceros.
+- Dominio estrecho: el modelo solo procesa sprites de 16Ã—16 pÃ­xeles con el esquema de cinco cÃ³digos de sombreado (`0..4`); no acepta otras resoluciones ni imÃ¡genes naturales.
+- La evaluaciÃ³n se limita a familias de objetos sintÃ©ticas generadas por el autor; no hay evidencia publicada de generalizaciÃ³n a sprites de producciÃ³n de terceros.
+- El conjunto de evaluaciÃ³n y las mallas de entrenamiento son de creaciÃ³n propia (clean-room), por lo que las cifras de `tier_err` pueden no transferirse a estilos artÃ­sticos distintos.
+- Los activos propietarios mostrados en la vista previa del Space estÃ¡n sujetos a su propia licencia; la licencia MIT cubre el modelo, no necesariamente esos activos.
+- La versiÃ³n `v2` y sus pesos permanecen archivados por reproducibilidad; conviene fijar la versiÃ³n usada en producciÃ³n porque `v3` la sustituye como pesos principales.
+- La documentaciÃ³n indica que el 100% clean-room (sin regularizador procedural) fue peor que `v3` en generalizaciÃ³n, lo que implica sensibilidad a la composiciÃ³n del entrenamiento.
+- No hay datos publicados sobre sesgos, alucinaciÃ³n ni comportamiento con entradas fuera de distribuciÃ³n.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16
-- Demo interactiva (Space): https://huggingface.co/spaces/cgio-llc/CGIO-OBJ-LIT-16
-- Informe de evaluación: `eval_report_v2.json` (referenciado en la model card del repositorio)
-- Código del generador procedural: `src/cg_gen_props.c` (referenciado en la model card del repositorio)
+- Demo interactiva en Spaces: https://huggingface.co/spaces/cgio-llc/CGIO-OBJ-LIT-16
+- Informe de evaluaciÃ³n `v3`: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16/blob/main/eval_report_v3.json
+- Informe de evaluaciÃ³n `v2`: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16/blob/main/eval_report_v2.json
+- Pesos `v3` FP16 en safetensors: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16/blob/main/weights/relight16_v3_fp16.safetensors
+- Pesos `v3` FP16 para C11 y WASM: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16/blob/main/weights/relight16_v3_fp16.nn.cgio
+- Pesos `v3` FP32 de referencia: https://huggingface.co/cgio-llc/CGIO-OBJ-LIT-16/blob/main/weights/relight16_v3.nn.cgio

@@ -5,7 +5,7 @@
   "author": "utkucoban",
   "url": "https://huggingface.co/utkucoban/NanoDiffuser",
   "created_at": "2026-09-05T18:05:51.000Z",
-  "updated_at": "2026-10-28T03:38:52.000Z",
+  "updated_at": "2026-12-31T21:58:46.000Z",
   "license": "openrail++",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 397334429,
-  "storage_human": "397 MB",
+  "storage_bytes": 663291676,
+  "storage_human": "663 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -44,5 +44,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "NanoDiffuser: Fast Local AI - App Store - Apple",
+      "url": "https://apps.apple.com/us/app/nanodiffuser-fast-local-ai/id6838160282",
+      "snippet": "22.12.2026 ... NanoDiffuser uses the NanoDiffuser model (CreativeML Open RAIL++-M). ... Utku Coban. Size: 103 MB. Category: Graphics & Design. Compatibility ..."
+    },
+    {
+      "title": "Terms of Use & Remix License - Heimdall",
+      "url": "https://heimdall.fyi/legal/terms/",
+      "snippet": "24.12.2026 ... These restrictions apply to NanoDiffuser by Utku Çoban and the model it converts, SDXS-512-DreamShaper, both licensed under the CreativeML ..."
+    }
+  ]
 }

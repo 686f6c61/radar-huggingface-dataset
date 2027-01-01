@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Affine-I-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Affine-I-9B, publicado por el usuario ggufvault a partir del modelo base affine-sn120/Affine-I-9B. El modelo base traza su linaje al checkpoint XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, un modelo derivado de la familia Qwen3.5 con capacidad de vision y entrada image-text-to-text. El repositorio ofrece cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp para su despliegue local en Ollama, LM Studio, Jan, Open WebUI y llama.cpp.
+Affine-I-9B-GGUF es un repositorio de cuantizaciones estáticas GGUF (Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp por el usuario ggufvault a partir del modelo multimodal affine-sn120/Affine-I-9B, que a su vez deriva por destilación y SFT de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B. Está pensado para desplegar el modelo en local con Ollama, llama.cpp, LM Studio, Jan u Open WebUI, sin necesidad de GPU de datacenter ni de infraestructura de servidor. El modelo base tiene 9,41B de parámetros según la model card (8.953.803.264 en los metadatos del Hub) y arquitectura Qwen3_5ForConditionalGeneration con soporte de visión (pipeline image-text-to-text y ficheros mmproj).
 
-El modelo cuenta con 9.410 millones de parametros (8.953.803.264 segun los metadatos del Hub) y arquitectura Qwen3_5ForConditionalGeneration, con soporte de plantilla ChatML preparada para etiquetas think. Su relevancia actual radica en que permite ejecutar un modelo multimodal de casi 9.000 millones de parametros en hardware de consumo, manteniendo capacidades de codigo, agentes y tool calling, con licencia MIT. Se publico el 20 de diciembre de 2026 y se actualizo el 28 de diciembre de 2026, acumulando 2.050 descargas.
+El interés de esta versión está en que empaqueta en un único repo las cuantizaciones K-quant listas para usar, manteniendo la plantilla de chat ChatML (Qwen/thinking-ready) y el formato de tool calling del modelo original, lo que permite que el modelo se comporte como agente con función calling en claves que no tienen acceso a la versión de precisión completa. Los tags del autor destacan orientación a agente, código y contexto largo, aunque estos datos no están cuantificados en la ficha.
+
+La licencia MIT y la disponibilidad en formatos GGUF lo hacen especialmente atractivo para prototipado local y para equipos que quieran ejecutar razonamiento multimodal (imagen + texto) en hardware consumer. El repo acumula 2.183 descargas desde su publicación el 20 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, image-text-to-text) |
-| Parametros totales | 9.41B (8.953.803.264 segun metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE, segun la informacion disponible) |
-| Longitud de contexto | no disponible (etiquetado como long-context, sin cifra concreta) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M disponibles en el repo ggufvault/Affine-I-9B-i1-GGUF |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, familia Qwen3.5) |
+| Parametros totales | 9,41B (8.953.803.264 en metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (los tags indican "long-context") |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (estaticas K-quant); versiones IQ4_NL, IQ4_XS, IQ3_M en ggufvault/Affine-I-9B-i1-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj |
-| Tamano del repositorio | 22.0 GB |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), compatible con --jinja |
-| Tokens de parada | &lt;|im_end|&gt;, &lt;|im_start|&gt; |
-| Sampling por defecto | temperature=0.6, top_p=0.95, top_k=20 |
+| Formato de pesos | GGUF (para llama.cpp/Ollama/LM Studio); MMProj para proyección visual |
+
+Datos adicionales: chat template ChatML (Qwen / Thinking-Ready, 3.915 caracteres, compatible con `--jinja`); stop/EOS tokens `<|im_end|>` y `<|im_start|>`; temperatura 0.6, top_p 0.95 y top_k 20 en `generation_config.json`; tamaño del repo 22,0 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa texto e imagenes (pipeline image-text-to-text). La model card incluye la plantilla Jinja2 completa con tokens especiales de vision (&lt;|vision_start|&gt;, &lt;|image_pad|&gt;, &lt;|vision_end|&gt;) y de video, ademas de tokens de audio (&lt;|mimo_audio_start|&gt;, &lt;|audio_pad|&gt;, &lt;|mimo_audio_end|&gt;) heredados del linaje MiMo. El modelo usa plantilla ChatML preparada para etiquetas think, lo que indica soporte de modo de razonamiento. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
+El modelo base es un transformer multimodal de la familia Qwen3.5 con 9,41B de parámetros, enmarcado en el pipeline `image-text-to-text`. La plantilla de chat (Jinja2 embebida en el GGUF) contempla series especiales para imagen (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y vídeo (`<|vision_start|>`, `<|video_pad|>`, `<|vision_end|>`), además de audio en la línea MiMo (`<|mimo_audio_start|>`, `<|audio_pad|>`, `<|mimo_audio_end|>`), lo que indica una arquitectura multimodal nativa con proyecciones específicas por modalidad. Los ficheros `mmproj` incluidos en el repo sirven precisamente como proyector visual para que llama.cpp/llama-server pueda procesar imágenes.
 
-El proceso de cuantizacion se realizo mediante conversion estatica K-Quant con llama.cpp. El corpus de calibracion es bartowski_v6 (GGUFVault v6 Hybrid: chat + tool + code + CoT), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. Se trata de una mezcla estratificada multidominio que combina conversacion multi-turno, function/tool calling, matematicas con cadena de pensamiento y fragmentos de codigo, lo que busca preservar la precision de las cuantizaciones en esos dominios.
+El linaje declarado es XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, lo que implica un proceso de destilación desde un modelo de la familia MiMo (Xiaomi) sobre backbone Qwen. A partir de ahí, el autor original (affine-sn120) habría realizado un SFT orientado a agente, código y razonamiento en el entorno Bittensor subnet 120 (SN120). No se dispone en la información proporcionada de número de tokens de entrenamiento, composición del dataset del SFT, ni de si se aplicó RLHF o DPO. La cuantización se ha realizado con llama.cpp usando la calibración `bartowski_v6` Hybrid v6 (mezcla de Bartowski calibration_datav5, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca) para cubrir chat multi-turno, tool calling, razonamiento con cadena de pensamiento y código.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con plantilla ChatML preparada para etiquetas think.
-- Procesamiento de imagenes y texto (image-text-to-text) mediante el proyector mmproj incluido en el repositorio.
-- Soporte de tool calling / function calling, con formato &lt;tools&gt;...&lt;/tools&gt; en el prompt y salida en &lt;tool_call&gt;{"name": "...", "arguments": {...}}&lt;/tool_call&gt;.
-- Capacidades de agente y razonamiento multi-paso, segun las etiquetas agent y los benchmarks de tareas de automatizacion (AutomationBench, Terminal Bench, Toolathlon, JobBench).
-- Generacion de codigo, con evaluaciones de SWE Verified y SWE Pro en el modelo base.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tokens de audio y video definidos en la plantilla, aunque no se confirma si estan activos en este checkpoint.
-- Uso con contexto largo (etiqueta long-context, sin cifra concreta).
-- Compatible con endpoints y runtimes de llama.cpp: Ollama, LM Studio, Jan, Open WebUI.
+- Generación de texto multimodal: entrada de imagen o vídeo junto con texto (pipeline image-text-to-text, con ficheros mmproj).
+- Razonamiento y cadena de pensamiento con plantilla ChatML "thinking-ready" (etiquetas think) y stop tokens específicos.
+- Tool calling / function calling en formato JSON con `<tool_call>{...}</tool_call>` y bloque `<tools>` en el system prompt.
+- Capacidades de agente: los benchmarks del modelo base incluyen AutomationBench, Terminal Bench 2.1, Toolathlon-Verified y JobBench, lo que señala entrenamiento específico para tareas agenticas.
+- Programación y reparación de código: SWE Verified, SWE Pro y un benchmark propio de código.
+- Matemáticas y razonamiento cuantitativo (componente gsm8k en la calibración).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidad visual: MiMo Visual Coding (mini) y manejo de imágenes mediante tokens de visión.
+- Compatible con runtimes locales (`llama.cpp`, Ollama, LM Studio, Jan, Open WebUI) y endpoints compatibles (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente de codigo local: el modelo puede generar y revisar codigo en un entorno de desarrollo sin conexion, cuantizado en Q6_K o Q5_K_M en una GPU de consumo; el linaje MiMo-V2.6 y los benchmarks SWE Verified (61.1 en el modelo base) lo orientan a tareas de ingenieria de software.
-- Agente de terminal y automatizacion: con soporte de tool calling y el benchmark Terminal Bench 2.1 (37.1 en el modelo base), puede ejecutar tareas de shell, gestion de ficheros y pipelines automatizados llamando a funciones externas mediante el formato &lt;tool_call&gt;.
-- Analisis de imagenes en local: el pipeline image-text-to-text y el fichero mmproj permiten describir capturas, extraer datos de documentos escaneados o interpretar graficos grabados en disco sin depender de APIs.
-- Atencion al cliente en multi-turno: la plantilla ChatML con soporte de herramientas permite gestionar conversaciones con llamadas a funciones (consultas de estado, busqueda en bases de conocimiento) ejecutadas localmente.
-- Razonamiento matematico y resolucion de problemas con cadena de pensamiento: la calibracion incluye gsm8k y la plantilla es thinking-ready, apto para generar pasos intermedios antes de la respuesta final.
-- Copiloto de escritorio con privacidad de datos: al ejecutarse en Ollama, LM Studio o Open WebUI, el procesamiento de documentos internos, imagenes y datos sensibles se hace en el equipo del usuario sin enviar nada a la nube.
-- Evaluacion y fine-tuning experimental: con licencia MIT y pesos GGUF de diferentes precisiones, sirve para prototipar cuantizaciones o comparar calidad entre Q4_K_M y Q8_0 en un flujo de trabajo de investigacion.
+- Despliegue de asistente multimodal en estación de trabajo: usando llama.cpp con `--mmproj`, el modelo responde a prompts con imágenes (capturas de pantalla, diagramas, despliegues de error) en GPUs consumer de 12-16 GB con Q4_K_M.
+- Agente de programación en editor o CLI: el modo de tool calling JSON y la orientación a SWE lo hacen adecuado para agentes que aplican parches, ejecutan tests y leen ficheros, con el chat template ya integrado en el GGUF para Ollama/LM Studio.
+- Automatización de tareas de terminal (Terminal Bench): agentes que ejecutan comandos y razonan sobre la salida, encadenando varios pasos con cadena de pensamiento.
+- Atención interna sobre tickets con imágenes: recepción de capturas de usuarios para triage automatizado; el modelo puede describir pantallas y sugerir respuestas técnicas.
+- Preprocesado de documentación técnica con OCR visual: extracción de información de diagramas, tablas y capturas para generar informes o issues.
+- Prototipos offline o en entornos air-gapped: la licencia MIT y el formato GGUF permiten uso comercial y distribución cerrada sin salida a Internet.
+- Evaluación y benchmarking interno: uso del modelo como referencia local para comparar políticas de cuantización con `bartowski_v6` antes de llevarlas a producción.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son figuras de referencia del modelo base antes de la cuantizacion, copiadas de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B:
+Los datos aportados corresponden al modelo base antes de cuantizar, copiados de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B. Para el GGUF cuantizado no se han publicado resultados propios.
 
-| Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
-| --- | --- | --- | ---: | ---: |
-| Codigo | SWE Verified | avg@3 | 60.0 | 61.1 |
-| Codigo | SWE Pro | avg@3 | 32.0 | 44.6 |
-| Codigo | MiMo Code (mini) | avg@3 | 19.5 | 51.6 |
-| Ciberseguridad | MiMo Cyber (mini) | avg@3 | 5.7 | 31.3 |
-| General | AutomationBench v1.0.6 | avg@1 | 5.0 | 30.3 |
-| General | Terminal Bench 2.1 | avg@1 | 27.0 | 37.1 |
-| General | Toolathlon-Verified | avg@1 | 25.9 | 35.2 |
-| General | OfficeQA | avg@1 | 9.0 | 19.5 |
-| General | JobBench | avg@1 | 2.6 | 18.3 |
-| General | MiMo General (mini) | avg@1 | 28.5 | 62.2 |
-| Visual | MiMo Visual Coding (mini) | avg@1 | 61.7 | 64.0 |
+| Dominio | Benchmark | Métrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
+|---|---|---:|---:|---:|
+| Código | SWE Verified | avg@3 | 60,0 | 61,1 |
+| Código | SWE Pro | avg@3 | 32,0 | 44,6 |
+| Código | MiMo Code (mini)† | avg@3 | 19,5 | 51,6 |
+| Ciberseguridad | MiMo Cyber (mini)† | avg@3 | 5,7 | 31,3 |
+| General | AutomationBench v1.0.6 | avg@1 | 5,0 | 30,3 |
+| General | Terminal Bench 2.1 | avg@1 | 27,0 | 37,1 |
+| General | Toolathlon-Verified | avg@1 | 25,9 | 35,2 |
+| General | OfficeQA | avg@1 | 9,0 | 19,5 |
+| General | JobBench | avg@1 | 2,6 | 18,3 |
+| General | MiMo General (mini)† | avg@1 | 28,5 | 62,2 |
+| Visual | MiMo Visual Coding (mini)† | avg@1 | 61,7 | 64,0 |
 
-No se han publicado en la informacion disponible resultados de benchmarks de las cuantizaciones GGUF concretas (Q4_K_M, Q5_K_M, Q6_K, Q8_0) frente al modelo base en fp16/bf16.
+Los benchmarks marcados con † son internos del autor. El SFT de MiMo supera al Qwen3.5 base de forma notable en tareas agenticas y de código, especialmente en MiMo General (28,5 → 62,2) y MiMo Code (19,5 → 51,6). No hay datos de MMLU, HumanEval, GSM8K ni de pérdida por cuantización Q4_K_M frente a Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 9.41B en bf16 requiere aproximadamente 19 GB; en Q8_0 unos 10 GB; en Q6_K unos 7,5 GB; en Q5_K_M unos 6,5 GB; en Q4_K_M unos 5,5 GB (estimaciones teoricas a partir del numero de parametros, sin datos oficiales del repositorio).
-- GPU recomendadas: A100 40/80 GB o H100 para Q8_0 con margen amplio de contexto; RTX 4090 (24 GB) o RTX 3090 (24 GB) para Q8_0 y Q6_K con contextos largos; RTX 4080 (16 GB) o similar para Q6_K y Q5_K_M; GPUs de 8-10 GB para Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con Q4_K_M y Q5_K_M; con 12-16 GB se puede usar Q6_K; con 24 GB, Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repositorio incluye proyector mmproj para multimodal.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada (inferencia con llama.cpp, contextos cortos): Q4_K_M ~5,5-6,5 GB; Q5_K_M ~6,5-7,5 GB; Q6_K ~7,5-8,5 GB; además hay que sumar el `mmproj` para entrada visual (típicamente 0,5-1,5 GB) y el KV cache, que crece con la longitud de contexto.
+- GPUs recomendadas: RTX 4090 (24 GB) para Q6_K y multimodal con contexto largo; RTX 3090/4080 (24/16 GB) para Q5_K_M y Q4_K_M; A100 40/80 GB y H100 80 GB si se necesita servir con vLLM o llama-server a concurrencia alta.
+- GPUs consumer compatibles: sí, en tarjetas con 8 GB o más para Q4_K_M con contexto moderado; 12 GB permiten Q5_K_M con `mmproj`; 16 GB permiten Q6_K con ventana media. Por debajo de 8 GB solo caben cuantizaciones IQ de la variante i1 y en CPU (no recomendado para multimodal).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con `--mmproj` y `--jinja`), Ollama, LM Studio, Jan, Open WebUI. El repo no publica safetensors originales, por lo que vLLM/TGI no son directamente aplicables sin reconvertir desde el modelo base.
+- Latencia y throughput: no disponibles. El autor no publica cifras de tok/s ni TTFT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Affine-I-9B-GGUF (este) | 9.41B | no disponible (etiqueta long-context) | Figuras heredadas de MiMo-V2.6-Distill-Qwen-9B (SWE Verified 61.1, Terminal Bench 37.1) | MIT | Hugging Face, GGUF en Q8_0/Q6_K/Q5_K_M/Q4_K_M |
-| Qwen3.5-9B | 9B (aprox.) | no disponible | SWE Verified 60.0, Terminal Bench 27.0 segun tabla de referencia | no disponible | no disponible |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B (aprox.) | no disponible | SWE Verified 61.1, AutomationBench 30.3, MiMo General 62.2 | no disponible | Hugging Face (checkpoint original) |
-| ggufvault/Affine-I-9B-i1-GGUF | 9.41B | no disponible | Cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M), sin benchmarks publicados | MIT | Hugging Face |
+| ggufvault/Affine-I-9B-GGUF (este) | 9,41B | no disponible | MIT | GGUF | Cuantizado K-quant con calibración bartowski_v6 |
+| affine-sn120/Affine-I-9B (base) | ~9,4B | no disponible | MIT | safetensors | Versión original, apta para transformers/vLLM |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | no disponible | safetensors | Linaje directo; benchmarks de la tabla anterior |
+| ggufvault/Affine-I-9B-i1-GGUF | ~9,4B | no disponible | MIT | GGUF | Variante con cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M) |
 
-No se dispone de datos sobre modelos comparables adicionales de la misma categoria (9B multimodales) en la informacion proporcionada.
+No se dispone de comparación directa en benchmarks con Qwen3.5-9B u otros modelos de 9B para esta versión cuantizada; la única referencia es la tabla del modelo base.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones de fidelidad publicadas para este checkpoint cuantizado.
-- La cuantizacion puede degradar la precision en tareas sensibles (razonamiento matematico, codigo en contextos largos); se recomienda validar con Q5_K_M o superior antes de producir.
-- No se especifican los idiomas soportados ni la calidad en castellano; no hay datos disponibles.
-- La longitud de contexto real no se detalla en la ficha del repositorio; la etiqueta long-context es declarativa.
-- Los tokens de audio y video aparecen en la plantilla Jinja2, pero no se confirma que el proyector mmproj incluya el componente de audio o video.
-- La licencia MIT del repositorio de cuantizacion no garantiza por si sola los terminos del modelo base; conviene revisar la licencia de affine-sn120/Affine-I-9B y de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B antes de uso comercial.
-- Los benchmarks mostrados corresponden al modelo base pre-cuantizacion; no hay mediciones de las versiones GGUF.
-- El modelo se publico hace pocos dias (20 de diciembre de 2026) y el mantenimiento del repositorio es reciente; faltan datos de estabilidad en produccion.
-- Se recomienda usar la plantilla ChatML con --jinja y los tokens de parada indicados; un formato incorrecto puede producir salidas malformadas en tool calling.
+- La cuantización Q4_K_M introduce pérdida frente a la versión safetensors; en tareas de código y agenticas sensibles a errores de un único token conviene validar con el modelo base antes de producción.
+- La versión GGUF se ejecuta en llama.cpp/Ollama/LM Studio; funcionalidades como tool calling y thinking dependen de que el cliente aplique correctamente la plantilla ChatML (usar `--jinja` en llama.cpp o el template embebido en Ollama/LM Studio).
+- El audio aparece en la plantilla pero no hay fichero `mmproj` de audio en la información proporcionada; no se garantiza soporte de audio en este runtime.
+- No existe información sobre idiomas soportados, sesgos, PII o filtros de seguridad; el repositorio no documenta mitigaciones.
+- El modelo base es un ajuste sobre una cuantización de MiMo-V2.6; no se publica el dataset de SFT ni la composición de tokens, lo que dificulta evaluar riesgos de alucinación en dominios específicos.
+- Los benchmarks del modelo base incluyen varios internos (MiMo *) no verificables externamente; los únicos públicos son SWE Verified, SWE Pro, AutomationBench, Terminal Bench 2.1 y Toolathlon-Verified.
+- Licencia MIT en los metadatos del Hub; conviene conservar los avisos de copyright de ggufvault, affine-sn120 y XiaomiMiMo al redistribuir.
+- El contexto máximo declarado oficialmente no se publica en esta ficha; el tag "long-context" es orientativo y debe validarse empíricamente por el consumidor.
 
 ## Enlaces
 
-- Hugging Face (repositorio GGUF): https://huggingface.co/ggufvault/Affine-I-9B-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/Affine-I-9B-GGUF
 - Modelo base: https://huggingface.co/affine-sn120/Affine-I-9B
-- Linaje upstream: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Cuantizaciones iMatrix (IQ): https://huggingface.co/ggufvault/Affine-I-9B-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linaje (MiMo): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Variante iQuant iMatrix: https://huggingface.co/ggufvault/Affine-I-9B-i1-GGUF
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp

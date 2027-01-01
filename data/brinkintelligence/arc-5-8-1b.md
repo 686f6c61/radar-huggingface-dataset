@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Arc-5.8-1B es un modelo de lenguaje de 1.235 millones de parámetros publicado por BrinkIntelligence el 28 de diciembre de 2026, distribuido en formato GGUF con cuantización Q4_K_M de aproximadamente 770 MB. Se trata de un ajuste derivado del modelo base `saidutta69/Llama-3.2-1B-Instruct-heretic`, orientado a entornos locales con recursos limitados: portátiles de poca RAM y flujos de trabajo de terminal.
+Arc 5.8 1B es un modelo de lenguaje de 1.235 millones de parametros desarrollado por Brink Intelligence, resultado de un proceso de ajuste fino y post-entrenamiento sobre `saidutta69/Llama-3.2-1B-Instruct-heretic`, un derivado "heretic" (sin alineacion) de Llama 3.2 1B Instruct de Meta. Se distribuye unicamente en formato GGUF cuantizado en Q4_K_M (0,81 GB), pensado para equipos con poca RAM, entornos sin GPU y flujos de trabajo locales basados en terminal.
 
-El modelo está etiquetado para tareas de programación, ciberseguridad, ciencia y llamadas a herramientas estructuradas, con respuestas técnicas concisas. Su propuesta principal es ofrecer inferencia en CPU con huella mínima de memoria, lo que lo sitúa en la categoría de modelos de bolsillo para automatización local y pruebas autorizadas de seguridad.
+El modelo esta orientado a generacion de codigo, scripting, redes, ciencia, pruebas de seguridad autorizadas y llamadas estructuradas a herramientas. Su propuesta principal es la concision: el post-entrenamiento elimina muletillas, avisos legales y texto repetitivo, entregando respuestas directas. Incluye niveles de esfuerzo configurables ("effort levels") que controlan el presupuesto de razonamiento desde 0 hasta 16.384 tokens.
 
-Su relevancia radica en la combinación de licencia Apache 2.0, compatibilidad con `llama.cpp`, Ollama y LM Studio, y un tamaño que permite ejecutarlo sin GPU. Es importante señalar que el autor lo describe explícitamente como construido sobre una base "heretic" no alineada, destinada a investigación local y pruebas autorizadas.
+Es relevante ahora por su huella minima (aproximadamente 2 GB de RAM en total) y su soporte de tool calling estructurado con bloques cercados (`tool:bash`, `tool:list`, `tool:read`, `tool:write`, `tool:search`), lo que permite construir agentes locales sencillos sin infraestructura de servidor. Su licencia es la Meta Llama 3.2 Community License y solo soporta ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Llama 3.2 1B (base: `saidutta69/Llama-3.2-1B-Instruct-heretic`) |
-| Parametros totales | 1.235.814.432 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (aproximadamente 770 MB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio de 0,8 GB) |
+| Arquitectura | Transformer causal denso |
+| Parametros totales | 1.235.814.432 (aproximadamente 1B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (valor usado en el ejemplo de `llama-server`; no se especifica en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (0,81 GB / 0,75 GiB) |
+| Idiomas soportados | Ingles |
+| Licencia | Meta Llama 3.2 Community License (`llama3.2`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que Arc-5.8-1B es un derivado cuantizado del modelo `saidutta69/Llama-3.2-1B-Instruct-heretic`, que a su vez parte de la familia Llama 3.2 de 1B parámetros en su variante instruct. Los metadatos del Hub confirman la relación `base_model:quantized` sobre ese checkpoint, lo que implica un proceso de cuantización a GGUF Q4_K_M más que un reentrenamiento completo documentado.
+Arc 5.8 1B es un transformer causal denso de 1B parametros, heredado directamente de la arquitectura Llama 3.2 1B. Brink Intelligence realiza un ajuste fino y post-entrenamiento sobre la variante `heretic` de `saidutta69/Llama-3.2-1B-Instruct-heretic`, que elimina parcialmente la alineacion del modelo original de Meta. La model card describe un "refinamiento quirurgico anti-verbosidad" aplicado en el post-entrenamiento.
 
-No se han publicado detalles sobre el corpus de entrenamiento, el número de tokens utilizados, la composición del dataset ni si hubo fases de ajuste por refuerzo (RLHF o DPO). Tampoco consta información técnica sobre innovaciones concretas como decodificación especulativa o mecanismos de atención lineal. El autor lo describe como un modelo "directo" y de respuestas concisas, que corre en CPU con RAM mínima.
+No se publican detalles sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. Tampoco se documenta ninguna innovacion arquitectonica propia: la contribucion de Brink Intelligence se limita al ajuste fino y la exportacion a GGUF. El modelo reside en un unico archivo Q4_K_M de 0,81 GB.
 
 ## Capacidades
 
-- Generación de texto en inglés con respuestas técnicas concisas.
-- Programación: generación y asistencia de código según las etiquetas del modelo.
-- Ciberseguridad: orientado a pruebas de seguridad autorizadas y networking.
-- Ciencia y matemáticas básicas: etiquetado como foco del modelo.
-- Llamadas a herramientas estructuradas (tool calling): mencionado explícitamente en la model card.
-- Conversación multi-turno: el repositorio incluye la etiqueta `conversational`.
-- Ejecución local en CPU con `llama.cpp`, Ollama y LM Studio.
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Generacion de texto en ingles con estilo directo y conciso, sin muletillas ni avisos legales.
+- Generacion y edicion de codigo y scripts (la card menciona coding y scripting como areas de foco).
+- Redaccion de comandos de terminal y tareas de redes (por ejemplo, comprobar puertos en localhost).
+- Llamadas estructuradas a herramientas mediante bloques cercados: `tool:bash`, `tool:list`, `tool:read`, `tool:write`, `tool:search`.
+- Niveles de esfuerzo configurables en la CLI de Brink Intelligence y en `llama.cpp`: `auto` (sin limite), `none` (0 tokens), `low` (512), `medium` (2048), `high` (4096), `extra` (8192) y `max` (16384).
+- Capacidades basicas de razonamiento y matemáticas derivadas del modelo base, sin benchmarks publicados.
+- Solo entrada y salida de texto; no soporta imagenes, audio ni video.
+- No se documenta soporte de streaming de pensamiento ni modo de "thinking" estructurado; los niveles de esfuerzo actuan como presupuesto de razonamiento.
 
 ## Casos de uso
 
-- Asistente de terminal para desarrollo: el modelo puede ejecutarse con `llama.cpp` u Ollama directamente en local, respondiendo consultas de comandos, scripting y errores con latencia baja y consumo de memoria inferior a 1 GB.
-- Autocompletado y revisión de código en local: con 1B de parámetros y cuantización Q4_K_M, puede integrarse en editores o scripts para explicar fragmentos y proponer correcciones sin enviar código a servicios externos.
-- Automatización de tareas con tool calling: permite definir funciones y estructuras JSON para orquestar scripts en flujos de trabajo locales de CI o utilidades de escritorio.
-- Pruebas de seguridad autorizadas: etiquetado para ciberseguridad, puede asistir en la generación de payloads de laboratorio, análisis de cabeceras de red y documentación de hallazgos en entornos controlados.
-- Explicación de conceptos científicos y de redes: útil en entornos educativos o notas técnicas donde se requiere una respuesta breve y sin dependencia de red.
-- Prototipado rápido de agentes locales: su tamaño y formato GGUF permiten iterar rápidamente sobre prompts y flujos multi-paso en máquinas sin GPU.
-- Filtrado y clasificación de texto en pipelines ligeros: como modelo pequeño y conversacional, puede etiquetar consultas o clasificar entradas en herramientas de automatización local.
+- Automatizacion de terminal en local: ejecutar el modelo via `llama-cli` o `llama-server` con el bloque `tool:bash` para que genere comandos de shell concretos (escaneo de puertos, gestion de ficheros), adecuado porque el modelo cabe en sistemas con 2 GB de RAM y emite bloques directamente interpretables.
+- Asistente de programacion en equipos antiguos: uso con `llama.cpp` o Ollama en portatiles sin GPU para generar, completar y depurar scripts Python o Bash, limitando el esfuerzo a `low` o `medium` para mantener baja la latencia.
+- Agente local de gestion de ficheros: combinacion de `tool:list`, `tool:read` y `tool:write` para crear o sobrescribir ficheros con el formato `path`, `<<<CONTENT>>>`, `content`, util en tareas de refactorizacion o limpieza de directorios.
+- Pruebas de seguridad autorizadas en laboratorio: la card menciona explicitamente "authorized security testing" como area de foco, por lo que puede usarse para generar payloads de prueba y comandos de reconocimiento en entornos controlados, con base "heretic" sin alineacion.
+- Pipelines de automatizacion con API local OpenAI-compatible: usar `llama-server --port 8080 -c 8192` como endpoint local para llamadas programaticas (tags `endpoints_compatible`), adecuado cuando no hay acceso a APIs en la nube.
+- Busqueda y recuperacion de informacion en flujos de agente: mediante `tool:search` para lanzar consultas y combinar respuestas concretas, con el nivel `extra` o `max` si la tarea requiere trazas de verificacion largas.
+- Generacion de documentacion y explicaciones tecnicas concisas: el ajuste anti-verbosidad reduce el token output, util para resumenes en terminales o asistentes de chat integrados.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; con Q4_K_M ocupa aproximadamente 770 MB en disco y una huella de RAM del orden de 0,8–1,2 GB durante la generación.
-- GPU recomendadas: no disponibles ni necesarias; el modelo está diseñado para CPU. Cualquier GPU moderna con más de 2 GB de VRAM puede ejecutarlo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer actual; también en dispositivos con 2 GB de VRAM o incluso solo CPU.
-- Opciones de despliegue: `llama.cpp`, Ollama y LM Studio, según la model card. El autor no documenta despliegue con vLLM o TGI.
-- Latencia y throughput: no disponibles. Dado el tamaño, caben esperar velocidades de decenas de tokens por segundo en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en Q4_K_M (0,81 GB de pesos): aproximadamente 1,2-1,5 GB considerando overhead; la card recomienda unos 2 GB de RAM totales como margen.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) ejecuta el modelo con margen amplio; tambien cabe en iGPUs y en aceleradores modestos. No se aportan datos de throughput en A100 o H100, pero el modelo esta disenado para entornos CPU-only.
+- Cabe en GPU consumer (RTX 3050, RTX 4060, GTX 1060 y superiores) y en sistemas con CPU y 2 GB de RAM libre.
+- Opciones de despliegue documentadas: `llama.cpp` (`llama-cli`, `llama-server` con API OpenAI-compatible en el puerto 8080), Ollama (`Modelfile` con `FROM` el GGUF) y la CLI de Brink Intelligence. No se documenta vLLM ni TGI, aunque al ser un GGUF de 1B tambien podria ejecutarse en frameworks compatibles con Llama 3.2.
+- Latencia y throughput estimados: no disponibles; la card no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Arc-5.8-1B | 1,235 B | No disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face (78 descargas) |
-| Llama 3.2 1B Instruct | 1,23 B | 128K tokens (familia base) | Licencia Llama 3.2 | Safetensors, GGUF | Hugging Face / Meta |
-| saidutta69/Llama-3.2-1B-Instruct-heretic | 1,23 B (aprox.) | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen2.5-1.5B Instruct | 1,5 B | 32K tokens | Apache 2.0 | Safetensors, GGUF | Hugging Face |
+| Arc 5.8 1B | 1B (denso) | 8.192 (segun ejemplo de la card) | Llama 3.2 Community | GGUF Q4_K_M (0,81 GB) | Post-entrenado por Brink Intelligence, base "heretic" |
+| Arc 5.8 9B | 9B (denso) | No disponible | Apache 2.0 | GGUF Q4_K_M (5,68 GB) | Misma familia, mayor capacidad, misma modalidad texto |
+| Llama 3.2 1B Instruct (Meta) | 1B (denso) | 128K en la arquitectura original; no confirmado para esta variante | Llama 3.2 Community | SAFETENSORS, GGUF, varios | Modelo oficial con alineacion; el Arc 5.8 parte de una variante heretic |
+| saidutta69/Llama-3.2-1B-Instruct-heretic | 1B | No disponible | Licencia del modelo base (Llama 3.2) | No disponible | Modelo base directo de Arc 5.8 |
 
-Los datos de contexto de la familia Llama 3.2 y del modelo Qwen proceden de la documentación pública de esos proyectos, no del repositorio de Arc-5.8-1B. No hay datos de rendimiento comparativo publicado para Arc-5.8-1B.
+Los benchmarks comparativos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Base "heretic": el autor advierte de que el modelo parte de una base no alineada y lo destina a investigación local y pruebas autorizadas. No debe desplegarse en aplicaciones de cara al usuario sin evaluar la seguridad de las respuestas.
-- Idiomas: solo inglés; no hay evidencia de soporte multilingüe en la información disponible.
-- Contexto: no se documenta la longitud de contexto efectiva del checkpoint cuantizado. No asumir los 128K de Llama 3.2 sin verificar.
-- Alucinación: al ser un modelo de 1B cuantizado a Q4, la fiabilidad factual es limitada, especialmente en ciberseguridad y ciencia.
-- Licencia: Apache 2.0 permite uso comercial, pero la base original es un derivado de Llama 3.2 y pueden aplicarse condiciones de la licencia de Meta; revisar antes de distribuir.
-- Trazabilidad: hay 78 descargas y 0 me gusta en el momento de la consulta; el modelo es recién publicado y carece de validación externa o benchmarks.
-- Modelo base no verified: `saidutta69/Llama-3.2-1B-Instruct-heretic` no está verificado y no se detalla su proceso de ajuste.
+- Base "heretic" sin alineacion: la card advierte explicitamente de que el modelo parte de un peso abierto "unaligned" y esta pensado para investigacion local y pruebas autorizadas; puede producir contenido no filtrado, algo critico en produccion.
+- Idioma: solo ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion: un modelo de 1B presenta alta probabilidad de errores facticos; las respuestas concisas no son verificacion de correccion.
+- Sesgos: al derivar de Llama 3.2 y eliminar la alineacion, los sesgos del modelo original pueden amplificarse.
+- Licencia: Meta Llama 3.2 Community License. No es licencia abierta tipo Apache o MIT; pueden existir restricciones para uso comercial (revision de la licencia de Meta). Se debe confirmar con el texto legal antes de desplegar en producto.
+- Contexto: la card no declara la longitud de contexto oficial; el ejemplo de `llama-server` usa `-c 8192`, pero no se garantiza como maximo.
+- Cuantizacion unica: solo se distribuye Q4_K_M, por lo que no se puede evaluar la variacion de calidad por cuantizacion.
+- Los niveles de esfuerzo dependen de implementaciones que respeten los presupuestos de razonamiento en `llama.cpp`; en otros motores como vLLM o TGI el comportamiento puede diferir y no esta documentado.
+- Sin benchmarks: no existen datos publicados de MMLU, HumanEval, GSM8K ni similares, lo que dificulta evaluar rendimiento frente a modelos de 1B de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BrinkIntelligence/Arc-5.8-1B
 - Modelo base: https://huggingface.co/saidutta69/Llama-3.2-1B-Instruct-heretic
-- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- Arc 5.8 9B: https://huggingface.co/BrinkIntelligence/Arc-5.8-9B
+- Arc 5.8 26B-A4B: https://huggingface.co/BrinkIntelligence/Arc-5.8-26B-A4B
+- Arc 5.8 Ultra 30B: https://huggingface.co/BrinkIntelligence/Arc-5.8-Ultra-30B

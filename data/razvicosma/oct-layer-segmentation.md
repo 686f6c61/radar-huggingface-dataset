@@ -1,91 +1,89 @@
 # razvicosma/OCT-Layer-Segmentation
 
 ## Resumen
-OCT-Layer-Segmentation es un modelo de segmentacion semantica de capas de la retina en imagenes de tomografia de coherencia optica (OCT), desarrollado por Răzvan Claudiu Cosma (usuario `razvicosma`). Combina un backbone DINOv3 ViT-S/16 con un decodificador convolucional que etiqueta cada corte de retina en seis clases: ILM/RNFL, GCL+IPL, INL/OPL, ONL/IS-OS, RPE y coroide/fondo.
+`razvicosma/OCT-Layer-Segmentation` es un modelo de segmentación semántica de imágenes de tomografía de coherencia óptica (OCT) retiniana desarrollado por Răzvan Claudiu Cosma y colaboradores, descrito en su trabajo presentado en IEEE ICASC 2026. El modelo etiqueta cada corte OCT en seis clases: ILM/RNFL, GCL+IPL, INL/OPL, ONL/IS-OS, RPE y coroides/fondo. Resuelve el problema de delimitar automáticamente las capas retinianas, tarea crítica para la detección y seguimiento de drusas y patologías maculares.
 
-El modelo resuelve la delineacion automatica de capas retinianas, una tarea clave para cuantificar drusas y seguir su evolucion en enfermedades como la degeneracion macular asociada a la edad. Es relevante en el contexto de investigacion de imagen medica porque integra un backbone Transformer preentrenado de gran calidad (DINOv3) con un decodificador ligero, y reporta mejoras en Dice, IoU y error de borde frente a un U-Net clasico sobre el conjunto de test OCT5k.
+Técnicamente, utiliza el backbone `facebook/dinov3-vits16-pretrain-lvd1689m` (ViT-S/16 de DINOv3) combinado con un decodificador convolucional, entrenado sobre el conjunto OCT5k. En el conjunto de test, alcanza un Dice medio de 0,944 y un error medio de frontera de 1,27 píxeles, frente a 0,935 y 6,75 píxeles respectivamente de una U-Net de referencia. La capa RPE, la más fina, obtiene un Dice de 0,838.
 
-Se distribuye como pesos PyTorch (`.pth`) en un repositorio de 0,1 GB, orientado a investigacion y reproducible junto con un pipeline de reconstruccion 3D de volumen OCT.
+Es relevante por su combinación de precisión en fronteras y disponibilidad como modelo abierto (bajo licencia DINOv3) integrado en un pipeline de reconstrucción 3D y seguimiento de evolución de drusas.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-S/16 como backbone con decodificador convolucional |
+| Arquitectura | ViT-S/16 (DINOv3) como backbone + decodificador convolucional |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision por imagen) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en precision original) |
-| Idiomas soportados | no disponible (modelo de imagen, sin entrada ni salida de texto) |
-| Licencia | no disponible |
-| Formato de pesos | `.pth` (PyTorch), fichero `oct_layer_segmentation.pth` |
+| Longitud de contexto | no disponible (modelo de imagen; resolución de entrada no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de segmentación de imagen) |
+| Licencia | DINOv3 License (pesos); código Apache-2.0 |
+| Formato de pesos | archivo `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea un encoder de vision Transformer ViT-S/16 preentrenado con DINOv3 sobre el que se anade un decodificador convolucional que produce la segmentacion densa por pixeles. La salida se organiza en seis clases correspondientes a capas anatomicas de la retina: ILM/RNFL, GCL+IPL, INL/OPL, ONL/IS-OS, RPE y coroide/fondo.
+El modelo se construye sobre el ViT-S/16 de DINOv3 (`facebook/dinov3-vits16-pretrain-lvd1689m`), un transformer de visión preentrenado con auto-supervisión por DINOv3, al que se le añade un decodificador convolucional para la predicción densa de seis clases de capas retinianas. No se trata de un MoE ni de una arquitectura híbrida SSM; es un ViT con cabeza de segmentación.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste fino como RLHF o DPO (tampoco aplicarian a un modelo puramente visual). La evaluacion reportada se realiza sobre el conjunto de test OCT5k. Los pesos pesan aproximadamente 0,1 GB en el repositorio.
+Los detalles de entrenamiento (número de épocas, tokens de imagen, aumentos de datos, composición exacta del dataset OCT5k y si hubo ajuste fino con RLHF/DPO, algo improbable en segmentación) no se especifican en la model card. El trabajo evalúa el modelo frente a una U-Net de referencia en el conjunto de test de OCT5k.
 
 ## Capacidades
-- Segmentacion densa de imagenes OCT de retina en seis clases anatomicas.
-- Delimitacion precisa de bordes entre capas, con un error medio de contorno de 1,27 px.
-- Manejo de capas finas y dificiles, como la RPE, con Dice de 0,838.
-- Integracion en un pipeline de reconstruccion 3D de volumen OCT.
-- Compatible con el flujo de trabajo de segmentacion implementado en el repositorio de codigo del autor.
-- No soporta tool calling ni agentes (es un modelo de imagen sin componentes de texto).
-- No hay capacidades multilingues ni de generacion de texto.
+- Segmentación semántica densa de cortes OCT retinianos en seis clases (ILM/RNFL, GCL+IPL, INL/OPL, ONL/IS-OS, RPE y coroides/fondo).
+- Localización precisa de fronteras entre capas (error medio de frontera de 1,27 píxeles).
+- Manejo de capas finas complejas, como la RPE (Dice de 0,838).
+- Integración en un pipeline de reconstrucción volumétrica 3D y seguimiento de evolución de drusas (modelo complementario `OCT-Volume-Reconstruction`).
+- Procesamiento de imágenes médicas en formato de corte 2D (inferencia por slice).
+- No dispone de tool calling, agentes, capacidades multilingües ni modos de razonamiento; su función es exclusivamente de visión por computador.
 
 ## Casos de uso
-- Segmentacion de capas retinianas en investigacion clinica: el modelo etiqueta cada corte OCT en seis clases, permitiendo medir espesores por capa en estudios de pacientes.
-- Seguimiento de drusas en degeneracion macular: los mapas de segmentacion alimentan el pipeline de seguimiento 3D presente en el repositorio de codigo del autor.
-- Reconstruccion 3D de volumen OCT: el modelo encaja con el modelo de reconstruccion `OCT-Volume-Reconstruction` para generar volumentes 3D etiquetados.
-- Validacion de algoritmos clasicos: sirve como referencia frente a un U-Net (mejor Dice, IoU y error de borde en OCT5k).
-- Analisis morfometrico de bordes: el error de contorno de 1,27 px hace viable el estudio de interfaces finas como IS-OS y RPE.
-- Docencia y prototipado en imagen medica: bloques reutilizables con codigo abierto para construir experimentos de segmentacion.
-- Integracion como componente visual en aplicaciones de apoyo al diagnostico (con las cautelas que se indican abajo).
+- **Segmentación automática de capas retinianas en flujos clínicos de investigación**: dada una pila de cortes OCT, el modelo etiqueta las seis capas por slice para cuantificar espesores de cada capa, reduciendo la revisión manual en estudios de retina.
+- **Cuantificación del grosor de la RPE y detección de drusas**: al segmentar la RPE (Dice 0,838) y las capas adyacentes, se pueden medir elevaciones de la RPE y detectar drusas de forma sistemática.
+- **Reconstrucción 3D de volúmenes OCT**: enlazado con el modelo `OCT-Volume-Reconstruction`, las máscaras generadas sirven para reconstruir volúmenes 3D a partir de cortes escasos, tal como describe el paper "Sparse Is All You Need".
+- **Seguimiento longitudinal de evolución de drusas**: usando el repositorio `OCT-3D-Drusen-Evolution-Tracking`, se pueden comparar volúmenes segmentados de distintos momentos temporales para medir cambios en el área o volumen de drusas.
+- **Generación de datasets etiquetados para entrenamiento de otros modelos**: las máscaras predichas pueden servir como pseudoetiquetas para aumentar datos de entrenamiento en proyectos de segmentación retiniana.
+- **Evaluación comparativa de arquitecturas**: reproducible como baseline frente a U-Net u otros modelos, ya que la model card publica métricas Dice, IoU y error de frontera en OCT5k.
+- **Prototipado en investigación oftalmológica**: para pruebas de concepto en entornos académicos donde se necesita una segmentación precisa sin anotación manual.
 
 ## Benchmarks y rendimiento
-Resultados reportados por el autor sobre el test set OCT5k:
+Resultados publicados en la model card sobre el conjunto de test de OCT5k:
 
-| Metrica | U-Net | OCT-Layer-Segmentation |
+| Metrica | U-Net | Este modelo |
 |---|---|---|
-| Mean Dice | 0,935 | 0,944 |
-| Mean IoU | 0,883 | 0,898 |
-| Error medio de contorno (menor es mejor) | 6,75 px | 1,27 px |
+| Mean Dice | 0,935 | **0,944** |
+| Mean IoU | 0,883 | **0,898** |
+| Error medio de frontera (menor es mejor) | 6,75 px | **1,27 px** |
 
-El autor indica que la capa RPE es la mas dificil, con un Dice de 0,838. No se reportan mas resultados cifrados en la informacion disponible.
+La model card indica además que la capa RPE es la más difícil, con un Dice de 0,838. No se han publicado resultados adicionales de benchmarks (por ejemplo, por clase detallada o en otros conjuntos) en la información disponible.
 
 ## Requisitos de hardware
-- Al tratarse de un ViT-S/16 con repositorio de 0,1 GB de pesos, la inferencia es ligera y cabe en GPU consumer, aunque la card no especifica requisitos exactos.
-- VRAM estimada: no disponible; por el tamano del checkpoint (decenas de millones de parametros del backbone ViT-S), deberia ejecutarse holgadamente en GPUs con 8 GB o menos.
-- GPU recomendadas concretas: no disponibles (no indicadas por el autor).
-- Opciones de despliegue: al ser pesos `.pth` de PyTorch, la integracion es directa mediante el codigo de `OCT-3D-Drusen-Evolution-Tracking`; no se documentan exportaciones a ONNX, vLLM, llama.cpp ni Ollama (no aplicables a un modelo de vision de este formato).
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia**: no disponible de forma explícita. El repositorio ocupa 0,1 GB, lo que sugiere pesos ligeros; por el backbone ViT-S/16 y un decodificador convolucional, la inferencia por slice es viable en GPUs de consumo (orientativamente, menos de 4 GB en FP32; dato estimado, no publicado).
+- **GPU recomendadas**: no especificadas. Cualquier GPU con soporte PyTorch (RTX 3060 o superior, A100, H100) debería ejecutar la inferencia sin problemas, aunque no hay confirmación oficial.
+- **Compatibilidad con GPU de consumo**: previsiblemente sí, dada la naturaleza ViT-S/16; no confirmado por el autor.
+- **Opciones de despliegue**: inferencia en Python/PyTorch cargando `oct_layer_segmentation.pth` en la carpeta `weights/` del repositorio de código. No se mencionan exportaciones a ONNX, TensorRT, vLLM o llama.cpp (no aplicables a este tipo de modelo).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Tipo | Metrica en OCT5k (Dice) | Error de frontera | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `razvicosma/OCT-Layer-Segmentation` | ViT-S/16 + decodificador conv | 0,944 | 1,27 px | DINOv3 License (pesos), Apache-2.0 (código) | Hugging Face + GitHub |
+| U-Net de referencia | CNN U-Net | 0,935 | 6,75 px | no disponible | no disponible en la información |
+| Otros modelos de segmentación OCT | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Tipo | Rendimiento en OCT5k | Licencia | Disp. |
-|---|---|---|---|---|
-| OCT-Layer-Segmentation | DINOv3 ViT-S/16 + decoder conv | Dice 0,944; IoU 0,898; borde 1,27 px | no disponible | Hugging Face `.pth` |
-| U-Net (baseline del autor) | CNN simetrica | Dice 0,935; IoU 0,883; borde 6,75 px | no disponible | no disponible |
-| Otros modelos de segmentacion OCT | no disponible | no disponible | no disponible | no disponible |
-
-Solo se dispone en la informacion del baseline U-Net del propio autor; no se encontraron datos sobre alternativas publicas comparables.
+Solo se dispone de la comparación frente a la U-Net incluida en la model card; no hay datos de otros modelos de segmentación retiniana en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El propio autor declara: "Research code, not a medical device". No debe utilizarse como dispositivo medico ni en diagnostico clinico sin validacion adicional.
-- La licencia no consta en la informacion disponible; no se puede confirmar el uso comercial sin consultar al autor.
-- No se especifican los idiomas (no aplica a un modelo de vision) ni datos de sesgo; no hay informacion sobre sesgos demograficos o de equipos OCT.
-- El dataset de evaluacion se limita a OCT5k; el comportamiento en otros equipos, protocolos o poblaciones no esta verificado.
-- Riesgo de degradacion en imagenes con artefactos (bajo contraste, sombras, desalineaciones) no cuantificado.
-- La capa RPE obtiene Dice de 0,838, sensiblemente menor que la media; debe vigilarse en tareas que dependan de su medida.
-- Las dependencias de entorno y versiones de las librerias no estan detalladas en la card.
+- **No es un dispositivo médico**: la model card indica explícitamente "Research code, not a medical device"; no debe usarse en decisiones clínicas sin validación regulatoria.
+- **Licencia restrictiva en pesos**: los pesos están bajo la DINOv3 License, no Apache-2.0; el uso comercial puede estar sujeto a condiciones específicas que deben revisarse en `LICENSE.md`.
+- **Rendimiento inferior en la capa RPE**: con Dice 0,838, es la clase más problemática y puede requerir atención adicional en aplicaciones donde la RPE sea crítica.
+- **Riesgo de alucinación o predicciones erróneas**: como todo modelo de segmentación, puede generar fronteras incorrectas en imágenes con artefactos, baja calidad o patologías no representadas en OCT5k.
+- **Datos de entrenamiento limitados a OCT5k**: no se documenta la composición demográfica ni la variabilidad de dispositivos del dataset, por lo que la generalización a otros escáneres o poblaciones no está garantizada.
+- **Sin información de sesgos**: no se publican análisis de sesgo por etnia, edad o sexo.
+- **Resolución y preprocesado**: no se especifica la resolución de entrada ni el preprocesado necesario; el usuario debe consultar el repositorio de código para reproducir resultados.
+- **Idiomas y contexto**: no aplica como modelo de texto; no soporta prompts ni contexto lingüístico.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/razvicosma/OCT-Layer-Segmentation
-- Codigo: https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking
+- Código: https://github.com/razvicosma/OCT-3D-Drusen-Evolution-Tracking
 - Demo: https://huggingface.co/spaces/razvicosma/OCT-3D
-- Modelo de reconstruccion: https://huggingface.co/razvicosma/OCT-Volume-Reconstruction
-- Pagina del autor: https://razvicosma.github.io/
-- Otros proyectos del autor: https://huggingface.co/spaces/razvicosma/about
-- Paper (IEEE ICASC 2026): https://doi.org/10.1109/ICASC71360.2026.11815716
+- Modelo de reconstrucción: https://huggingface.co/razvicosma/OCT-Volume-Reconstruction
+- Sitio web del autor: https://razvicosma.github.io/
+- Todos los proyectos del autor: https://huggingface.co/spaces/razvicosma/about
+- Paper: https://doi.org/10.1109/ICASC71360.2026.11815716
 - Resumen del paper: https://razvicosma.github.io/research/sparse-is-all-you-need/

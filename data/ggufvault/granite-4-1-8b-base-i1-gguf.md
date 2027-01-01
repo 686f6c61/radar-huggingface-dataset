@@ -1,88 +1,95 @@
 # ggufvault/granite-4.1-8b-base-i1-GGUF
 
 ## Resumen
-`ggufvault/granite-4.1-8b-base-i1-GGUF` es una colección de pesos cuantizados en formato GGUF del modelo base `ibm-granite/granite-4.1-8b-base` de IBM, con 8.380.551.168 parámetros (approximately 8,38 B). No es un modelo nuevo: es una redistribución optimizada para inferencia local mediante `llama.cpp`, Ollama, LM Studio, Jan y KoboldCpp, con dos cuantizaciones no lineales de 4 bits generadas con matrices de importancia (`imatrix`): IQ4_NL e IQ4_XS.
 
-El paquete cubre un caso de uso muy concreto: servir un modelo base de 8 B con una ventana máxima de 131.072 tokens en GPU de consumo (aproximadamente 6 GB de VRAM o RAM con las cuantizaciones incluidas) y en entornos sin GPU mediante offload híbrido. La licencia Apache 2.0 permite uso comercial sin restricciones añadidas.
+Repositorio de cuantizaciones GGUF del modelo base `ibm-granite/granite-4.1-8b-base`, publicado por el usuario ggufvault bajo la edicion i1-GGUF con calibracion mediante matrices de importancia (imatrix). Incluye dos variantes de 4 bits no lineales, IQ4_NL e IQ4_XS, generadas con llama.cpp y listas para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de datacenter.
 
-Es relevante ahora porque las cuantizaciones I-Quant aplicadas con `imatrix` preservan mejor la calidad por bit que los K-Quants estándar en rangos de 4 bits o menos, lo que permite ejecutar un modelo de contexto largo (128 K) en tarjetas gráficas de gama media. La disponibilidad de una variante base (no instruct) lo hace adecuado para fine-tuning, evaluación de perplejidad y tareas de generación de texto sin plantilla conversacional impuesta.
+El modelo subyacente es un transformer causal de 8.380.551.168 parametros (8,38B) con arquitectura `GraniteForCausalLM` y una ventana de contexto maxima de 131.072 tokens. Es un modelo base, no instruido, por lo que su uso principal es la continuacion de texto y el ajuste fino posterior, no el dialogo directo.
 
-## Especificaciones técnicas
+Su relevancia practica radica en que comprime un modelo de 8,38B y 128K de contexto a ficheros de 4,81 GB (IQ4_XS) y 5,04 GB (IQ4_NL), lo que permite inferencia local en GPUs de consumo con 8-12 GB de VRAM. El repositorio tiene 1.701 descargas y 1 like, con licencia Apache 2.0.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteForCausalLM (transformer causal, según el campo de arquitectura de la model card) |
-| Parámetros totales | 8.380.551.168 (8,38 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantización | IQ4_NL (4,50 bpw, fichero de 5,04 GB), IQ4_XS (4,25 bpw, fichero de 4,81 GB); protecciones Q8_0 en tensores de salida y embeddings |
+| Arquitectura | Transformer causal (`GraniteForCausalLM`), cuantizado a GGUF |
+| Parametros totales | 8.380.551.168 (8,38B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ4_NL (~4,50 bpw, 5,04 GB) e IQ4_XS (~4,25 bpw, 4,81 GB); calibracion imatrix con proteccion de tensores de salida/embedding en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (inferencia); el modelo base se distribuye en safetensors |
-| Runtime verificado | llama.cpp, Ollama, LM Studio, Jan, KoboldCpp, Open WebUI (vía OpenAI-compatible API) |
-| Tamaño del repositorio | 9,8 GB |
-| Tamaño del fichero GGUF | IQ4_NL: 5,04 GB · IQ4_XS: 4,81 GB |
-| RAM/VRAM mínima indicada | IQ4_NL: ~6,1 GB · IQ4_XS: ~5,9 GB |
+| Formato de pesos | GGUF (safetensors no incluido en este repo; el modelo base se distribuye por separado) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de tipo causal encadenado con la clase `GraniteForCausalLM`, con 8,38 B de parámetros y soporte declarado de 131.072 tokens de contexto. La model card de la cuantización no detalla el número de capas, dimensiones ocultas, número de cabezas, ni tipo de capa de atención (por ejemplo, si usa RoPE escalado, attention linear o sliding window). Tampoco se describe el corpus de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO, porque se trata de la variante **base** del modelo, no de la instruct.
 
-No se especifica ninguna innovación técnica propia en esta tarjeta: la aportación del repositorio es la cuantización. ggufvault ha generado las cuantizaciones con `llama.cpp` y matrices de importancia (`imatrix`), aplicando clustering no lineal en las capas lineales y manteniendo ciertos tensores críticos (salida y embeddings) en Q8_0 para contener la pérdida de precisión. No se han publicado valores de perplejidad ni diferencias de calidad respecto al modelo en precisiones superiores.
+El modelo original es un transformer decoder-only de tipo causal identificado como `GraniteForCausalLM`, con 8,38B de parametros y soporte de contexto de hasta 131.072 tokens. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO; al tratarse de una variante base, no hay etapa de alineacion conversacional documentada.
+
+La innovacion de este repositorio es la cuantizacion i1-GGUF con matrices de importancia (imatrix). Se calibro con el corpus `bartowski_v6` Hybrid, compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, llamadas a funciones, razonamiento matematico y codigo Python. El perfil de cuantizacion aplica proteccion de tensores (`sota_protect`, referencia `bartowski_v6`), manteniendo embeddings y tensores de salida en Q8_0. Segun la model card, IQ4_NL supera en calidad a Q4_K_S con un tamano similar.
 
 ## Capacidades
-- Generación de texto autoregresiva en modo completación, sin plantilla conversacional (modelo base).
-- Contexto extenso de hasta 128 K (`-c 131072` en `llama.cpp`, aunque la model card verifica un smoke test con `-c 4096`).
-- Soporte de prefill de prompts grandes indicado por la configuración `-fa auto` (Flash Attention donde esté disponible).
-- No se anuncia soporte de tool calling ni function calling en esta tarjeta; el flag `--jinja` aparece en configuraciones de `llama-server` para plantillas, pero no se garantiza en un modelo base.
-- No se declaran capacidades de razonamiento multi-paso ni «thinking mode».
-- No se declaran capacidades multimodales (visión, audio) ni de generación de código evaluadas.
-- Multilingüismo no documentado: el campo de idiomas aparece como no disponible.
+
+- Generacion de texto autoregresiva (modelo base, sin instrucciones ni modo chat nativo).
+- Continuacion y finalizacion de texto en dominios generales y tecnicos.
+- Ventana de contexto larga de hasta 131.072 tokens.
+- Punto de partida para ajuste fino supervisado en tareas concretas (clasificacion, extraccion, resumen, codigo).
+- Inferencia local con soporte de Jinja en llama.cpp/llama-server, lo que habilita plantillas de prompt y function calling si el modelo ajustado lo soporta.
+- Capacidad multilingue: no documentada en la informacion disponible.
+- No se documentan capacidades de vision, audio, ni modo de razonamiento explicito.
 
 ## Casos de uso
-- Fine-tuning de dominio: al ser un modelo base sin instrucciones, es el punto de partida habitual para adaptar a un corpus legal, médico o técnico; se puede trabajar desde el GGUF o, preferiblemente, desde el safetensors original.
-- Completación de código en entornos locales: con 128 K de contexto se pueden pasar ficheros completos como prefijo, y con IQ4_XS cabe en GPUs de 8 GB.
-- Evaluación de perplejidad en entornos de investigación: útil para cuantificar la degradación introducida por cuantizaciones IQ4 frente a Q8_0 o al peso original.
-- Generación de documentación técnica sin dependencia de la nube: instalable en Ollama o LM Studio vía `hf.co/ggufvault/granite-4.1-8b-base-i1-GGUF:IQ4_XS`, con un fichero de 4,81 GB.
-- Prototipado de agentes o pipelines RAG: el modelo base no sigue instrucciones de forma fiable, pero sirve para probar la infraestructura de recuperación (llamadas a `llama-server` en `http://127.0.0.1:8080/v1`) antes de cambiar a la variante instruct de Granite 4.1.
-- Despliegue en portátiles o equipos sin GPU: con `-ngl 0` y `-fa auto` se ejecuta íntegramente en CPU con unos 6 GB de RAM disponibles; la model card confirma este modo con `-c 4096`.
+
+- Generacion de codigo asistida como punto de partida para ajuste fino: se parte del base con IQ4_XS y se aplica SFT sobre instrucciones de codigo propio; el modelo de 8,38B cabe en 8 GB de VRAM.
+- Procesamiento de documentos largos en local: los 128K de contexto permiten analizar contratos, informes o expedientes completos de decenas de miles de tokens sin trocear.
+- Base para clasificacion y etiquetado de texto: ajuste fino ligero con cabezal de clasificacion sobre el modelo cuantizado para despliegue en CPU o GPU de consumo.
+- Prototipado offline en estaciones de trabajo sin conexion: el fichero IQ4_XS de 4,81 GB cabe en un portatil con 8 GB de RAM y se carga con Ollama o llama.cpp.
+- Investigacion sobre cuantizacion: comparar IQ4_NL frente a K-Quants (Q4_K_M, Q4_K_S) en el mismo modelo base para medir perdida de perplejidad por bit.
+- Generacion de datos sinteticos: usar el modelo base para producir continuaciones masivamente en servidor llama-server con contexto reducido a 8K-16K para maximizar el throughput.
+- Evaluacion de infraestructura de inferencia: servir el GGUF mediante llama-server con API compatible con OpenAI (`--jinja`) y conectar Open WebUI o un cliente propio para pruebas de latencia.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye medidas de perplejidad, MMLU, HumanEval, GSM8K ni comparaciones cuantitativas entre IQ4_NL, IQ4_XS y el modelo original.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni perplejidad para las variantes cuantizadas.
 
 ## Requisitos de hardware
-- VRAM/RAM mínima declarada: ~6,1 GB para IQ4_NL (5,04 GB de fichero) y ~5,9 GB para IQ4_XS (4,81 GB). La model card recomienda añadir 1–2 GB de margen para la caché KV.
-- GPUs compatibles razonables: tarjetas de 8 GB (RTX 3070, RTX 4060 Ti, RTX 2070) permiten offload completo de IQ4_XS con contexto moderado; tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, A10, L4, A100, H100) permiten contexto mucho más largo y mayor concurrencia.
-- Ejecución sin GPU: el modo `-ngl 0 -fa auto -c 4096` está verificado por ggufvault; para contexto de 32 K o más en CPU conviene vigilar el consumo de memoria del KV-cache.
-- Opciones de despliegue documentadas: `llama.cpp` (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/...`), LM Studio, Jan, KoboldCpp y Open WebUI mediante endpoint OpenAI-compatible. La model card no menciona vLLM ni TGI para la variante GGUF (vLLM soporta GGUF experimental, pero no se ha probado aquí).
-- Throughput y latencia: no disponibles. No se han publicado mediciones de tokens por segundo en función de GPU y de longitud de contexto.
+
+- VRAM/RAM minima estimada en la model card: IQ4_NL ~6,1 GB; IQ4_XS ~5,9 GB (incluye headroom de cache KV).
+- Regla indicada por el autor: elegir la cuantizacion mas alta cuyo tamano de fichero mas 1-2 GB de cache KV quepa en la VRAM de la GPU (o VRAM + RAM del sistema).
+- GPU recomendadas: no especificadas en la informacion disponible; un modelo de 8,38B en 4 bits (4,8-5 GB) cabe en GPUs de consumo con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070/3080, RTX 4070/4080/4090), y en GPUs de datacenter como A100, H100, L40S.
+- Cabe en GPU de consumo siempre que se reserven ~6 GB totales con contexto moderado; con contexto de 128K la cache KV crece y puede exceder los 8 GB de VRAM, exigiendo offload parcial.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama serve -hf ...:IQ4_XS -ngl 99 -fa auto`), Ollama (`ollama run hf.co/ggufvault/granite-4.1-8b-base-i1-GGUF:IQ4_XS`), LM Studio, Jan, KoboldCpp, Open WebUI y llama-swap con `--jinja`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato disponible | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| ggufvault/granite-4.1-8b-base-i1-GGUF (este) | 8,38 B | 131.072 | GGUF (IQ4_NL, IQ4_XS) | Apache 2.0 | Hugging Face; runtime Ollama, LM Studio, llama.cpp |
-| ggufvault/granite-4.1-8b-base-GGUF | 8,38 B (mismo modelo base) | 131.072 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Apache 2.0 | Hugging Face |
-| ibm-granite/granite-4.1-8b-base | 8,38 B | 131.072 | safetensors | Apache 2.0 | Hugging Face |
-| Otros modelos de ~8 B con cuantización GGUF (por ejemplo, Llama 3.1 8B instruct o Qwen 2.5 7B) | 7–8,4 B | variable (8 K a 128 K) | GGUF | distinta por modelo | Hugging Face |
-
-Rendimiento comparativo: no disponible. No se han aportado métricas de calidad, velocidad o consumo que permitan cuantificar la diferencia frente a los K-Quants o frente al modelo original.
+| ggufvault/granite-4.1-8b-base-i1-GGUF (este) | 8,38B | 131.072 | IQ4_NL, IQ4_XS (imatrix) | Apache 2.0 | Repo cuantizado, base no instruido |
+| ggufvault/granite-4.1-8b-base-GGUF | 8,38B | 131.072 | Q8_0, Q6_K, Q5_K_M, Q4_K_M | Apache 2.0 | Mismo autor, K-Quants estaticos |
+| ibm-granite/granite-4.1-8b-base | 8,38B | 131.072 | Pesos completos (safetensors) | Apache 2.0 | Modelo base original |
+| Otros modelos de 8B GGUF 4-bit | 7-9B | 8K-128K | IQ4/K-Quants | Variable | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Es un modelo **base**: no está afinado para seguir instrucciones ni para mantener el formato de un chat; el comportamiento en diálogo no está garantizado y el campo correspondiente en la tarjeta es explícitamente `base`.
-- Alucinación: habitual en modelos base de 8 B sin calibración post-entrenamiento; no se declaran mitigaciones.
-- Sesgos y toxicidad: no documentados en la model card; un modelo de IBM con licencia Apache debe evaluarse antes de exponerlo a usuarios finales.
-- Cobertura lingüística: el campo de idiomas es «no disponible»; no hay confirmación de calidad en castellano ni de idiomas distintos del inglés.
-- Cuantización: las cuantizaciones IQ4 eliminan precisión de forma agresiva; se recomienda medir perplejidad frente a Q8_0 o al safetensors originales antes de adoptar IQ4_XS como definitiva en tareas sensibles.
-- Latencia con contexto largo: la ventana de 131.072 tokens está declarada, pero el KV-cache crece linealmente con el contexto. Con `-c 32768` la memoria reservada puede superar los 6 GB declarados para el fichero, por lo que es necesario ajustar `-c` al presupuesto real del equipo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, redistribución y modificación siempre que se mantenga el aviso de licencia; no obstante, conviene verificar las condiciones del modelo base original de IBM.
-- Verificación de runtime: la tarjeta solo reporta un smoke test con `-c 4096`; no hay prueba publicada con la ventana completa de 131.072 tokens.
-- Repositorio creado y actualizado el 2026-12-29 con 0 descargas y 0 likes en los metadatos del Hub; no existen evaluaciones de la comunidad que respalden la calidad de las cuantizaciones.
+
+- Es un modelo base: no esta instruido ni alineado, por lo que no seguira instrucciones ni funcionara como asistente conversacional sin ajuste fino o plantilla adecuada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el corpus de calibracion incluye datos mixtos que pueden introducir sesgos derivados del modelo base.
+- Riesgo de alucinacion: presente en cualquier modelo generativo; no hay evaluacion publicada para estas cuantizaciones.
+- Idiomas soportados: no documentados; no hay evidencia de rendimiento multilingue en la informacion disponible.
+- La cuantizacion a 4 bits introduce perdida de calidad respecto al modelo en float; la model card afirma que IQ4_NL supera a Q4_K_S pero no aporta cifras de perplejidad.
+- A contexto 128K, la cache KV puede consumir varios GB adicionales, lo que reduce el margen de VRAM y requiere offload a RAM.
+- Al ser un repo de terceros (ggufvault, no IBM), la trazabilidad de la cuantizacion depende del proceso documentado por el autor; no hay verificacion independiente de calidad.
+- Licencia Apache 2.0: permite uso comercial, con los requisitos habituales de atribucion y aviso de licencia.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF
-- Fichero IQ4_NL: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF/resolve/main/granite-4.1-8b-base.i1-IQ4_NL.gguf
-- Fichero IQ4_XS: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF/resolve/main/granite-4.1-8b-base.i1-IQ4_XS.gguf
-- Variante K-Quant del mismo modelo: https://huggingface.co/ggufvault/granite-4.1-8b-base-GGUF
-- Modelo base original: https://huggingface.co/ibm-granite/granite-4.1-8b-base
-- Perfil del autor de la cuantización: https://huggingface.co/ggufvault
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+
+- Hugging Face: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b-base
+- Repositorio de K-Quants del mismo autor: https://huggingface.co/ggufvault/granite-4.1-8b-base-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
+- Fichero IQ4_NL: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF/blob/main/granite-4.1-8b-base.i1-IQ4_NL.gguf
+- Fichero IQ4_XS: https://huggingface.co/ggufvault/granite-4.1-8b-base-i1-GGUF/blob/main/granite-4.1-8b-base.i1-IQ4_XS.gguf
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de calibracion bartowski: https://huggingface.co/datasets/bartowski/calibration_datav5
+- Dataset teknium/OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset gsm8k: https://huggingface.co/datasets/openai/gsm8k
+- Dataset python_code_instructions_18k_alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

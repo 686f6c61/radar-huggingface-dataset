@@ -55,9 +55,9 @@
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2027-01-01T15:08:34.550Z",
+  "removal_pattern": "isolated",
   "renamed_to": "senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated",
   "renamed_at": "2026-12-25T13:40:54.651Z",
   "benchmarks": [

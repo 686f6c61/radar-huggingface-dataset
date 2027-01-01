@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Nostos-0.6B-GGUF es la versión cuantizada en formato GGUF del modelo LaertesAI/Nostos-0.6B, un modelo de lenguaje pequeño (596 millones de parámetros) orientado a tool calling, function calling, generación de JSON estructurado y capacidades de abstención ("abstention"). La cuantización la ha realizado mradermacher, un perfil conocido por publicar versiones GGUF de modelos abiertos para su uso en entornos locales como llama.cpp, Ollama o LM Studio.
+Nostos-0.6B es un modelo de lenguaje pequeno (596.049.920 parametros) desarrollado por LaertesAI y distribuido en formato GGUF por mradermacher. Su proposito principal es el uso de herramientas (tool calling y function calling), la generacion de JSON estructurado y la abstencion controlada, orientado a agentes y despliegue local en entornos con recursos limitados como edge AI, Ollama, LM Studio o vLLM.
 
-El modelo base está etiquetado con los identificadores "agent-harness", "small-language-model", "local-llm" y "edge-ai", lo que indica que su propósito declarado es servir como núcleo de agentes ligeros y ejecutables en hardware modesto. Soporta inglés y alemán, y se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas.
+El modelo esta etiquetado como qwen3, lo que indica que su base arquitectonica deriva de la familia Qwen3. Con solo ~0,6B de parametros, esta disenado para escenarios de agente donde la latencia y el consumo de memoria son criticos: coding agents como Cline, Continue Dev u OpenCode, integracion con el protocolo MCP (Model Context Protocol) y despliegues embebidos.
 
-Su relevancia actual radica en la combinación de tamaño reducido (menos de 600M de parámetros), licencia permisiva y especialización declarada en llamadas a herramientas y JSON, un perfil poco común entre modelos de menos de 1B. No obstante, la información disponible sobre el modelo base es muy limitada: no se han publicado detalles de arquitectura, datos de entrenamiento ni resultados de benchmarks.
+Su relevancia actual radica en la creciente demanda de SLMs capaces de manejar el bucle de razonamiento de un agente (seleccion de herramienta, esquema JSON, abstencion cuando no aplica) sin requerir GPUs de gama alta. La licencia Apache-2.0 y los cuantizados GGUF desde 0,4 GB lo hacen accesible para uso comercial y produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 596.049.920 (aproximadamente 0,6B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (etiquetado como qwen3) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no disponible (no es MoE segun los datos) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en, de |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas) y safetensors (modelo base) |
+| Formato de pesos | safetensors (modelo base), GGUF (cuantizados) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base LaertesAI/Nostos-0.6B en la documentación proporcionada. Los metadatos de la librería indican "transformers", lo que sugiere una arquitectura transformer estándar, pero no se confirma el tipo exacto (decoder-only, MoE, híbrida, etc.).
+La model card no documenta en detalle la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion (RLHF/DPO). El unico dato estructural disponible es la etiqueta qwen3, que sugiere una base de transformer derivada de la familia Qwen3, junto con el numero de parametros (596.049.920). No se especifica la longitud de contexto, la composicion del dataset ni si existio entrenamiento con refuerzo.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF, DPO o SFT. La model card de la cuantización no incluye información sobre innovaciones técnicas del modelo base. Los únicos indicios sobre su especialización provienen de las etiquetas: tool-calling, function-calling, json, abstention, agent-harness y agent, que apuntan a un entrenamiento orientado a tareas de agente y salida estructurada, pero sin detalles verificables.
+Las capacidades destacadas por los tags (tool-calling, function-calling, json, abstention, agent-harness) apuntan a un entrenamiento orientado especificamente al uso de herramientas y a la produccion de salidas estructuradas, probablemente mediante ajuste fino supervisado sobre trazas de agentes. No hay informacion publica sobre la innovacion tecnica ni sobre tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y alemán.
-- Tool calling y function calling, según las etiquetas declaradas del modelo.
-- Generación de salida en formato JSON estructurado.
-- Capacidad de abstención ("abstention"): el modelo está etiquetado para reconocer cuándo no debe responder o cuándo debe declinar, aunque no se detalla el mecanismo.
-- Orientado a "agent harness" y flujos de agente, según las etiquetas.
-- Compatible con endpoints (etiqueta "endpoints_compatible").
-- No consta soporte de visión, audio, modo de razonamiento explícito ni capacidades multimodales.
+- Generacion de texto conversacional en ingles y aleman.
+- Tool calling y function calling: seleccion de herramientas y emision de argumentos estructurados.
+- Generacion de JSON valido para integracion en pipelines y APIs.
+- Abstencion controlada: el modelo puede declinar responder cuando la informacion es insuficiente, una propiedad clave en agentes.
+- Soporte de agent harness y razonamiento multi-paso en bucles de agente.
+- Integracion con el protocolo MCP (Model Context Protocol).
+- Orientado a coding agents (Cline, Continue Dev, OpenCode).
+- Compatible con Ollama, LM Studio, vLLM y llama.cpp via GGUF.
 
 ## Casos de uso
 
-- Agentes ligeros en local: el modelo puede ejecutarse en equipos de consumo y usarse como núcleo de un agente que decide qué herramienta invocar y devuelve la llamada en JSON, gracias a su especialización declarada en tool calling y su tamaño de 0,6B.
-- Automatización de flujos con function calling en edge: al caber en cuantizaciones de 0,4-0,7 GB, es adecuado para dispositivos con recursos limitados donde se necesita invocar APIs o funciones locales sin depender de la nube.
-- Extracción de datos estructurados: su orientación a JSON permite usarlo para convertir texto libre en objetos JSON validados en pipelines de procesamiento, aunque la falta de benchmarks impide garantizar su fiabilidad.
-- Enrutamiento de consultas en sistemas multi-agente: por su tamaño reducido y su capacidad de abstención declarada, puede actuar como clasificador o router que decide si una consulta debe responderse o derivarse a otro modelo.
-- Prototipado rápido con Ollama o LM Studio: las cuantizaciones Q4_K_S y Q4_K_M (0,5 GB, marcadas como "fast, recommended") facilitan pruebas locales inmediatas en portátiles sin GPU dedicada.
-- Despliegue en servidores con vLLM: la etiqueta "vllm" indica compatibilidad con este servidor de inferencia, útil para servir el modelo en contenedores con requisitos mínimos de memoria.
-- Soporte multilingüe básico inglés-alemán: puede emplearse en asistentes o clasificadores para usuarios de habla inglesa y alemana, aunque no hay evaluación publicada de calidad por idioma.
+- Coding agents en local: el modelo actua como controlador del bucle de herramienta dentro de Cline, Continue Dev u OpenCode, decidiendo que herramienta invocar y generando argumentos JSON, con la ventaja de ejecutarse en una GPU de consumo o incluso CPU.
+- Despliegue en edge AI: con cuantizados Q4_K_M de ~0,5 GB, cabe en dispositivos con poca memoria y puede gestionar tareas de agente en entornos sin conexion o con latencia restringida.
+- Orquestacion de herramientas MCP: la etiqueta mcp indica compatibilidad con el protocolo, permitiendo conectar el modelo a servidores de herramientas estandarizados en un pipeline de agente.
+- Generacion de salidas JSON en pipelines: produce JSON estructurado que se valida e integra en sistemas de automatizacion, reduciendo la necesidad de post-procesado.
+- Asistentes conversacionales en ingles y aleman: soporte multilingue limitado a estos dos idiomas para atencion al cliente o asistentes internos con requisitos de memoria minimos.
+- Prototipado rapido de agentes en investigacion: su tamano permite iterar rapidamente sobre esquemas de tool calling y evaluar comportamiento de abstencion sin costes de infraestructura elevados.
+- Evaluacion de politicas de abstencion: la capacidad de declinar responder es util para sistemas que deben evitar alucinaciones en dominios con informacion insuficiente.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (Q2_K, Q3_K_S) y 1,3 GB (f16), según la cuantización elegida. Las cuantizaciones recomendadas Q4_K_S y Q4_K_M ocupan 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; el modelo cabe en iGPU y en CPU con llama.cpp. No requiere A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en Raspberry Pi o dispositivos edge con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (etiqueta declarada) y transformers con el modelo base.
-- Latencia y throughput estimados: no disponibles. Por el tamaño (0,6B) y las cuantizaciones de 0,4-0,5 GB, se espera una inferencia muy rápida en CPU y GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB con cuantizados Q2_K a Q5_K_M; ~0,6 GB con Q6_K; ~0,7 GB con Q8_0; ~1,3 GB con f16 (el f16 ocupa el doble que los cuantizados de 4-5 bits).
+- Cabe holgadamente en GPUs de consumo: cualquier GPU con 2 GB o mas (RTX 3060, RTX 4090, portatiles con GPU integrada de gama media) y tambien en CPU via llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (los tags incluyen vllm y endpoints_compatible), y transformers para el modelo base en safetensors.
+- No se dispone de datos de latencia ni throughput medidos en la informacion proporcionada. Dado el tamano de 0,6B, se espera una latencia baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo se sitúa en la categoría de modelos menores de 1B con licencia Apache 2.0 y soporte GGUF, pero no es posible establecer una comparativa cuantitativa rigurosa sin datos de rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nostos-0.6B | 596M | no disponible | apache-2.0 | GGUF en HF (mradermacher) |
+| Modelos de 0,5B de la familia Qwen | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Alternativas SLM para tool calling | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks |
-|---|---|---|---|---|---|
-| Nostos-0.6B-GGUF | 596M | no disponible | apache-2.0 | GGUF | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos concretos de modelos comparables de la misma categoria para una comparativa detallada.
 
 ## Limitaciones y advertencias
 
-- No hay información publicada sobre sesgos del modelo; al ser un modelo pequeño entrenado presumiblemente con datos web, es esperable un riesgo elevado de sesgos, pero no está documentado.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; en modelos de 0,6B el riesgo de alucinación suele ser alto, especialmente en tareas de conocimiento factual.
-- Limitaciones de idioma: solo se declaran inglés y alemán; no hay soporte declarado de español ni de otros idiomas.
-- Longitud de contexto desconocida: no se especifica la ventana de contexto, lo que impide planificar su uso en conversaciones largas o documentos extensos.
-- Capacidad de abstención declarada pero no verificada: la etiqueta "abstention" sugiere que el modelo puede declinar responder, pero no hay documentación sobre su fiabilidad.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base es de LaertesAI y conviene revisar su model card original para condiciones adicionales.
-- Ausencia de benchmarks: no existe evidencia publicada de rendimiento en MMLU, HumanEval, GSM8K ni en tareas de tool calling, por lo que no se recomienda su uso en producción crítica sin evaluación propia.
-- Cuantizaciones de baja precisión (Q2_K, Q3_K_S, Q3_K_M) pueden degradar notablemente la calidad; la propia model card advierte "lower quality" para Q3_K_M.
-- No se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicación, según indica el autor.
+- Idiomas limitados a ingles y aleman: no hay soporte documentado de castellano ni de otros idiomas.
+- Sesgos conocidos no documentados en la model card; al ser un modelo derivado de Qwen3, pueden heredarse sesgos de la base.
+- Riesgo de alucinacion: aunque incluye capacidad de abstencion, no hay benchmarks publicados que cuantifiquen su fiabilidad; debe validarse en produccion.
+- Falta de informacion sobre contexto maximo, datos de entrenamiento y alineacion, lo que dificulta evaluar su robustez.
+- No hay resultados de benchmarks publicados, por lo que el rendimiento real frente a alternativas es desconocido.
+- Es un cuantizado estatico: no existen (segun el autor) cuantizados ponderados/imatrix; si se necesitan, deben solicitarse en la comunidad.
+- Licencia Apache-2.0 permisible para uso comercial, pero conviene verificar las condiciones del modelo base original (LaertesAI/Nostos-0.6B).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Nostos-0.6B-GGUF
+- Hugging Face (esta ficha): https://huggingface.co/mradermacher/Nostos-0.6B-GGUF
 - Modelo base: https://huggingface.co/LaertesAI/Nostos-0.6B
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Nostos-0.6B-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Pagina de overview del cuantizador: https://hf.tst.eu/model#Nostos-0.6B-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizados (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

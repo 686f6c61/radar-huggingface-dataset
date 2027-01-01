@@ -2,99 +2,99 @@
 
 ## Resumen
 
-SmolLM2-135M-MadZip es un repositorio publicado por mademiralay que contiene un archivo comprimido sin perdida del `model.safetensors` de SmolLM2-135M, el modelo de lenguaje de 135 millones de parametros desarrollado por HuggingFaceTB. No es un modelo nuevo ni un ajuste fino: es el mismo modelo base almacenado con el formato propietario de MadZip (`model.safetensors.mzip`), una libreria de compresion de pesos BF16 basada en rANS y C++17 con OpenMP.
+SmolLM2-135M-MadZip es un archivo comprimido sin perdida del modelo de lenguaje SmolLM2-135M de HuggingFaceTB, publicado por Muhammet Ali Demiralay (mademiralay) bajo la herramienta MadZip v0.2.0. No se trata de un modelo nuevo ni de un ajuste fino: es el archivo `model.safetensors` original (272 tensores BF16) empaquetado con un codec de compresion sin perdida basado en rANS, que reduce el peso en disco de 269,06 MB a 177,35 MB (-34,09%, factor 1,517x) con restauracion bit a bit exacta y cero errores de bit (SHA-256 original verificado).
 
-El problema que aborda es el almacenamiento y el transporte de checkpoints BF16: el `model.safetensors` original ocupa 269,06 MB (272 tensores) y la version MadZip con `-p max` ocupa 177,35 MB, un ahorro sin perdida del 34,09 % (factor 1,517x). La reconstruccion es bit a bit identica (SHA-256 completo del archivo, 0 errores de bit), por lo que el modelo resultante tras descomprimir es exactamente el original.
+Su relevancia es practica para el almacenamiento y la distribucion de modelos: MadZip supera a `zstd -19` en 29 MB y a ZipNN 0.5.4 (33,31-33,37%) con un ratio de 34,18-34,28% (~10,52 bits por peso, a ~0,2% del limite de Shannon para BF16), con un pack 13x mas rapido y un unpack 3,1x mas rapido que `zstd -19`. Ademas, el proyecto incluye un modo de inferencia en GPU (MadZip-GPU24) con kernels Triton que reduce el uso de VRAM sin cuantizar, verificado sobre modelos mas grandes (Qwen2.5-1.5B y Qwen2.5-14B) pero no medido sobre este archivo de 135M.
 
-Su relevancia ahora es metodologica: MadZip se presenta como una alternativa a cuantizacion con perdida para reducir el tamanio en disco y en VRAM de modelos grandes en BF16, con comparativas frente a `zstd -19` y ZipNN 0.5.4 y con un kernel Triton de GEMV fusionado que permite cargar pesos comprimidos directamente en GPU.
+Al tratarse de un repositorio de compresion y no de un modelo entrenado, las capacidades reales de generacion son las del modelo base SmolLM2-135M (un transformer decoder-only de 135M de parametros y 8192 tokens de contexto, segun la documentacion publica de HuggingFaceTB, no incluida en la informacion proporcionada).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2-135M); MadZip no modifica la arquitectura, solo comprime los pesos |
-| Parametros totales | 135 millones (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Ninguno: compresion sin perdida en BF16 ("zero-quantization"). Formato `.mzip` |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only del modelo base SmolLM2-135M (el repo es un archivo comprimido sin perdida de sus pesos) |
+| Parametros totales | 135M (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (corresponde al modelo base) |
+| Tipos de cuantizacion | Sin cuantizacion: compresion sin perdida de BF16 (mode `madzip -p max`); pesos en bfloat16 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.safetensors.mzip` (MadZip); se reconstruye a safetensors BF16 bit a bit identico |
+| Formato de pesos | safetensors, empaquetado como archivo `.mzip` (272 tensores BF16, 177,35 MB en disco) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo subyacente es la de SmolLM2-135M: un transformer decoder-only de 135 millones de parametros en precision BF16. Este repositorio no introduce cambios en la arquitectura, ni entrenamiento adicional, ni ajuste fino; la etiqueta `base_model:finetune:HuggingFaceTB/SmolLM2-135M` de Hugging Face no corresponde a un finetuning propio, sino a la relacion con el modelo base.
+El repositorio no entrena ningun modelo: contiene el archivo `model.safetensors` de SmolLM2-135M comprimido con MadZip v0.2.0, un codec de compresion sin perdida implementado en C++17 con OpenMP y un codificador rANS. El proceso es reversible bit a bit: `madzip unpack model.safetensors.mzip -o model.safetensors` restaura el archivo original con SHA-256 identico (`80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1`) y cero errores de bit, conservando cabecera y relleno.
 
-La innovacion tecnica esta en la capa de compresion MadZip v0.2.0: un codificador rANS en C++17 con OpenMP para CPU y un kernel de decodificacion en Triton (`MadZip-GPU24`) con GEMV fusionado en registros que permite la inferencia en directo desde pesos comprimidos en memoria. Segun la model card, el formato alcanza 34,09 % de ahorro en el `model.safetensors` completo, frente al 33,31-33,37 % de ZipNN 0.5.4, a unos 10,52 bits por peso, a menos del 0,2 % del limite de Shannon para BF16. La decodificacion en CPU reporta 0,9-1,7 GB/s en 4 nucleos, y en GPU, con el kernel Triton fusionado, 0,581 ms por operacion (78 % del rendimiento de cuBLAS BF16) con 0,000000 de error.
+En el lado de GPU, el proyecto incluye MadZip-GPU24, con un kernel Triton fusionado de GEMV que decodifica los pesos comprimidos directamente a registros durante la multiplicacion, sin materializar la matriz descomprimida en memoria. En las mediciones del autor sobre NVIDIA L4 (22 GB) con Qwen2.5-1.5B y Qwen2.5-14B, este kernel alcanza 0,581 ms (frente a 0,832 ms en la decodificacion Triton sin fusionar y un 78% del rendimiento de cuBLAS BF16, con 0,000000 de error y 0 MB de scratch). Esas cifras de latencia corresponden a los modelos citados, no a este archivo de 135M.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada de SmolLM2-135M (el modelo base, sin cambios en pesos).
-- Razonamiento y codigo basicos: capacidad limitada por el tamanio de 135 millones de parametros, no por el formato de compresion.
+- El repositorio habilita el almacenamiento y la distribucion comprimidos sin perdida del modelo base: 177,35 MB en disco frente a 269,06 MB, con restauracion exacta verificable mediante SHA-256.
+- Una vez descomprimido, el modelo resultante es SmolLM2-135M, por lo que sus capacidades de generacion de texto son las del modelo base; la informacion proporcionada no detalla tareas concretas (codigo, matematicas, etc.).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidad especial: almacenamiento y carga de pesos BF16 sin perdida, con reconstruccion bit exacta verificable mediante SHA-256.
-- Inferencia en directo sobre pesos comprimidos en GPU mediante el kernel Triton de MadZip.
+- Capacidades multilingues: no disponibles.
+- Capacidad especial del repositorio: compresion sin perdida agnostica al modelo, verificada con 0 errores de bit en 9 arquitecturas BF16 (Phi-4-Mini, Llama-3.2, Gemma-3, DeepSeek-R1, Qwen3, Qwen3-30B-A3B MoE, Qwen3-Embedding, SmolVLM y FLUX/Shuttle-3 12B), con ahorros de disco del 34,01% al 34,34% y de VRAM del 28,91% al 30,69% en modo GPU24.
+- Inferencia en GPU sin cuantizacion: el modo GPU24 permite cargar modelos BF16 grandes en menos VRAM (Qwen2.5-14B, 29,54 GB BF16, en 20,3 GB de VRAM en una L4 de 22 GB, a 6,33 tok/s). No medido sobre este archivo de 135M.
 
 ## Casos de uso
 
-- Archivo y versionado de checkpoints BF16: almacenar `model.safetensors` como `.mzip` reduce el tamanio un 34,09 % sin riesgo de degradacion, ya que la reconstruccion es bit a bit identica y verificable con SHA-256.
-- Distribucion de modelos en redes con ancho de banda limitado: un checkpoint de 269,06 MB se transfiere como 177,35 MB (1,517x menos datos), con descompresion posterior en tres comandos.
-- Integracion en pipelines de CI/CD que validan integridad: el hash SHA-256 exacto (`80521b40...d55da1`) permite comprobar que el modelo reconstruido es identico al original antes de desplegarlo.
-- Evaluacion comparativa de compresores: usar este repositorio como caso de referencia reproducible frente a `zstd -19` y ZipNN 0.5.4 en tareas de compresion de pesos.
-- Prototipado docente e investigacion sobre compresion de LLM: el modelo de 135 millones es lo bastante pequeno para probar el flujo `pack`/`unpack` y la decodificacion GPU en una NVIDIA L4 o en Colab.
-- Inferencia con memoria GPU restringida: segun la model card, el enfoque MadZip permite cargar un modelo BF16 de 29,54 GB (`Qwen2.5-14B-Instruct`) en 20,3 GB de VRAM en una GPU de 22 GB, a 6,33 tok/s; el mismo mecanismo se aplica a este checkpoint pequeno.
-- Pruebas de latencia de decodificacion en tiempo real: aprovechar la decodificacion Triton de 0,581-0,832 ms por GEMV para medir el coste de servir pesos comprimidos frente a BF16 sin comprimir.
+- Distribucion de modelos en entornos con ancho de banda limitado: empaquetar SmolLM2-135M con `madzip -p max` reduce la descarga un 34,09% (de 269,06 MB a 177,35 MB) y se descomprime en el destino con verificacion SHA-256 integrada, util para despliegues en edge o CI.
+- Almacenamiento en repositorios y registros de modelos: el ahorro de disco del ~34% con compresion 13x mas rapida en pack y 3,1x mas rapida en unpack que `zstd -19` lo hace viable para pipelines que versionan muchos checkpoints BF16.
+- Verificacion de integridad de artefactos: la restauracion bit a bit exacta con SHA-256 permite usar el archivo como fuente de verdad en auditorias de cadena de suministro de modelos, sin riesgo de degradacion por cuantizacion.
+- Prototipado de inferencia local con SmolLM2-135M: tras `madzip unpack`, el `model.safetensors` restaurado es identico al original y puede cargarse con las herramientas habituales de HuggingFace para pruebas de generacion de texto en CPU o GPU pequena.
+- Investigacion en compresion de LLM: el archivo sirve como referencia reproducible (272 tensores BF16, ratio medido 10,52 bits/peso, a ~0,2% del limite de Shannon) para comparar codecs como ZipNN 0.5.4 o zstd.
+- Evaluacion de decodificacion en GPU sin cuantizacion: aunque las mediciones de latencia del autor son sobre Qwen2.5, el mismo runtime MadZip-GPU24 puede aplicarse a este archivo para estudiar el equilibrio entre ahorro de VRAM y coste de decodificacion en kernels Triton.
+- Integracion en flujos de CI/CD: el comando `madzip unpack` con verificacion de SHA-256 encaja como paso de validacion de artefactos antes de desplegar un modelo en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos numericos publicados son de compresion y rendimiento de la libreria MadZip:
+No se han publicado resultados de benchmarks de generacion (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. Las unicas metricas publicadas son de compresion y de runtime:
 
-| Metrica | Resultado |
-|---|---|
-| Tamano original `model.safetensors` | 269,06 MB (272 tensores, BF16) |
-| Tamano MadZip (`-p max`) | 177,35 MB |
-| Ahorro sin perdida | 34,09 % (1,517x) |
-| Errores de bit tras reconstruccion | 0 (SHA-256 identico) |
-| Comparativa frente a `zstd -19` | 29 MB menos comprimido, 13x mas rapido empaquetando, 3,1x mas rapido desempaquetando |
-| Comparativa frente a ZipNN 0.5.4 | 34,18-34,28 % frente a 33,31-33,37 % (~10,52 bits/peso, a ~0,2 % del limite de Shannon en BF16) |
-| Decodificacion CPU (4 nucleos) | 0,9-1,7 GB/s |
-| Decodificacion GPU Triton en NVIDIA L4 22 GB | 0,832 ms (238,9 GB/s HBM, 22 % mas rapido que `memcpy` BF16 en bruto) |
-| GEMV fusionado v0.2 en NVIDIA L4 | 0,581 ms (2,04x mas rapido que v0.1, 78 % de cuBLAS BF16, 0,000000 de error, 0 MB de scratch) |
-| Carga de Qwen2.5-14B-Instruct BF16 (29,54 GB) en 22 GB de L4 | 20,3 GB de VRAM, 36,3 s de carga, 6,33 tok/s |
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Tamano en disco | 269,06 MB -> 177,35 MB (-34,09%, 1,517x) | `madzip -p max`, 272 tensores BF16 |
+| Integridad de restauracion | 0 errores de bit, SHA-256 exacto | `80521b40...78d55da1` |
+| Comparacion con `zstd -19` | 29 MB mas pequeno, pack 13x mas rapido, unpack 3,1x mas rapido | Segun el autor |
+| Comparacion con ZipNN 0.5.4 | 34,18-34,28% frente a 33,31-33,37% | ~10,52 bits/peso, a ~0,2% del limite de Shannon BF16 |
+| Decodificacion RAM (CPU, 4 nucleos) | 0,9-1,7 GB/s | C++17 + OpenMP rANS |
+| Ahorro de VRAM (GPU24, otros modelos) | -28,91% a -30,69% | Verificado en 9 arquitecturas BF16 |
+| Inferencia en GPU (Qwen2.5-14B en L4 22 GB) | 6,33 tok/s, carga en 36,3 s, 20,3 GB de VRAM | No medido en el archivo de 135M |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint comprimido ocupa 177,35 MB en disco; la reconstruccion a BF16 en memoria requiere los 269,06 MB de los pesos. Con 135 millones de parametros, cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 0,5 GB de VRAM libre para el modelo aislado, incluidas GTX 1650, RTX 2060, RTX 3060, RTX 4090, y GPUs de centro de datos como A100 o H100; los kernels Triton se verificaron en NVIDIA L4 de 22 GB.
-- GPU consumer: si, cabe en cualquier GPU consumer actual, incluso en modelos con 4 GB de VRAM, sumando el margen para la cache KV.
-- Despliegue: el repo usa la libreria `madzip`, y la reconstruccion a safetensors permite cargar el modelo en cualquier framework estandar (por ejemplo, transformers o llama.cpp tras conversion a GGUF). La model card documenta tambien `madzip unpack` y la decodificacion GPU via Triton; no se mencionan integraciones especificas con vLLM, TGI u Ollama.
-- Latencia y throughput: para MadZip se reportan 0,832 ms (decodificacion Triton en bruto) y 0,581 ms (GEMV fusionado) por operacion en NVIDIA L4. Para el modelo SmolLM2-135M en concreto no se publican cifras de tokens por segundo.
+- VRAM para inferencia de SmolLM2-135M en BF16: no medida en la informacion proporcionada; por tamano de pesos (269,06 MB) cabe holgadamente en cualquier GPU consumer con mas de 1 GB de VRAM, pero no hay cifras publicadas para este archivo.
+- VRAM con MadZip-GPU24: los ahorros medidos en otros modelos son del 28,91% al 30,69%; no hay medicion especifica para este archivo de 135M.
+- GPU recomendadas: el runtime GPU24 esta verificado en NVIDIA L4 de 22 GB; para 135M cualquier GPU NVIDIA con soporte de Triton es suficiente, aunque no hay datos publicados.
+- Cabe en GPU consumer: si, por tamano de pesos, en cualquier GPU consumer actual; no se detalla compatibilidad concreta con RTX 4090 u otras.
+- Opciones de despliegue: la via documentada es compilar MadZip desde el repositorio de GitHub (`make` y `pip install --no-build-isolation --no-deps -e .`) y ejecutar `madzip unpack` o `madzip pack`; el runtime de inferencia en GPU es MadZip-GPU24 con kernels Triton. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: para el runtime GPU24, 0,581 ms de GEMV fusionado y 0,832 ms de decodificacion Triton sin fusionar (Qwen2.5-1.5B, L4); 6,33 tok/s para Qwen2.5-14B. Para el archivo de 135M no hay datos.
 
 ## Comparativa con modelos similares
 
-| Modelo / formato | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SmolLM2-135M-MadZip (este repo) | 135 M | No disponible | Apache-2.0 | Checkpoint BF16 comprimido sin perdida (177,35 MB de 269,06 MB) |
-| HuggingFaceTB/SmolLM2-135M | 135 M | No disponible | Apache-2.0 | Modelo base original sin comprimir; mismos pesos exactos |
-| SmolLM2-135M en GGUF (cuantizado) | 135 M | No disponible | Apache-2.0 | Cuantizacion con perdida; reduce tamano a costa de precision numerica |
-| ZipNN 0.5.4 sobre el mismo checkpoint | 135 M | No disponible | Apache-2.0 (libreria) | 33,31-33,37 % de ahorro frente al 34,09 % de MadZip |
+La comparativa mas directa es con el codecZipNN y con `zstd`, que son las alternativas de compresion sin perdida con las que el autor compara:
+
+| Herramienta / modelo | Ratio de compresion | Velocidad | Restauracion bit a bit | Licencia | Notas |
+|---|---|---|---|---|---|
+| MadZip v0.2.0 (este repo) | 34,09% (34,18-34,28% en 9 arquitecturas) | Pack 13x y unpack 3,1x mas rapido que `zstd -19`; 0,9-1,7 GB/s en RAM | Si, 0 errores de bit | Apache-2.0 | Incluye runtime GPU24 con Triton |
+| ZipNN 0.5.4 | 33,31-33,37% | no disponible | no disponible | no disponible | Comparado en la model card |
+| `zstd -19` | 29 MB peor que MadZip en este archivo | Mas lento que MadZip en pack y unpack | Si (compresion generica) | no disponible | Sin optimizacion para tensores BF16 |
+
+Frente al modelo sin comprimir (SmolLM2-135M en `safetensors`, 269,06 MB), este repositorio ofrece exactamente los mismos pesos con un 34,09% menos de espacio en disco y formato `.mzip`.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica resultados de evaluacion de calidad (MMLU, HumanEval, GSM8K), por lo que la utilidad real del modelo en tareas especificas no esta verificada en la informacion disponible.
-- SmolLM2-135M es un modelo de 135 millones de parametros: su capacidad de razonamiento, codigo y conocimiento factual es limitada en comparacion con modelos de mayor escala, y presenta un riesgo notable de alucinacion en tareas abiertas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de uso en produccion.
-- El formato `.mzip` es propietario del autor y requiere la libreria `madzip` (clonada desde GitHub y compilada con `make`) para su desempaquetado; el modelo no se puede cargar directamente sin esa dependencia.
-- La compresion sin perdida no acelera la inferencia respecto a BF16 en la mayoria de configuraciones; el beneficio principal es de almacenamiento y memoria. Los datos de rendimiento se refieren a un caso grande (Qwen2.5-14B-Instruct) en NVIDIA L4, no al modelo de 135 M.
-- La model card no especifica idiomas soportados ni longitud de contexto para este checkpoint; se deben consultar los de SmolLM2-135M base.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar el cumplimiento de la licencia y el aviso de atribucion del autor al redistribuir el archivo comprimido.
+- No es un modelo entrenado ni ajustado: cualquier evaluacion de calidad de generacion debe hacerse sobre SmolLM2-135M tras descomprimir; la model card no documenta capacidades, idiomas ni benchmark alguno de este archivo.
+- La inferencia en vivo con GPU24 no se ha medido sobre este archivo de 135M; los datos de latencia y VRAM publicados corresponden a Qwen2.5-1.5B y Qwen2.5-14B.
+- El formato `.mzip` es propio del proyecto MadZip y requiere la libreria `madzip` (compilacion C++17 y, para GPU, Triton); no hay soporte documentado en ecosistemas habituales como transformers, llama.cpp o vLLM sin descomprimir antes.
+- El ratio de compresion depende de la distribucion de pesos BF16: los valores publicados (34,01-34,34%) provienen de 9 arquitecturas, pero no hay garantia para otros modelos o precisiones.
+- La licencia Apache-2.0 se hereda del modelo base; el autor debe verificar el cumplimiento de las condiciones del proyecto SmolLM2-135M en usos comerciales, aunque la informacion proporcionada indica Apache-2.0 para ambos.
+- No hay datos publicados sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma del modelo base en la informacion proporcionada; aplican las limitaciones conocidas de un modelo de 135M de parametros, no documentadas aqui.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mademiralay/SmolLM2-135M-MadZip
+- Repositorio en Hugging Face: https://huggingface.co/mademiralay/SmolLM2-135M-MadZip
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
 - Repositorio GitHub de MadZip: https://github.com/mademiralay/madzip
-- Notebook Colab de demostracion GPU: https://colab.research.google.com/github/mademiralay/madzip/blob/main/notebooks/madzip_colab_gpu_demo.ipynb
-- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Notebook de demostracion en Colab: https://colab.research.google.com/github/mademiralay/madzip/blob/main/notebooks/madzip_colab_gpu_demo.ipynb
 - Perfil del autor en GitHub: https://github.com/mademiralay

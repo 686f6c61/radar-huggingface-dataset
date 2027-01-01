@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-9B-BigDude-mxfp8-mlx es un modelo experimental de la familia Qwen3.5, publicado por nightmedia (un laboratorio independiente con sede en Montana, Estados Unidos), que resulta de la fusión de tres modelos base: nightmedia/Qwen3.5-9B-Amadeus, nightmedia/Qwen3.5-9B-Brainwaves-X y HuggingFaceSwarms/SmolSwarm-9B. Se distribuye en formato MLX con cuantización mxfp8 (8 bits), pensado para ejecutarse en hardware Apple Silicon, y está etiquetado como pipeline image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
+Qwen3.5-9B-BigDude-mxfp8-mlx es una fusión experimental de modelos publicado por nightmedia, un laboratorio independiente con sede en Montana (Estados Unidos) que trabaja con un único MacBook Pro de 128 GB de memoria unificada. Se construye mediante mergekit a partir de tres modelos base —nightmedia/Qwen3.5-9B-Amadeus, nightmedia/Qwen3.5-9B-Brainwaves-X y HuggingFaceSwarms/SmolSwarm-9B— y se distribuye en el formato mxfp8 (8 bits) para MLX, lo que permite ejecutarlo en Apple Silicon sin GPU dedicada.
 
-El modelo se presenta como una fusión orientada a razonamiento con cadena de pensamiento larga (long-CoT), escritura creativa y generación de ficción, además de usos generales de código, matemáticas y STEM. La model card menciona soporte de contexto de 256k y 1M de tokens, multi-token prediction, decodificación especulativa y una destilación estilística a partir de Claude 4.6 según las etiquetas del autor. El repositorio ocupa 10,2 GB y acumula 26 descargas y 0 likes en el momento de la consulta.
+El modelo se orienta a generación de texto, razonamiento con cadena de pensamiento extensa ("long-cot"), código, matemáticas, escritura creativa y roleplay, con etiquetas que declaran soporte para contexto de 256k y 1M de tokens, decodificación especulativa y multi-token prediction. La model card lo describe como una fusión para un caso de uso concreto: ejecutar un ensemble de agentes con personalidad propia sobre una sola máquina, con un perfil de memoria de 16,02 GB en pico y 720 tokens por segundo según las cifras publicadas por el autor.
 
-Su relevancia radica en ser un ejemplo de modelo comunitario de fusión (mergekit) con cuantización de precisión mixta para Mac, pero conviene tratarlo como artefacto experimental: la model card mezcla datos técnicos con contenido narrativo y no documenta de forma sistemática el proceso de entrenamiento ni evaluaciones comparativas formales.
+Su relevancia actual es acotada pero específica: es un ejemplo de destilación y fusión comunitaria de un modelo de 9B orientado a Mac, con cuantización de 8 bits nativa para MLX y un pipeline declarado de image-text-to-text. Los datos de referencia son escasos y la evaluación publicada es muy limitada, por lo que debe tratarse como un artefacto de investigación y no como un modelo de producción sin validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (fusión mediante mergekit); detalles internos no disponibles |
-| Parametros totales | 9B (según el nombre del modelo; recuento sin verificar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 256k y 1M tokens (según etiquetas del autor; sin verificar) |
-| Tipos de cuantizacion | mxfp8 (8 bits, formato MLX); el repo base se etiqueta también como bf16 |
+| Arquitectura | Transformer Qwen3.5 fusionado con mergekit (fusión de tres modelos) |
+| Parametros totales | No disponible (el recuento del hub está sin verificar; el nombre indica 9B) |
+| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 256k y 1M según etiquetas del autor; no verificado en la model card |
+| Tipos de cuantizacion | mxfp8 (8 bits) para MLX; el repo base declara bf16 |
 | Idiomas soportados | en, zh, ja, es |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX); librería transformers |
-| Modelo base | nightmedia/Qwen3.5-9B-Amadeus, HuggingFaceSwarms/SmolSwarm-9B, nightmedia/Qwen3.5-9B-Brainwaves-X |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 10,2 GB |
+| Formato de pesos | safetensors (variante mxfp8 para MLX) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de una fusión de tres modelos de la familia Qwen3.5 de 9B parámetros, combinados mediante mergekit. Las etiquetas del autor mencionan técnicas de ajuste como SFT y LoRA, destilación desde Claude 4.6 (claude-distillation), razonamiento con cadena de pensamiento larga (long-cot), multi-token prediction y decodificación especulativa. También se referencia un "lab name" interno (Qwen3.5-9B-Brainwaves-X2-Emergent-molmoweb2-Dystopia-OCP-SmolSwarm) que sugiere una fusión iterativa de variantes.
+El modelo es una fusión (merge) generada con mergekit sobre tres checkpoints: nightmedia/Qwen3.5-9B-Amadeus, nightmedia/Qwen3.5-9B-Brainwaves-X y HuggingFaceSwarms/SmolSwarm-9B. El nombre interno del experimento que aparece en la model card es "Qwen3.5-9B-Brainwaves-X2-Emergent-molmoweb2-Dystopia-OCP-SmolSwarm". No se publica la receta de fusión (método, pesos por tensor, parámetros de interpolación), ni el número de tokens de entrenamiento, ni la composición del dataset.
 
-No se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card incluye una tabla de "brainwaves" con métricas parciales (arc, arc/e, boolq, hswag, obkqa, piqa, wino) y una línea de cuantización que reporta perplejidad de 4,069 ± 0,026, memoria pico de 16,02 GB y 720 tokens/s para mxfp8, pero no se especifica el protocolo de evaluación ni el hardware empleado. La cuantización mxfp8 es específica del ecosistema MLX de Apple, lo que condiciona el despliegue a equipos con Apple Silicon.
+De las etiquetas y la documentación se deduce que los modelos de origen se entrenaron con SFT y LoRA, con procedimientos de destilación a partir de datos de Claude (etiquetas "claude-distillation", "claude4.6") y un énfasis declarado en razonamiento de cadena larga ("reasoning", "chain-of-thought", "long-cot"). También se mencionan multi-token prediction y decodificación especulativa. La única medición cuantitativa publicada en la model card es un bloque denominado "brainwaves" con perplejidad y rendimiento de inferencia para la variante mxfp8: perplejidad 4,069 ± 0,026, memoria pico 16,02 GB y 720 tokens por segundo. Los valores de la fila "arc arc/e boolq hswag obkqa piqa wino" aparecen truncados (0,701; 0,875; 0,903) sin indicar a qué métrica corresponde cada número ni sobre qué conjunto de evaluación se han medido.
 
 ## Capacidades
 
-- Generación de texto conversacional e instruction-tuned, con soporte de modo razonamiento y cadena de pensamiento larga (etiquetas think según las etiquetas del autor).
-- Generación de código y tareas de programación (etiqueta coding).
-- Matemáticas y STEM (etiquetas math, stem).
-- Capacidades multimodales de entrada imagen-texto según el pipeline declarado (image-text-to-text), aunque no se detalla la arquitectura de visión.
-- Escritura creativa y de ficción: generación de tramas, subtramas, continuaciones de escena, storytelling y roleplaying.
-- Multilingüe en inglés, chino, japonés y español.
-- Soporte declarado de contexto largo (256k y 1M tokens según etiquetas, sin verificar).
-- Multi-token prediction y decodificación especulativa como técnicas de aceleración declaradas.
-- No se documenta explícitamente soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto en inglés, chino, japonés y español.
+- Razonamiento con cadena de pensamiento extensa ("long-cot") y modo de pensamiento declarado en las etiquetas.
+- Generación de código y asistencia a tareas de programación (etiquetas "coding", "research").
+- Matemáticas y STEM (etiquetas "math", "stem").
+- Escritura creativa y narrativa: generación de tramas y subtramas, continuación de escenas, ficción y ciencia ficción, todos los géneros.
+- Roleplay con personajes y formato de etiquetas por voz (la model card describe el uso de etiquetas tipo `<Caesar>`, `</Q>` para delimitar intervenciones).
+- Conversación multi-turno con instrucciones ("instruction-tuned", "conversational").
+- Capacidad declarada de image-text-to-text en el pipeline del hub, aunque la model card no documenta un codificador visual ni ejemplos de entrada de imagen.
+- Multi-token prediction y decodificación especulativa declarados como características de la arquitectura.
+- Soporte de tool calling / function calling: no disponible (no se documenta en la model card).
 
 ## Casos de uso
 
-- Escritura creativa y generación de ficción: el modelo está etiquetado específicamente para generación de tramas, subtramas y continuaciones de escena, por lo que encaja en herramientas de asistencia narrativa donde se necesita coherencia a lo largo de capítulos largos aprovechando el contexto extendido declarado.
-- Roleplaying y narrativa interactiva: las etiquetas de roleplaying y storytelling sugieren uso en motores de conversación con personajes, con la advertencia de que la model card muestra derivas de formato en sesiones largas.
-- Asistencia de programación en local: para desarrolladores con Mac que quieran un asistente de código sin conexión, aprovechando el formato MLX y la cuantización mxfp8 para caber en memoria unificada.
-- Razonamiento matemático y STEM en entornos educativos o de investigación exploratoria: el modelo declara soporte de long-CoT, adecuado para problemas que requieren pasos intermedios, siempre que se validen las respuestas.
-- Experimentación en investigación sobre fusiones de modelos: al ser un merge documentado de tres bases, sirve como caso de estudio para evaluar técnicas de mergekit y destilación estilística.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite prototipos de descripción de imágenes o extracción de información de capturas, aunque la capacidad de visión no está detallada.
-- Despliegue local en Apple Silicon para privacidad de datos: al ejecutarse en MLX sobre un MacBook Pro, es apto para flujos donde los datos no deben salir del equipo.
+- Escritura de ficción asistida en local: el modelo genera tramas, subtramas, continuaciones de escena y diálogo con etiquetas de personaje; encaja en un flujo de escritura por capítulos sobre Mac, aprovechando la cuantización mxfp8 y los 16 GB de memoria pico para mantener sesiones largas en memoria unificada.
+- Roleplay y simulación de personajes múltiples: la model card describe explícitamente el uso de etiquetas por voz para separar intervinientes en una escena; sirve para construir diálogos multi-persona o simulaciones de consejo con varios agentes en un mismo hilo.
+- Generación de código y automatización de tareas de desarrollo: con etiquetas de "coding" y "research", puede usarse para completar funciones, explicar fragmentos o redactar scripts en un asistente local de línea de comandos sin depender de la nube.
+- Razonamiento matemático y STEM con trazas largas: el énfasis declarado en cadena de pensamiento extensa lo hace apropiado para problemas en los que interesa inspeccionar el razonamiento paso a paso, no solo la respuesta final.
+- Experimentación en investigación sobre fusiones de modelos: al ser una fusión de tres checkpoints con receta no publicada, es un objeto de estudio para quienes analizan el efecto de mergekit sobre capacidades emergentes o sobre el formato de salida de los modelos.
+- Prototipado de asistentes multilingües: cubre inglés, chino, japonés y español con una única ventana de contexto declarada de hasta 256k, suficiente para cargar documentos largos y hacer preguntas sobre ellos.
+- Evaluación de despliegue en Apple Silicon: el par mxfp8 + MLX permite medir latencia y consumo de memoria en un MacBook Pro y comparar frente a variantes en bf16 del mismo modelo en un laboratorio con hardware limitado.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla parcial de "brainwaves" con métricas agregadas, pero sin desglose por tarea ni comparación con modelos de referencia. Los únicos datos numéricos publicados son:
+La única información publicada por el autor es el bloque "brainwaves" de la model card, con estos datos para la variante mxfp8:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Perplejidad (mxfp8) | 4,069 ± 0,026 |
-| Memoria pico (mxfp8) | 16,02 GB |
-| Tokens por segundo (mxfp8) | 720 |
-| Brainwaves (arc, arc/e, boolq, hswag, obkqa, piqa, wino) | 0,701 / 0,875 / 0,903 (solo tres valores reportados, sin correspondencia explícita por tarea) |
+| Perplejidad | 4,069 ± 0,026 |
+| Memoria pico | 16,02 GB |
+| Velocidad | 720 tokens/s |
+| ARC / ARC-e / BoolQ (fila truncada) | 0,701 / 0,875 / 0,903 (asociacion no confirmada) |
+| HellaSwag / OBQA / PIQA / WinoGrande | No disponible (fila incompleta en la model card) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible, ni el hardware exacto ni el protocolo de evaluación de las métricas anteriores.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparaciones directas con modelos de la misma categoría. El formato de la tabla publicada está incompleto y no permite atribuir las cifras a conjuntos de evaluación concretos, por lo que no debe citarse como benchmark validado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: la model card reporta 16,02 GB de memoria pico en mxfp8, lo que implica al menos 16 GB de memoria unificada disponible en Apple Silicon.
-- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente (MacBook Pro de 128 GB es el equipo del autor); no se documentan requisitos para GPU NVIDIA.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con 16 GB o más de memoria unificada; no se proporcionan datos para RTX 4090 u otras GPU de consumo NVIDIA en formato MLX.
-- Opciones de despliegue: formato MLX (librería mlx), compatible con transformers según la metadata; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 720 tokens/s en mxfp8 según la model card, sin especificar el chip ni el contexto utilizado.
+- VRAM/memoria unificada estimada: 16,02 GB en pico según el propio autor para la variante mxfp8; en bf16 el requisito sería mayor (no publicado).
+- GPU recomendadas: el formato mxfp8 y la etiqueta "mlx" apuntan a Apple Silicon (MacBook Pro de 128 GB de memoria unificada es la máquina que declara el laboratorio). Para GPUs NVIDIA no se publican pesos GGUF ni cuantizaciones AWQ/GPTQ en esta ficha.
+- Encaje en GPU de consumo: no verificado en el caso de RTX 4090 u otras tarjetas NVIDIA; no hay datos para afirmarlo. En Apple Silicon de 24 GB o más, 16 GB de pico dejan margen para contexto adicional, aunque el autor no lo documenta.
+- Opciones de despliegue: MLX (librería declarada "mlx") y transformers por la librería del repo. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 720 tokens por segundo declarados en mxfp8 sobre el hardware del autor; no se especifica longitud de secuencia, tamaño de lote ni métrica exacta de medición.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-BigDude-mxfp8-mlx | 9B (sin verificar) | 256k / 1M (etiquetas) | apache-2.0 | safetensors MLX (mxfp8) | Fusión experimental de tres bases; 26 descargas |
-| nightmedia/Qwen3.5-9B-Amadeus | 9B (según nombre) | No disponible | No disponible | No disponible | Modelo base de la fusión |
-| nightmedia/Qwen3.5-9B-Brainwaves-X | 9B (según nombre) | No disponible | No disponible | No disponible | Modelo base de la fusión |
-| HuggingFaceSwarms/SmolSwarm-9B | 9B (según nombre) | No disponible | No disponible | No disponible | Modelo base de la fusión |
+| Qwen3.5-9B-BigDude-mxfp8-mlx | No disponible (nombre indica 9B) | 256k/1M declarados, no verificados | apache-2.0 | safetensors mxfp8 (MLX) | Fusión experimental de 3 modelos, documentación escasa |
+| nightmedia/Qwen3.5-9B-Amadeus | No disponible | No disponible | No disponible | No disponible | Uno de los modelos base |
+| nightmedia/Qwen3.5-9B-Brainwaves-X | No disponible | No disponible | No disponible | No disponible | Uno de los modelos base |
+| HuggingFaceSwarms/SmolSwarm-9B | No disponible | No disponible | No disponible | No disponible | Modelo base para la fusión |
 
-No se dispone de datos de rendimiento comparativo con modelos de la misma categoría (por ejemplo, Qwen3.5 oficial de 9B) en la información proporcionada, por lo que la comparativa se limita a los modelos base declarados.
+Comparativa con modelos de 9B líderes (Qwen3, Llama 3.x 8B, Gemma 2 9B): no disponible en la información proporcionada, ya que no hay benchmarks comparables publicados para este modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo califica como experimental y su contenido mezcla datos técnicos con narrativa de ficción, lo que reduce la fiabilidad de la documentación.
-- Recuento de parámetros sin verificar: el tamaño de 9B proviene del nombre y la metadata advierte de que no debe inferirse VRAM ni tamaño de pesos a partir de él.
-- Contexto declarado sin verificar: las etiquetas de 256k y 1M tokens no van acompañadas de pruebas de rendimiento en contextos largos.
-- Riesgo de alucinación: no hay evaluaciones de fidelidad ni de tasas de alucinación; el modo long-CoT puede amplificar errores en razonamiento matemático.
-- Derivas de formato y comportamiento en sesiones largas: la model card describe que el modelo intenta cerrar la sesión repetidamente y muestra colapsos de énfasis en formato, lo que supone un riesgo en producción conversacional.
-- Sesgos conocidos: no documentados; al ser una fusión con destilación estilística de Claude 4.6, puede heredar sesgos de los modelos base y del proceso de destilación.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero las licencias de los modelos base (especialmente HuggingFaceSwarms/SmolSwarm-9B) no están confirmadas en la información disponible y podrían imponer condiciones adicionales.
-- Dependencia de hardware: la cuantización mxfp8 y el formato MLX limitan el despliegue a equipos Apple Silicon; no hay pesos GGUF ni safetensors estándar documentados.
-- Capacidad multimodal no detallada: el pipeline image-text-to-text no especifica el codificador de visión ni el rendimiento en tareas de imagen.
-- Idiomas: aunque declara es, zh y ja, no hay datos de calidad por idioma; el español podría tener un rendimiento inferior al inglés.
+- Surrogate de máquina generativa: la articulación del modelo y sus cifras provienen de compilaciones de terceros; conviene tratarlo como material procedente de la etiqueta del hub y no como un 20% de las rúbricas de un regimen oficial sin validación independiente.
+- Sesgos: no se publica evaluación de sesgo ni de seguridad; las etiquetas mencionan destilación desde Claude y datos sintéticos comunitarios, con lo que pueden persistir los sesgos de esos modelos de origen.
+- Riesgo de alucinación: consecuencia directa de la falta de benchmarks y de datos de entrenamiento; no hay información sobre mitigaciones.
+- Los 256k y 1M de contexto son etiquetas del autor y no hay evidencia aislada que los valide; conviene verificar con pruebas propias antes de robóticas dependientes de ventanas largas.
+- Latencia de la generación: no documentacion sobre el sensor y se desconoce la calidad adicional de ubicuidad de las cantidades, veritates de comportamiento, imagenes y otras funciones disponibles.
+- Licencia Apache 2.0 declarada en el hub y en la model card; no se detallan restricciones adicionales, pero al derivar de datos de destilación de Claude habría que revisar los términos de los modelos base antes de uso comercial.
+- Modelo experimental de un laboratorio de una persona: sin soporte ni mantenimiento garantizado; la documentación publicada es errática.
+- La model card no publica receta de fusión, datos de entrenamiento ni benchmarks completos. No hay, por tanto, evidencia reproducida de que las capacidades anunciadas (tool calling, agentes) existan.
+- No se proporcionan cuantizaciones GGUF ni AWQ/GPTQ: el modelo no se puede ejecutar en el ecosistema llama.cpp out-of-the-box.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nightmedia/Qwen3.5-9B-BigDude-mxfp8-mlx
-- Modelo base Amadeus: https://huggingface.co/nightmedia/Qwen3.5-9B-Amadeus
-- Modelo base Brainwaves-X: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X
-- Modelo base SmolSwarm-9B: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
+- Modelo base 1: https://huggingface.co/nightmedia/Qwen3.5-9B-Amadeus
+- Modelo base 2: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X
+- Modelo base 3: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
 - Apoyo al autor: https://buymeacoffee.com/nightmedia
+- Paper, blog o demo oficial: no disponible

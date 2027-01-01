@@ -1,99 +1,102 @@
 # inclusionAI/MergeBench-VL
 
 ## Resumen
-MergeBench-VL es un benchmark y una coleccion de checkpoints publicada por inclusionAI para evaluar el merging de modelos multimodales. Incluye 12 checkpoints expertos especificos de dominio, obtenidos mediante ajuste fino supervisado a partir de dos modelos fundacionales multimodales: Qwen3.5-9B y Gemma-4-12B-IT. Los dominios cubiertos son seis: grounding, chart, VQA, OCR, GUI y embodied.
 
-El repositorio agrupa los checkpoints por familia y dominio (`experts/Qwen3.5-9B/<domain>/` y `experts/Gemma-4-12B-IT/<domain>/`), junto con resultados de evaluacion sobre 25 benchmarks (18 de dominio y 7 generales) y conjuntos de calibracion especificos por modelo. Es relevante ahora porque proporciona una infraestructura reproducible para estudiar tecnicas de model merging multimodal, con datos de calibracion etiquetados (muestras base-incorrecto/experto-correcto) y respuestas codiciosas de los expertos.
+MergeBench-VL es un banco de pruebas (benchmark) y, a la vez, un repositorio de artefactos para evaluar técnicas de *model merging* multimodal. Lo publica inclusionAI y libera 12 checkpoints expertos especializados por dominio, obtenidos mediante ajuste supervisado (SFT) a partir de dos modelos fundacionales multimodales: Qwen3.5-9B y Gemma-4-12B-IT. Los dominios cubiertos son seis: Grounding, Chart, VQA, OCR, GUI y Embodied.
 
-El tamano del repositorio es de 321 GB, y cada checkpoint experto es un modelo independiente (por ejemplo, el experto Grounding de Qwen3.5-9B ocupa aproximadamente 18,84 GB). La licencia es Apache 2.0. No se proporcionan detalles de arquitectura, contexto, cuantizacion ni idiomas en la informacion disponible.
+El objetivo es medir cuánto se degrada o se preserva la capacidad especializada cuando se fusionan varios expertos en un único modelo multimodal. Para ello se publican los checkpoints expertos, los datos de calibración específicos de cada familia (1.024 muestras base-falla/experto-acierta por dominio, 3.000 muestras aleatorias de entrenamiento y 256 continuaciones greedy) y los resultados de evaluación sobre 25 benchmarks (18 de dominio y 7 generales).
+
+Es relevante ahora porque el *model merging* de modelos multimodales está menos estudiado que el de modelos de lenguaje puro, y este paquete ofrece la infraestructura experimental completa: pesos, datos de calibración y métricas reproducibles, bajo licencia Apache 2.0 y con un repositorio de 321 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (checkpoints derivados de Qwen3.5-9B y Gemma-4-12B-IT) |
-| Parametros totales | No disponible (familias de 9B y 12B segun nomenclatura) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible (checkpoints multimodales derivados de Qwen3.5-9B y Gemma-4-12B-IT; incluyen codificador de visión, proyector visión-lenguaje y modelo de lenguaje) |
+| Parametros totales | No disponible (tamaños nominales de las familias base: 9B y 12B) |
+| Parametros activos | No aplica / no disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El repositorio no describe la arquitectura interna de los modelos base. Los 12 expertos se entrenaron mediante ajuste fino supervisado (SFT) sobre datasets especificos de dominio, actualizando unicamente los pesos del modelo de lenguaje y manteniendo congelados el codificador de vision y el proyector vision-lenguaje. Los datos de entrenamiento por dominio son: Grounding (RefCOCO, RefCOCO+, RefCOCOg, GRefCOCO, Visual Genome, Flickr30k); Chart (NVIDIA ChartQA-CoT v3, DVQA, OpenCQA, split de validacion de ChartX QA); VQA (GQA, VQA v2, OK-VQA, VizWiz, ejemplos de un turno de CogVLM y LLaVA-Instruct); OCR (DocVQA, InfographicVQA, OCRVQA, TextVQA, TextCaps, ST-VQA, SynthDog-en, LLaVAR, DeepForm, Kleister Charity, TabFact); GUI (GUI-SD y 10.000 ejemplos de DeskForge con un click por episodio); Embodied (imagenes estaticas de VSI-590K, QA multivista de MindCube y QA de 20 frames de LLaVA-3D).
 
-Para el experto Chart de Gemma-4-12B-IT se filtro el SFT a respuestas de menos de 2.000 tokens (eliminando trazas de razonamiento repetitivas) y se aplico post-entrenamiento con RL GRPO anclado con KL (hasta 8.192 tokens de finalizacion, actualizando solo los pesos del modelo de lenguaje) para mitigar bucles de razonamiento y truncamientos. El repositorio incluye datos de calibracion para merging: 1.024 muestras por dominio donde el modelo base falla y el experto acierta, 3.000 muestras aleatorias de entrenamiento por dominio, respuestas codiciosas de expertos sobre 256 prompts y un archivo de imagenes unificado con 34.269 imagenes unicas.
+MergeBench-VL no es un modelo único, sino un conjunto de 12 checkpoints expertos: uno por cada combinación de familia base (Qwen3.5-9B, Gemma-4-12B-IT) y dominio (grounding, chart, vqa, ocr, gui, embodied). Todos los expertos se entrenaron mediante SFT específico de dominio actualizando únicamente los pesos del modelo de lenguaje y manteniendo congelados el codificador de visión y el proyector visión-lenguaje. Cada experto es un modelo independiente y se puede descargar y cargar por separado (el experto Grounding de Qwen3.5-9B ocupa unos 18,84 GB).
+
+Los datos de entrenamiento son por dominio: RefCOCO/RefCOCO+/RefCOCOg/GRefCOCO/Visual Genome/Flickr30k para grounding; ChartQA-CoT v3, DVQA, OpenCQA y ChartX QA para chart; GQA, VQA v2, OK-VQA, VizWiz y ejemplos de un turno de CogVLM y LLaVA-Instruct para VQA; DocVQA, InfographicVQA, OCRVQA, TextVQA, TextCaps, ST-VQA, SynthDog-en, LLaVAR, DeepForm, Kleister Charity y TabFact para OCR; GUI-SD y 10.000 ejemplos de DeskForge para GUI; e imágenes estáticas de VSI-590K, QA multivista de MindCube y QA de 20 fotogramas de LLaVA-3D para embodied.
+
+Como innovación técnica, el experto Chart de Gemma-4-12B-IT recibió además un post-entrenamiento de refuerzo con GRPO anclado en KL (hasta 8.192 tokens de finalización, actualizando solo los pesos del modelo de lenguaje), tras filtrar las respuestas de SFT a menos de 2.000 tokens para eliminar trazas de razonamiento repetitivas y mitigar bucles de razonamiento y truncamientos. Para el *merging* se proporcionan datos de calibración por familia: 1.024 muestras (base incorrecta, experto correcta), 3.000 muestras aleatorias de entrenamiento y 256 continuaciones greedy, más un archivo de imágenes con 34.269 imágenes únicas.
 
 ## Capacidades
-- Generacion de respuestas multimodales en seis dominios especializados: grounding, chart, VQA, OCR, GUI y embodied.
-- Grounding visual con referencias espaciales y deteccion de objetos referidos.
-- Comprension de graficos y tablas (ChartQA, DVQA, OpenCQA, ChartX).
-- Visual Question Answering general y de conocimiento abierto (GQA, VQA v2, OK-VQA, VizWiz).
-- Reconocimiento y razonamiento OCR sobre documentos, infografias y texto en imagenes.
-- Interaccion con interfaces graficas (GUI) y grounding de elementos de pantalla.
-- Razonamiento embodied con imagenes estaticas, multivista y secuencias de 20 frames.
-- Capacidades generales heredadas de los modelos base (no detalladas en la informacion disponible).
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+
+- Evaluación de técnicas de *model merging* multimodal mediante checkpoints expertos y datos de calibración reproducibles.
+- Especialización por dominio en seis tareas: grounding (localización de objetos referida por texto), chart (comprensión de gráficos), VQA (pregunta-respuesta visual), OCR (lectura de texto en imagen y documentos), GUI (comprensión de interfaces) y embodied (razonamiento sobre entornos y vistas múltiples).
+- Evaluación en 25 benchmarks: 18 de dominio y 7 generales, con CSV por familia base.
+- Los checkpoints expertos son modelos multimodales independientes, heredando las capacidades generales de sus respectivas familias base; los detalles concretos de tool calling, agentes o modo de pensar no están documentados en la información disponible.
+- Multilingüismo: no disponible (la model card no lista idiomas).
 
 ## Casos de uso
-- Evaluacion de tecnicas de model merging multimodal: utilizar los 12 expertos y los datos de calibracion (muestras base-incorrecto/experto-correcto) para comparar metodos como Task Arithmetic, TIES o DARE con una metodologia reproducible.
-- Investigacion en grounding visual: el experto Grounding de Qwen3.5-9B alcanza 91,08 frente a 78,59 del base, util para estudiar como el merging preserva o degrada capacidades espaciales.
-- Analisis de documentos con OCR: el experto OCR de Qwen3.5-9B mejora 16,46 puntos (75,14 a 91,60), adecuado para pipelines de extraccion de texto en facturas y formularios.
-- Automatizacion de interfaces graficas: el experto GUI puede usarse como base para agentes que localizan elementos de UI, aunque con rendimiento modesto (55,85 en Qwen3.5-9B).
-- Investigacion en razonamiento embodied: el experto Embodied mejora 25,46 puntos en Qwen3.5-9B (42,28 a 67,74), util para experimentos con QA multivista y secuencias de video cortas.
-- Calibracion de merges con datos especificos: los conjuntos de 1k/3k y las respuestas codiciosas de expertos permiten ajustar pesos de merging sin reentrenar los modelos base.
-- Comparativa entre familias: evaluar Qwen3.5-9B frente a Gemma-4-12B-IT en los mismos 25 benchmarks para decidir que base usar en produccion multimodal.
+
+- Reproducción de experimentos de *merging*: usar los 12 checkpoints expertos y los datos de calibración por dominio para probar métodos como task arithmetic, TIES, DARE o fusiones basadas en regresión y medir la retención de capacidad.
+- Selección de expertos para un pipeline multimodal: descargar solo el experto del dominio relevante (por ejemplo, OCR o chart) y usar los CSV de resultados para decidir qué familia base y qué experto dan mejor rendimiento.
+- Investigación en olvido catastrófico multimodal: comparar el rendimiento en los 18 benchmarks de dominio antes y después de fusionar expertos y cuantificar el compromiso entre especialización y capacidad general.
+- Desarrollo de benchmarks derivados: reutilizar los JSONL de calibración (1k, 3k y 256 continuaciones) y el archivo de 34.269 imágenes como conjunto de referencia para nuevas métricas de fusión.
+- Análisis de dominios difíciles: el dominio GUI muestra puntuaciones muy bajas (por ejemplo, 4,96→10,65 en Gemma-4-12B-IT), y sirve como caso de estudio de baja señal para calibrar metodologías de fusión.
+- Reentrenamiento y ablaciones: partir de los pesos expertos para estudiar qué ocurre al ajustar de nuevo o congelar capas frente a la fusión sin entrenamiento adicional.
 
 ## Benchmarks y rendimiento
 
-Rendimiento in-domain (Base → Expert, cambio en puntos porcentuales):
+Rendimiento en dominio por cada experto (Base → Experto y variación en puntos porcentuales):
 
 | Dominio | Qwen3.5-9B | Gemma-4-12B-IT |
-|:--|--:|--:|
+|---|---:|---:|
 | Grounding | 78,59 → 91,08 (+12,49) | 71,49 → 90,33 (+18,84) |
 | Chart | 74,68 → 78,84 (+4,16) | 71,15 → 72,37 (+1,22) |
 | VQA | 72,86 → 79,82 (+6,96) | 68,33 → 71,82 (+3,49) |
 | OCR | 75,14 → 91,60 (+16,46) | 52,47 → 76,12 (+23,65) |
 | GUI | 51,69 → 55,85 (+4,16) | 4,96 → 10,65 (+5,69) |
 | Embodied | 42,28 → 67,74 (+25,46) | 43,10 → 57,58 (+14,48) |
-| Media (18) | 69,22 → 81,48 (+12,26) | 55,10 → 68,81 (+13,71) |
+| Media (18 benchmarks) | 69,22 → 81,48 (+12,26) | 55,10 → 68,81 (+13,71) |
 
-Los resultados por benchmark individual y los resultados cross-domain estan disponibles en `results/Qwen3.5-9B.csv`, `results/Gemma-4-12B-IT.csv` y `results/README.md`. No se proporcionan resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+Los resultados cruzados entre dominios y los CSV por benchmark están en el repositorio (`results/README.md`, `results/Qwen3.5-9B.csv`, `results/Gemma-4-12B-IT.csv`). No se han publicado resultados de benchmarks en la información disponible para fusiones de expertos concretas ni para capacidades generales desglosadas por métrica más allá de los agregados anteriores.
 
 ## Requisitos de hardware
-- VRAM estimada para un experto: aproximadamente 18,84 GB en el caso del experto Grounding de Qwen3.5-9B (tamano del checkpoint descargado); para Gemma-4-12B-IT el tamano sera mayor segun el numero de parametros, no disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano de checkpoint, se requiere una GPU con al menos 24 GB de VRAM para cargar un experto en precision de checkpoint.
-- Cabe en GPU consumer: no confirmado; un checkpoint de ~18,84 GB puede cargarse en GPUs de 24 GB como RTX 3090 o RTX 4090, pero no se proporcionan requisitos oficiales.
-- Opciones de despliegue: no se especifican (vLLM, llama.cpp, Ollama, TGI no mencionados). Los checkpoints estan en formato safetensors.
-- Latencia y throughput: no disponible.
-- Espacio en disco: el repositorio completo ocupa 321 GB; los datos de calibracion con imagenes ocupan aproximadamente 7,30 GB.
+
+- Tamaño del repositorio completo: 321 GB; cada experto se descarga por separado (por ejemplo, el experto Grounding de Qwen3.5-9B ocupa ~18,84 GB). Los datos de calibración más el archivo de imágenes suman ~7,30 GB.
+- VRAM estimada para inferencia de un experto: no disponible en la model card; por tamaño de pesos, un experto de la familia 9B ronda los 18-19 GB en precisión de 16 bits y unos 5-6 GB en cuantización de 4 bits (estimación orientativa, no publicada).
+- GPU recomendadas: no disponible. Por tamaño, un H100 o A100 de 40/80 GB permite cargar un experto en 16 bits con holgura; en consumer, una RTX 4090 de 24 GB puede alojar en 16 bits un experto de ~9B y con más holgura en cuantización de 4 bits.
+- Opciones de despliegue: no se documentan en la model card; los pesos están en safetensors, formato cargable por frameworks habituales. Las herramientas de descarga indicadas son la CLI de Hugging Face (`hf download`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MergeBench-VL (Qwen3.5-9B experts) | 9B (nominal) | No disponible | Media in-domain 81,48 | apache-2.0 | Hugging Face |
-| MergeBench-VL (Gemma-4-12B-IT experts) | 12B (nominal) | No disponible | Media in-domain 68,81 | apache-2.0 | Hugging Face |
-| Qwen3.5-9B base | 9B (nominal) | No disponible | Media in-domain 69,22 | No disponible | No disponible |
-| Gemma-4-12B-IT base | 12B (nominal) | No disponible | Media in-domain 55,10 | No disponible | No disponible |
+| MergeBench-VL (este) | 9B y 12B (dos familias, 12 expertos) | No disponible | Benchmark y checkpoints para *model merging* multimodal | Apache 2.0 | Hugging Face, 321 GB totales |
+| Qwen3.5-9B | 9B | No disponible | Modelo fundacional multimodal | No disponible en la información | No disponible en la información |
+| Gemma-4-12B-IT | 12B | No disponible | Modelo fundacional multimodal instruido | No disponible en la información | No disponible en la información |
 
-No se identifican en la informacion disponible otros benchmarks de merging multimodal comparables.
+No se dispone en la información proporcionada de otros benchmarks de *merging* multimodal comparables.
 
 ## Limitaciones y advertencias
-- Cada experto esta especializado en un unico dominio y puede degradar capacidades fuera de su dominio; los resultados cross-domain deben consultarse en `results/README.md`.
-- El experto GUI de Gemma-4-12B-IT tiene un rendimiento muy bajo (10,65), lo que limita su uso en produccion para tareas de interfaz.
-- El experto Chart de Gemma-4-12B-IT mejora solo 1,22 puntos, por lo que su utilidad practica es marginal.
-- El SFT solo actualiza los pesos del modelo de lenguaje, manteniendo congelados vision encoder y proyector; esto puede limitar la adaptacion a distribuciones visuales muy distintas.
-- No se proporcionan datos sobre sesgos, tasas de alucinacion, idiomas soportados ni longitud de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero los modelos base subyacentes (Qwen3.5-9B y Gemma-4-12B-IT) pueden tener licencias propias que deben verificarse antes de uso en produccion.
-- El repositorio ocupa 321 GB; descargar solo los expertos necesarios mediante patrones `--include` es recomendable.
-- Los datos de calibracion requieren extraer `image.zip` en `validation_dataset/` para que las rutas relativas de las imagenes resuelvan correctamente.
+
+- La model card no documenta sesgos; al haber SFT específico por dominio sobre conjuntos como RefCOCO, DocVQA o GUI-SD, es esperable sesgo hacia las distribuciones y anotaciones de esos conjuntos.
+- Riesgo de alucinación: los expertos están ajustados con SFT supervisado, sin RLHF documentado salvo el GRPO del experto Chart de Gemma-4-12B-IT; no hay datos de tasas de alucinación.
+- El dominio GUI presenta puntuaciones bajas, especialmente en Gemma-4-12B-IT (4,96 en base y 10,65 en experto), por lo que su uso productivo en ese dominio no está respaldado por los resultados.
+- La información sobre contexto, cuantización y soporte multilingüe no está publicada; no debe asumirse ninguno de esos parámetros.
+- Los checkpoints expertos se entrenaron con el codificador de visión y el proyector congelados; cualquier cambio en esas partes respecto al modelo base no está cubierto por los experimentos del benchmark.
+- Las licencias de los modelos base (Qwen3.5-9B y Gemma-4-12B-IT) no están indicadas en la información disponible; conviene verificarlas antes de uso comercial, aunque el repositorio se publica como Apache 2.0.
+- El repositorio completo es muy grande (321 GB); descargar solo el experto necesario mediante patrones `--include`.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/inclusionAI/MergeBench-VL
-- Checkpoints: https://huggingface.co/inclusionAI/MergeBench-VL/tree/main/experts
-- Resultados: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/results/README.md
-- Datos de calibracion: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/validation_dataset/README.md
-- Indice del repositorio: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/meta.yaml
+
+- Repositorio en Hugging Face: https://huggingface.co/inclusionAI/MergeBench-VL
+- Checkpoints expertos: https://huggingface.co/inclusionAI/MergeBench-VL/tree/main/experts
+- Comparativa de resultados: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/results/README.md
+- Datos de calibración e instrucciones: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/validation_dataset/README.md
+- Índice del repositorio (`meta.yaml`): https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/meta.yaml
+- CSV Qwen3.5-9B: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/results/Qwen3.5-9B.csv
+- CSV Gemma-4-12B-IT: https://huggingface.co/inclusionAI/MergeBench-VL/blob/main/results/Gemma-4-12B-IT.csv
 - CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

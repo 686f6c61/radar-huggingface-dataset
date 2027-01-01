@@ -5,7 +5,7 @@
   "author": "wassname",
   "url": "https://huggingface.co/wassname/inkling-2-mini-musonius-cmt-graft",
   "created_at": "2026-12-21T05:32:25.000Z",
-  "updated_at": "2026-12-28T07:42:09.000Z",
+  "updated_at": "2027-01-01T12:32:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 73,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

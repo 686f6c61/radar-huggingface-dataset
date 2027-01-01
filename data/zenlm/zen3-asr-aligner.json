@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen3-asr-aligner",
   "created_at": "2026-05-30T02:26:00.000Z",
-  "updated_at": "2026-12-25T00:52:31.000Z",
+  "updated_at": "2026-12-30T14:06:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -24,8 +24,6 @@
     "hanzo-ai",
     "zoo-labs",
     "apache-2.0",
-    "zen3",
-    "zen3-asr",
     "forced-alignment",
     "timestamps",
     "subtitles",
@@ -36,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": 917728896,
   "parameters_human": "917.7M",
@@ -53,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zenlm/zen-aligner",
+  "renamed_at": "2027-01-01T16:55:16.251Z",
   "benchmarks": [],
   "sources": []
 }

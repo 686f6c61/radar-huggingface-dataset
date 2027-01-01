@@ -2,104 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ApexRL-Max-Strata es un empaquetado cuantizado en formato propietario "Strata v3" del modelo Qwen4-35B-A3B-ApexRL-Max, un ajuste post-entrenamiento con refuerzo (RLVR) publicado por el usuario maxhuangmax sobre la base oficial Qwen/Qwen4-35B-A3B. El modelo combina una arquitectura MoE de 35.000 millones de parametros totales con 3.000 millones activos, una ventana de contexto de 1 millon de tokens y capacidades multimodales (vision y video), orientado a razonamiento, generacion de codigo y agentes.
+Qwen4-35B-A3B-ApexRL-Max-Strata es un paquete de pesos cuantizados en formato nativo Strata v3 del modelo Qwen4-35B-A3B-ApexRL-Max, un ajuste posterior por refuerzo (RLVR) del Qwen4-35B-A3B oficial publicado por el usuario maxhuangmax en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) de 35B parámetros totales con aproximadamente 3B activos por token, orientado a razonamiento matemático de nivel olimpiada, ciencia de posgrado, código y agentes, con soporte multimodal de imagen y vídeo. El repositorio objeto de esta ficha no contiene pesos en precisión completa, sino packs Strata v3 de entre 15,26 y 28,08 GB pensados para GPUs de 12 a 32 GB.
 
-La variante Strata redistribuye los pesos en tres paquetes (`Compact-v3` de 15,26 GB, `Balanced-v3` de 24,87 GB y `Ultra` de 28,08 GB) pensados para GPUs de consumo de 12 a 32 GB, acompanandose de ficheros auxiliares separados para vision (`Vision.strata`), decodificacion especulativa (`MTP.strata`) y embeddings por capa (`PLE-Q4`/`PLE-Q8_0`).
+La relevancia del modelo radica en su relación entre rendimiento y requisitos de hardware: según la model card del autor, alcanza un 92,50 % en AIME 2025 completo con solo 3B parámetros activos, y mantiene la arquitectura y velocidad del Qwen4-35B-A3B original (contexto nativo de 1M tokens, salida nativa de 128K, cuatro niveles de esfuerzo de razonamiento seleccionables por petición). El repositorio incluye tres variantes de cuantización Strata v3 (`Compact-v3`, `Balanced-v3` y `Ultra`) más ficheros complementarios compartidos con el modelo base.
 
-Su relevancia radica en que permite ejecutar un MoE de 35B con contexto de 1M y multimodalidad en hardware de gama consumidor, algo fuera del alcance de los formatos GGUF tradicionales de ese tamano; el autor reporta una retencion de paridad del 96,8 % (Balanced) y 97,6 % (Ultra) respecto al BF16.
+La licencia es Apache-2.0, lo que permite uso comercial sin restricciones significativas, y los idiomas declarados son inglés y chino. El modelo está publicado con fecha de diciembre de 2026 y cuenta con un ecosistema asociado: aplicación de escritorio ModelBank, motor de inferencia Strata (versión mínima 0.2.34) y un benchmark ejecutable propio denominado ApexRL-Eval-Bench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con MTP y Per-Layer Embeddings (PLE) |
-| Parametros totales | 35.000 millones (20.480.395.008 en pesos empaquetados segun metadatos del Hub) |
-| Parametros activos | 3.000 millones |
-| Longitud de contexto | 1.000.000 tokens (128K de salida nativa) |
-| Tipos de cuantizacion | Strata v3 propietario: S2_E8P/S3_K/S4_K (Compact), S4_K-S8_K (Balanced), S6_K-S8_K (Ultra); PLE en Q4 y Q8_0 |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, multimodal (visión + vídeo), con cabezal MTP (multi-token prediction) |
+| Parametros totales | 35B (20.480.395.008 parámetros en los metadatos del Hub para los pesos del repo) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 1.000.000 tokens nativa; salida nativa de 131.072 tokens (128K) |
+| Tipos de cuantizacion | Strata v3: `Compact-v3` (15,26 GB), `Balanced-v3` (24,87 GB), `Ultra` (28,08 GB); esquemas STRP S2_E8P / S3_K / S4_K con FWHT-128 y S6_K–S8_K según pack. Complementos PLE en GGUF Q4 / Q8_0 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.strata` (strata_v1.2) + companion files GGUF (`PLE-Q4.gguf`, `PLE-Q8_0.gguf`) |
+| Formato de pesos | Strata v3 (packs `.strata`), con ficheros complementarios GGUF (`Qwen4-35B-A3B-PLE-Q4.gguf`, `PLE-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B totales y 3B activos, con contexto de 1M tokens y salida nativa de 128K. Sobre esa base se aplica un post-entrenamiento con RLVR (refuerzo con recompensa verificable) que, segun el autor, actualiza exclusivamente los pesos de atencion y MLP/MoE, dejando intactos los pesos de vision, MTP y Per-Layer Embeddings respecto al modelo oficial. El ajuste incorpora un modo de razonamiento de cuatro niveles (`reasoning_effort`: off / low / high / xhigh).
+El modelo base es una arquitectura MoE derivada del Qwen4-35B-A3B oficial, con 35B parámetros totales y ~3B activos por token, atención con contexto nativo de 1M tokens y soporte de entrada de imagen y vídeo (pipeline `image-text-to-text`). ApexRL-Max añade un post-entrenamiento por refuerzo con verificación de recompensa (RLVR) sobre ese modelo base: según la model card, el ajuste solo actualiza los pesos de atención y de MLP/MoE, por lo que los módulos de visión (Vision), multi-token prediction (MTP) y PLE permanecen idénticos bit a bit a los complementos oficiales del Qwen4-35B-A3B. El repositorio Strata v3 incluye un pack de pesos principal más los ficheros compartidos `Vision.strata`, `MTP.strata`, los GGUF de PLE y el tokenizador.
 
-La innovacion del repositorio Strata es el empaquetado `strata_v1.2`, que permite comprimir los pesos MoE en tres niveles de calidad manteniendo cobertura multimodal (via fichero `Vision.strata`) y decodificacion especulativa (via `MTP.strata`). El autor declara evaluaciones en un entorno identico con vLLM 0.36.0 sobre GPU Blackwell. No se detalla el numero de tokens de entrenamiento, la composicion del dataset RLVR ni si se emplearon tecnicas adicionales como DPO o RLHF clasico; estos datos no estan disponibles en la informacion proporcionada.
+El autor documenta cuatro niveles de esfuerzo de razonamiento seleccionables por petición (`off`, `low`, `high`, `xhigh`) y una decodificación con MTP (predicción multi-token) para acelerar la generación. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset de RLVR ni si se emplearon técnicas adicionales como DPO o RLHF clásico. El formato Strata v3 introduce esquemas propietarios de cuantización (STRP S2_E8P, S3_K, S4_K con transformada FWHT-128 y S6_K/S8_K) orientados a reducir el tamaño de los pesos manteniendo una paridad de rendimiento indicada por el autor de ~96,8 % (Balanced) y ~97,6 % (Ultra) frente al modelo de referencia.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento de cuatro niveles (`reasoning_effort`: off, low, high, xhigh).
-- Generacion y depuracion de codigo en Python, Rust, SQL, WebGL2/GLSL, OpenSCAD y XML/SVG con restricciones estrictas.
-- Razonamiento matematico y cientifico (nivel competitivo y PhD STEM segun benchmarks declarados).
-- Capacidades multimodales de imagen y video (pipeline `image-text-to-text`).
-- Soporte de tool calling y function calling, orientado a agentes multi-paso.
-- Contexto muy largo (1M tokens) para tareas de retrieval documental y conversaciones de muchas vueltas.
-- Decodificacion especulativa via MTP (multi-token prediction) para acelerar inferencia.
-- Modo de razonamiento con etiquetas think activables por nivel.
-- Multilingue limitado a ingles y chino.
+- Generación de texto con cambio dinámico de nivel de razonamiento (`off`, `low`, `high`, `xhigh`).
+- Razonamiento matemático de nivel olimpiada (AIME, GPQA-Diamond).
+- Generación y depuración de código en Python, Rust, SQL, GLSL/WebGL2 y otros lenguajes.
+- Capacidades multimodales: entrada de imagen y vídeo (pipeline `image-text-to-text`).
+- Soporte de tool calling / function calling y conversaciones multi-turno con herramientas.
+- Razonamiento agéntico de múltiples pasos.
+- Capacidades multilingües en inglés y chino.
+- Predicción multi-token (MTP) para acelerar la generación.
+- Contexto extendido de 1M tokens y salidas de hasta 128K.
+- Compatibilidad con el motor Strata (>= 0.2.34), vLLM, llama.cpp, LM Studio, Ollama (vía packs GGUF equivalentes) y la aplicación de escritorio ModelBank.
 
 ## Casos de uso
 
-- Asistentes de codigo en produccion: la ventana de 1M tokens permite suministrar repositorios enteros como contexto, y el modelo mantiene soporte de tool calling para ejecutar tests y aplicar parches en pipelines CI/CD.
-- Agentes autonomos de desarrollo (SWE-bench style): el autor reporta 100 % en SWE-bench Pro y Terminal-Bench Pro en su sonda privada; encaja en tareas de resolucion de incidencias con acceso a shell y edicion de ficheros.
-- Automatizacion de tareas de escritorio y navegacion (OSWorld/BrowseComp): el modelo puede operar agentes que interactuan con interfaces o el navegador gracias a sus capacidades multimodales y de razonamiento multi-paso.
-- Atencion al cliente multilingue en ingles y chino: la ventana larga permite arrastrar historial extenso y documentos de producto; el modo `reasoning_effort` permite bajar latencia en consultas simples.
-- Analisis de documentos con imagenes y video: el fichero `Vision.strata` habilita la ingestion de capturas, escaneos y clips, util en flujos de extraccion y resumen de contenido audiovisual.
-- Razonamiento cientifico y matematico asistido: los benchmarks declarados (AIME 2025 92,5 %, GPQA-Diamond 86,87 %) lo situan en el rango de asistentes de investigacion para derivaciones y resolucion guiada de problemas, con la salvedad de que estos numeros no estan verificados de forma independiente.
-- Despliegue en entornos de borde con GPU de 12 a 24 GB: la variante `Compact-v3` (15,26 GB) y `Balanced-v3` (24,87 GB) permiten ejecutar el modelo en GPUs consumer y Macs de 16 a 32 GB con perdida controlada de paridad.
+- **Atención al cliente automatizada multilingüe**: el modelo gestiona conversaciones multi-turno con hasta 1M tokens de contexto, con niveles de razonamiento bajos para latencia reducida y soporte de inglés y chino.
+- **Generación de código en producción**: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, tests o refactorizaciones, con el nivel `low` de esfuerzo de razonamiento para equilibrar coste y calidad.
+- **Resolución de problemas matemáticos y científicos de posgrado**: los niveles `high` y `xhigh` activan cadenas de razonamiento profundas, adecuadas para tareas tipo AIME 2025 o GPQA-Diamond desde GPUs de 24 GB.
+- **Agentes autónomos con herramientas**: la combinación de tool calling, contexto largo y multi-step reasoning permite construir agentes que consultan APIs o bases de datos y encadenan pasos de planificación.
+- **Análisis multimodal de documentos y vídeo**: al aceptar imagen y vídeo, sirve para extracción de información estructurada de capturas, diagramas o fotogramas clave en flujos de revisión técnica.
+- **Despliegue local en estaciones de trabajo**: con el pack `Compact-v3` (15,26 GB) o `Balanced-v3` (24,87 GB), puede ejecutarse en una sola GPU RTX 4090 con razonamiento en local, sin envío de datos a la nube.
+- **Generación de código gráfico y shaders**: los benchmarks del autor incluyen tareas de WebGL2/GLSL, física en Canvas, SVG estricto y OpenSCAD, casos de uso directo en herramientas de visualización o diseño paramétrico.
+- **Investigación y ajuste fino sobre el modelo base**: el modelo BF16 y los packs Strata comparten arquitectura, permitiendo prototipar sobre la versión cuantizada y desplegar en la versión BF16 (113,65 GB) si el rendimiento lo exige.
 
 ## Benchmarks y rendimiento
 
-El autor publica los siguientes resultados medidos, segun declara, con vLLM 0.36.0 sobre GPU Blackwell. Las cifras no proceden de evaluacion independiente.
+Datos tomados de la model card del autor (no verificados de forma independiente):
 
-| Modelo / precision | Tamano en disco | Velocidad | AIME 2025 (30Q) | GPQA-Diamond | ApexRL-Eval-Bench (42Q) | LiveCodeBench v6 | Media 4 suites |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B Base oficial (FP8) | 60,16 GB | 158,0 tok/s | 88,33 % | 85,86 % | 74,15 % | 62,50 % | 77,71 % |
-| ApexRL-1228 BF16 (gen. previa) | 69,10 GB | 159,0 tok/s | 88,33 % | 84,34 % | 80,83 % | 48,75 % | 75,56 % |
-| ApexRL-Max v3 BF16 | 113,65 GB | 160,0 tok/s | 92,50 % | 86,87 % | 82,90 % | 58,75 % | 80,25 % |
+| Benchmark | ApexRL-Max | Base limpio Qwen4-35B-A3B | Diferencia |
+|---|---:|---:|---:|
+| AIME 2025 (avg@4) | 92,50 % | 88,33 % | +4,17 |
+| AIME 2025 (cons@4) | 93,33 % | no disponible | — |
+| AIME 2025 (pass@4) | 96,67 % | no disponible | — |
+| GPQA-Diamond | 86,87 % (172/198) | 85,86 % (170/198) | +1,01 |
+| ApexRL-Eval-Bench (media global) | 82,90 % | 74,15 % | +8,75 |
+| ApexRL-Eval-Bench (Python) | 90,0 % | 80,0 % | +10,0 |
+| ApexRL-Eval-Bench (restricciones estrictas chino) | 58,3 % | 33,3 % | +25,0 |
+| Media de 4 suites | 80,25 % | — | +2,54 |
+| Tareas no vistas de generalización (12) | 12/12 | no disponible | — |
+| Sonda frontier (5 ejes, 12 tareas) | 10/12 | no disponible | — |
+| Velocidad en BF16, stream único | 160,0 tok/s | no disponible | — |
 
-Datos adicionales declarados en la model card y no reproducidos en tabla: AIME 2025 a 4 intentos (avg@4) 92,50 % con cons@4 93,33 % y pass@4 96,67 %; 12/12 en codigo generalizado no visto; 10/12 en una sonda privada de cinco ejes (Terminal-Bench, SWE-bench Pro, OSWorld, BrowseComp, ARC-AGI).
-
-No hay mediciones publicadas para las variantes Strata (Compact, Balanced, Ultra) aparte de las cifras de paridad declaradas (96,8 % para Balanced y 97,6 % para Ultra frente al BF16).
+Nota: el autor indica que el modelo base de referencia obtiene 88,33 % en AIME 2025, lo cual contrasta con la etiqueta de "3B-active open model"; la información disponible no permite verificar metodológicamente los números ni el harness empleado, aunque se publica el dataset `ApexRL-Eval-Bench` con recetas ejecutables bajo Apache-2.0.
 
 ## Requisitos de hardware
 
-- `Compact-v3`: 15,26 GB en disco; pensado para GPU de 12 GB o Mac de 16 GB+. Anade los ficheros auxiliares `PLE-Q4`/`PLE-Q8_0`, `Vision.strata` y `MTP.strata`.
-- `Balanced-v3` (recomendado): 24,87 GB; objetivo GPU de 24 GB (p. ej. RTX 4090, RTX 3090) o Mac de 32 GB.
-- `Ultra`: 28,08 GB; objetivo GPU de 32 GB o Mac de 48 GB+.
-- BF16 completo: 113,65 GB total (69,1 GB activos en GPU + PLE), requiere A100 80 GB x2 o H100 80 GB para investigacion o vLLM a produccion.
-- Opciones de despliegue: el autor documenta vLLM 0.36.0 para BF16 y FP8; para Strata v3 no se indica runtime de inferencia en la informacion disponible. Existe tambien una variante GGUF en construccion (`Qwen4-35B-A3B-ApexRL-Max-GGUF`) con 6 niveles (Q8_0 a UD-IQ2_XXS) y `mmproj` BF16, aparentemente compatible con llama.cpp/Ollama pero aun sin publicar.
-- Velocidad declarada en BF16: 160 tok/s en configuracion `1x` Blackwell, frente a 158 tok/s del base FP8.
-- Latencia: no disponible.
+- **VRAM estimada por variante** (según el autor):
+  - `Compact-v3`: 15,26 GB — GPU de 12 GB (con offloading) o Mac de 16 GB+.
+  - `Balanced-v3`: 24,87 GB — GPU de 24 GB recomendada (RTX 4090, RTX A6000 24 GB) o Mac de 32 GB.
+  - `Ultra`: 28,08 GB — GPU de 32 GB (RTX 5090, A6000) o Mac de 48 GB+.
+  - Modelo BF16 de referencia: 113,65 GB (necesita GPU de 96 GB o Mac de 128 GB con PLE activo).
+  - Versión FP8 oficial 2D: 60,17 GB (GPU 80–96 GB, p. ej. H100 80 GB, A100 80 GB).
+- **Cabe en GPUs de consumidor**: sí, en RTX 4090 (24 GB) con `Balanced-v3`; en RTX 3090/4080 (16–24 GB) con `Compact-v3`; en 32 GB con `Ultra`.
+- **Opciones de despliegue**: motor Strata >= 0.2.34 (formato nativo de este repo), vLLM (para FP8), llama.cpp / LM Studio / Ollama (para GGUF), y la aplicación ModelBank Desktop (motor local con backend vLLM, llama.cpp o Strata) en macOS, Windows y Linux.
+- **Latencia y throughput**: el autor indica 160,0 tok/s en stream único sobre BF16; no se publican latencias por variante Strata v3 ni throughput batch.
+- **Requisitos adicionales**: para este repo hay que descargar además los complementos compartidos `Qwen4-35B-A3B-PLE-Q4.gguf` (o `PLE-Q8_0.gguf`), `Vision.strata`, `MTP.strata`, `tokenizer/` y verificar con `SHA256SUMS.txt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (total/activo) | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ApexRL-Max-Strata | 35B / 3B | 1M | No medido en Strata; paridad 96,8-97,6 % con BF16 | Apache-2.0 | Repo publico, 0 descargas al capturar datos |
-| Qwen4-35B-A3B (base oficial, FP8) | 35B / 3B | 1M | 77,71 % media 4 suites | Apache-2.0 | Publico oficial |
-| ApexRL-1228 BF16 | 35B / 3B | 1M | 75,56 % media 4 suites | Apache-2.0 | Publico |
-| ApexRL-Max v3 BF16 | 35B / 3B | 1M | 80,25 % media 4 suites | Apache-2.0 | Publico |
+| Modelo | Total / activos | Contexto | Licencia | Tamaño de despliegue | Rendimiento (AIME 2025) |
+|---|---|---:|---|---|---:|
+| Qwen4-35B-A3B-ApexRL-Max-Strata (este repo) | 35B / ~3B | 1M | Apache-2.0 | 15,26–28,08 GB (Strata v3) | 92,50 % |
+| Qwen4-35B-A3B-ApexRL-Max (BF16) | 35B / ~3B | 1M | Apache-2.0 | 113,65 GB | 92,50 % |
+| Qwen4-35B-A3B-ApexRL-Max-FP8 | 35B / ~3B | 1M | Apache-2.0 | 60,17 GB | no publicado en la información disponible |
+| Qwen4-35B-A3B-ApexRL-Max-GGUF (UD-Q4_K_XL) | 35B / ~3B | 1M | Apache-2.0 | 38,24 GB | no publicado en la información disponible |
+| Qwen4-35B-A3B base oficial | 35B / ~3B | 1M | no disponible en la información | no disponible | 88,33 % |
 
-Los cuatro se derivan del mismo modelo base y comparten arquitectura MoE y licencia. La principal diferencia de la variante Strata es el formato de cuantizacion y el objetivo de memoria (12-32 GB). No se dispone de modelos comparables externos al ecosistema ApexRL medidos en las mismas condiciones.
+No se dispone en la información proporcionada de comparativas verificadas contra otros modelos open source de la misma categoría (tamaño o tarea) distintas del ecosistema Qwen4-35B-A3B y las variantes del propio ApexRL-Max; por tanto, la comparativa con tercera generación de modelos competidores queda marcada como no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay evaluacion publicada de sesgos o toxicidad; al ser un ajuste RLVR sobre un base bilingue en/zh, los sesgos del modelo base se heredan sin mitigacion documentada.
-- Alucinacion: los benchmarks presentados son de razonamiento con recompensa verificable; no miden tasa de alucinacion en generacion abierta, por lo que la fiabilidad en tareas factuales no es verificable.
-- Cobertura linguistica: solo ingles y chino. El castellano no esta soportado de forma declarada.
-- Contexto: aunque el modelo anuncia 1M tokens, no se publican evaluaciones de recuperacion (needle-in-haystack) a longitudes extremas; en produccion conviene validar el rendimiento real a longitudes > 128K.
-- Licencia Apache-2.0 permite uso comercial siempre que se cumplan condiciones de atribucion; sin embargo, no puede verificarse el cumplimiento de licencias intermedias de los pesos base ni de terceros.
-- Verificacion: los datos de benchmarks son autoinformados por el autor del repositorio, no corroborados por terceros; los requerimientos de hardware y compatibilidad del runtime Strata v3 no estan documentados de forma detallada.
-- Disponibilidad: el repositorio registra 0 descargas y 0 likes al momento de los datos de Hub, lo que contrasta con las metricas positivas; a la variante GGUF aun no esta publicada.
-- Formato propietario: Strata v3 (`strata_v1.2`) no es un formato estandar; requiere tooling especifico no descrito. Sin esa herramienta, el modelo no es directamente usable en llama.cpp, vLLM u Ollama.
+- **Sesgos**: no se documentan análisis de sesgos en la model card; el modelo cubre solo inglés y chino con calidad declarada, por lo que su comportamiento en español u otros idiomas no está garantizado.
+- **Riesgo de alucinación**: como modelo RLVR sin verificación externa obligatoria de las salidas, puede generar código o afirmaciones científicas plausibles pero incorrectas; conviene añadir verificación en producción.
+- **Benchmarks no verificados**: las cifras AIME, GPQA y ApexRL-Eval-Bench provienen de la model card del autor y no se han reproducido de forma independiente en esta ficha; el dataset `ApexRL-Eval-Bench` está publicado para poder hacerlo.
+- **Formato propietario**: los packs Strata v3 requieren el motor Strata >= 0.2.34, un formato y motor menos extendidos que GGUF o safetensors; su interoperabilidad con otros motores está limitada a las versiones disponibles de Strata.
+- **Dependencia de ficheros complementarios**: Vision, MTP y PLE no están incluidos en los packs principales y deben descargarse aparte, manteniendo compatibilidad bit a bit con los del Qwen4-35B-A3B oficial; mezclar versiones puede degradar el rendimiento.
+- **Licencia**: Apache-2.0 permite uso comercial, pero el repo base (`Qwen4-35B-A3B`) y sus términos de uso originales deben revisarse antes de producción; la información disponible no detalla restricciones adicionales del modelo base.
+- **Contexto de 1M**: el coste de atención y la memoria KV crecen con el contexto; aunque el contexto nativo es de 1M tokens, no se publican datos de VRAM ni de latencia para ventanas muy largas.
+- **Repositorio de autor único**: publicación bajo el espacio de usuario `maxhuangmax` con 155 descargas y 2 likes en el momento de la ficha; conviene validar con evaluación propia antes de usarlo en producción.
 
 ## Enlaces
 
-- Repositorio Strata: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-Strata
-- Modelo base ApexRL-Max BF16: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max
-- Variante FP8: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-FP8
-- Variante GGUF: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-GGUF
-- Dataset / bench y recetas: https://huggingface.co/datasets/maxhuangmax/ApexRL-Eval-Bench
-- Modelo base oficial: Qwen/Qwen4-35B-A3B (no se aporta URL directa en la informacion)
+- Repositorio Hugging Face (objeto de la ficha): https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-Strata
+- Modelo base BF16: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max
+- Variante FP8 oficial: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-FP8
+- Variante GGUF dinámica 2.0: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-Max-GGUF
+- Dataset benchmark ApexRL-Eval-Bench: https://huggingface.co/datasets/maxhuangmax/ApexRL-Eval-Bench
+- Repositorio ModelBank Desktop & Engine: https://github.com/modelbank-ai/modelbank
+- Organización ModelBank en Hugging Face: https://huggingface.co/ModelBank
+- Sitio del autor: https://modelbank.ai
+- Perfil del autor en X: https://x.com/MaxChinaMax

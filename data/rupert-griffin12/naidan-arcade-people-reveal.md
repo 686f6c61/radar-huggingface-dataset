@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Naidan-Arcade-People-Reveal (街机揭图, «Arcade People Reveal») es un LoRA de un solo archivo para generacion de imagenes con difusion, publicado por el usuario Rupert-Griffin12 dentro de su coleccion artistica Naidan. El adaptador reproduce un estilo muy concreto: capturas de un juego arcade retro de «conquista de territorio» al estilo Gals Panic, en el que una fotografia de fondo se revela por zonas mientras el resto queda tapado por una mascara de tablero azul oscuro poblada de enemigos pixelados (un arana gigante morada, un cangrejo rojo y un enemigo amarillo con pinchos), con HUD superior, marco magenta y grano de pixel grueso.
+Naidan-Arcade-People-Reveal (街机揭图 · Arcade People Reveal) es un LoRA de un solo archivo para generacion de imagenes por difusion, orientado a ComfyUI y pensado para el ecosistema Krea 2. Lo firma Rupert-Griffin12 y forma parte de la coleccion de arte "Naidan Games", centrada en estetica de videojuego retro. El modelo resuelve un estilo visual muy concreto: recrear capturas de juegos arcade de "conquista de territorio" al estilo de Gals Panic, con fotografia de fondo, zonas ocultas por un tablero de ajedrez azul oscuro, siluetas rosa, enemigos pixel art y una HUD retro en la parte superior.
 
-El archivo se distribuye como safetensors unico de 234,7 MB (el repositorio ocupa 0,2 GB) y esta pensado para cargarse directamente en ComfyUI o en cualquier flujo que acepte LoRA de difusion, con el modelo base Krea 2 (checkpoint de referencia en los ejemplos: `darkbeast3_krea2_fp8`). La model card esta redactada en chino e ingles y describe el motivo visual con gran detalle, incluyendo la frase de activacion `arcademalereveal`.
-
-Su relevancia es acotada pero clara: no es un modelo de proposito general, sino un adaptador estilistico de nicho para generar pantallas de juego arcade coherentes y repetibles sin tener que describir a mano decenas de elementos graficos. La informacion disponible es escasa en lo relativo a entrenamiento, benchmarks y licencia, y el propio repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+El disparador documentado es `arcademalereveal`. El publicado tiene 234,7 MB en formato safetensors y esta etiquetado como `diffusion-single-file` y `lora`. La ficha del autor proporciona los parametros de referencia para la inferencia: checkpoint `darkbeast3_krea2_fp8`, fuerza LoRA de 0,85, 30 pasos, CFG de 1,35 y muestreador Euler con schedule simple. Es relevante para desarrolladores que buscan LoRA especializados y muy estilizados para pipelines de generacion de imagenes en ComfyUI, aunque su nicho es reducido y la documentacion de arquitectura subyacente es escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; libreria declarada `diffusion-single-file` |
-| Parametros totales | no disponible (archivo de 234,7 MB en safetensors; el rango y el numero de modulos adaptados no se detallan) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generacion de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible; el archivo se ofrece en safetensors y la model card menciona un checkpoint fp8 como base de prueba, no cuantizaciones del LoRA |
-| Idiomas soportados | zh, en (etiquetas del repositorio; aplica a las instrucciones de prompt, no a texto generado) |
-| Licencia | no disponible |
-| Formato de pesos | `safetensors` (archivo unico, `arcademalereveal--v3398410.safetensors`) |
-| Modelo base | Krea 2 (ejemplo registrado con `darkbeast3_krea2_fp8`) |
-| Frase de activacion | `arcademalereveal` |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline | text-to-image |
+| Arquitectura | LoRA sobre modelo de difusion de texto a imagen (checkpoint de referencia: Krea 2, `darkbeast3_krea2_fp8`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | LoRA en FP16/BF16 presumible en safetensors; no se documentan otras cuantizaciones |
+| Idiomas soportados | chino (zh) e ingles (en) en los prompts; descripcion del contenido en ambos idiomas |
+| Licencia | MITNC-1.0 (licencia personalizada; seccion 2 excluye a Anthropic y a las partes definidas en dicha seccion) |
+| Formato de pesos | safetensors (archivo `arcademalereveal--v3398410.safetensors`, 234,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion de un modelo de difusion preentrenado. No se publica informacion sobre el rango, los modulos objetivo, el numero de pasos de entrenamiento, el dataset de imagenes utilizado ni si hubo tecnicas de regularizacion o captions sinteticos. Tampoco se indica si el adaptador se entreno sobre Krea 2 en precision completa o sobre una variante cuantizada.
+El artefacto es un LoRA (adaptador de bajo rango) destinado a modelos de difusion de texto a imagen; el autor indica que se usa con el ecosistema Krea 2 y que el checkpoint de prueba es `darkbeast3_krea2_fp8`. No se documenta el numero de parametros entrenables, el rango del adaptador ni la tecnica de adaptacion (por ejemplo, LoRA convencional frente a Locon o LyCORIS).
 
-Lo unico documentado son los ajustes de inferencia de una de las imagenes de ejemplo: checkpoint `darkbeast3_krea2_fp8`, fuerza del LoRA 0,85, 30 pasos, CFG 1,35 y muestreador Euler con planificador simple. La model card advierte que ese ejemplo tenia ademas otros LoRA cargados simultaneamente (marcado con el simbolo «＋»), por lo que los valores no representan una configuracion aislada del adaptador.
+Tampoco se publican datos sobre el dataset de entrenamiento, el numero de pares imagen-texto, el proceso de entrenamiento ni si hubo ajustes posteriores. La unica informacion operativa disponible es la configuracion de inferencia de los ejemplos: 0,85 de fuerza LoRA, 30 pasos, CFG 1,35, Euler y schedule simple. El trigger `arcademalereveal` debe incluirse en el prompt para activar el estilo.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image con estetica de captura de videojuego arcade retro de conquista de territorio.
-- Composicion especifica: fotografia de fondo continua, zona revelada en forma de escalera, mascara de tablero azul oscuro, siluetas rosas que prolongan los cuerpos de los personajes dentro de la mascara.
-- Elementos de sprite pixel-art: arana morada de ocho patas con ojos rojos y telarana blanca, cangrejo rojo, enemigo amarillo con pinchos.
-- Interfaz de juego: HUD negro superior con «1UP» en rojo, marcador en blanco, «TIME» en amarillo, porcentaje en cian, barra de progreso al 80 % y tres iconos de vidas en la esquina superior derecha.
-- Efectos de postprocesado: pixelado grueso, ligero jitter y sensacion de digitalizacion antigua; marco magenta que rodea todo el campo de juego.
-- Control del encuadre mediante texto negativo o instrucciones explicitas: la model card pide no enmarcar toda la fotografia ni componer como poster o retrato centrado.
-- Soporte de prompts en chino e ingles.
-- El adaptador se puede combinar con otros LoRA (los ejemplos publicados lo hacen), lo que permite mezclar estilos.
-- No dispone de tool calling, razonamiento multi-paso, agentes, vision de entrada, audio ni modo de pensamiento: es un adaptador de difusion puramente generativo.
+- Generacion de imagenes por difusion (texto a imagen) con estilo de captura de juego arcade retro.
+- Composicion especifica de "territorio conquistado": distingue zona fotografica visible, zona oculta con tablero de ajedrez azul oscuro y limite escalonado de la zona reclamada.
+- Generacion de elementos pixel art: arana gigante morada con ojos rojos y ocho patas, cangrejo rojo, enemigo amarillo con pinchos y cursor cuadrado amarillo con chispas.
+- Trazado de camino cian desde el borde de la zona revelada hacia la zona cubierta.
+- Reproduccion de HUD arcade en la zona superior: "1UP" en rojo, puntuacion en blanco, "TIME" en amarillo, porcentaje en cian, barra de progreso al 80 % e iconos de vidas en la esquina superior derecha.
+- Efecto de pixelacion gruesa y ligero ruido tipo imagen digital antigua, marco magenta alrededor del area de juego y siluetas rosa que prolongan los cuerpos de los personajes hacia la zona oculta.
+- Prompts en chino e ingles.
+- Integracion con ComfyUI y, en general, con flujos de difusion que acepten LoRA en safetensors.
+- No hay soporte documentado de tool calling, agentes, vision de entrada ni modos de razonamiento.
 
 ## Casos de uso
 
-- Generacion de capturas falsas para juegos arcade retro: el LoRA produce pantallas completas con HUD, barra de progreso y mascara de tablero coherentes, utiles para prototipos de interfaz o material de promocion de un juego indie sin dibujar cada sprite a mano.
-- Diseno conceptual de mecanicas de «reveal»: equipos de diseno pueden iterar rapidamente sobre variantes de la mascara, el cursor con chispas y la ruta cian para estudiar como se lee la zona conquistada antes de implementarla en un motor real.
-- Creacion de fondos tematicos para streaming o escenas de video: la composicion incluye marco magenta, HUD y grano de pixel, por lo que las imagenes sirven como overlays o pantallas de espera con estetica arcade.
-- Ilustracion de articulos y documentacion sobre videojuegos clasicos: el adaptador cita explicitamente el estilo Gals Panic, lo que facilita acompanar textos sobre historia del arcade con imagenes que evocan ese genero.
-- Prototipado de arte para mods y hacks de juegos antiguos: las pantallas generadas se pueden usar como referencia de paleta, HUD y sprites de enemigos antes de redibujarlos a mano o vectorizarlos.
-- Experimentacion artistica con estilos derivados: al ser un LoRA combinable, se puede aplicar sobre checkpoints fotorrealistas o ilustrados para obtener variaciones del mismo motivo (por ejemplo, versiones mas o menos pixeladas) ajustando la fuerza del adaptador.
-- Generacion de material para la propia coleccion Naidan: el repositorio forma parte de una serie tematica de juegos (gothic side-scroller, run and gun, fighters, 3D fighting game), de modo que sirve para producir imagenes consistentes dentro de ese catalogo.
+- Generacion de fondos y capturas falsas para juegos arcade de estilo retro: el LoRA reproduce la composicion exacta de una pantalla de Gals Panic, incluida la HUD, la zona conquistada y los enemigos pixel art. Es adecuado para prototipos, pruebas de concepto visuales o material promocional de un juego retro.
+- Creacion de portafolios y demo reels de arte generativo de tematica videojuego: el autor lo integra en su coleccion "Games" y en una galeria estatica propia, de modo que el LoRA sirve para producir variaciones coherentes de la misma estetica.
+- Diseno de articulos o portadas con estetica de recreativa: la composicion anuncia "no enmarcar toda la fotografia como poster o retrato centrado", lo que permite obtener imagenes que parecen capturas reales de pantalla y no ilustraciones genéricas.
+- Investigacion sobre LoRA de nicho y estilizacion de dominios muy acotados: con 0,85 de fuerza, 30 pasos y CFG bajo (1,35), los autores pueden estudiar como un adaptador pequeno (234,7 MB) impone una composicion tan definida sobre un modelo base de tipo Krea 2.
+- Pruebas comparativas de pipelines ComfyUI: el LoRA permite verificar la carga de safetensors, la compatibilidad con checkpoints FP8 y el comportamiento con CFG muy bajo y muestreador Euler, util para validar cadenas de nodos.
+- Generacion de material de referencia para animacion o storyboarding de escenas arcade: la descripcion en ingles de la model card actua como Prompt plantilla que fija posiciones de HUD, cursor y enemigos para planificar fotogramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de calidad, FID, CLIP score ni comparaciones con otros adaptadores; solo documenta una configuracion de ejemplo y enlaces a imagenes de muestra en Civitai.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una configuracion de inferencia de referencia (`darkbeast3_krea2_fp8`, fuerza 0,85, 30 pasos, CFG 1,35, Euler y schedule simple) y tres imagenes de ejemplo en Civitai, sin metricas cuantitativas de calidad, latencia ni similitud perceptual.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 234,7 MB, por lo que su carga en memoria es despreciable; el requisito real lo marca el modelo base Krea 2.
-- VRAM para inferencia: no disponible como cifra publicada. En la practica depende del checkpoint base; el ejemplo de la model card usa `darkbeast3_krea2_fp8`, lo que sugiere que el autor trabajo con una variante cuantizada a 8 bits para reducir huella de memoria.
-- GPU recomendadas: no disponibles. No hay datos del autor sobre A100, H100 ni RTX 4090.
-- Encaje en GPU de consumo: no confirmado en la informacion disponible; el uso de un checkpoint fp8 apunta a que el flujo esta pensado para GPUs con memoria limitada, pero no se especifica modelo ni VRAM.
-- Opciones de despliegue: ComfyUI es el entorno explicitamente etiquetado (`comfyui` figura entre los tags) y la libreria declarada es `diffusion-single-file`, lo que permite cargar el safetensors como archivo unico. No se documentan vLLM, Ollama ni TGI (no aplican a un adaptador de difusion).
-- Latencia y throughput: no disponibles. Los unicos parametros de rendimiento registrados son 30 pasos de muestreo con Euler simple y CFG 1,35.
+- El LoRA en si ocupa 234,7 MB, por lo que la carga del adaptador anade un consumo de memoria despreciable al del checkpoint base.
+- La VRAM efectiva depende del checkpoint Krea 2 al que se aplica; no se publican cifras para `darkbeast3_krea2_fp8`. Un checkpoint FP8 de difusion de texto a imagen suele requerir del orden de 8 a 16 GB de VRAM para resoluciones de 512 a 1024 px, pero este dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible de forma especifica. El uso de un checkpoint FP8 indica que se puede ejecutar en GPU modernas con soporte FP8 o bien en consumer con cuantizaciones adicionales; no se cita ninguna GPU concreta.
+- Opciones de despliegue: ComfyUI (etiqueta explicita del repositorio) y cualquier flujo basado en difusion que cargue LoRA en safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible. La unica referencia de inferencia es de 30 pasos con CFG 1,35, cifra que sugiere un coste moderado, pero sin mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Frase de activacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Naidan-Arcade-People-Reveal | LoRA de estilo arcade «territory-claiming» | Krea 2 | `arcademalereveal` | no disponible | Hugging Face y Civitai |
-| Naidan-Gothic-Side-Scroller | LoRA de estilo side-scroller gotico | no disponible | no disponible | no disponible | Hugging Face (misma coleccion) |
-| Naidan-Run-and-Gun-Platform | LoRA de estilo run and gun | no disponible | no disponible | no disponible | Hugging Face (misma coleccion) |
-| Naidan-Side-View-Arcade-Fighters | LoRA de estilo arcade de lucha | no disponible | no disponible | no disponible | Hugging Face (misma coleccion) |
+| Naidan-Arcade-People-Reveal | LoRA texto a imagen (Krea 2) | 234,7 MB (safetensors) | zh, en | MITNC-1.0 | Hugging Face y Civitai |
+| Naidan-Gothic-Side-Scroller | LoRA de la misma coleccion | no disponible | no disponible | MITNC-1.0 (presumible, no confirmado) | Hugging Face |
+| Naidan-Run-and-Gun-Platform | LoRA de la misma coleccion | no disponible | no disponible | MITNC-1.0 (presumible, no confirmado) | Hugging Face |
+| Naidan-Side-View-Arcade-Fighters | LoRA de la misma coleccion | no disponible | no disponible | MITNC-1.0 (presumible, no confirmado) | Hugging Face |
 
-Los unicos comparables identificables en la informacion proporcionada son los otros adaptadores de la misma coleccion Naidan, que comparten autor, tematica videojuegos y formato de publicacion, pero de los que no se detallan parametros, contexto ni licencia. No hay datos de benchmarks que permitan comparar rendimiento entre ellos.
+No se dispone de datos de rendimiento comparado ni de parametros detallados de los modelos de la coleccion; la comparativa se limita a la disponibilidad y al tipo de artefacto. No se han localizado alternativas de terceros directamente equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar sesgo ni cobertura demografica de las figuras humanas que aparezcan en las fotografias generadas.
-- Riesgo de alucinacion de elementos de interfaz: el LoRA puede mezclar HUD, porcentajes o marcadores de forma incoherente si el prompt no describe con precision la disposicion; la model card insiste en varios detalles (80 %, tres vidas, marco magenta) que conviene fijar explicitamente.
-- Dependencia fuerte del modelo base: el adaptador esta ajustado para Krea 2 y puede degradarse en checkpoints distintos; la unica configuracion de ejemplo registrada usa `darkbeast3_krea2_fp8` con otros LoRA adicionales.
-- Restricciones de licencia desconocidas: el repositorio no declara licencia, por lo que no se puede asumir uso comercial libre. Los terminos parecen remitirse a la ficha de Civitai del modelo, que conviene revisar antes de cualquier uso publicitario o comercial.
-- Etiquetas de idioma limitadas a zh y en: no hay evidencia de buen comportamiento con prompts en castellano; conviene redactar las instrucciones en ingles o chino.
-- El prompt negativo o la instruccion de encuadre son imprescindibles: la model card advierte explicitamente contra encuadres tipo poster o retrato centrado, que producen resultados no deseados.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria de las salidas.
-- Al ser un LoRA de estilo muy especifico, la variedad compositiva es reducida: casi todas las salidas comparten mascara de tablero, HUD superior y marco magenta, lo que limita su reutilizacion fuera de ese motivo.
+- Modelo de nicho extremadamente estrecho: esta disenado para una composicion concreta (captura de juego arcade de conquista de territorio) y puede resistirse a variaciones que se alejen de ese esquema.
+- Requiere el trigger `arcademalereveal`; sin el, el estilo no se activa de forma fiable.
+- La documentacion administrativa es escasa: no hay informacion de arquitectura del modelo base, dataset, proceso de entrenamiento ni evaluaciones. Cualquier decision de produccion depende de pruebas propias.
+- Riesgo de alucinacion de texto y HUD: los elementos tipograficos ("1UP", "TIME", porcentaje, numeros de puntuacion) pueden salir mal formados, duplicados o incoherentes en resoluciones bajas.
+- Sesgos conocidos: no disponibles. El contenido de los ejemplos incluye siluetas de cuerpos y personajes de estilo arcade, con la carga estetica que ello implica.
+- La licencia es MITNC-1.0, no MIT estandar: la seccion 2 excluye a Anthropic y a las partes que dicha seccion define. Antes de un uso comercial hay que revisar el texto completo de la licencia enlazado en el repositorio.
+- Los derechos de terceros y las licencias aguas arriba del modelo base (Krea 2, `darkbeast3_krea2_fp8`) siguen vigentes y no quedan cubiertos por la licencia del LoRA.
+- El artefacto citado en la tabla de descargas tiene un identificador de versiones (`arcademalereveal--v3398410.safetensors`); conviene fijar la version y verificar las sumas SHA-256 publicadas antes de incorporarlo a un pipeline.
+- Metadatos de Hugging Face: 15 descargas y 1 like, lo que indica muy poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal
-- Descarga directa del safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal/resolve/main/arcademalereveal--v3398410.safetensors?download=true
-- Portafolio del autor (Naidan's Art Portfolio): https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Seccion de la serie «Games»: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal/resolve/main/arcademalereveal--v3398410.safetensors
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal/blob/main/SHA256SUMS.txt
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Ficha de la version en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3398410
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2996402
-- Coleccion Naidan 06 Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
-- Ficha y terminos de uso en Civitai: https://civitai.com/models/2996402?modelVersionId=3398410
-- Relacionados de la misma coleccion:
-  - https://huggingface.co/Rupert-Griffin12/Naidan-Gothic-Side-Scroller
-  - https://huggingface.co/Rupert-Griffin12/Naidan-Run-and-Gun-Platform
-  - https://huggingface.co/Rupert-Griffin12/Naidan-Side-View-Arcade-Fighters
-  - https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2996402
+- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3398410
+- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Serie Side-scrollers & arcade: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-arcade
+- Ejemplos: https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/145335000.jpg, https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/145335007.jpg, https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/145334959.jpg
+- Listado original en Civitai: https://civitai.com/models/2996402
+- Imagenes en Civitai: https://civitai.com/models/2996402?modelVersionId=3398410
+- Coleccion de Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Modelos relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-Gothic-Side-Scroller, https://huggingface.co/Rupert-Griffin12/Naidan-Run-and-Gun-Platform, https://huggingface.co/Rupert-Griffin12/Naidan-Side-View-Arcade-Fighters, https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game

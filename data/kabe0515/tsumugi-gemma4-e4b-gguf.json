@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kabe0515/tsumugi-gemma4-e4b-gguf",
+  "slug": "kabe0515-tsumugi-gemma4-e4b-gguf",
+  "author": "kabe0515",
+  "url": "https://huggingface.co/kabe0515/tsumugi-gemma4-e4b-gguf",
+  "created_at": "2027-01-01T14:12:21.000Z",
+  "updated_at": "2027-01-01T14:13:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gemma-4",
+    "tsumugi",
+    "llama.cpp",
+    "ja",
+    "en",
+    "base_model:TrevorJS/gemma-4-E4B-it-uncensored",
+    "base_model:quantized:TrevorJS/gemma-4-E4B-it-uncensored",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7518069290,
+  "parameters_human": "7.52B",
+  "storage_bytes": 9024255992,
+  "storage_human": "9.0 GB",
+  "context_length": 131072,
+  "base_model": "TrevorJS/gemma-4-E4B-it-uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

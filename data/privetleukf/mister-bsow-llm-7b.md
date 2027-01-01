@@ -1,77 +1,85 @@
 # privetleukf/Mister-BSOW-LLM-7B
 
 ## Resumen
-Mister-BSOW-LLM-7B es un ajuste fino de tipo instructivo derivado de Unsloth/Qwen2.5-7B-Instruct-bnb-4bit, publicado por el usuario privetleukf en Hugging Face. Se presenta como un modelo conversacional orientado a la generacion de texto en ruso y vinculado explicitamente a las etiquetas wosb y web-search, aunque la informacion disponible no detalla el corpus exacto ni el procedimiento de entrenamiento empleado.
 
-El modelo parte de la arquitectura Qwen2, con 7.615.616.512 parametros en los pesos completos, y se distribuye en formatos safetensors y GGUF con codigo personalizado, lo que sugiere compatibilidad con transformers y con motores de inferencia basados en GGUF. La ficha del Hub esta restringida (gated): es necesario aceptar condiciones para acceder a los archivos, un detalle relevante para integraciones automatizadas y para su uso en produccion.
+Mister-BSOW-LLM-7B es un modelo de generacion de texto en formato conversacional publicado por el usuario privetleukf bajo la marca WOSB INC, con 7.615.616.512 parametros (aproximadamente 7,6 mil millones). Deriva del modelo cuantizado unsloth/Qwen2.5-7B-Instruct-bnb-4bit, por lo que hereda la arquitectura Qwen2 y su enfoque instructivo.
 
-Su relevancia actual es limitada pero justifica una evaluacion rapida: se publica bajo una licencia "other" no detallada, con un ajuste especifico para busquedas web y contenido en ruso, en un momento en el que los modelos Qwen2.5 de 7B se usan como base habitual en entornos de recursos moderados. Con solo 728 descargas y 1 like en el momento de redactar esta ficha, no existen datos publicos de benchmarks que permitan validar sus prestaciones frente al modelo base.
+La model card lo presenta como una "modelo en lengua rusa" con soporte de busqueda en vivo WOSB Search y una version GGUF Q4_K_M lista para ejecucion local, aunque los metadatos del Hub solo declaran ingles como idioma y el README apenas aporta informacion tecnica. El repositorio ocupa 19,9 GB y ofrece pesos en safetensors y GGUF, lo que permite tanto inferencia en Transformers como despliegue en llama.cpp.
+
+Su relevancia es limitada frente a los modelos de referencia de la familia Qwen2.5-7B: se trata de un ajuste o repackaging de un modelo cuantizado a 4 bits, con informacion insuficiente sobre el proceso de entrenamiento, datos y evaluaciones. Es util como ejemplo de modelo comunitario pequeno, pero no sustituye a los originales de Qwen para uso en produccion sin validacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformers, codigo personalizado) |
+| Arquitectura | Qwen2 (transformer decoder-only, derivada de unsloth/Qwen2.5-7B-Instruct-bnb-4bit) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BNB 4-bit (modelo base); pesos GGUF disponibles en el repo |
-| Idiomas soportados | ruso e ingles segun las etiquetas del Hub; el metadato principal indica "en" |
-| Licencia | other |
-| Formato de pesos | safetensors y GGUF |
+| Tipos de cuantizacion | GGUF Q4_K_M (segun la model card); no se detallan otras |
+| Idiomas soportados | en (metadatos del Hub); ru y en (model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-La arquitectura corresponde a la familia Qwen2, al derivarse de Unsloth/Qwen2.5-7B-Instruct-bnb-4bit. Es un transformer denso de 7.615.616.512 parametros, sin evidencia de mezcla de expertos (MoE), con codigo personalizado incluido en el repositorio y compatibilidad declarada con transformers, text-generation-inference y endpoints compatibles.
 
-La informacion disponible no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Las etiquetas sugieren un enfasis en busqueda web (web-search) y en la entidad o tarea "wosb", pero no hay documento tecnico que describa el pipeline. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El modelo base declarado es unsloth/Qwen2.5-7B-Instruct-bnb-4bit, es decir, una version cuantizada en 4 bits del Qwen2.5-7B-Instruct original de Qwen. La arquitectura subyacente es un transformer decoder-only denso de Qwen2, con 7,6 mil millones de parametros. Los metadatos del Hub incluyen la etiqueta custom_code, lo que indica que el repositorio requiere codigo personalizado para su carga en Transformers.
+
+No se публикан datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o instruction tuning adicional tras la cuantizacion. La model card solo menciona la marca WOSB INC, al autor Mister WOSB y la integracion con el sistema "WOSB Search" como generacion aumentada por recuperacion; no se especifica el mecanismo tecnico ni si el modelo fue ajustado para ello.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles y ruso, segun las etiquetas del Hub.
-- Comprension y generacion de codigo, matematicas y razonamiento general, heredadas de la base Qwen2.5-7B-Instruct, aunque no hay benchmarks que las validen en este ajuste.
-- Integracion orientada a busqueda web (tag web-search), sin especificaciones tecnicas publicas.
-- Soporte de despliegue mediante text-generation-inference y endpoints compatibles.
-- Ejecucion local mediante formatos GGUF.
-- No se confirma soporte de tool calling, function calling ni modo de razonamiento explicito (think), ya que no aparece documentado.
-- Capacidades multimodales (vision o audio) no disponibles.
+
+- Generacion de texto conversacional en estilo instructivo, heredada del Qwen2.5-7B-Instruct.
+- Capacidad para integrar resultados de busqueda externa mediante el supuesto WOSB Search, segun la model card (sin detalle tecnico).
+- Soporte multilingue: ingles confirmado en metadatos; ruso declarado en la model card.
+- Esperable soporte de razonamiento, codigo y matematicas por herencia del modelo base Qwen2.5-7B, aunque no hay evaluaciones propias publicadas.
+- Function calling y agentes: no documentados por el autor; no disponible.
+- Modo thinking continuo: no disponible.
 
 ## Casos de uso
-- Asistente conversacional en ruso: el modelo incluye etiqueta de idioma ruso y se publica como conversacional, por lo que puede emplearse en interfaces de chat para usuarios rusofonos, evaluando previamente la calidad frente al Qwen2.5-7B-Instruct original.
-- Agente de busqueda web: la etiqueta web-search indica que esta orientado a consultas con contexto web; puede integrarse como generador de respuestas en un pipeline de recuperacion y busqueda.
-- Prototipos de investigacion en IA open source: con 7,6B de parametros y pesos GGUF, es util como punto de partida para experimentar con cuantizacion y despliegue local.
-- Clasificacion y resumen de documentos multilingues: como modelo denso de 7B, puede servir para generacion de resumenes y reescritura en ingles y ruso en volumenes moderados.
-- Entornos de desarrollo con GPU de gama alta consumer: la disponibilidad de GGUF permite despliegue en GPU dedicadas de 8-16 GB mediante llama.cpp u Ollama.
-- Evaluacion comparativa de ajustes finos: el modelo puede usarse como caso de estudio para medir el impacto de ajustes sobre Qwen2.5-7B-Instruct, siempre que se acepte la licencia gated.
-- Generacion asistida en entornos restringidos: el control de acceso gated y la licencia "other" permiten su uso en organizaciones que requieren procesos de aceptacion de condiciones.
+
+- Chat conversacional multilingue (ruso-ingles): la model card lo presenta como modelo en ruso con soporte de ingles, adecuado para asistentes en esos idiomas si se valida su calidad.
+- Inferencia local en equipos de consumo con GGUF Q4_K_M: el repo incluye un GGUF listo para llama.cpp, pensado para escritorio o portatil con GPU moderada.
+- Prototipado de RAG con busqueda en vivo: la mencio de WOSB Search sugiere su uso como base para bots que consultan fuentes externas.
+- Integracion en pipelines con Transformers: al estar publicado con library_name transformers y endpoints_compatible, puede servirse mediante TGI o endpoints gestionados.
+- Educacion y pruebas de cuantizacion: util como caso practico para comparar el rendimiento de Q4_K_M frente a FP16/BF16 del modelo original.
+- Evaluacion comparativa de modelos comunitarios: por su tamano y licencia permisiva, sirve como referencia para benchmarking interno.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 15-16 GB por pesos, mas KV-cache; en 4-bit, aproximadamente 4-5 GB de pesos.
-- GPU recomendadas: A100 40GB, H100, L40S o similares para inferencia de alto rendimiento; A100 80GB o H100 para servir en FP16 junto con contextos largos.
-- Consumer GPU: cabe en cuantizacion 4-bit en RTX 4060 Ti 16GB, RTX 4080/4090 y GPUs de 8-16 GB, siempre que el contexto sea contenido; en FP16 es recomendable RTX 3090/4090 24GB.
-- Opciones de despliegue: transformers, text-generation-inference, endpoints compatibles, llama.cpp y Ollama mediante los GGUF publicados.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: solo se documenta la version GGUF Q4_K_M, que ronda los 4-5 GB de pesos; no hay datos oficiales.
+- GPU recomendadas: no disponibles. Por tamano, una RTX 3090/4090 permitiria la cuantizacion 4 bits con holgura; A100/H100 solo si se despliega en formato FP16/BF16.
+- Equipos de consumo: si cabe en GPUs de gama media-alta (8-12 GB VRAM) en Q4_K_M, asumiendo que el GGUF es funcional.
+- Opciones de despliegue: llama.cpp/Ollama con el GGUF citado; Transformers con codigo personalizado; la etiqueta text-generation-inference indica compatibilidad con TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| privetleukf/Mister-BSOW-LLM-7B | 7,6B | no disponible | other (gated) | ruso, ingles | Hugging Face, acceso restringido |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | no disponible en esta ficha | Apache 2.0 (segun el proyecto Qwen2.5) | multiples idiomas | Hugging Face, acceso abierto |
-| Unsloth/Qwen2.5-7B-Instruct-bnb-4bit | 7,6B | no disponible en esta ficha | Apache 2.0 (segun el proyecto Qwen2.5) | multiples idiomas | Hugging Face, acceso abierto |
+| Mister-BSOW-LLM-7B | 7,6 B | no disponible | sin benchmarks | Apache-2.0 | Hub HF (952 descargas) |
+| Qwen2.5-7B-Instruct | ~7,6 B | 32 768 tokens (familia Qwen2.5) | extensos benchmarks publicados por Qwen | Apache-2.0 | Hub HF oficial |
+| Llama 3.1 8B Instruct | ~8 B | 128 000 tokens | benchmarks publicados | Llama 3.1 Community | Hub HF |
+| Mistral 7B Instruct | ~7,3 B | 32 000 tokens | benchmarks publicados | Apache-2.0 | Hub HF |
 
-La comparativa se limita al modelo base y su version cuantizada por Unsloth, ya que no se dispone de datos de benchmarks del ajuste Mister-BSOW-LLM-7B. La principal diferencia operativa es la licencia "other" y el acceso gated, frente al acceso abierto del Qwen2.5-7B-Instruct original.
+El modelo no aporta ventajas documentadas sobre su base Qwen2.5-7B-Instruct y carece de evaluaciones propias; la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
-- No hay benchmarks publicados; no es posible afirmar que el ajuste iguale o supere a Qwen2.5-7B-Instruct en ninguna tarea.
-- La licencia es "other" y el acceso esta restringido (gated): es necesario revisar las condiciones antes de cualquier uso comercial o redistribucion.
-- El metadato principal de idioma del Hub indica "en", mientras que la tag de idioma indica "russian"; esta inconsistencia debe verificarse en pruebas propias.
-- No se documenta la longitud de contexto efectiva ni soporte de tool calling o modo think.
-- Riesgo de alucinacion: como modelo conversacional de 7B, no se dispone de evaluacion de fidelidad ni de datos de reduccion de alucinaciones.
-- Sesgos conocidos: no disponibles; se heredan posibles sesgos del modelo base Qwen2.5.
-- La etiqueta "wosb" no viene acompanada de documentacion; su significado y efecto sobre el rendimiento no son verificables.
-- El tamano del repositorio (19,9 GB) sugiere multiples formatos en el mismo repositorio, lo que puede complicar la gestion de descargas en entornos limitados.
+
+- Sesgos conocidos: no disponibles; al derivar de un modelo cuantizado a 4 bits, hereda los sesgos del base sin mitigaciones documentadas.
+- Riesgo de alucinacion: alto en ausencia de evaluaciones y de informacion sobre el ajuste.
+- Inconsistencia de idiomas: los metadatos del Hub solo declaran en, mientras la model card declara ru y en; no se clarifica el dominio linguistico real.
+- La cuantizacion bnb-4bit del base introduce degradacion de calidad frente al Qwen2.5-7B-Instruct original; no hay medicion cuantitativa.
+- Requiere confiar en custom_code del repositorio, con implicaciones de seguridad en produccion.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial; el aviso de marca WOSB INC no describe condiciones adicionales.
+- Informacion tecnica escasa: no hay contexto maximo, tokenizer ni procedimiento de entrenamiento documentados.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/privetleukf/Mister-BSOW-LLM-7B
+
+- [Hugging Face: privetleukf/Mister-BSOW-LLM-7B](https://huggingface.co/privetleukf/Mister-BSOW-LLM-7B)
+- [Listado de modelos del autor](https://huggingface.co/privetleukf/models)
+- [Modelo base: unsloth/Qwen2.5-7B-Instruct-bnb-4bit](https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit)

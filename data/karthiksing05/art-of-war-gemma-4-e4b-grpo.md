@@ -1,89 +1,87 @@
 # karthiksing05/art-of-war-gemma-4-e4b-grpo
 
 ## Resumen
+`art-of-war-gemma-4-e4b-grpo` es un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) por el usuario karthiksing05 sobre el modelo base `google/gemma-4-E4B-it`. Forma parte del proyecto experimental "sun-tzai", orientado a la selección de citas históricas del *Arte de la guerra* de Sun Tzu. El adaptador no es un modelo generativo general: se utiliza para asignar probabilidades a pasajes completos de una fuente, normalizando las probabilidades de token sobre las ramas de un conjunto finito de ocho continuaciones.
 
-art-of-war-gemma-4-e4b-grpo es un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base google/gemma-4-E4B-it, publicado por el usuario karthiksing05. Su proposito es actuar como linea base experimental para la seleccion de citas historicas de El arte de la guerra de Sun Tzu, eligiendo entre un conjunto finito de continuaciones candidatas en lugar de generar texto libre.
+Se trata de un *checkpoint* conservado como línea base experimental, no de un modelo con pretensiones de rendimiento comparativo. El autor indica explícitamente que no existe una comparación completada entre los dos *checkpoints* GRPO porque el proyecto cambió de dirección durante la validación del primer *epoch*. Ambos *epochs* se ejecutaron en Colab y el repositorio contiene el último *checkpoint*. El adaptador debe cargarse sobre Google Gemma 4 E4B IT y utilizarse junto con el cuaderno de línea base restringida (`demo.ipynb`).
 
-El adaptador se entrena a partir de un checkpoint supervisado previo (karthiksing05/art-of-war-gemma-4-e4b-sft) y utiliza un grader de 31B parametros que proporciono 3.072 puntuaciones de recompensa sobre 384 prompts. El autor lo describe explicitamente como una linea base preservada, sin reclamacion de rendimiento, destinada a usarse junto con un cuaderno de evaluacion restringido.
-
-Su relevancia es metodologica: documenta un flujo completo de RL con recompensas externas sobre un modelo pequeno, con detalles de reproducibilidad (16 muestras por grupo, dos actualizaciones con clipping por lote, 192 actualizaciones registradas). No es un modelo listo para produccion, sino una referencia de investigacion.
+Su relevancia es metodológica: documenta un flujo completo de entrenamiento por refuerzo con recompensas generadas por un grader externo de 31B, y sirve como referencia reproducible dentro del proyecto sun-tzai. El tamaño del repositorio es de 0,0 GB y la librería declarada es `peft`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer google/gemma-4-E4B-it |
-| Parametros totales | no disponible (el adaptador ocupa 0.0 GB en el repositorio; los parametros del modelo base no se detallan) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el modelo base Gemma 4 E4B IT soporta multiples idiomas, pero la ficha no lo especifica) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA cargable con la libreria peft) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `google/gemma-4-E4B-it` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base no detalla su conteo en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+El adaptador se construye sobre `google/gemma-4-E4B-it` mediante LoRA y se optimiza con GRPO. La política anterior al entrenamiento asigna probabilidades a pasajes completos de la fuente: normaliza las probabilidades de token sobre las ramas de un conjunto finito de ocho continuaciones. El proceso de recompensa emplea un grader de 31B que generó 3.072 puntuaciones, almacenadas en `ranking/rewards.jsonl`.
 
-Se trata de un adaptador LoRA sobre el modelo base google/gemma-4-E4B-it. La politica resultante asigna probabilidades a pasajes completos del texto fuente normalizando las probabilidades de token sobre las ramas de un conjunto finito de ocho continuaciones, lo que restringe la generacion a excerptos autenticos de El arte de la guerra.
-
-El entrenamiento usa GRPO con un grader de 31B parametros que genero 3.072 puntuaciones de recompensa. De los 384 prompts, cuatro no produjeron senal de preferencia; los 380 restantes se usaron con 16 muestras por grupo y dos actualizaciones con clipping por lote. El historial registra 192 actualizaciones y ambas epocas se completaron en Colab. El proyecto cambio de direccion durante la validacion de la primera epoca, por lo que no existe comparacion cerrada entre los dos checkpoints de GRPO. El checkpoint raiz corresponde al ultimo estado guardado.
+De los 384 *prompts* del conjunto, cuatro no tenían señal de preferencia; los 380 restantes se usaron con 16 muestras por grupo y dos actualizaciones recortadas (*clipped updates*) por lote. El historial registra 192 actualizaciones. El punto de partida fue el *checkpoint* supervisado `art-of-war-gemma-4-e4b-sft`. La selección garantiza un extracto auténtico, pero la analogía resultante puede ser poco útil o inapropiada como consejo práctico; la generación sin restricciones puede inventar texto.
 
 ## Capacidades
-
-- Seleccion de citas historicas: elige entre ocho continuaciones candidatas normalizando probabilidades de token sobre un conjunto finito de pasajes.
-- Generacion restringida a excerptos autenticos del texto fuente cuando se usa el cuaderno de linea base.
-- Soporte de inferencia con la libreria peft cargando el adaptador sobre google/gemma-4-E4B-it.
-- Razonamiento basico heredado del modelo base, condicionado por el entrenamiento de seleccion.
-- No se documenta soporte de tool calling, function calling, agentes ni modo thinking.
-- No se documentan capacidades de vision, audio ni multilingues especificas del adaptador.
+- Selección de citas históricas: el adaptador puntúa y elige pasajes auténticos del *Arte de la guerra* a partir de un conjunto finito de continuaciones.
+- Clasificación probabilística de ramas: normaliza probabilidades de token sobre ocho continuaciones candidatas.
+- Integración en flujo restringido: pensado para ejecutarse con `demo.ipynb`, que impone la restricción de selección sobre extractos reales.
+- No se documenta generación libre de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües específicas de este adaptador.
+- No se documenta *thinking mode*, visión ni audio.
+- Soporte de function calling: no disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
-
-- Investigacion en RL aplicado a LLM: el adaptador sirve como referencia reproducible para disenar pipelines GRPO con recompensas de un grader externo, documentando muestras por grupo, clipping y numero de actualizaciones.
-- Estudio de recompensas externas: permite analizar como un grader de 31B parametros guia la seleccion de pasajes en un modelo de 4B, incluyendo los casos sin senal de preferencia (4 de 384).
-- Evaluacion de generacion restringida: util para probar tecnicas de normalizacion de probabilidades sobre ramas de continuacion en lugar de decodificacion libre.
-- Prototipado de asistentes de citas: puede emplearse en entornos controlados para recuperar y citar pasajes de El arte de la guerra en contextos academicos o de estudio.
-- Linea base de comparacion: sirve para medir el efecto de cambiar la formulacion del problema (seleccion frente a generacion libre) en experimentos posteriores.
-- Docencia y reproduccion: el cuaderno de linea base y los datos de recompensa permiten reproducir el entrenamiento en Colab en un entorno educativo.
+- Línea base reproducible para investigación en RLHF/GRPO: el adaptador permite replicar el flujo de recompensas con grader externo y comparar futuras variantes del proyecto sun-tzai.
+- Selección de citas en aplicaciones educativas: dado un conjunto de ocho continuaciones, el modelo puntúa extractos auténticos del *Arte de la guerra* para mostrar una cita relevante a una pregunta del usuario.
+- Integración en el *Live Space* `karthiksing05/sun-tzai`: sirve como componente de selección dentro de una demo interactiva de consejo basado en Sun Tzu.
+- Evaluación de técnicas de PEFT sobre Gemma 4 E4B: al ser un LoRA pequeño (repo de 0,0 GB), permite estudiar el efecto de GRPO frente al *checkpoint* SFT previo.
+- Auditoría de recompensas: combinado con `ranking/rewards.jsonl`, permite analizar cómo el grader de 31B puntúa citas y detectar sesgos en la señal de preferencia.
+- Prototipado de sistemas restringidos de citación: el diseño con ocho continuaciones candidatas es un ejemplo de arquitectura que evita alucinaciones al limitar la salida a extractos verificables.
+- Reproducción en recursos limitados: el entrenamiento se completó en Colab, por lo que el flujo es viable para equipos sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el checkpoint raiz no tiene reclamacion de rendimiento y que no se completo la comparacion entre los dos checkpoints de GRPO.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el repositorio contiene el último *checkpoint* "sin una afirmación de rendimiento" (*without a performance claim*) y que no existe comparación completada entre los dos *checkpoints* GRPO.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma especifica; al ser un adaptador sobre Gemma 4 E4B IT (modelo de entorno a 4B parametros), la inferencia requerira la memoria del modelo base mas la del adaptador, pero no se documenta una cifra concreta.
-- GPU recomendadas: no disponible.
-- Cabe en consumer GPU: no disponible con datos verificados; por tamano del modelo base es probable en GPUs de gama alta, pero no se confirma.
-- Opciones de despliegue: carga mediante la libreria peft sobre google/gemma-4-E4B-it; el autor indica que debe usarse con el cuaderno de linea base restringido.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base Gemma 4 E4B IT y de la cuantización elegida, no detallada en la información proporcionada.
+- GPU recomendadas: no disponibles en la información proporcionada. El autor indica que el entrenamiento se completó en Colab.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: librería `peft`; carga del adaptador sobre `google/gemma-4-E4B-it`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| karthiksing05/art-of-war-gemma-4-e4b-grpo | Adaptador sobre Gemma 4 E4B IT | no disponible | Sin datos publicados | no disponible | Hugging Face, 0 descargas |
-| karthiksing05/art-of-war-gemma-4-e4b-sft | Adaptador sobre Gemma 4 E4B IT | no disponible | no disponible | no disponible | Hugging Face |
-| google/gemma-4-E4B-it | Modelo base E4B | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| `karthiksing05/art-of-war-gemma-4-e4b-grpo` | Adaptador LoRA + GRPO | `google/gemma-4-E4B-it` | No disponible | No disponible | Hugging Face, 50 descargas |
+| `karthiksing05/art-of-war-gemma-4-e4b-sft` | *Checkpoint* SFT (punto de partida) | `google/gemma-4-E4B-it` | No disponible | No disponible | Hugging Face |
+| `karthiksing05/Tzu-1.0` | Experimento generativo separado | No disponible | No disponible | No disponible | Hugging Face |
 
-No hay datos suficientes para comparar rendimiento ni para identificar alternativas de investigacion equivalentes.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El propio autor lo describe como linea base experimental sin reclamacion de rendimiento, no como modelo de produccion.
-- La seleccion garantiza un excerpto autentico, pero la analogia puede resultar poco util o inapropiada como consejo practico.
-- La generacion sin restricciones puede inventar texto.
-- No existe comparacion cerrada entre los dos checkpoints de GRPO por un cambio de direccion durante la primera epoca.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
-- El modelo esta pensado para ejecutarse con un cuaderno de evaluacion concreto; fuera de ese contexto su comportamiento no esta garantizado.
-- No hay informacion sobre sesgos, idiomas ni evaluacion cualitativa.
-- Riesgo de alucinacion: advertido explicitamente por el autor cuando se usa generacion no restringida.
+- El adaptador está pensado únicamente para el cuaderno de línea base restringida (`demo.ipynb`); usarlo fuera de ese flujo no está recomendado por el autor.
+- La generación sin restricciones puede inventar texto; la garantía de autenticidad solo aplica al modo de selección sobre extractos.
+- La analogía seleccionada puede resultar poco útil o inapropiada como consejo práctico, según advierte el propio autor.
+- No hay una comparación completada entre los dos *checkpoints* GRPO, por lo que no se puede atribuir una mejora medible al entrenamiento.
+- Cuatro de los 384 *prompts* carecían de señal de preferencia, lo que indica zonas sin cobertura de recompensa.
+- Licencia no disponible: debe verificarse antes de cualquier uso comercial, especialmente por la licencia del modelo base Gemma.
+- Idiomas y contexto no documentados: no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación en modo no restringido: explícitamente señalado por el autor.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/karthiksing05/art-of-war-gemma-4-e4b-grpo
+- Hugging Face: https://huggingface.co/karthiksing05/art-of-war-gemma-4-e4b-grpo
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Checkpoint supervisado previo: https://huggingface.co/karthiksing05/art-of-war-gemma-4-e4b-sft
-- Dataset: https://huggingface.co/datasets/karthiksing05/art-of-war-giles
-- Puntuaciones de recompensa: https://huggingface.co/datasets/karthiksing05/art-of-war-giles/blob/main/ranking/rewards.jsonl
-- Codigo de reproduccion: https://huggingface.co/datasets/karthiksing05/art-of-war-giles/tree/510f39c76d5357617e215126c12e6a51be81138d/suite
-- Creditos de la comunidad: ATTRIBUTION.md (en el repositorio del modelo)
+- Checkpoint SFT previo: https://huggingface.co/karthiksing05/art-of-war-gemma-4-e4b-sft
+- Experimento Tzu-1.0: https://huggingface.co/karthiksing05/Tzu-1.0
+- Live Space: https://huggingface.co/spaces/karthiksing05/sun-tzai
+- Repositorio GitHub: https://github.com/karthiksing05/sun-tzai
+- Dataset de persona y resultados: https://huggingface.co/datasets/karthiksing05/art-of-war-persona
+- Dataset de citas y recompensas: https://huggingface.co/datasets/karthiksing05/art-of-war-giles
+- Puntuaciones del grader: https://huggingface.co/datasets/karthiksing05/art-of-war-giles/blob/main/ranking/rewards.jsonl
+- Código de reproducción: https://huggingface.co/datasets/karthiksing05/art-of-war-giles/tree/510f39c76d5357617e215126c12e6a51be81138d/suite

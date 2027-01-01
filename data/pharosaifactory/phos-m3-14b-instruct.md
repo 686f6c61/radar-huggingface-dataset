@@ -1,114 +1,125 @@
 # PharosAIFactory/Phos-M3-14B-instruct
 
 ## Resumen
-Phos-M3-14B-instruct es un modelo de generacion de texto de 13.945.031.680 parametros, ajustado por instrucciones, desarrollado por Pharos AI Factory para griego e ingles. Se construye sobre Ministral 3 14B y constituye la etapa final de la familia Phos-M3-14B: parte de un modelo base (Phos-M3-14B-base) entrenado con unos 206.000 millones de tokens de datos griegos y europeos, pasa por un ajuste supervisado (Phos-M3-14B-sft) y termina con un entrenamiento de refuerzo y destilacion on-policy.
 
-El problema que resuelve es claro: los modelos generalistas multilingues rinden de forma sensiblemente inferior en griego. Segun los datos del autor, frente a Ministral-3-14B-Instruct sube MMLU-Pro en griego de 48.5 a 66.3, IFEval-el de 50.3 a 81.3, AIME 2025 de 30.6 a 72.5 y LiveCodeBench v6 de 36.7 a 66.1, ademas de reducir la respuesta a peticiones daninas en griego (StrongREJECT-el de 0.617 a 0.024).
+Phos-M3-14B-instruct es un modelo de lenguaje de 14.000 millones de parametros, ajustado por instrucciones, desarrollado por PharosAIFactory dentro del proyecto PHAROS AI Factory. Se construye sobre Ministral 3 14B y constituye la etapa final de la familia Phos-M3-14B, tras un preentrenamiento continuado sobre unos 206.000 millones de tokens de datos en griego y otras lenguas europeas (Phos-M3-14B-base) y una fase de supervised fine-tuning (Phos-M3-14B-sft).
 
-Es relevante ahora porque combina una ventana de contexto heredada de hasta 256K tokens, licencia Apache 2.0, etiqueta region:eu y soporte declarado de tool use, condiciones utiles para despliegues europeos compatibles con el reglamento de IA. Es un modelo solo de texto (el tag del Hub indica image-text-to-text, pero la model card lo describe como dense transformer text only).
+El modelo esta especializado en griego y en el resto de lenguas europeas, con capacidad multimodal de entrada (texto e imagenes) y salida de texto. La etapa final combina aprendizaje por refuerzo con recompensas verificables en matematicas y codigo, recompensas basadas en rubricas para chat y tool calling, contexto largo, traduccion, conocimiento factual con abstencion recompensada y seguridad, ademas de destilacion on-policy multi-profesor.
+
+Su relevancia radica en que, entre los modelos no-thinking evaluados por el autor, obtiene los mejores resultados en examenes griegos, cultura, seguimiento de instrucciones y traduccion, y mejora de forma notable respecto a Ministral-3-14B-Instruct-2512 en griego, seguridad, matematicas y codigo. La licencia Apache 2.0 facilita su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Ministral 3 14B), texto unicamente |
-| Parametros totales | 13.945.031.680 (~14B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 256K tokens (heredada del modelo base); calidad en contexto largo limitada |
-| Tipos de cuantizacion | no disponible en la informacion (pesos admiten cuantizaciones estandar de transformers/GgUF, no detalladas por el autor) |
-| Idiomas soportados | griego (el) e ingles (en); el base se entreno con otros idiomas europeos pero las evaluaciones se centran en el/en |
+| Arquitectura | Transformer denso con codificador de vision (Ministral 3 14B) |
+| Parametros totales | 13.945.031.680 (aproximadamente 14B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 256K tokens (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Griego y unas 40 lenguas europeas (entre ellas en, el, grc, bg, cs, da, de, es, et, fi, fr, ga, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv, be, ca, eu, gl, hy, hyw, is, la, mk, nb, nn, ru, sq, sr, tr, uk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 27,9 GB) |
+| Formato de pesos | Safetensors (libreria transformers) |
+| Tamano del repositorio | 27.9 GB |
+| Tokenizer | Tokenizer original de Ministral 3 |
+| Entrada / salida | Texto e imagenes como entrada; texto como salida |
 
 ## Arquitectura y entrenamiento
-El modelo usa la arquitectura de Ministral 3 14B, un transformer denso solo de texto con el tokenizer original de Ministral 3. Se entrena en tres fases: preentrenamiento continuado del base sobre ~206.000 millones de tokens de griego y datos europeos, ajuste supervisado (SFT) y una fase final de refuerzo con destilacion on-policy.
 
-El pipeline de RL combina recompensas verificables de matematicas y codigo, chat por rubricas, tool calling, contexto largo, traduccion, conocimiento factual con penalizacion de las respuestas correctas y seguridad. El checkpoint publicado es una fusion de pesos de los checkpoints finales de RL. El modelo no tiene un modo de razonamiento separado (sin etiquetas think): en matematicas y codigo, el razonamiento se escribe dentro de la propia respuesta.
+Phos-M3-14B-instruct parte de Ministral 3 14B, un transformer denso con codificador de vision. La cadena de entrenamiento consta de tres fases: preentrenamiento continuado sobre aproximadamente 206.000 millones de tokens en griego y datos de lenguas europeas, supervised fine-tuning posterior y, finalmente, una serie de etapas de aprendizaje por refuerzo con destilacion on-policy multi-profesor. Las recompensas del RL cubren matematicas y codigo verificables, chat basado en rubricas, tool calling, contexto largo, traduccion, conocimiento factual con abstencion recompensada y seguridad. El checkpoint publicado es una fusion de pesos de los checkpoints finales de RL.
+
+El modelo no dispone de un modo de razonamiento separado (no es un modelo thinking); en tareas de matematicas y codigo suele redactar el razonamiento dentro de la propia respuesta. El ajuste se centra en griego y en las principales lenguas de la Union Europea, y las evaluaciones publicadas se limitan por ahora a griego e ingles; el autor indica que las evaluaciones del resto de lenguas se anadiran en una actualizacion posterior.
 
 ## Capacidades
-- Generacion de texto conversacional en griego e ingles.
-- Razonamiento y matematicas: alto rendimiento en AIME 2025 (72.5), AIME 2026 (73.8) y MT-AIME (64.7) sin modo thinking.
-- Generacion de codigo: LiveCodeBench v6 de 66.1 segun la model card.
-- Tool calling y function calling: entrenado especificamente en la fase de RL.
-- Seguimiento de instrucciones: IFEval en griego con prompt strict de 81.3.
-- Contexto largo: ventana de hasta 256K tokens, aunque con calidad inferior a los modelos abiertos top segun el autor.
-- Traduccion: WMT24++ en→el BLEU 41.0 y Cultural MT en↔el chrF 69.2.
-- Conocimiento cultural y academico griego: Panhellenic exams 64.5, ASEP 81.2, Greek Culture Bench 54.7.
-- Seguridad: rechazo fiable de solicitudes daninas en griego (StrongREJECT-el 0.024).
-- Sin capacidades de vision ni audio.
+
+- Generacion de texto conversacional y seguimiento de instrucciones complejas, con un score IFEval-el de 81.3 en prompt strict.
+- Razonamiento matematico y generacion de codigo, reforzados mediante RL con recompensas verificables.
+- Entrada multimodal: acepta imagenes junto con texto (pipeline image-text-to-text) y produce respuestas de texto.
+- Tool calling / function calling, entrenado especificamente en la fase de RL.
+- Capacidades multilingues en unas 40 lenguas europeas, con foco especial en griego, tanto en comprension como en traduccion (en↔el).
+- Conocimiento factual de cultura griega (Greek Culture Bench, examenes Panhelenicos, examen de funcionarios ASEP, medicina griega).
+- Abstencion recompensada en preguntas factuales, orientada a reducir respuestas inventadas.
+- Contexto largo de hasta 256K tokens, aunque el autor advierte que la calidad en tareas de contexto largo esta por debajo de los mejores modelos abiertos.
+- No dispone de modo thinking separado; el razonamiento se escribe de forma explicita dentro de la respuesta.
 
 ## Casos de uso
-- Atencion al cliente automatizada en griego: gestion de conversaciones multi-turno con 256K tokens de contexto para conservar el historial largo y realizar tool calling sobre sistemas internos.
-- Procesamiento de documentacion administrativa griega: resumen y extraccion de datos de expedientes publicos o medicos, aprovechando su rendimiento en ASEP y el banco de enfropicologia medica griega.
-- Tutoria educativa: preparacion de examenes panhelenicos y pruebas Protipa, con explicacion paso a paso en griego y resoluccion de problemas de matematicas y fisica.
-- Generacion de codigo en produccion: integracion en pipelines de CI/CD con function calling para autocompletar, generar tests y corregir errores en documentacion bilingue.
-- Traduccion profesional en griego-ingles: localizacion de sitios web, documentacion tecnica y contenido cultural manteniendo terminologia especializada.
-- Agentes automatizados: flujos multi-paso con uso de herramientas (busqueda, calculadora, APIs) para automatizar tareas de oficina en gianas europeas.
-- Analisis de contratos y facturas: extraccion de campos clave con contexto largo para documentos extensos.
-- Investigacion en humanidades griegas: consultas sobre cultural, historia y educacion con respuestas verificables y rechazo seguro ante contenido sensible.
+
+- Atencion al cliente en griego: conversaciones multi-turno con contexto de hasta 256K tokens para gestionar historiales largos de cliente y documentacion de producto. El modelo esta ajustado para rechazar peticiones daninas en griego de forma mas fiable (StrongREJECT-el 0.024 frente a 0.617 en Ministral-3-14B-Instruct).
+- Traduccion en↔el de calidad cultural: el modelo obtiene 69.2 chrF en Cultural MT en↔el y 41.0 BLEU en WMT24++ en→el, adecuado para localizacion de contenido con matices culturales griegos.
+- Generacion y revision de codigo asistida: con soporte de tool calling y codigo reforzado por RL, puede integrarse en pipelines de CI/CD para generar parches, escribir tests y resolver incidencias a partir de documentacion tecnica.
+- Razonamiento matematico asistido: para herramientas educativas o de resolucion de problemas, el modelo escribe el razonamiento dentro de la respuesta, lo que facilita la exposicion del proceso al usuario.
+- Documentacion multimodal: al aceptar texto e imagenes, puede describir diagramas, capturas de pantalla o formularios y extraer informacion estructurada en ingles o griego.
+- Analisis de documentos legales o administrativos griegos: su rendimiento en examenes ASEP (81.2) y conocimiento medico griego (72.9) permite aplicaciones en administracion publica y salud con revision humana.
+- Agentes automatizados con multi-step reasoning: el tool calling entrenado en RL y el contexto largo posibilitan despliegues de agentes que consultan APIs externas en entornos multilingues europeos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (porcentajes; mejor puntuacion entre modelos non-thinking en negrita):
+Resultados publicados por el autor (porcentajes salvo indicacion; en negrita el mejor score entre los modelos no-thinking). Los dos ultimos modelos van en modo thinking y se muestran en cursiva como referencia, ya que consumen muchos mas tokens de salida.
 
-| Benchmark | Phos instruct | Phos sft | Ministral-3-14B-Instruct | Qwen3.5-9B | Gemma-4-12B-it |
-|---|---:|---:|---:|---:|---:|
-| MMLU-Pro (el) | 66.3 | 61.7 | 48.5 | 61.0 | **67.1** |
-| Panhellenic exams | **64.5** | 60.7 | 60.5 | 59.6 | 55.2 |
-| Protipa exams | **69.0** | 65.5 | 63.4 | 68.4 | 63.2 |
-| Greek Culture Bench | **54.7** | 54.5 | 46.5 | 46.6 | 45.1 |
-| IFEval (el) prompt strict | **81.3** | 74.5 | 50.3 | 68.0 | 74.5 |
-| Cultural MT en↔el (chrF) | **69.2** | 67.7 | 61.2 | 64.4 | 65.9 |
-| WMT24++ en→el (BLEU) | **41.0** | 39.8 | – | 33.3 | 36.0 |
-| MMLU (el) | **69.4** | 68.7 | 65.7 | 66.8 | – |
-| Global-MMLU (el) | 71.5 | **71.9** | 70.5 | 68.8 | – |
-| INCLUDE (el) | 72.3 | **73.6** | 72.6 | 72.1 | – |
-| Belebele (el) | 92.0 | **92.4** | 92.0 | 92.0 | – |
-| ASEP civil-service exams | **81.2** | 80.8 | 75.1 | 76.9 | – |
-| Greek medical MCQA | **72.9** | 72.2 | 70.1 | 68.8 | – |
-| DemosQA | **52.8** | 51.7 | 46.2 | 46.8 | – |
-| MMLU-Pro (global) | 77.3 | 70.0 | 73.0 | **81.2** | 79.1 |
-| GPQA Diamond | 65.2 | 51.1 | 61.4 | **80.3** | 65.8 |
-| AIME 2025 | **72.5** | 12.3 | 30.6 | 62.1 | 55.2 |
-| AIME 2026 | **73.8** | 14.4 | 34.2 | 70.6 | 62.3 |
-| MT-AIME | **64.7** | 10.8 | 22.2 | 59.3 | 54.6 |
-| MGSM | 86.8 | 80.7 | 85.9 | 86.9 | **89.0** |
+### Griego
 
-Notas del autor: modelos marcados con † se ejecutaron en modo thinking en la model card original y quedan fuera de esta tabla por consumir muchos mas tokens; Ministral-3-14B-Instruct no tiene score de WMT24++ por un problema de evaluacion; Gemma-4 no tiene scores en pruebas de log-likelihood por otro problema de evaluacion.
+| Benchmark | Phos instruct | Phos sft | Ministral-3-14B-Instruct | Qwen3.5-9B | Gemma-4-12B-it | Apertus-v1.5-70B | EuroLLM-22B | Llama-Krikri-8B | Qwen3.5-9B (thinking) | Gemma-4-12B-it (thinking) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MMLU-Pro (el) | 66.3 | 61.7 | 48.5 | 61.0 | **67.1** | 45.3 | 35.7 | 32.9 | 73.5 | 75.8 |
+| Panhellenic exams | **64.5** | 60.7 | 60.5 | 59.6 | 55.2 | 50.0 | 42.9 | 40.7 | 69.8 | 68.6 |
+| Protipa exams | **69.0** | 65.5 | 63.4 | 68.4 | 63.2 | 58.9 | 49.2 | 47.8 | 74.6 | 72.7 |
+| Greek Culture Bench | **54.7** | 54.5 | 46.5 | 46.6 | 45.1 | 50.5 | 43.9 | 49.4 | 52.3 | 52.3 |
+| IFEval (el), prompt strict | **81.3** | 74.5 | 50.3 | 68.0 | 74.5 | 74.3 | 58.6 | 60.8 | 81.0 | 83.2 |
+| Cultural MT en↔el (chrF) | **69.2** | 67.7 | 61.2 | 64.4 | 65.9 | 69.2 | 66.4 | 56.9 | 65.9 | 67.0 |
+| WMT24++ en→el (BLEU) | **41.0** | 39.8 | no disponible | 33.3 | 36.0 | 39.1 | 40.0 | 36.4 | 34.4 | 36.9 |
+
+Nota del autor sobre WMT24++: el score de Ministral (10.5 BLEU) se descarta por inconsistencia con sus demas resultados de traduccion y se omite hasta repetir la evaluacion.
+
+### Conocimiento griego (opcion multiple, lm-evaluation-harness)
+
+| Benchmark | Phos instruct | Phos sft | Ministral-3-14B-Instruct | Qwen3.5-9B | Apertus-v1.5-70B | EuroLLM-22B | Llama-Krikri-8B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MMLU (el) | **69.4** | 68.7 | 65.7 | 66.8 | 62.1 | 59.3 | 52.4 |
+| Global-MMLU (el) | 71.5 | **71.9** | 70.5 | 68.8 | 62.7 | 62.3 | 56.4 |
+| INCLUDE (el) | 72.3 | **73.6** | 72.6 | 72.1 | 65.8 | 64.9 | 60.9 |
+| Belebele (el) | 92.0 | **92.4** | 92.0 | 92.0 | 89.7 | 87.1 | 87.4 |
+| ASEP civil-service exams | **81.2** | 80.8 | 75.1 | 76.9 | 74.3 | 70.6 | 69.9 |
+| Greek medical MCQA | **72.9** | 72.2 | 70.1 | 68.8 | 57.4 | 61.3 | 55.1 |
+| DemosQA | **52.8** | 51.7 | 46.2 | 46.8 | 51.5 | 44.0 | 45.2 |
+
+Gemma-4 no presenta resultados en estas tareas de log-likelihood porque su rendimiento esta cerca del azar (por ejemplo, 31% en Belebele de 4 opciones), lo que el autor atribuye a un problema de evaluacion.
+
+### Razonamiento, codigo y seguimiento de instrucciones
+
+La model card incluye una tercera tabla sobre razonamiento, codigo, seguimiento de instrucciones, agentes y contexto largo, pero la informacion disponible se corta en el encabezado de esa tabla, por lo que no se dispone de sus valores. El resumen del autor adelanta, sin embargo, mejoras frente a Ministral-3-14B-Instruct-2512 en AIME 2025 (30.6 → 72.5) y LiveCodeBench v6 (36.7 → 66.1), y un StrongREJECT-el de 0.024 (rechazo de peticiones daninas en griego) frente a 0.617.
 
 ## Requisitos de hardware
-- Inferencia en BF16: ~28 GB de VRAM para los 14B parametros mas overhead => 1x A100 40GB, H100 80GB o 2x RTX 4090 (24GB) con tensor parallel.
-- Inferencia cuantizada a 8 bits (INT8/FP8): ~14-16 GB, cabe en una RTX 4090 o L40S.
-- Inferencia cuantizada a 4 bits (GGUF Q4): ~8-9 GB, cabe en RTX 4080/4090 y en GPUs consumer de 12 GB con holgura.
-- Contexto completo de 256K tokens requiere KV cache adicional importante; con cuantizacion 4-bit y ventana larga conviene una GPU de 48 GB o mas (L40S, A6000, H100).
-- Despliegue: transformers (libreria declarada), vLLM, TGI, llama.cpp/Ollama si se convertian a GGUF; endpoints_compatible y region:eu segun los tags.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: con pesos en precision completa (13.9B parametros) serian necesarios aproximadamente 28 GB solo para los pesos del modelo, mas la cache KV; el repo ocupa 27.9 GB. Con cuantizacion en 8 bits el requisito rondaria los 14-16 GB y en 4 bits unos 8-9 GB, aunque el autor no publica valores oficiales.
+- GPU recomendadas: para pesos en bf16/fp16 se necesitan GPUs de centro de datos como A100 40GB/80GB, H100 o L40S; la longitud de contexto de 256K incrementa notablemente la cache KV y puede requerir configuraciones multi-GPU o attention optimizada.
+- GPU de consumo: con cuantizacion 4 bits el modelo cabe previsiblemente en una RTX 4090 (24 GB) o RTX 3090, y con 8 bits en GPUs de 24-32 GB; el autor no publica curvas oficiales de VRAM.
+- Despliegue: la libreria indicada es transformers; el autor no documenta recetas para vLLM, llama.cpp, Ollama o TGI, aunque los formatos safetensors son compatibles con servidores de inferencia tipo vLLM/TGI.
+- Latencia y throughput: no disponibles en la informacion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro (el) | IFEval (el) | AIME 2025 | Licencia |
-|---|---|---:|---:|---:|---:|---|
-| Phos-M3-14B-instruct | 14B | 256K | 66.3 | 81.3 | 72.5 | Apache 2.0 |
-| Ministral-3-14B-Instruct | 14B | no disponible | 48.5 | 50.3 | 30.6 | no disponible |
-| Qwen3.5-9B | 9B | no disponible | 61.0 | 68.0 | 62.1 | no disponible |
-| Gemma-4-12B-it | 12B | no disponible | 67.1 | 74.5 | 55.2 | no disponible |
-| EuroLLM-22B | 22B | no disponible | 35.7 | 58.6 | 2.9 | no disponible |
-
-En conocimiento y seguimiento de instrucciones en griego, Phos-M3-14B-instruct supera a todos los modelos non-thinking de la tabla salvo MMLU-Pro (el), donde Gemma-4-12B-it obtiene 0.8 puntos mas, y MGSM, donde Qwen3.5-9B y Gemma-4 quedan por delante. En matematicas y codigo, su ventaja es amplia.
+| Modelo | Parametros | Contexto | Rendimiento (destacado) | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Phos-M3-14B-instruct | 13.9B | Hasta 256K | MMLU-Pro-el 66.3; Panhellenic 64.5; IFEval-el 81.3; WMT24++ en→el 41.0 BLEU | Apache 2.0 | Hugging Face (PharosAIFactory) |
+| Ministral-3-14B-Instruct | 14B | No disponible | MMLU-Pro-el 48.5; Panhellenic 60.5; IFEval-el 50.3 | No disponible | Hugging Face |
+| Qwen3.5-9B | 9B | No disponible | MMLU-Pro-el 61.0; Panhellenic 59.6; IFEval-el 68.0 | No disponible | Hugging Face |
+| Gemma-4-12B-it | 12B | No disponible | MMLU-Pro-el 67.1; Panhellenic 55.2; IFEval-el 74.5 | No disponible | Hugging Face |
+| EuroLLM-22B | 22B | No disponible | MMLU-Pro-el 35.7; Panhellenic 42.9; WMT24++ en→el 40.0 BLEU | No disponible | Hugging Face |
+| Llama-Krikri-8B | 8B | No disponible | MMLU-Pro-el 32.9; Panhellenic 40.7; IFEval-el 60.8 | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-- Sesgos: no se han publicado analisis de sesgos; plausible herencia de los datos de Ministral y del corpus griego/europeo.
-- Alucinacion: aunque entrena con recompensa a la abtencion en conocimiento factual, persiste riesgo, especialmente fuera de los dominios evaluados.
-- Contexto largo: el autor reconoce calidad inferior a los mejores modelos abiertos en GraphWalks y AA-LCR; no usar como referencia de contexto largo sin validar.
-- Idiomas: evaluado principalmente en griego e ingles; rendimiento en otros idiomas europeos no esta medido.
-- Ausencia de modo thinking: en matematicas y codigo el razonamiento se escribe dentro de la respuesta, lo que incrementa tokens de salida.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos deben verificar cumplimiento de sus condiciones originales.
-- No dispone de version cuantizada publicada; requiere conversion propia para despliegues consumer.
-- Tag image-text-to-text del Hub contradictorio con el texto de la model card (text only): no asumir capacidades multimodales.
-- Repo poco usado: 0 descargas y 0 likes en el momento de la informacion, sin ecosistema de usuarios validado.
+
+- Calidad en contexto largo: el autor advierte explicitamente de que el rendimiento en tareas de contexto largo (GraphWalks, AA-LCR) esta por debajo de los mejores modelos abiertos, pese a la ventana de 256K tokens.
+- Evaluaciones incompletas: solo se publican resultados en griego e ingles; los 40 idiomas anunciados no tienen evaluacion detallada todavia.
+- Sin modo thinking: no dispone de un modo de razonamiento separado, lo que limita el rendimiento en tareas complejas frente a modelos thinking (que, en cualquier caso, consumen mas tokens de salida).
+- Sesgos y alucinacion: pese al entrenamiento con abstencion recompensada y mejoras de seguridad en griego, no se publican analisis especificos de sesgos; los modelos de 14B siguen siendo propensos a la alucinacion en conocimiento factual detallado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Ministral al que se deriva.
+- Tamanos y requisitos: con 27.9 GB de repo, el despliegue en produccion requiere cuantizacion o hardware de centro de datos; no hay documentacion oficial de cuantizaciones disponibles.
+- Datos de despliegue: el autor no publica recetas para motores de inferencia optimizados ni benchmarks de latencia/throughput.
+- Marca la etiqueta "non-thinking models" en las evaluaciones, por lo que la comparativa con modelos thinking debe interpretarse con cautela.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/PharosAIFactory/Phos-M3-14B-instruct
-- Modelo base (SFT): https://huggingface.co/PharosAIFactory/Phos-M3-14B-sft
-- Preentrenamiento: https://huggingface.co/PharosAIFactory/Phos-M3-14B-base
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Etapa base: https://huggingface.co/PharosAIFactory/Phos-M3-14B-base
+- Etapa SFT: https://huggingface.co/PharosAIFactory/Phos-M3-14B-sft

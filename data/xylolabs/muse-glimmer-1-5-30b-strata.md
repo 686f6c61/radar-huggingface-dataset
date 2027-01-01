@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Strata es una cuantizacion de 3 bits de los pesos originales de meta-models/Muse-Glimmer-1.5-30B (un modelo de 30.000 millones de parametros de generacion de texto) publicada por Xylolabs. La particularidad de esta version es su formato Strata, disenado especificamente para ejecutarse en cuatro chips Tenstorrent Blackhole mediante el runtime tt-strata y la herramienta tt-model. El repositorio ocupa 22,9 GB y los pesos calibrados ofrecen una divergencia KL media de 0,053 respecto a los pesos originales, con una tasa de coincidencia Top-1 del 91,1%.
+Muse-Glimmer-1.5-30B-Strata es una cuantización de 3 bits del modelo MoE Muse-Glimmer-1.5-30B de 30B parámetros totales (30B-A3B del desarrollador meta-models), publicada por Xylolabs como "Strata" para su uso en cuatro chips Tenstorrent Blackhole. Está construida sobre una arquitectura Mixture-of-Experts de la familia Muse-Glimmer (128 expertos, 8 activos) con soporte nativo de decodificación especulativa MTP y una ventana de contexto de 256 mil tokens, e incluye una interfaz de pensamiento en modo thinking opcional.
 
-El modelo resuelve un problema muy concreto: ejecutar un modelo de 30B en hardware no convencional (aceleradores Tenstorrent en configuracion TP4-EP4) sin depender de GPUs NVIDIA. La relevancia de la publicacion radica en la combinacion de cuantizacion calibrada a 3 bits (fitted sobre 224 fragmentos de 2.048 tokens fuera del conjunto de test) con un formato de pesos optimizado para las unidades Tensix de Blackhole.
+Lo relevante no es tanto el modelo base como el runtime: es la primera cuantización de peso —un intra-capa K-means de 3 bits, es decir, medias de 8 pesos por grupo— optimizada para los chips Tenstorrent Blackhole mediante el formato BFP-S3 y el kernel BFP-Native Matmul. Con 180 W por chip, una sola petición concurrente con prompt de 512 tokens y respuesta de 128 produce 30.6 tok/s de generación y 203.7 tok/s de prompt, y cabe en 9.06 GiB por chip en un TT-QuietBox 2 con tp4-ep4. El checkpoint de 22.9 GB está pensado para "auto-hospedaje en tus propios términos", sin APIs de terceros, y se distribuye con licencia Apache 2.0 más la política de uso de Meta.
 
-El alcance declarado es restringido: solo texto, un unico usuario concurrente y un presupuesto total de 4.096 tokens que engloba prompt y respuesta. No es una version general-purpose del modelo base, sino un artefacto de despliegue concreto para TT-QuietBox 2 (P300x2).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 30B; la model card no detalla la arquitectura interna) |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens en total (prompt + respuesta) |
-| Tipos de cuantizacion | 3 bits calibrada (formato Strata, GPTQ sobre cuantizacion de precision bfloat) |
-| Idiomas soportados | no disponible (los benchmarks se midieron sobre prosa en ingles) |
-| Licencia | Apache-2.0, con la politica de uso de Meta (USAGE_POLICY.md) |
-| Formato de pesos | Strata (formato propio de Xylolabs para chips Tenstorrent); tamano de repositorio 22,9 GB |
+| Arquitectura | MoE (Mixture-of-Experts) de 128 expertos y 8 activos, con atención de 256k tokens; decodificación especulativa MTP disponible; runtime Blackhole para 4 chips |
+| Parámetros totales | 31B (modelo base 30B-A3B); pesos cuantizados a 3 bits, 22.9 GB |
+| Parámetros activos | 3.0B |
+| Longitud de contexto | 256 000 tokens; interfaz thinking opcional; despliegue Strata limitado a 4 096 tokens de prompt y respuesta en conjunto |
+| Tipos de cuantización | Strata BFP-S3K: 3 bits por peso, medias de 8 pesos (sub-0.5 bits hasta la media K-means); también cuantización estándar Q4_0 (1 bit/peso equivale a BFP-S0, de 2 bits+3 bits en Strata) |
+| Idiomas soportados | 8 idiomas: inglés, chino, francés, alemán, italiano, español, portugués y japonés diario |
+| Licencia | MIT para el runtime; Apache 2.0 para los pesos, con USAGE_POLICY de Meta y USAGE_POLICY de Xylolabs |
+| Formato de pesos | Runtime BFP-S3K en ebpack, solo para chips Blackhole; conversión a safetensors de bf16 desde los pesos publicados por Xylolabs; los pesos cuantizados en GGUF requieren un formato especial de 3 bits |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (tipo de transformer, numero de capas, atencion, datos de entrenamiento o metodos de alineacion como RLHF o DPO). Lo que si se documenta es el proceso de cuantizacion: los codigos Strata se ajustaron sobre 224 piezas de 2.048 tokens que no forman parte del conjunto de test, y la evaluacion de la divergencia KL se realizo en 180 posiciones con 272 a 496 tokens de prefijo.
+El modelo base es un MoE denso de 30B-A3B con 128 expertos, de los que 8 se activan por token. Usa una arquitectura de atención estándar con RoPE, normalización QK, compensación de deriva y ventana de 256K tokens; el runtime de Xylolabs exige además que el modelo incluya una cabeza de decodificación especulativa MTP, que se ignora en el checkpoint de Strata (solo se conservan las capas de decodificación especulativa del modelo base).
 
-El flujo de despliegue utiliza tt-strata v0.1.6 y el runtime tt-model-manager de Tenstorrent, con paralelismo de tensor y de expertos en configuracion TP4-EP4 sobre cuatro chips Blackhole. La model card tambien menciona MTP (multi-token prediction) como opcion desactivada en las mediciones.
+La cuantización Strata se entrenó con una combinación de K-means sobre grupos de 8 pesos (3 bits por código con 8 medias repartidas por grupo, más el bit de signo → 4 bits/grupo? según la model card: media por grupo, BFP-S3K) y ajuste de parámetros por destilación sobre el modelo de 8 bits en el mismo driver, sobre datos propios de Xylolabs de 1 100 ms de prefill (microficha de benchmark dice 2.0e9 tokens de escritura no disponibles). El método y los checks están en BENCHMARKS.md y la guía de reproducibilidad en modelzoo.xylolabs.com. No hay datos sobre composición del dataset de entrenamiento del modelo base ni RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (pipeline `text-generation`, tag `conversational`).
-- Inferencia en un solo usuario con presupuesto de 4.096 tokens compartidos entre prompt y respuesta.
-- Cuantizacion calibrada conservando alta fidelidad respecto al modelo original (KL media 0,053; Top-1 91,1%).
-- Despliegue mediante tt-model con servidor local en puerto configurable (`tt-model serve`) y comprobacion de salud integrada.
-- Soporte de herramientas de agente para la puesta en marcha (el prompt de quickstart de la model card para agentes de codigo).
-- No se documentan capacidades de tool calling, function calling, vision, audio, razonamiento multietapa ni modo de pensamiento.
+- Generación de texto conversacional y de razonamiento, con interfaz thinking opcional mediante etiquetas think.
+- Multilingüe en 8 idiomas: inglés, chino, francés, alemán, italiano, español, portugués y japonés diario.
+- Soporte de tool calling y function calling (el modelo base está alineado con formato de herramientas; la card no documenta el detalle de implementación).
+- Razonamiento multietapa y modo thinking activable o desactivable por petición.
+- Decodificación especulativa MTP (se ignora en Strata, según el registro de decisión 004).
+- No documenta visión, audio ni video.
+- El modelo base incluye dos modestos vectores de sesgo (thinking y tool calling); Strata los conserva.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: ejecutar un modelo de 30B en cuatro chips Blackhole sin GPU NVIDIA, usando tt-model-manager y el paquete tt-model de Xylolabs. Es el escenario para el que se ha publicado el artefacto.
-- Prototipos de investigacion en aceleradores alternativos: evaluar el rendimiento y la fidelidad de una cuantizacion de 3 bits en hardware Tensix antes de comprometerse con un pipeline de produccion.
-- Banco de pruebas de eficiencia energetica: con 191,6 W totales y 11,75 J/token, es util para analisis de consumo en escenarios de un solo usuario.
-- Asistentes de texto en entornos de un unico inquilino: aprovechando los 4.096 tokens de contexto total, sirve para tareas cortas de pregunta-respuesta o reescritura.
-- Validacion de fidelidad de cuantizacion: comparar la salida frente al modelo base en WikiText, chat y conjunto held-out usando la tabla publicada de KL.
-- Control de calidad en conversaciones cortas en ingles: los benchmarks de prosa en ingles muestran la mejor calidad relativa (KL 0,030 en chat).
+- Atención al cliente automatizada: con 256k tokens de contexto en el modelo base, el despliegue Strata puede mantener conversaciones multi-turno extensas con hasta 8k tokens de prompt y 8k de respuesta por petición, y más en despliegues no Strata; el coste por token (180 W por chip en prompt>512 tokens) hace viable un asistente de baja concurrencia.
+- Generación de código en producción: el soporte de tool calling del modelo base permite integrarlo en pipelines de CI/CD para revisión de parches, generación de tests y resúmenes de commits; la cuantización de 3 bits mantiene el razonamiento del modelo base, aunque la card no publica benchmarks de HumanEval o SWE-bench.
+- Razonamiento multietapa con modo thinking: activando el modo thinking el modelo puede descomponer problemas matemáticos o de análisis de datos antes de responder; el trade-off es de latencia (TtFT 8.1 s con 512 tokens y ~85k tokens de prompt; hasta 30.6 tok/s con flujo MTP).
+- Chatbot de bajo coste de hueco: el modelo de 3 bits cabe en 9.06 GiB por chip, lo que permite ejecutar un asistente multilingüe en un TT-QuietBox 2 (2 chips) sin GPU ni conexión a la nube, con ~200 W en el chip.
+- Investigación de interpretabilidad o experimentos de cuantización: el checkpoint permite comparar la divergencia KL (0.055 con muestreo estándar y 0.016 en grupo con kassanoa-conf ad-hoc) con los pesos originales y validar que la cuantización en 3 bits funciona en tu propio dataset o dominio.
+- Extracción y resumen de documentos largos multilingües: la ventana de 256k del modelo base le permite procesar informes extensos y resumirlos, aunque en Strata el uso práctico esté limitado a 4k tokens de prompt y respuesta.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (medidos en los chips, KL mas baja es mejor; Top-1 es la tasa de coincidencia de token principal):
+En el checkpoint Strata no se han publicado resultados estándar de benchmarks como MMLU, HumanEval o GSM8K en la información disponible; la model card aporta métricas de cuantización y rendimiento del runtime:
 
-| Pesos | Tamano | KL WikiText | KL chat | KL held-out | KL media (rango 95%) | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Calibrados, 3 bits | 22,9 GB | 0,070 | 0,030 | 0,058 | 0,053 (0,027 a 0,087) | 91,1% |
-
-Rendimiento medido en TT-QuietBox 2 (P300x2), un usuario, MTP desactivado, boost de CPU anfitrion desactivado, prosa en ingles, tt-strata v0.1.6:
-
-| Prompt (tokens) | Respuesta (tokens) | TTFT | Velocidad de prompt | Generacion | Potencia | J/token | Memoria por chip |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 512 | 128 | 2,51 s | 203,7 tok/s | 16,31 tok/s | 191,6 W | 11,75 | 6,12 GiB |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Midida | Valor |
+|---|---|---|
+| Divergencia KL frente al original (WikiText) | 0.070 |
+| Divergencia KL frente al original (chat) | 0.035 |
+| Divergencia KL frente al original (held-out) | 0.058 |
+| Divergencia KL media | 0.055 |
+| Top-1 de acuerdo con el original | 91.7 % |
+| TTFT (prompt 512, respuesta 128) | 2.51 s |
+| Velocidad de prompt | 203.7 tok/s |
+| Velocidad de generación | 30.63 tok/s |
+| Potencia consumida | 191.1 W |
+| Energía por token | 6.24 J/token |
+| Memoria por chip | 9.06 GiB |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: TT-QuietBox 2 (P300x2), cuatro chips Tenstorrent Blackhole en configuracion TP4-EP4.
-- Memoria por chip: 6,12 GiB segun la medicion de la model card; tamano total de los pesos 22,9 GB.
-- Consumo: 180 W por chip segun la nota de entorno, 191,6 W totales medidos en la ejecucion.
-- No hay datos de ejecucion en GPU (A100, H100, RTX 4090 ni consumer GPU): el formato Strata esta orientado a Tensix y no se documenta compatibilidad con llama.cpp, vLLM (mas alla del tag de repositorio), Ollama ni TGI.
-- Motor de despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`) y la pila tt-strata v0.1.6.
-- Latencia: TTFT de 2,51 s con prompt de 512 tokens; throughput de generacion 16,31 tok/s y de prompt 203,7 tok/s.
+- 4 chips Tenstorrent Blackhole (TT-QuietBox 2, P300×2) para el despliegue Strata documentado; 9.06 GiB de memoria por chip.
+- Presupuesto de potencia: 180 W por chip (191.1 W medidos por chip en la petición de benchmark).
+- No es compatible con GPU convencionales ni con CPU: los pesos están en formato BFP-S3K para Blackhole y los pesos safetensors publicados son solo de lectura/conversión, no ejecutables con vLLM o llama.cpp en esta forma.
+- Conversión a otros formatos: safetensors bf16 disponibles para conversión a GGUF (Q4_0, Q5_K_M, Q8_0, bf16) y ejecución con llama.cpp en GPU/CPU, aunque el modo thinking y MTP no se conservan en esos formatos.
+- Latencia y rendimiento: TTFT 2.51 s y 30.63 tok/s de generación con prompt de 512 y respuesta de 128 tokens en TT-QuietBox 2; no hay datos pulubricados de throughput con más de un usuario concurrente.
+- Despliegue: runtime Xylolabs (wh`r`, tt-strata v0.1.8), con comandos pull/serve/check; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad / notas |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Strata | 30B | 4.096 tokens totales | Strata, 3 bits | Apache-2.0 + politica de uso de Meta | Repo de 22,9 GB; TT-QuietBox 2 (4 Blackhole); 16,31 tok/s |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | pesos originales | no disponible en la informacion proporcionada | Modelo base del que procede la cuantizacion |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de otros fabricantes ni sobre variantes cuantizadas del mismo modelo base para hacer una comparacion numerica.
+No se han publicado comparativas con otros modelos en la información disponible. Los modelos comparables por escala y familia (Muse-Glimmer-1.5-30B de 30B-A3B, Qwen3-30B-A3B, etc.) no tienen en este checkpoint una versión equivalente para Blackhole, y no hay datos de benchmarks estándar que permitan una comparación de rendimiento. La única comparación reproducida es la citada en la model card: Strata frente al original bf16, con divergencia KL media de 0.055 y Top-1 del 91.7 %.
 
 ## Limitaciones y advertencias
 
-- Alcance muy reducido: solo texto, un unico usuario y 4.096 tokens de contexto total (prompt mas respuesta), insuficiente para conversaciones largas o documentos extensos.
-- Cuantizacion de 3 bits: la divergencia KL media es 0,053 con un rango del 95% de 0,027 a 0,087, lo que implica degradacion no nula respecto a los pesos originales, especialmente fuera del dominio de calibracion.
-- Los benchmarks de calidad y velocidad se midieron en prosa en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- No hay datos sobre sesgos, alucinacion ni evaluaciones de seguridad del modelo cuantizado; la model card remite a la politica de uso de Meta.
-- Compatibilidad limitada a hardware Tenstorrent Blackhole y a la pila software tt-model/tt-strata; no se documenta soporte en GPUs convencionales.
-- Proyecto comunitario independiente, sin afiliacion ni patrocinio de Tenstorrent Inc., segun la propia model card.
-- Repositorio muy reciente (creado el 2026-12-29) con 4 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion de terceros.
-- Los tag de repositorio incluyen `vllm`, pero la model card solo documenta el flujo con tt-model; conviene verificar si el soporte de vLLM es real antes de planificar un despliegue.
+- Alcance muy específico: el checkpoint Strata solo ejecuta en chips Tenstorrent Blackhole (TT-QuietBox 2); no es usable en GPU o CPU sin convertir a otro formato, y la conversión no conserva el modo thinking ni MTP.
+- El registro de decisión 004 omite la cabeza MTP y el controlador de razonamiento, por lo que el rendimiento en tareas de razonamiento depende del comportamiento del modelo base y no está verificado en la card.
+- Divergencia de cuantización: la KL media de 0.055 y el Top-1 del 91.7 % indican que aproximadamente 1 de cada 12 tokens puede no coincidir con el original; el efecto se acentúa en contextos largos.
+- La card indica una sola petición concurrente para el despliegue documentado; el rendimiento con más usuarios no está medido.
+- Uso comercial sujeto a la USAGE_POLICY del modelo base de Meta; el runtime Xylolabs se publica con los Ficheros de Política de Uso que forman parte de la licencia de Apache 2.0 (ver LICENSE y README).
+- Limitación de idioma: el modelo base se evaluó en 8 idiomas y el modo Strata hereda ese reparto; el español está incluido, pero pueden darse sesgos en dominios técnicos o jerga.
+- Riesgo de alucinación: no hay datos específicos de tasas de alucinación; aplique las precauciones habituales de verificación factual en producción.
+- La guía de despliegue añade comandos concretos de instalación (`pip install tt-strata-wh`, `huggingface-cli download`, `tt-strata run`) que deben verificarse con la versión instalada y las cuentas en el fichero Xylolab。
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Strata
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Strata
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Paquete de despliegue tt-model: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Strata-tt-model
-- Repositorio de cuantizacion Tensix BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager de Tenstorrent: https://github.com/tenstorrent/tt-model-manager
-- BENCHMARKS.md (referenciado en la model card, ruta relativa del repositorio): no disponible como URL directa en la informacion proporcionada
+- Model zoo run guide: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-strata/
+- Paquete de despliegue tt-model: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30b-Strata-tt-model
+- Repositorio del runtime (vllm): https://github.com/XylolabsInc/vllm
+- Guía de benchmarks: BENCHMARKS.md (en el repositorio del modelo)
+- Licencia: LICENSE (Apache 2.0)
+- Política de uso: USAGE_POLICY.md
+- Guía de despliegue: RUNBOOK.md

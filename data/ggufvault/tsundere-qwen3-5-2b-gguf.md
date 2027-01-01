@@ -2,96 +2,102 @@
 
 ## Resumen
 
-`ggufvault/tsundere-qwen3.5-2b-GGUF` es la version cuantizada en formato GGUF del modelo `tinyopsec/tsundere-qwen3.5-2b`, un modelo de lenguaje de 1,88 mil millones de parametros afinado para conversacion con personalidad "tsundere" y roleplay. Lo publica el usuario ggufvault, que se limita a convertir los pesos originales a cuantizaciones estaticas K-Quant mediante `llama.cpp`, sin modificar el entrenamiento. El linaje ascendente es `Qwen/Qwen3.5-2B`, de ahi la arquitectura `Qwen3_5ForCausalLM` y la plantilla de chat ChatML.
+`ggufvault/tsundere-qwen3.5-2b-GGUF` es una recopilacion de ficheros GGUF cuantizados estaticamente (K-Quants) del modelo `tinyopsec/tsundere-qwen3.5-2b`, un ajuste fino de caracter conversacional "tsundere" derivado a su vez de `Qwen/Qwen3.5-2B`. La cuantizacion la firma ggufvault usando `llama.cpp`, y esta pensada para ejecucion local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo resuelve un caso muy concreto: desplegar localmente un asistente conversacional con un tono de personaje definido, en equipos modestos, aprovechando la ventana de contexto de 262.144 tokens que hereda de la familia Qwen3.5. La licencia Apache 2.0 y la disponibilidad en Q8_0, Q6_K, Q5_K_M y Q4_K_M lo hacen util para prototipos de personajes, bots de chat y pruebas de roleplay sin depender de APIs externas.
+El modelo resuelve un caso de uso muy concreto: generacion de texto conversacional con una personalidad marcada (rol tsundere, afinidad con roleplay y chat de personaje), sobre una base de 1,88 mil millones de parametros y con una ventana de contexto declarada de 262.144 tokens. El ajuste se apoya en tres datasets de chat/personalidad (`arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions`, `beyoru/psychology-tsundere-goo`) y en la model card se etiqueta como SFT con LoRA.
 
-Su relevancia ahora es practica: permite ejecutar un modelo de 1,88 B parametros con contexto muy largo en CPU, GPU de consumo o incluso movil mediante Ollama, llama.cpp o LM Studio, con una huella de disco de 6,7 GB para el repositorio completo. No obstante, se trata de un afinado de nicho con datos de entrenamiento limitados a tres datasets de tematica anime/tsundere y solo idioma ingles.
+Su relevancia practica esta en que permite desplegar un chatbot de personaje en hardware de consumo, sin GPU dedicada, gracias a ficheros Q4_K_M y Q5_K_M, y con plantilla ChatML compatible con function calling en formato Qwen. El repositorio acumula 1475 descargas y 1 like desde su creacion el 20 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` (`qwen3_5_text`), transformer decoder-only |
-| Parametros totales | 1,88 B (segun la model card del cuantizador) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF separado |
-| Idiomas soportados | Ingles (unico idioma declarado) |
+| Arquitectura | Qwen3_5ForCausalLM (`qwen3_5_text`), transformer causal de la familia Qwen3.5 |
+| Parametros totales | 1,88 B (segun la model card del repositorio GGUF; recuento sin verificar por la plataforma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K, segun la model card) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos via llama.cpp); iQuants ponderados IQ4_NL, IQ4_XS, IQ3_M en el repo hermano `ggufvault/tsundere-qwen3.5-2b-i1-GGUF` |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp); compatible con transformers via libreria `transformers` y plantilla Jinja embebida |
-| Tamano del repositorio | 6,7 GB |
-| Plantilla de chat | ChatML (Qwen / Thinking-ready), 7.755 caracteres, compatible con `--jinja` |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Formato de pesos | GGUF (safetensors en el modelo base `tinyopsec/tsundere-qwen3.5-2b`) |
+
+Otros datos del repositorio: tamano total del repo 6,7 GB, pipeline `text-generation`, libreria declarada `transformers`, plantilla de chat ChatML "Thinking-Ready" copiada del modelo base (7.755 caracteres, lista para `--jinja`), tokens de parada `<|im_end|>` y `<|im_start|>`, y compatibilidad declarada con endpoints.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen3.5 (`Qwen3_5ForCausalLM`), con 1,88 B de parametros y una ventana de contexto maxima de 262.144 tokens. La plantilla de chat es ChatML con soporte de bloque de herramientas y de contenido multimodal en la plantilla Jinja (imagen y video con tokens `<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`), aunque el modelo publicado solo declara texto y el pipeline es `text-generation`; no hay evidencia en la informacion disponible de que el afinado conserve capacidades de vision.
+La arquitectura subyacente es `Qwen3_5ForCausalLM` (variante de texto `qwen3_5_text` de Qwen3.5): un transformer causal denso de 1,88 B de parametros con ventana de contexto nativa de 256K tokens. La plantilla Jinja embebida en los GGUF conserva el andamiaje multimodal de la familia (macros `render_content`, contadores de imagen y video, tokens `<|vision_start|>`, `<|image_pad|>` y `<|video_pad|>`), aunque el pipeline declarado y la model card del ajuste son exclusivamente de generacion de texto; no se documenta que el checkpoint ajustado tenga torre de vision funcional.
 
-El proceso de entrenamiento del modelo original `tinyopsec/tsundere-qwen3.5-2b` se describe con las etiquetas `lora` y `sft` (supervised fine-tuning con LoRA) sobre tres datasets: `arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si hubo fases de RLHF o DPO. Este repositorio es exclusivamente un paso de cuantizacion: la calibracion de las K-Quants usa el corpus `bartowski_v6` del cuantizador (mezcla de `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`), orientada a chat multiturno, tool calling, razonamiento matematico y codigo.
+El proceso de ajuste del modelo base `tinyopsec/tsundere-qwen3.5-2b` se etiqueta como SFT con LoRA sobre tres conjuntos de datos de conversacion con personalidad: `arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO. El repositorio GGUF solo documenta el proceso de cuantizacion: conversion a K-Quants estaticos con `llama.cpp` y una muestra de calibracion `bartowski_v6` (GGUFVault v6 Hybrid) compuesta por `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`, orientada a mezclar chat multi-turno, tool calling, razonamiento matematico y codigo.
+
+Como innovacion destacable del repositorio, la plantilla de chat incluye una seccion dedicada a herramientas (`<tools> ... </tools>` y bloques `<tool_call>`) en formato compatible con Qwen, lo que permite function calling con `--jinja` en llama.cpp y en los runners que respetan la plantilla embebida.
 
 ## Capacidades
 
-- Generacion de texto conversacional con personalidad "tsundere" y roleplay, entrenada mediante SFT con LoRA sobre datasets especificos de ese personaje.
-- Chat multiturno con ventana de contexto de hasta 262.144 tokens, adecuada para conversaciones largas con historial extenso.
-- Soporte de tool calling / function calling mediante bloque `<tools>` y `<tool_call>` en la plantilla ChatML (documentado en la model card).
-- Encabezado "Thinking-ready": la plantilla de chat esta preparada para bloques de razonamiento de la familia Qwen, aunque la model card no documenta ejemplos especificos de modo thinking en este afinado.
-- Generacion de codigo y matematicas basicas de forma incidental, heredada del modelo Qwen3.5-2B de base; no es una capacidad entrenada explicitamente en este afinado.
-- Multilingue: no. La model card declara unicamente ingles.
+- Generacion de texto conversacional multi-turno con personalidad marcada (rol tsundere, registro de anime/roleplay).
+- Soporte de plantilla ChatML con bloque de sistema, usuario y asistente, y tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Function calling / tool calling en formato Qwen (`<tools>` en el mensaje de sistema y `<tool_call>` en la respuesta del asistente), segun la plantilla documentada.
+- Plantilla "Thinking-Ready": hereda la estructura de modo de razonamiento de la familia Qwen3.5 mediante etiquetas think, aunque no se documenta el comportamiento efectivo tras el ajuste de personalidad.
+- Capacidad multilingue limitada al ingles segun la model card (`language: en`).
+- Razonamiento matematico y generacion de codigo basicos, solo en la medida en que la calibracion de cuantizacion incluye GSM8K y codigo Python; no hay evaluacion publicada al respecto.
 
 ## Casos de uso
 
-- Bots de personaje para comunidades de anime y roleplay: el afinado SFT sobre datasets de tsundere produce respuestas con el registro de personaje esperado; su tamano de 1,88 B permite ejecutarlo en un portatil con Ollama o LM Studio y responder con latencia baja en GPU de consumo.
-- Asistentes conversacionales locales con contexto largo: gracias a la ventana de 262.144 tokens, el modelo puede mantener el historial de una sesion extensa sin truncar; es util en demos offline, prototipos educativos o entornos sin acceso a APIs en la nube.
-- Integracion en Open WebUI o Jan como modelo personal de chat: el repositorio incluye plantilla Jinja compatible con `--jinja`, por lo que se puede cargar directamente como modelo GGUF con soporte de herramientas.
-- Pruebas de tool calling en pipelines de agentes locales: la plantilla ChatML incluye bloque `<tools>` y formato `<tool_call>`, lo que permite experimentar con llamadas a funciones en llama.cpp o servidores compatibles con la API de OpenAI (`endpoints_compatible`).
-- Evaluacion comparativa de tecnicas de cuantizacion: al ofrecer Q8_0, Q6_K, Q5_K_M y Q4_K_M en el mismo repo, sirve para medir la perdida de calidad conversacional entre niveles de cuantizacion en un modelo de 1,88 B.
-- Generacion de dialogos sinteticos para data augmentation en ingles: el modelo puede producir respuestas estilo personaje para construir datasets de entrenamiento o evaluacion de chatbots con tono controlado.
-- Base para afinados secundarios: al estar bajo Apache 2.0, se puede usar como punto de partida para nuevos SFT o LoRA en otros personajes o dominios, partiendo del linaje Qwen3.5-2B.
+- Chatbot de personaje en local: el modelo esta ajustado para mantener una personalidad tsundere constante; con 256K tokens de contexto puede recordar el historial de una conversacion extensa sin truncar, lo que encaja en una aplicacion de entretenimiento o novela visual desplegada en el portatil del usuario con Ollama.
+- Integracion en un frontend de chat (Open WebUI, Jan): los GGUF se cargan directamente y la plantilla ChatML copiada del modelo base coincide con la que esperan estos runners, por lo que el despliegue se reduce a importar el fichero Q4_K_M.
+- Prototipado de agentes conversacionales con function calling: la plantilla incluye `<tools>` y `<tool_call>`, asi que sirve para probar flujos basicos de agente (buscar un dato, invocar una API) en un entorno embebido sin coste de API externa.
+- Generacion de dialogos para guiones o ficcion: al estar especializado en registro anime/waifu y contar con ventana de 256K tokens, permite encadenar capitulos completos o dialogos largos de un personaje con coherencia de voz.
+- Juguetes educativos y talleres de LLM: por su tamano (1,88 B) y su disponibilidad en Q4_K_M, es un modelo apto para demostrar inferencia local, cuantizacion y uso de plantillas Jinja en un portatil sin GPU.
+- Evaluacion de ajustes de personalidad (SFT/LoRA): comparar el modelo base Qwen3.5-2B frente a la variante tsundere permite estudiar como un SFT pequeno modifica el estilo sin reentrenar, con un coste de computacion minimo.
+- Despliegue en CPU en entornos con recursos limitados: los K-Quants permiten ejecutar el modelo en CPU con llama.cpp u Ollama para aplicaciones de chat on-device donde no se requiere alta precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el corpus de calibracion usado para generar las K-Quants y no aporta metricas (MMLU, HumanEval, GSM8K ni evaluaciones de chat/roleplay) del modelo afinado ni de sus cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF solo documenta el corpus de calibracion de la cuantizacion, sin puntuaciones de MMLU, HumanEval, GSM8K ni de tareas de chat o personalidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,1 GB para Q8_0, 1,6 GB para Q6_K, 1,4 GB para Q5_K_M y 1,2 GB para Q4_K_M (estimaciones a partir de 1,88 B parametros; la model card no publica cifras verificadas).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar Q4_K_M o Q5_K_M con holgura; RTX 3060 12 GB, RTX 4060, RTX 4070 y RTX 4090 son sobredimensionadas para este tamano y permitirian contextos muy largos en memoria.
-- Cabe en GPU de consumo: si, incluidas integradas modestas (por ejemplo iGPU con memoria unificada) o incluso CPU en cuantizaciones Q4_K_M, gracias a los 1,88 B parametros.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y servidores compatibles con la API de OpenAI (tag `endpoints_compatible`). El repo tambien es compatible con la libreria `transformers` y `--jinja`.
-- Latencia y throughput: no se han publicado mediciones en la informacion disponible. El contexto maximo de 262.144 tokens puede consumir memoria adicional significativa por la cache KV si se usa a tope; conviene limitar el contexto en produccion segun VRAM disponible.
+La informacion disponible no incluye cifras oficiales de VRAM ni de throughput, y la plataforma advierte de que el recuento de parametros no esta verificado, por lo que no se debe inferir el tamano exacto de los pesos a partir de el. Con las cifras declaradas (1,88 B parametros, K-Quants de llama.cpp) las estimaciones habituales serian:
+
+- VRAM/RAM aproximada en inferencia: en torno a 2,3-2,5 GB para Q4_K_M, 2,8-3,0 GB para Q5_K_M, 3,2-3,6 GB para Q6_K y alrededor de 4,2 GB para Q8_0, sumando un margen para la clave/valor (KV cache), que crece con la longitud de contexto hasta 256K tokens.
+- GPU recomendadas: cualquier GPU con 6 GB o mas (RTX 3060 6 GB, RTX 4060 8 GB, RTX 4090 24 GB) para los K-Quants; en A100 o H100 el modelo va sobrado y el cuello de botella sera la velocidad de memoria y la longitud de contexto.
+- Consumer GPU: si cabe en targetas como RTX 3050 6 GB, RTX 3060 8 GB o superiores con Q4_K_M; en iGPU y CPU puede ejecutarse en Q4_K_M, aunque a menos tokens por segundo.
+- Opciones de despliegue: llama.cpp (con `--jinja` para respetar la plantilla), Ollama, LM Studio, Jan y Open WebUI; el repositorio tambien declara compatibilidad con endpoints.
+- Latencia y throughput: no disponibles. Como referencia cualitativa, un modelo de 1,88 B en Q4_K_M suele superar las decenas de tokens por segundo en GPU de consumo, pero no se aporta medicion oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| `ggufvault/tsundere-qwen3.5-2b-GGUF` | 1,88 B | 262.144 | Roleplay tsundere en ingles | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y variante IQ en repo i1-GGUF |
-| `tinyopsec/tsundere-qwen3.5-2b` | 1,88 B (inherited) | 262.144 (inherited) | Mismo afinado en pesos originales | Apache 2.0 | Safetensors/transformers (probable, no detallado en la informacion) |
-| `Qwen/Qwen3.5-2B` | 2 B (aprox., segun nombre) | 262.144 | Base generalista multilingue | Apache 2.0 (heredada; confirmar en model card del base) | Pesos oficiales Qwen |
-| `ggufvault/tsundere-qwen3.5-2b-i1-GGUF` | 1,88 B | 262.144 | Mismo afinado en cuantizacion iMatrix/IQ | Apache 2.0 | GGUF con IQ4_NL, IQ4_XS, IQ3_M |
+| `ggufvault/tsundere-qwen3.5-2b-GGUF` (este) | 1,88 B (sin verificar) | 262.144 tokens | Apache 2.0 | GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0) | Hugging Face, 1475 descargas |
+| `tinyopsec/tsundere-qwen3.5-2b` (modelo base del ajuste) | no disponible en la informacion | no disponible en la informacion | Apache 2.0 (heredada) | safetensors | Hugging Face |
+| `Qwen/Qwen3.5-2B` (modelo original de la familia) | no disponible en la informacion | no disponible en la informacion | Apache 2.0 (segun la cadena declarada) | no disponible | Hugging Face |
+| `ggufvault/tsundere-qwen3.5-2b-i1-GGUF` (repositorio hermano) | 1,88 B | 262.144 tokens | Apache 2.0 | GGUF iQuant (IQ4_NL, IQ4_XS, IQ3_M, etc.) | Hugging Face |
 
-Los datos de rendimiento comparado no estan disponibles en la informacion proporcionada. En terminos funcionales, este afinado prioriza personaje sobre capacidades generales; el modelo base Qwen3.5-2B ofrece mejor rendimiento multilingue y de tareas generales, pero carece del tono tsundere.
+No hay datos de benchmarks en la informacion disponible para comparar rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: la model card declara unicamente `en`. El modelo no esta adaptado para castellano ni para otros idiomas y puede degradar la calidad de forma notable fuera del ingles.
-- Riesgo de alucinacion: al ser un afinado de roleplay sobre 1,88 B parametros, es previsible que invente datos y no sea fiable en tareas factuales, matematicas complejas o codigo de produccion sin validacion humana.
-- Sesgos del dataset: los tres datasets de entrenamiento (`Tsundere-AI`, `anime-waifu-personality-chat-with-questions`, `psychology-tsundere-goo`) imponen un estilo de personaje marcado y puede reforzar estereotipos de genero o de personajes de anime; no es adecuado para asistentes profesionales sin un system prompt neutro o un re-ajuste.
-- Contexto declarado de 262.144 tokens: aunque la arquitectura lo soporta, la calidad efectiva en prompts muy largos no esta evaluada en la model card; ademas, usar el contexto maximo dispara el consumo de VRAM por la cache KV.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las licencias de los datasets de entrenamiento de terceros (no detalladas) si se redistribuye el modelo.
-- La model card indica compatibilidad con contenido multimodal en la plantilla Jinja, pero el pipeline declarado es `text-generation`; no asumir soporte real de imagen o video en este afinado.
-- El recuento de parametros (1,88 B) procede de la model card del cuantizador y no ha sido verificado independientemente.
-- El repositorio incluye cuatro niveles de cuantizacion; usar Q4_K_M o inferior puede afectar la coherencia del personaje en conversaciones largas.
+- Sesgos: el ajuste se entrena con datasets de personalidad "tsundere" y "anime waifu"; es esperable un sesgo estilistico fuerte (registro teatral, expresiones de anime) que puede filtrarse en tareas neutrales.
+- Riesgo de alucinacion: al ser un modelo de 1,88 B ajustado con SFT sobre datos de chat, la fidelidad factual sera limitada; no se han publicado evaluaciones de verdad factual.
+- Idioma: solo se declara ingles. La ficha no contempla uso fiable en castellano.
+- Contexto: la ventana declarada de 256K tokens no garantiza atencion efectiva a distancias largas; se trata de un modelo pequeno y el uso de contextos muy largos incrementa mucho la KV cache y puede degradar la calidad.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero se recomienda revisar las licencias de los datasets de entrenamiento (`arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions`, `beyoru/psychology-tsundere-goo`), no detalladas en la informacion disponible.
+- Cuantizacion con calibracion generica: la calibracion GGUFVault v6 prioriza chat, tool, codigo y CoT; cuantizaciones agresivas (Q4_K_M) pueden degradar la personalidad o la coherencia en conversaciones largas.
+- Recuento de parametros sin verificar por la plataforma: no se debe inferir el tamano de los ficheros ni los requisitos de VRAM a partir de el.
+- multimodal: la plantilla contiene macros de vision (imagen y video), pero el modelo es de texto; puede generar confianza erronea en integraciones multimodales.
+- Uso de tool calling: solo se documenta el formato en la plantilla, sin evaluacion de fiabilidad de las llamadas generadas.
 
 ## Enlaces
 
-- Modelo GGUF principal: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-GGUF
-- Modelo base afinado: https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b
-- Linaje Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante iMatrix/IQuants: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-GGUF
+- Modelo base ajustado: https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b
+- Modelo original de la familia: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio de iQuants ponderados: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Dataset `arskaz/Tsundere-AI`: https://huggingface.co/datasets/arskaz/Tsundere-AI
-- Dataset `maomao88/anime-waifu-personality-chat-with-questions`: https://huggingface.co/datasets/maomao88/anime-waifu-personality-chat-with-questions
-- Dataset `beyoru/psychology-tsundere-goo`: https://huggingface.co/datasets/beyoru/psychology-tsundere-goo
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Assets de marca del cuantizador: https://huggingface.co/datasets/ggufvault/brand-assets
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de calibracion (componente): https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset de calibracion (componente): https://huggingface.co/datasets/openai/gsm8k
+- Dataset de calibracion (componente): https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Dataset de ajuste (componente): https://huggingface.co/datasets/arskaz/Tsundere-AI
+- Dataset de ajuste (componente): https://huggingface.co/datasets/maomao88/anime-waifu-personality-chat-with-questions
+- Dataset de ajuste (componente): https://huggingface.co/datasets/beyoru/psychology-tsundere-goo

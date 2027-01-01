@@ -1,122 +1,109 @@
 # zubairH123/clickcrowd
 
 ## Resumen
+ClickCrowd es un modelo de clasificación de texto desarrollado por Zubair Hussain (para Sightline) que estima qué titular o etiqueta de título recibe más clics entre dos opciones escritas para la misma página. Se basa en DistilBERT (recortado a las cuatro primeras capas de las seis originales) y cuenta con 52,8 millones de parámetros, con un tamaño de repositorio de 0,3 GB. El modelo resuelve la predicción comparativa de CTR (click-through rate) y el ranking de titulares, un problema con aplicaciones directas en SEO, optimización de titulares y pruebas A/B.
 
-ClickCrowd es un modelo de clasificación de texto desarrollado por Zubair Hussain que estima qué titular o etiqueta de página (`title`) recibirá más clics entre dos opciones escritas para la misma página. Se construye sobre DistilBERT (tomando únicamente las primeras 4 de sus 6 capas) y cuenta con 52,8 millones de parámetros, con un contexto efectivo de 64 tokens al uso. Su propósito es resolver un problema concreto de SEO y optimización de contenidos: predecir diferencias de CTR entre titulares sin necesidad de lanzar un test A/B real.
-
-El modelo se entrenó con 45.810 titulares procedentes de 10.846 experimentos aleatorizados reales del archivo Upworthy Research Archive (2013-2015), con 168,6 millones de impresiones y 2,26 millones de clics. Es relevante ahora porque demuestra que un modelo pequeño, entrenado con una función de pérdida derivada de la verosimilitud exacta de clics observados dentro de cada experimento (en lugar de un clasificador binario de clic/no clic), puede ordenar titulares con una precisión por pares del 76,5% en pruebas no vistas, superando ampliamente a heurísticas como TF-IDF con regresión ridge (65,9%) o la de elegir siempre el titular más largo (55,1%).
-
-Además, el autor publica una versión cuantizada ONNX de 53 MB que puede ejecutarse íntegramente en el navegador mediante ONNX Runtime Web, lo que lo convierte en un caso de estudio útil sobre modelos de ranking desplegables en el cliente. El modelo es de dominio público en su totalidad bajo licencia Apache 2.0 y está orientado exclusivamente a inglés.
+Su relevancia actual radica en que está entrenado con datos de clics observados en pruebas aleatorizadas reales: 45.810 titulares procedentes de 10.846 experimentos A/B del Archivo de Investigación de Upworthy (entre enero de 2013 y abril de 2015), mostrados 168,6 millones de veces y con 2,26 millones de clics registrados. Además, el autor publica una versión cuantizada en ONNX (53 MB) ejecutable en navegador mediante ONNX Runtime Web. Su limitación principal es el dominio: está entrenado solo con datos de medios de comunicación estadounidenses y únicamente en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder), recortado a las 4 primeras de sus 6 capas |
-| Parametros totales | 52.778.497 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto nativo; el uso recomendado trunca a 64 tokens |
-| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`, 53 MB); safetensors sin cuantizar |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer encoder; DistilBERT con las 4 primeras capas de las 6 originales, con cabeza de clasificación (`AutoModelForSequenceClassification`) |
+| Parametros totales | 52.778.497 (según metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible de forma oficial; el ejemplo de uso de la model card trunca a `max_length=64` tokens |
+| Tipos de cuantizacion | Cuantización ONNX publicada (`onnx/model_quantized.onnx`, copia de 53 MB); no se detallan más esquemas |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (framework `transformers`) y ONNX |
+| Formato de pesos | Safetensors y ONNX (`onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
+ClickCrowd parte de `distilbert/distilbert-base-uncased` y conserva únicamente las cuatro primeras capas de las seis del modelo base, sobre las que se añade una cabeza de clasificación de una única salida logarítmica. La salida no es una probabilidad absoluta de clic, sino un logaritmo de la tasa de clics relativa a los rivales dentro del mismo experimento, por lo que solo tiene sentido comparar titulares escritos para la misma página.
 
-Arquitectura transformer encoder derivada de DistilBERT-base-uncased, con las 4 primeras de las 6 capas del modelo base (52,8 millones de parámetros), configurada como `AutoModelForSequenceClassification`. El modelo produce un logit que se interpreta como una tasa de clic relativa a los rivales del mismo experimento: solo es comparable entre titulares escritos para una misma página, no en valores absolutos.
-
-El entrenamiento utilizó 45.810 titulares de 10.846 experimentos (168,6 millones de impresiones, 2,26 millones de clics) del Upworthy Research Archive. La función de pérdida modela la verosimilitud exacta de los clics observados dentro de cada experimento, de forma que la salida es una tasa de clic logarítmica relativa. Se probaron tres tasas de aprendizaje durante 4 épocas cada una; la menor pérdida de validación se obtuvo con 2e-5 tras la época 2. Se eliminó toda experimento de entrenamiento que compartiera titular con el conjunto de test. El entrenamiento se ejecutó en una GPU gratuita de Kaggle, unos 3 minutos por tasa de aprendizaje. No se empleó RLHF ni DPO.
-
-Como innovación práctica, el autor aplica una corrección de calibración: multiplicar los scores por 0,85, ya que en las pruebas no vistas un +10% predicho resultó ser aproximadamente +8,5% real. El autor justifica esta calibración en la model card por esa desviación medida, sin explicar el método exacto de estimación del factor.
+El entrenamiento utilizó 45.810 titulares de 10.846 experimentos, mostrados 168,6 millones de veces y con 2,26 millones de clics totales. La función de pérdida es la verosimilitud exacta de los clics observados dentro de cada experimento. Se probaron tres tasas de aprendizaje durante cuatro épocas cada una; la menor pérdida de validación se obtuvo con tasa `2e-5` tras la época 2. El entrenamiento se realizó en una GPU gratuita de Kaggle, con unos tres minutos por tasa de aprendizaje. Para evitar fugas de información, se eliminaron todos los experimentos de entrenamiento que compartían algún titular con el conjunto de test. El autor recomienda además aplicar una corrección de calibración: multiplicar las puntuaciones por 0,85, ya que una ganancia predicha del 10 % se correspondió en pruebas no vistas con aproximadamente un 8,5 %.
 
 ## Capacidades
-
-- Clasificación de texto y comparación por pares de titulares (ranking de dos candidatos para una misma página).
-- Estimación de tasa de clic relativa mediante logits comparables dentro del mismo par.
-- Aplicable a SEO, analítica de titulares, `title` tags y copy de anuncios.
-- Ejecución en navegador mediante ONNX Runtime Web con el `onnx/model_quantized.onnx`.
-- Compatible con `transformers` y con Text Embeddings Inference / endpoints compatibles en el Hub.
-- No dispone de tool calling, agentes, visión, audio, razonamiento multi-paso ni modo thinking.
+- Comparación de titulares y predicción comparativa de CTR entre dos opciones de la misma página.
+- Ranking de titulares dentro de un grupo (learning to rank) a partir de las puntuaciones de la salida.
+- Estimación de la brecha esperada de clics entre dos titulares mediante la exponencial de la diferencia de logits.
+- Evaluación de titulares para pruebas A/B aleatorizadas y toma de decisiones sobre qué variante lanzar primero.
+- Ejecución en navegador mediante ONNX Runtime Web con el modelo cuantizado (`onnx/model_quantized.onnx`).
+- Salida calibrable: las puntuaciones multiplicadas por 0,85 aproximan el efecto esperado en clics.
+- Procesamiento rápido de lotes de hasta 64 tokens por titular, compatible con `transformers` y ONNX.
+- Sin soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
-
-- Optimización de títulos para SEO en redacción de contenidos: dado un artículo, generar dos o más variantes y usar el modelo para seleccionar la que presenta mayor probabilidad relativa de clic antes de publicar, evitando ciclos de test A/B costosos.
-- Elección de `title` tag en tiendas online: comparar dos redacciones de la etiqueta `title` de una ficha de producto y escoger la de mayor score, aplicando el factor de calibración 0,85 para estimar el incremento.
-- Priorización en experimentos A/B de email marketing: ordenar variantes de asunto y reducir el número de experimentos a lanzar, usando el modelo solo sobre asuntos escritos para la misma campaña.
-- Aplicaciones web del lado cliente: desplegar `onnx/model_quantized.onnx` con ONNX Runtime Web (ejemplo en `src/score.ts`) para ofrecer una herramienta de análisis de titulares en el propio navegador sin enviar datos a servidores.
-- Evaluación automática de calidad editorial: integrar el modelo en una pipeline de revisión de titulares que detecte variantes con baja probabilidad de clic antes del paso a revisión humana.
-- Análisis retrospectivo de corpus: puntuar pares de titulares históricos para estudiar qué patrones de redacción se asocian con mayor CTR en un archivo propio de contenidos.
-
-En todos los casos anteriores, el modelo debe emplearse para comparar titulares escritos para la misma página y no para estimar un CTR absoluto.
+- **Optimización de titulares SEO:** el modelo puntúa dos variantes del título de una misma página y permite elegir la que, según los datos de Upworthy, históricamente recibió más clics, lo que resulta útil como señal previa a una prueba A/B.
+- **Priorización de pruebas A/B de titulares:** en lugar de lanzar experimentos a ciegas, se puede usar ClickCrowd para ordenar las variantes por brecha esperada y reservar el tráfico de experimentación para las diferencias más prometedoras.
+- **Redacción asistida de titulares en editores de contenido:** integrar el modelo en una interfaz web mediante la versión ONNX en navegador y mostrar al redactor si un titular es probablemente peor o mejor que otro propuesto para la misma página.
+- **Control de calidad editorial:** comparar el titular propuesto por un periodista frente a la primera versión y señalar automáticamente cuál de las dos tiene mayor probabilidad de clics, sin necesidad de infraestructura de servidor dada la copia ONNX de 53 MB.
+- **Investigación en predicción de CTR:** reutilizar las puntuaciones para reproducir el análisis del archivo Upworthy o entrenar modelos derivados de ranking de titulares con las puntuaciones como característica.
+- **Auditorías internas de redacción clickbait:** como el autor advierte que el modelo puede preferir titulares clickbait, se puede usar en tareas de detección y corrección de titulares que predican más de lo que el contenido sostiene, comparando el titular final con una versión sobria.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en el `model-index` y en la model card, evaluados una única vez sobre 2.674 experimentos no vistos (11.404 titulares). La exactitud de pares mide la frecuencia con la que el modelo elige el titular mejor entre dos del mismo experimento, considerando los 6.193 pares con un ganador claro (|z| > 1,96).
 
-Resultados declarados por el autor en la model card (no verificados externamente). La métrica "pair accuracy" mide con qué frecuencia el modelo elige el mejor de dos titulares del mismo experimento, sobre 6.193 pares con ganador claro (`|z| > 1,96`) de 2.674 experimentos de test no vistos (11.404 titulares).
-
-| Método | Pair accuracy | Rango 95% | Clics extra |
+| Método | Exactitud de pares | Rango del 95 % | Clics extra al elegir su opción |
 |---|---:|---:|---:|
-| ClickCrowd | 76,5% | 75,1-77,9% | +14,4% |
-| ClickCrowd, copia de navegador (ONNX) | 76,5% | 75,0-77,8% | +14,4% |
-| Conteo simple de palabras (TF-IDF + ridge) | 65,9% | 64,2-67,4% | +8,7% |
-| Siempre el titular más largo | 55,1% | 53,4-56,7% | +2,1% |
-| Lanzar una moneda | 50,0% | — | 0% |
+| ClickCrowd | 76,5 % | 75,1 a 77,9 % | +14,4 % |
+| ClickCrowd, copia en navegador | 76,5 % | 75,0 a 77,8 % | +14,4 % |
+| Conteo simple de palabras (TF-IDF y ridge) | 65,9 % | 64,2 a 67,4 % | +8,7 % |
+| Siempre el titular más largo | 55,1 % | 53,4 a 56,7 % | +2,1 % |
+| Lanzamiento de moneda | 50,0 % | — | 0 % |
 
-Calibración observada en validación (607 experimentos, antes de aplicar el factor 0,85):
+El autor indica que una elección perfecta habría conseguido +35,2 %, aunque parte de esa cifra es fruto del azar en las tasas medidas. Para los pares sin ganador claro, la tabla publicada sobre 607 experimentos de validación con las puntuaciones sin calibrar muestra lo siguiente:
 
-| Diferencia predicha (bruta) | Frecuencia de acierto del ganador |
+| Brecha predicha (bruta) | Frecuencia con la que el ganador predicho tuvo más clics |
 |---|---:|
-| Menos de 5% | 50% |
-| 5-10% | 57% |
-| 10-15% | 60% |
-| 15-20% | 67% |
-| 20-30% | 75% |
-| Más de 30% | 84% |
+| Menos del 5 % | 50 % |
+| 5 a 10 % | 57 % |
+| 10 a 15 % | 60 % |
+| 15 a 20 % | 67 % |
+| 20 a 30 % | 75 % |
+| Más del 30 % | 84 % |
 
-Por ello, el autor recomienda tratar como empate toda diferencia inferior al 10%.
+Por esta razón, la demo del autor considera un empate cuando la brecha predicha es inferior al 10 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~200-250 MB en FP32 para 52,8 millones de parámetros; el modelo cabe holgadamente en cualquier GPU, incluso en tarjetas integradas.
-- GPU recomendadas: cualquiera con Tensor Cores o más de 4 GB de VRAM; en la práctica, la inferencia en GPU es trivial (incluso en una GTX 1660 o superior). El autor entrenó con una GPU gratuita de Kaggle en minutos.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual y también en CPU.
-- Opciones de despliegue: `transformers` (`AutoModelForSequenceClassification`), ONNX Runtime Web (navegador), Text Embeddings Inference, endpoints compatibles del Hub, ONNX Runtime en CPU/GPU.
-- Latencia y throughput estimados: no disponible como dato medido en la información proporcionada; por el tamaño del modelo y el truncado a 64 tokens, la latencia esperada es de milisegundos en GPU y del orden de decenas de milisegundos en CPU, pero es una estimación, no un dato publicado.
+- Inferencia en CPU o GPU de gama baja: con 52,8 millones de parámetros y un repositorio de 0,3 GB, el modelo cabe en cualquier GPU de consumo actual y en la mayoría de CPU modernas.
+- Copia cuantizada para navegador: 53 MB en ONNX, ejecutable en el cliente con ONNX Runtime Web, sin servidor.
+- GPU recomendadas: no requiere GPU dedicada; el propio autor entrenó el modelo en una GPU gratuita de Kaggle con unos tres minutos por tasa de aprendizaje, lo que indica que la inferencia es muy rápida en hardware modesto.
+- Opciones de despliegue: `transformers` (con `AutoModelForSequenceClassification` y `AutoTokenizer`), `onnxruntime-web` en navegador y, por los tags del Hub, `text-embeddings-inference` y `endpoints_compatible`. No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible en la información proporcionada; no se publican cifras de latencia ni de peticiones por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ClickCrowd (DistilBERT-4) | 52,8 M | 64 tokens (uso recomendado) | 76,5% pair accuracy en títulos de Upworthy | Apache 2.0 | Hugging Face + ONNX |
-| DistilBERT-base-uncased | 66 M | 512 tokens | no entrenado para predicción de clics; sería un baseline sin ajuste | Apache 2.0 | Hugging Face |
-| TF-IDF + ridge (baseline del autor) | no aplica | no aplica | 65,9% pair accuracy | no disponible | código del autor |
-| BERT-base-uncased | 110 M | 512 tokens | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | tarea | Licencia | Disponibilidad comprobada |
+|---|---:|---|---|---|---|
+| ClickCrowd | 52,8 M | No disponible | Comparación de CTR y ranking de titulares | Apache 2.0 | Hub, ONNX para navegador, demo en Spaces |
+| DistilBERT base uncased (modelo base) | 66,9 M (no confirmado en la información disponible) | No disponible | Clasificación y representaciones generales | Apache 2.0 | Hub |
+| TF-IDF + ridge (línea base del autor) | No aplicable | No aplicable | Conteo de palabras para predicción de clics | No disponible | Reproducible localmente |
+| Heurística de longitud | No aplicable | No aplicable | Elige el titular más largo | No disponible | Sin dependencias |
 
-No hay en la información proporcionada otros modelos de predicción de CTR basados en titulares comparables con benchmarks públicos.
+No se dispone de resultados de modelos comparables de terceros especializados en predicción de CTR en la información proporcionada; las únicas comparaciones publicadas por el autor son con TF-IDF más ridge y con la heurística de longitud.
 
 ## Limitaciones y advertencias
-
-- Sesgo de fuente: entrenado exclusivamente con datos de Upworthy (sitio de noticias, 2013-2015). El autor advierte de que no se ha probado en resultados de Google, tiendas, servicios ni páginas de negocios locales.
-- No modela la intención de búsqueda: no puede evaluar si un titular responde a lo que el usuario ha buscado.
-- Titulares atípicos pueden puntuar alto: el autor documenta que "Untitled Document" puntúa por encima de "How to fix a slow website"; solo deben compararse titulares publicables.
-- Riesgo de sesgo hacia clickbait: al haber aprendido de clics reales, el modelo puede preferir estilos sensacionalistas; los titulares deben ser fieles al contenido de la página.
-- Solo inglés. No soporta español ni otros idiomas.
-- Los scores no son comparables entre páginas distintas, solo entre titulares de la misma página.
-- Diferencia inferior al 10% debe interpretarse como empate (precisión cercana al 50% en ese rango).
-- Riesgo de alucinación: no aplica como en un modelo generativo; el riesgo real es una sobreestimación de clic (corregida con el factor 0,85) y falsos positivos en pares sin ganador claro.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin atribución obligatoria más allá de la licencia; el dataset de origen (Upworthy Research Archive) está bajo CC BY 4.0 y exige atribución.
-- No está conectado a Google ni Search Console; ninguno de sus datos proviene de Google.
-- Reputación muy reducida en el Hub en el momento de redacción (0 descargas, 0 likes), por lo que conviene validar el rendimiento en datos propios antes de producción.
+- **Sesgo de dominio:** entrenado exclusivamente con datos de Upworthy, un medio de noticias estadounidense, entre enero de 2013 y abril de 2015. No se ha probado en resultados de Google ni en páginas de comercio, servicios o negocios locales.
+- **No conoce la búsqueda:** no puede juzgar si un titular responde a una consulta concreta del usuario. Es una señal de clics, no de relevancia para buscadores.
+- **Titulares atípicos puntúan alto:** el autor documenta que el modelo puntúa «Untitled Document» por encima de «How to fix a slow website». Solo se deben introducir titulares realistas.
+- **Preferencia por clickbait:** como el clickbait obtenía clics en los datos, el modelo puede preferir titulares engañosos; hay que mantener el titular fiel al contenido de la página.
+- **Solo inglés:** no soporta otros idiomas.
+- **Sensibilidad a la brecha:** en pares sin ganador claro, la exactitud cae al 50 % cuando la brecha bruta es inferior al 5 %, por lo que cualquier decisión debe basarse en brechas superiores al 10 %.
+- **Calibración necesaria:** las puntuaciones brutas exageran; se recomienda multiplicar por 0,85 antes de interpretar las diferencias como tasas de clics.
+- **Un único puntaje carece de sentido:** solo tiene valor la comparación entre dos o más titulares escritos para la misma página.
+- **Datos externos y ajenos:** el modelo no está conectado a Google ni a Search Console y ninguno de sus datos procede de Google.
+- **Licencia:** Apache 2.0, la misma que DistilBERT, sin restricciones de uso comercial documentadas. Los datos originales del archivo Upworthy se distribuyen bajo CC BY 4.0 y se requiere la atribución correspondiente al hablar de su uso.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/zubairH123/clickcrowd
-- Demo (HF Spaces): https://huggingface.co/spaces/zubairH123/clickcrowd
-- Vídeo de presentación (51 s): https://zubair-hussain.github.io/clickcrowd/video/
-- Código y tests: https://github.com/Zubair-hussain/clickcrowd
-- Dataset: https://huggingface.co/datasets/zubairH123/clickcrowd-50m
-- Notebook de entrenamiento: https://www.kaggle.com/code/zubairhussain786/clickcrowd-title-click-model-training
-- Notebook de test final y exportación a navegador: https://www.kaggle.com/code/zubairhussain786/clickcrowd-final-test-and-browser-export
-- Ejemplo de uso en navegador: https://github.com/Zubair-hussain/clickcrowd/blob/main/src/score.ts
-- Upworthy Research Archive (paper): https://doi.org/10.1038/s41597-021-00934-7
-- Web del autor: https://zubairhussain.xyz
-- Proyecto de afiliación (Sightline): https://sightaud.com
+- Demostración en Hugging Face Spaces: https://huggingface.co/spaces/zubairH123/clickcrowd
+- Conjunto de datos: https://huggingface.co/datasets/zubairH123/clickcrowd-50m
+- Código y tests en GitHub: https://github.com/Zubair-hussain/clickcrowd
+- Ejemplo de puntuación en navegador (`src/score.ts`): https://github.com/Zubair-hussain/clickcrowd/blob/main/src/score.ts
+- Vídeo de demostración (51 segundos): https://zubair-hussain.github.io/clickcrowd/video/
+- Cuaderno de entrenamiento en Kaggle: https://www.kaggle.com/code/zubairhussain786/clickcrowd-title-click-model-training
+- Cuaderno de evaluación final y exportación a navegador: https://www.kaggle.com/code/zubairhussain786/clickcrowd-final-test-and-browser-export
+- Sitio del autor: https://zubairhussain.xyz
+- Sitio de Sightline: https://sightaud.com
+- Archivo de Investigación de Upworthy (artículo en Scientific Data): https://doi.org/10.1038/s41597-021-00934-7

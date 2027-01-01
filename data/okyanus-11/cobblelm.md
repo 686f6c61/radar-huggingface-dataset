@@ -2,74 +2,91 @@
 
 ## Resumen
 
-CobbleLM es un modelo publicado en Hugging Face por el usuario okyanus-11 el 29 de diciembre de 2026. La informacion disponible se limita a la ficha del repositorio: identificador `okyanus-11/CobbleLM`, una descarga registrada (0), un like y la etiqueta `region:us`. No hay model card con descripcion, arquitectura, tamano ni datos de entrenamiento.
+CobbleLM es un ajuste fino experimental de tipo LoRA sobre Qwen3.5-4B, desarrollado y publicado por Okyanus-11. Se distribuye únicamente como seis cuantizaciones GGUF pensadas para inferencia local con Ollama o llama.cpp, e incluye una identidad de asistente conversacional ("CobbleLM") que se aplica mediante un mensaje de sistema en tiempo de ejecución, no en los pesos.
 
-Por el momento no es posible determinar que problema resuelve, que arquitectura emplea ni que capacidades ofrece, ya que el repositorio no incluye especificaciones tecnicas ni documentacion asociada. Tampoco se ha publicado informacion sobre licencia, idiomas soportados o formato de pesos.
+El proyecto es deliberadamente modesto: el ajuste inicial se realizó con 29 ejemplos, 8 pasos de optimización y 5.308.416 parámetros entrenables, en CPU. No es un modelo de base entrenado desde cero, sino una demostración reproducible de flujo de trabajo (fine-tuning, cuantización y empaquetado GGUF) que hereda las capacidades del checkpoint base Qwen3.5-4B.
 
-Su relevancia actual es limitada: se trata de un repositorio recien creado, sin traccion en la comunidad (0 descargas) y sin informacion que permita evaluarlo. Cualquier uso en produccion o investigacion requeriria contactar con el autor o inspeccionar directamente los archivos del repositorio.
+Su relevancia es logística más que de rendimiento: ofrece un punto de partida ligero, fácil de descargar, inspeccionar y modificar, con tamaños de archivo entre 1,97 GB y 4,48 GB según la cuantización, apto para equipos de consumo y para experimentar con despliegues locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base: Qwen3.5-4B) |
+| Parametros totales | No disponible de forma verificada; el recuento de parametros no esta verificado y no debe inferirse del tamano del repo |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (carpeta `gguf`); el tag de safetensors aparece en los metadatos del repo |
+| Parametros entrenables (LoRA) | 5.308.416 |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card no incluye ningun detalle tecnico al respecto.
+CobbleLM es un ajuste fino supervisado con LoRA (supervised fine-tuning) sobre Qwen3.5-4B. El experimento inicial empleó 29 ejemplos de entrenamiento y 8 pasos de optimizador, con 5.308.416 parámetros entrenables, ejecutados en CPU. El autor no publica detalles sobre la arquitectura del modelo base (tipo de transformer, número de capas, mecanismos de atención) ni sobre la composición del dataset de ajuste.
 
-Tampoco consta ninguna innovacion tecnica destacable (decodificacion especulativa, atencion lineal, tecnicas de cuantizacion especificas) en la informacion disponible.
+No se menciona el uso de RLHF, DPO u otras técnicas de alineación posteriores al ajuste supervisado. Las seis cuantizaciones GGUF son versiones del mismo checkpoint fusionado: son alternativas de almacenamiento y precisión, no seis modelos entrenados por separado. La identidad "CobbleLM" y la procedencia del proyecto se aportan mediante un mensaje de sistema en Ollama, no mediante pesos aprendidos.
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se documenta)
-- Razonamiento y matematicas: no disponible
-- Generacion de codigo: no disponible
-- Vision o audio: no disponible
-- Soporte de tool calling / function calling: no disponible
-- Soporte de agentes y razonamiento multi-paso: no disponible
-- Capacidades multilingues: no disponible
-- Modo de razonamiento explicito: no disponible
+- Generación de texto conversacional en inglés (el material disponible está redactado en inglés; no se especifican idiomas soportados).
+- Soporte de modo de razonamiento visible heredado de la familia Qwen, que puede desactivarse en Ollama con `/set nothink` o ejecutando con `--think=false`.
+- Compatibilidad con Ollama mediante importación directa desde Hugging Face (`hf.co/okyanus-11/CobbleLM:<cuantizacion>`) y con runtimes compatibles con GGUF como llama.cpp.
+- Creación de perfiles locales de Ollama mediante `Modelfile` para aplicar la identidad del proyecto.
+- Capacidades de tool calling, agentes, visión, audio o matemáticas: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades, el tamano o la arquitectura del modelo. Los escenarios habituales (atencion al cliente, generacion de codigo, analisis de documentos, agentes, etc.) dependen de datos que no constan en el repositorio.
-
-Se recomienda inspeccionar los archivos del repositorio en Hugging Face o contactar con el autor para obtener la model card completa antes de plantear cualquier aplicacion practica.
+- Experimentación local con modelos conversacionales: ejecutar `ollama run hf.co/okyanus-11/CobbleLM:Q4_K_M` para probar diálogos en un portátil o estación de trabajo sin GPU dedicada de gama alta.
+- Evaluación de cuantizaciones: comparar Q2_K, Q4_K_M y Q8_0 en la misma máquina para medir el impacto de la precisión en la calidad de respuesta y en el uso de memoria.
+- Aprendizaje de flujos de fine-tuning: el proyecto documenta un ajuste LoRA de 8 pasos sobre 29 ejemplos, útil como plantilla didáctica reproducible para entender el ciclo completo hasta el GGUF.
+- Pruebas de identidad y prompting de sistema: validar cómo un `Modelfile` con `SYSTEM` guía la identidad del asistente sin modificar los pesos.
+- Prototipado de asistentes conversacionales internos: usar el modelo como banco de pruebas para prompts y cadenas de conversación antes de migrar a un checkpoint mayor.
+- Integración en pipelines CI de pruebas de inferencia: comprobar que un GGUF concreto carga y responde de forma estable en un entorno determinado antes de desplegarlo.
+- Despliegue en entornos con recursos limitados: la variante Q2_K (1,97 GB) permite ejecutar el modelo en equipos con poca memoria, a costa de precisión numérica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el modelo no ha sido evaluado de forma exhaustiva.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no consta)
-- GPU recomendadas: no disponible
-- Viabilidad en GPU de consumo: no disponible
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible
-- Latencia y throughput estimados: no disponible
+- VRAM estimada: no disponible de forma verificada; como referencia orientativa de almacenamiento, los archivos GGUF ocupan 1,97 GB (Q2_K), 2,30 GB (Q3_K_M), 2,74 GB (Q4_K_M), 3,09 GB (Q5_K_M), 3,46 GB (Q6_K) y 4,48 GB (Q8_0). La memoria en ejecución suele superar el tamaño del archivo por el contexto y los búferes de inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada. El entrenamiento original se realizó en CPU.
+- GPU de consumo: el tamaño de los archivos (por debajo de 5 GB en todas las cuantizaciones) sugiere que cabe en GPU de consumo con memoria suficiente, aunque no se publican requisitos oficiales.
+- Opciones de despliegue: Ollama (soporte explícito con importación directa desde Hugging Face) y runtimes compatibles con GGUF como llama.cpp. No se mencionan vLLM, TGI ni otros backends.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CobbleLM | No verificado (base Qwen3.5-4B); LoRA de 5.308.416 parametros entrenables | No disponible | Sin benchmarks publicados | No disponible | GGUF en Hugging Face y Ollama |
+| Qwen/Qwen3.5-4B | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | Hugging Face |
+| No disponible | - | - | - | - | - |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay informacion sobre los datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion no puede estimarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada, por lo que no se puede asumir permiso de uso comercial. En ausencia de licencia explicita, los derechos de uso quedan reservados por defecto.
-- Caveats para produccion: repositorio sin documentacion, sin descargas y sin traccion comunitaria; no se recomienda su uso en entornos productivos hasta obtener la model card y verificar el origen de los datos.
+- Es un experimento temprano con un ajuste fino muy pequeño: 29 ejemplos y 8 pasos de optimización.
+- No ha sido evaluado con benchmarks exhaustivos.
+- Puede producir respuestas incorrectas, repetitivas o excesivamente extensas.
+- La cuantización no corrige deficiencias del checkpoint base.
+- La identidad "CobbleLM" procede de un mensaje de sistema en tiempo de ejecución; no está aprendida en los pesos y el modelo puede cometer errores de identidad.
+- No debe usarse como fuente autoritativa para decisiones de alto impacto.
+- No se especifican sesgos conocidos ni cobertura idiomática; el material del autor está en inglés.
+- Licencia no disponible: no es posible confirmar las condiciones de uso comercial a partir de la información proporcionada.
+- El recuento de parámetros del repo no está verificado y no debe usarse para estimar pesos ni VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/okyanus-11/CobbleLM
-- Paper: no disponible
-- Blog o repositorio adicional: no disponible
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio de código: https://github.com/okyanus-11/CobbleLM
+- Perfil del autor: https://github.com/okyanus-11
+- Ollama: https://ollama.com/

@@ -2,114 +2,107 @@
 
 ## Resumen
 
-PotatoForge/minimax-h3-mini-turbo-loras es un paquete de tres LoRAs (adaptadores de bajo rango) compactos para el modelo base MiniMax-H3 (FL2VA), orientados a generación de vídeo y audio en pocos pasos ("turbo", 4 pasos). No es un modelo independiente: es un adaptador que debe cargarse sobre MiniMax-H3 con el flujo de trabajo habitual de ComfyUI. Su autor, PotatoForge, los publica como versiones reducidas de tres LoRAs turbo 4-step ya existentes (lightx2v, silveroxides y larryvrh), manteniendo entre el 96,2 % y el 97,5 % de la actualización de pesos original.
+MiniMax H3 Mini Turbo LoRAs es un paquete de adaptadores LoRA compactos para el modelo base MiniMax H3 (variante FL2VA), publicados por el usuario PotatoForge. Incluye versiones reducidas de cuatro LoRA "turbo" de terceros (lightx2v, Silver Dareties, larryvrh y Pika H3 Flex Turbo) que permiten generar vídeo con audio en pocos pasos de inferencia (4 u 8 pasos) sobre el modelo base.
 
-El problema que resuelve es el de espacio y transporte: reduce LoRAs de entre 0,78 GB y 1,96 GB a ficheros de 15 MB y 79 MB, sin cambio apreciable en el resultado visual en las pruebas realizadas (mismo prompt, misma semilla, 768x1344, W4A8 pruned H3, GTX 1660 Super de 6 GB). El ahorro es de descarga y disco; no es una mejora de velocidad: la mayoría de tiempos de render fueron iguales o entre un 1 % y un 3 % menores.
+El aporte principal es la reducción drástica del tamaño de los archivos LoRA: el adaptador de lightx2v pasa de 1,96 GB a 15 MB (127 veces más pequeño) conservando el 97,5% de la actualización de pesos, mientras que el resto de variantes se reducen entre 10 y 64 veces. Todos los archivos están en formato safetensors y se cargan con el nodo estándar `LoraLoaderModelOnly` de ComfyUI en flujos de trabajo de MiniMax H3.
 
-Es relevante ahora porque el ecosistema MiniMax-H3 exige LoRAs de varios GB para inferencia en pocos pasos, lo que complica el despliegue y la distribución en GPUs de consumo. El repo completo ocupa 0,3 GB y se distribuye con la licencia comunitaria MiniMax-H3.
+Es relevante para desarrolladores y creadores que despliegan MiniMax H3 en entornos con VRAM o almacenamiento limitados, o que quieren acelerar la generación de vídeo con audio reduciendo el número de pasos sin cambiar el modelo base ni el pipeline. El paquete no es un modelo independiente: es un conjunto de adaptadores auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax-H3 (FL2VA); arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptadores: rango 1 y rango 4 en los LoRAs; capacidad original 0,78-1,96 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax H3 FL2VA (generación de vídeo con audio) |
+| Parametros totales | No disponible (adaptadores LoRA; rango 1, 4 u 8 según fichero) |
+| Parametros activos | No aplica |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; probado sobre checkpoint H3 podado W4A8 |
+| Tipos de cuantizacion | No disponible (pesos safetensors; no se documentan cuantizaciones) |
 | Idiomas soportados | No disponibles |
-| Licencia | minimax-h3-community-license-agreement (license_name: other) |
+| Licencia | minimax-h3-community-license-agreement (licencia "other") |
 | Formato de pesos | safetensors |
 
-Ficheros incluidos:
+Detalle de ficheros incluidos:
 
-| Fichero | LoRA original | Tamano original | Tamano | Rango | Peso conservado |
+| Fichero | Rango | Tamaño | Original | Reducción | Actualización mantenida |
 |---|---|---|---|---|---|
-| minimax_h3_fl2va_turbo_lightx2v_v1.3_rank1.safetensors | lightx2v FL2V 4-step v1.3 | 1,96 GB | 15 MB | 1 | 97,5 % |
-| minimax_h3_fl2va_turbo_silver_dareties_v3.1_rank4.safetensors | silveroxides FL2V v3.1 | 0,98 GB | 79 MB | 4 | 96,2 % |
-| minimax_h3_fl2va_turbo_larryvrh_v4_rank4.safetensors | larryvrh v4 step 600 (EMA) | 0,78 GB | 79 MB | 4 | 96,8 % |
+| lightx2v v1.3 rank 1 | 1 | 15 MB | 1,96 GB | 127x | 97,5% |
+| Silver Dareties v3.1 rank 4 | 4 | 79 MB | 0,98 GB | 12x | 96,2% |
+| Silver Dareties rank 4 (modelos podados) | 4 | 39 MB | 0,98 GB | 25x | no indicado (omite capas `adaln_proj`) |
+| larryvrh v4 rank 4 | 4 | 79 MB | 0,78 GB | 10x | 96,8% |
+| larryvrh rank 4 (modelos podados) | 4 | 39 MB | 0,78 GB | 20x | no indicado (omite capas `adaln_proj`) |
+| Pika H3 Flex Turbo 8-step HD rank 8 | 8 | 122 MB | 3,91 GB | 32x | 95,2% |
+| Pika H3 Flex Turbo 8-step HD rank 4 | 4 | 61 MB | 3,91 GB | 64x | 92,4% |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA de rango reducido (rank 1 y rank 4) derivados de LoRAs turbo 4-step existentes, no de un modelo entrenado desde cero. No se especifican los detalles del proceso de destilación o compresión de rango, ni el número de tokens de entrenamiento, ni el conjunto de datos. El dato de calidad que aporta el autor es el porcentaje de actualización de pesos conservada (97,5 %, 96,2 % y 96,8 %), que describe los pesos y no la apariencia del vídeo.
+Los ficheros son adaptadores LoRA de bajo rango (rank 1, 4 u 8) que modifican los pesos del modelo base MiniMax H3 (FL2VA) para permitir inferencia "turbo" en 4 u 8 pasos. No se trata de un modelo entrenado desde cero, sino de destilaciones y podas de adaptadores existentes. El proceso de reducción comprime la actualización de pesos original a un rango menor, conservando entre el 92,4% y el 97,5% de la actualización de pesos original (según fichero), lo que se traduce en un comportamiento visual casi idéntico al adaptador original según los vídeos comparativos del autor.
 
-Los adaptadores están pensados para ejecutarse en 4 pasos (larryvrh admite de 6 a 8, con 4 como mínimo) con muestreador euler y planificador simple, CFG 1 y fuerza 1,0. El desplazamiento "shift" se configura en el nodo MiniMaxH3SigmaShift: lightx2v precisa un shift de vídeo/audio de 6/3, mientras que Silver Dareties y larryvrh usan 12/3. Todo el material de la model card (vídeos comparativos) se generó a 4 pasos.
+La innovación técnica principal es la poda de rango: los archivos de 39 MB para Silver y larryvrh omiten las capas `adaln_proj`, que no encajan en modelos H3 podados y se saltan de todas formas. El autor indica que en una prueba con Silver sobre un modelo podado ambos ficheros produjeron exactamente el mismo vídeo y sonido. Para el modelo H3 completo deben usarse los ficheros de 79 MB. Los adaptadores de lightx2v y Pika nunca tuvieron esas capas, por lo que no necesitan versión podada.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) sobre MiniMax-H3 en modo FL2VA, junto con audio asociado.
-- Inferencia en muy pocos pasos: 4 pasos con todos los LoRAs; larryvrh en el rango 6-8.
-- Reduccion de huella de almacenamiento: de 0,78-1,96 GB a 15-79 MB por adaptador, con 96,2-97,5 % de los pesos originales.
-- Compatibilidad con ComfyUI mediante LoraLoaderModelOnly y el nodo MiniMaxH3SigmaShift.
-- Preservacion de la generacion de audio: los clips comparativos reproducen primero el sonido del original y luego el de la version reducida.
-- No dispone de capacidades de chat, tool calling, agentes, razonamiento ni multilingue: es un adaptador de generacion audiovisual.
+- Generación de vídeo con audio (FL2VA) mediante adaptadores turbo de pocos pasos: 4 pasos para lightx2v, Silver Dareties y larryvrh (6-8 recomendados en larryvrh), y 8 pasos para Pika.
+- Integración directa en ComfyUI con el nodo `LoraLoaderModelOnly`.
+- Compatibilidad con modelos H3 completos y podados (ficheros dedicados de 39 MB para los dos adaptadores que lo requieren).
+- Configuración de shifts de vídeo/audio mediante el nodo `MiniMaxH3SigmaShift`.
+- No soporta por sí mismo generación de texto, razonamiento, código, tool calling ni capacidades lingüísticas: es un adaptador de vídeo.
 
 ## Casos de uso
 
-- Distribucion ligera de LoRAs turbo: incluir los adaptadores en un paquete o contenedor de despliegue de ComfyUI sin arrastrar ficheros de 1-2 GB por variante; el rango reducido reduce el repo a 0,3 GB.
-- Renderizado en GPUs de consumo: el autor verifico el comportamiento en una GTX 1660 Super de 6 GB con 32 GB de RAM y checkpoint W4A8 podado, a 768x1344 y 4 pasos, lo que permite generar vídeo en hardware de gama baja.
-- Integracion en flujos de ComfyUI existentes: sustituir el LoRA original por el compacto en el mismo grafo (LoraLoaderModelOnly + MiniMaxH3SigmaShift) sin cambiar la configuracion de euler/simple, CFG 1.
-- Seleccion de estetica: lightx2v como opcion por defecto (la mas pequena y probada), Silver Dareties para resultados mas ricos y nitidos, larryvrh para un acabado mas suave.
-- Iteracion rapida en local: con ficheros de 15-79 MB la carga desde disco del adaptador es inmediata; util en pruebas de seeds y prompts repetidas.
-- Experimentacion comparativa de LoRAs turbo: los tres adaptadores permiten comparar variantes sobre el mismo checkpoint y la misma semilla (1) sin almacenar los originales.
-- Generacion de clips anime o de movimiento corto: hay referencia externa de una prueba con el fichero lightx2v en un clip de baile anime de 10 segundos con otro checkpoint H3 a 7 pasos.
+- Generación de vídeo corto con audio en ComfyUI: sustituir el LoRA original de 1,96 GB por el de 15 MB (lightx2v) en el flujo de trabajo existente, acelerando la carga y reduciendo el consumo de disco y VRAM.
+- Prototipado rápido de ideas visuales: usar los 4 pasos de lightx2v o Silver Dareties para iterar prompts con menor coste por generación antes de lanzar renders finales de mayor calidad.
+- Despliegue en entornos con almacenamiento o VRAM limitados: los ficheros de 15-79 MB permiten mantener varios estilos turbo en disco sin saturar el entorno.
+- Flujos con modelos H3 podados: usar las versiones de 39 MB de Silver o larryvrh para evitar cargar capas `adaln_proj` incompatibles.
+- Producción de vídeo con audio de alta fidelidad en 8 pasos: usar Pika H3 Flex Turbo (122 MB, rank 8) cuando se prioriza la proximidad al resultado original sobre la velocidad.
+- Comparación y selección de estilos visuales: el paquete ofrece tres estilos (lightx2v más probado y compacto, Silver más nítido y rico, larryvrh más suave) para elegir según el proyecto.
+- Integración en pipelines de generación automatizada en ComfyUI: los adaptadores se cargan con nodos estándar y permiten construir pipelines reproducibles con parámetros fijos (sampler, scheduler, shifts).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, FVD u otros) en la informacion disponible. Los unicos datos cuantitativos publicados por el autor son de fidelidad y tiempos:
-
-| Prueba | Resultado |
-|---|---|
-| Comparativa prompt/semilla 1, 768x1344, W4A8 pruned H3, GTX 1660 Super 6 GB, 5 escenas (train, jellyfish, flamenco, corgi, owl) | lightx2v: cercano al original; Silver Dareties: la coincidencia mas alta (practicamente el mismo clip en las cinco); larryvrh: cercano con cambios menores (desaparecen mechones en el flamenco) |
-| Desviaciones observadas | lightx2v: coleta momentanea en el giro del flamenco; sol brillante detras de los arboles en el buho no presente en el original |
-| Velocidad | Sin aceleracion: la mayoria de renders igual o 1-3 % mas cortos; las dos mayores diferencias (buho y medusa de Silver) se atribuyen a variacion normal del equipo |
-| Tiempo de render de referencia | Aproximadamente 17 minutos por render en el equipo del autor (text-to-video, 768x1344, 4 pasos, texto ya codificado, incluyendo carga y decodificacion) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas de calidad (FVD, CLIP score, etc.); solo vídeos comparativos cualitativos original vs. reducido y el porcentaje de actualización de pesos mantenida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion; depende del modelo base MiniMax-H3, no del LoRA. Los adaptadores anaden una huella minima (15-79 MB de pesos).
-- Pruebas realizadas por el autor: GTX 1660 Super de 6 GB con 32 GB de RAM y checkpoint H3 podado W4A8 a 768x1344, lo que indica viabilidad en GPU consumer de gama baja con una configuracion podada.
-- GPU recomendadas: no disponibles en la informacion; el autor solo documenta la GTX 1660 Super.
-- Opciones de despliegue: ComfyUI (LoraLoaderModelOnly y MiniMaxH3SigmaShift). No se documentan vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no aplican a un flujo difusor de video.
-- Latencia y throughput: aproximadamente 17 minutos por clip de 768x1344 a 4 pasos en una GTX 1660 Super de 6 GB (texto ya codificado, incluyendo carga y decodificacion). El LoRA compacto no mejora los tiempos de render de forma significativa (0-3 %).
-- Almacenamiento: 15 MB / 79 MB / 79 MB por adaptador; repo completo 0,3 GB.
+- VRAM estimada: no disponible en la model card; depende completamente del modelo base MiniMax H3 FL2VA (no documentado aquí). Los LoRA añaden solo el tamaño del adaptador (15-122 MB).
+- GPU recomendadas: no disponibles.
+- Cabe en GPU consumer: no disponible (depende del modelo base H3, no del adaptador).
+- Opciones de despliegue: ComfyUI (nodo `LoraLoaderModelOnly` + `MiniMaxH3SigmaShift`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: no documentados; el autor indica que Pika (8 pasos) tarda aproximadamente el doble que los LoRA de 4 pasos con el mismo tamaño y longitud.
+- Repo total: 0,7 GB (incluye los siete ficheros safetensors y vídeos comparativos).
 
 ## Comparativa con modelos similares
 
-Comparativa entre los tres adaptadores del propio repo y sus originales:
-
-| Modelo | Tamano | Rango | Pasos minimos | Shift video/audio | Licencia | Fidelidad al original |
-|---|---|---|---|---|---|---|
-| minimax-h3-mini-turbo-loras (lightx2v) | 15 MB | 1 | 4 | 6 / 3 | MiniMax-H3 community | 97,5 % de pesos; pequenas desviaciones en detalles |
-| mini-turbo-loras (Silver Dareties) | 79 MB | 4 | 4 | 12 / 3 | MiniMax-H3 community | 96,2 % de pesos; mejor coincidencia visual |
-| mini-turbo-loras (larryvrh) | 79 MB | 4 | 4 (6-8 recomendado) | 12 / 3 | MiniMax-H3 community | 96,8 % de pesos; acabado mas suave |
-| lightx2v FL2V 4-step v1.3 (original) | 1,96 GB | no disponible | 4 | no disponible | no disponible | referencia |
-| silveroxides FL2V v3.1 (original) | 0,98 GB | no disponible | 4 | no disponible | no disponible | referencia |
-| larryvrh v4 step 600 EMA (original) | 0,78 GB | no disponible | 4 | no disponible | no disponible | referencia |
-
-No se dispone de comparativas con alterativas de terceros de la misma categoria (LoRAs turbo de bajo rango para otros modelos de video).
+| Adaptador | Pasos | Tamaño | Reducción vs. original | Actualización mantenida | Licencia |
+|---|---|---|---|---|---|
+| lightx2v v1.3 (este repo) | 4 | 15 MB | 127x | 97,5% | minimax-h3-community-license-agreement |
+| lightx2v v1.3 original | 4 | 1,96 GB | 1x | 100% | no indicada en la fuente |
+| Silver Dareties v3.1 (este repo) | 4 | 79 / 39 MB | 12x / 25x | 96,2% / no indicado | minimax-h3-community-license-agreement |
+| Silver Dareties v3.1 original | 4 | 0,98 GB | 1x | 100% | no indicada en la fuente |
+| larryvrh v4 (este repo) | 6-8 | 79 / 39 MB | 10x / 20x | 96,8% / no indicado | minimax-h3-community-license-agreement |
+| larryvrh v4 original | 6-8 | 0,78 GB | 1x | 100% | no indicada en la fuente |
+| Pika H3 Flex Turbo (este repo) | 8 | 122 / 61 MB | 32x / 64x | 95,2% / 92,4% | minimax-h3-community-license-agreement |
+| Pika H3 Flex Turbo original | 8 | 3,91 GB | 1x | 100% | no indicada en la fuente |
 
 ## Limitaciones y advertencias
 
-- Fidelidad aproximada, no exacta: se conserva entre el 96,2 % y el 97,5 % de la actualizacion de pesos, y el autor documenta desviaciones de contenido (una coleta en el flamenco con lightx2v, un sol no presente en el buho).
-- Los defectos del original no desaparecen: caras emborronadas en giros rapidos y estatica en el audio en dos de las tres escenas del corgi, presentes tambien con los LoRAs originales.
-- No es una optimizacion de velocidad: el ahorro es solo de espacio en disco y de descarga.
-- larryvrh advierte de que el movimiento rapido puede emborronarse a 4 pasos; el autor recomienda 6-8 pasos para ese adaptador.
-- Los ajustes de pasos, sampler y fuerza distintos de los de lightx2v son los que uso el autor, no una recomendacion oficial; el shift de video de lightx2v difiere del de los otros dos.
-- Licencia comunitaria (minimax-h3-community-license-agreement): es necesario revisar el fichero LICENSE del repositorio y la licencia de MiniMax-H3 antes de cualquier uso comercial o redistribucion.
-- Idiomas y contexto no documentados; el modelo es un adaptador audiovisual, no un modelo de lenguaje.
-- Evaluacion limitada: cinco escenas, una semilla (1), una configuracion de cuantizacion concreta (W4A8 pruned H3) y un unico equipo. La prueba de terceros mencionada (clip de baile anime de 10 segundos, 7 pasos, otro checkpoint H3) compara solo LoRAs pequenos entre si, no con los originales.
-- Repositorio recien publicado (creado y actualizado el 2026-12-29) con 0 descargas y 0 likes: sin validacion comunitaria acumulada.
+- No es un modelo autónomo: requiere MiniMax H3 (FL2VA) como modelo base y un flujo de ComfyUI configurado.
+- Riesgo de artefactos visuales: el autor señala que con larryvrh a 4 pasos el movimiento rápido puede emborronarse; la recommendation es usar 6-8 pasos.
+- Configuración sensible: los shifts de vídeo/audio deben ajustarse por adaptador (lightx2v y Pika usan shift de vídeo 6; Silver y larryvrh usan 12). Usar el valor incorrecto degrada el resultado.
+- Resolución: usar dimensiones divisibles por 32 para evitar franjas de píxeles espurios en el borde.
+- Las versiones podadas (39 MB) solo deben usarse con modelos H3 podados; con el modelo completo hay que usar los ficheros de 79 MB.
+- Licencia: minimax-h3-community-license-agreement, de tipo "other"; deben revisarse las restricciones de uso comercial del texto de la licencia antes de desplegar en producción.
+- Idiomas no documentados; la generación de audio podría tener sesgos o limitaciones de idioma no informadas.
+- El porcentaje de "actualización de pesos mantenida" describe los pesos, no la calidad visual resultante.
+- Sin datos cuantitativos de benchmarks; la validación es únicamente cualitativa mediante vídeos comparativos del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras
-- Civitai: https://civitai.com/models/3098149
-- Fichero lightx2v rank 1: https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras/resolve/main/minimax_h3_fl2va_turbo_lightx2v_v1.3_rank1.safetensors
-- Fichero Silver Dareties rank 4: https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras/resolve/main/minimax_h3_fl2va_turbo_silver_dareties_v3.1_rank4.safetensors
-- Fichero larryvrh rank 4: https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras/resolve/main/minimax_h3_fl2va_turbo_larryvrh_v4_rank4.safetensors
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- LoRA base lightx2v: https://huggingface.co/lightx2v/Minimax-h3-Turbo
-- LoRA base silveroxides: https://huggingface.co/silveroxides/MiniMax-H3_tests
-- LoRA base larryvrh: https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora
-- Prueba de terceros en Reddit: https://www.reddit.com/r/StableDiffusion/comments/1ylco9i/tested_10_lowrank_turbo_loras_on_minimax_h3/
+- Repositorio Hugging Face: https://huggingface.co/PotatoForge/minimax-h3-mini-turbo-loras
+- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Adaptador original lightx2v: https://huggingface.co/lightx2v/Minimax-h3-Turbo
+- Adaptador base silveroxides: https://huggingface.co/silveroxides/MiniMax-H3_tests
+- Adaptador original larryvrh: https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora
+- Adaptador original Pika H3 Flex Turbo: https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA
+- LoRAs de 4 pasos en Civitai: https://civitai.com/models/3098149
+- Pika H3 Flex Turbo en Civitai: https://civitai.com/models/3100251
+- Perfil del colaborador ParLaBas: https://github.com/ParLaBas

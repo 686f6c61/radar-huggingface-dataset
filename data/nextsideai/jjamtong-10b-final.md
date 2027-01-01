@@ -1,98 +1,101 @@
 # nextsideai/JjamTong-10B-final
 
 ## Resumen
-JjamTong-10B-final es un modelo de lenguaje de tipo MoE disperso "quimera" developed por nextsideai, publicado en Hugging Face el 28 de diciembre de 2026. Combina una columna vertebral completa de 42 capas de `google/gemma-4-E4B-it` con bancos de expertos injertados de `Qwen/Qwen4-35B-A3B` (672 expertos SWE) y de `thinkingmachines/Inkling-2-Mini-Base` (336 expertos de razonamiento e ingeniería), todo cuantizado en 4 bits con Walsh-Hadamard `H_128 MXINT4` (grupo 128). El resultado es un modelo de 10,1 mil millones de parámetros totales con 4,4 mil millones activos.
 
-El modelo incorpora recurrencia latente "Looped-v5" sobre las capas L24-L35 con `T = 1, 2, 3` pasadas sin coste adicional de KV cache, ventana de contexto de 64K tokens (verificada con recuperación de aguja en 65.466 tokens), co-entrenamiento selectivo en coreano para las capas L36-L41 y un conjunto de kernels nativos para cuatro arquitecturas de hardware (AMD RDNA 3, x86-64 AVX2, NVIDIA PTX y TPU Pallas). Está pensado para despliegue en hardware de consumo de 8 GB de VRAM, con soporte de 4 bits y vocabulario BPE podado de 65.536 tokens.
+JjamTong-10B-final (denominado por el autor como «Tri-Strata-10.1B-A4.4B Looped-v5») es un modelo de lenguaje de tipo mezcla de expertos (MoE) dispersa construido mediante injerto entre familias (cross-family grafting) sobre una columna vertebral intacta de 42 capas de `google/gemma-4-E4B-it`, a la que se añaden dos bancos de expertos donantes: 672 expertos de `Qwen/Qwen4-35B-A3B` y 336 de `thinkingmachines/Inkling-2-Mini-Base`, unificados en cuantización de 4 bits Walsh-Hadamard `H_128 MXINT4`. Lo desarrolla `nextsideai` y su nombre proviene del argot coreano «짬통» (cubo de sobras).
 
-La relevancia actual radica en su enfoque de compresión extrema para hardware limitado y en la publicación de resultados de benchmarks verificados con hashes y salidas sin procesar, algo poco habitual. No obstante, el propio autor advierte de pérdidas residuales de precisión y conocimiento de cola larga frente a los modelos base sin modificar.
+El modelo integra recursión latente en bucle sin caché KV adicional (`Looped-v5`, con `T = 1, 2, 3` pasadas sobre las capas `L24..L35` que comparten KV), una ventana de contexto de 64K (verificada con recuperación de aguja hasta 65.466 tokens) y coentrenamiento selectivo en coreano sobre las capas `L36..L41`. Es relevante porque demuestra la viabilidad de comprimir y combinar modelos de distintas familias en 4 bits para ejecutarse en hardware de consumo de 8 GB de VRAM, con kernels nativos para arquitecturas AMD RDNA 3, CPU x86-64 AVX2, NVIDIA PTX y TPU Pallas.
+
+El autor advierte explícitamente de que la compresión a 4 bits, la poda del vocabulario BPE (de 262.144 a 65.536 entradas) y la cosecha parcial de expertos donantes (32 de 256 por capa de Qwen4, 16 de 128 por capa de Inkling-2) introducen pérdidas de precisión y de conocimiento de cola larga frente a los modelos originales a plena precisión.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE disperso ("chimera"), columna vertebral Gemma-4-E4B de 42 capas y recurrencia latente "Looped-v5" |
-| Parámetros totales | 10,1 B |
-| Parámetros activos | 4,4 B |
-| Longitud de contexto | 64K tokens (verificado en 65.466 tokens) |
-| Tipos de cuantización | 4-bit Walsh-Hadamard `H_128 MXINT4` (grupo G=128) |
-| Idiomas soportados | Inglés (en), coreano (ko) |
-| Licencia | `other` con nombre `gemma` (enlace: https://ai.google.dev/gemma/terms) |
+| Arquitectura | Transformer MoE dispersa con injerto entre familias, capas de bucle recursivo y compartición de KV (`Looped-v5`) |
+| Parametros totales | 10,1B |
+| Parametros activos | 4,4B |
+| Longitud de contexto | 64K (verificado hasta 65.466 tokens en prueba de recuperación de aguja) |
+| Tipos de cuantizacion | 4 bits Walsh-Hadamard `H_128 MXINT4` (`G=128`) |
+| Idiomas soportados | Inglés y coreano |
+| Licencia | Terms of Gemma (`other`, enlace a https://ai.google.dev/gemma/terms) |
 | Formato de pesos | PyTorch (checkpoints `.pt`: `ckpt_v5_looped_best.pt` de 1,17 GB y `v5_adapter_best.pt` de 157,8 MB) |
-| Modelos base | `google/gemma-4-E4B-it`, `Qwen/Qwen4-35B-A3B`, `thinkingmachines/Inkling-2-Mini-Base` |
-| Dataset de entrenamiento | `aimar00/OpenFrontier-10K` |
-| Tamaño del repositorio | 7,8 GB |
 
 ## Arquitectura y entrenamiento
-La arquitectura parte de una columna vertebral intacta de 42 capas de `google/gemma-4-E4B-it` (`d_host = 2560`, `h_host = 10240` GeGLU, 8 cabezas Q y 2 KV, atención deslizante 5:1 con `W=512`, `hd=256`/`hd=512` y RoPE proporcional 0.25 × 7, `PLE` de 256d en 4 bits, vocabulario BPE podado de 65.536 tokens con 140.924 merges y `final_logit_softcapping = 30.0`). Sobre esta base se injertan dos bancos de expertos extranjeros en 21 capas pares: Donor A de Qwen4-35B-A3B (21 capas × 32 expertos = 672 expertos, `top-2`, `2048d / 512h`, SwiGLU) y Donor B de Inkling-2-Mini-Base (21 capas × 16 expertos = 336 expertos, `top-2`, `2304d / 1152h`, Clamped SwiGLU). El puente entre familias se realiza mediante Full-Rank QR-SVD, `in_norm` con RMS unitaria y puertas de contexto dinámicas por token (`v3 Token-Dynamic Context Gates`), con valores medios reportados de `|γ_Q|=0.01518`, `|γ_I|=0.02856` y `|strata_gate|=0.01742`.
 
-Las capas L24-L41 forman una espina superior sin KV propio: reutilizan las cachés de L22 (deslizante) y L23 (completa), añadiendo 0 bytes de memoria KV adicional en las 18 capas superiores. L23 incluye un `TriStrataHub` (`Z_C=512`, `Z_R=64`) consultado mediante `StrataCrossMLA`. La recurrencia `Looped-v5` (`LoopedV4Overlay`, 177 tensores) repite las 12 capas L24-L35 entre `T = 1, 2, 3` pasadas latentes usando `CrossPassMixer` (2×2560 → 512 → 2560), `PassGatedLoRA(r=16)` y puertas residuales externas aprendidas (`λ_outer = [+0.01129, +0.00264]`), sin coste extra de KV cache en las pasadas T=2 y T=3 incluso a 65.466 tokens. El co-entrenamiento selectivo `v5` congela L0-L35 y todos los expertos `qwen_bank`, y entrena únicamente `LoopedV4Overlay` (177 tensores) y adaptadores selectivos de lectura y coreano en L36-L41 (64 tensores), con una KL de referencia compartida de prefijo `h35`, `kl_weight ≥ 0.06` y un límite estricto de `max_epochs = 2` (22.124 actualizaciones sobre 15.436 filas únicas, sin NaN ni OOM). El autor declara una mejora de "+134% en sensación coreana" mediante este co-entrenamiento selectivo.
+La arquitectura parte de una columna vertebral de 42 capas de `google/gemma-4-E4B-it` con dimensión oculta 2560, GeGLU de 10240, 8 cabezas de consulta y 2 de clave/valor, atención deslizante con ventana W=512 y RoPE proporcional, además de un vocabulario BPE podado a 65.536 entradas con 140.924 fusiones y softcapping de logits finales de 30,0. Las capas superiores `L24..L41` reutilizan directamente las cachés KV de `L22` (deslizante) y `L23` (completa), de modo que las 18 capas superiores no añaden memoria KV. Los 21 niveles pares incorporan dos bancos de expertos disponibles mediante puertas de contexto dinámicas por token: 672 expertos Qwen4 (top-2, SwiGLU) y 336 expertos Inkling-2 (top-2, SwiGLU con clamping), unidos con QR-SVD de rango completo y normalización `in_norm`.
+
+La innovación principal es `Looped-v5`: un módulo `LoopedV4Overlay` de 177 tensores que itera las capas `L24..L35` un número de pasadas T ∈ {1, 2, 3} mediante un `CrossPassMixer` (2×2560 → 512 → 2560), `PassGatedLoRA` de rango 16 y puertas residuales externas aprendidas, sin asignar memoria KV adicional en las pasadas 2 y 3. El coentrenamiento sobre `aimar00/OpenFrontier-10K` congeló `L0..L35` y los expertos Qwen, actualizando solo el overlay y adaptadores selectivos en `L36..L41` bajo una KL de referencia con el prefijo `h35` compartido y un límite duro de 2 épocas (22.124 actualizaciones sobre 15.436 filas únicas, sin NaN ni OOM). El entrenamiento se realizó en una NVIDIA RTX PRO 6000 Blackwell (`sm_120`). No se indica el número total de tokens de entrenamiento.
 
 ## Capacidades
-- Generación de texto en inglés y coreano con ventana de contexto de 64K tokens.
-- Razonamiento latente multi-paso mediante recurrencia `Looped-v5` con hasta 3 pasadas sobre las capas L24-L35 sin incremento de KV cache.
-- Capacidades de programación e ingeniería (expertos SWE de Qwen4 e ingeniería de Inkling-2), con kernels nativos que incluyen PTX.
-- Recuperación de aguja en contexto largo (verificada a 65.466 tokens).
-- Conversación multi-turno en coreano con adaptadores específicos en las capas L36-L41.
-- Ejecución en CPU x86-64 (AVX2+FMA3), GPU AMD RDNA 3 (`gfx1102`), GPU NVIDIA Ampere/Blackwell (`sm_80`/`sm_120`) y TPU `v5e`/`v6e` mediante Mosaic Pallas.
-- Capacidad de modo "thinking" configurable (el benchmark IFEval se ejecutó con `think=off`; la model card menciona dicha opción pero no detalla su funcionamiento).
-- No se menciona soporte explícito de tool calling, function calling ni visión en la información disponible.
+
+- Generación de texto en inglés y coreano con modo de razonamiento latente activable (T = 1, 2 o 3 pasadas).
+- Razonamiento de varios pasos y matemáticas (evaluado en GSM8K según la model card).
+- Generación de código y resolución de problemas de software (etiquetas `swe`; evaluado en HumanEval y HumanEval+ mediante EvalPlus).
+- Recuperación en contexto largo: needle recall verificado a 65.466 tokens con coste KV constante en las capas con bucle.
+- Coentrenamiento específico para conversación y razonamiento en coreano sobre las capas finales `L36..L41`.
+- Conformidad con instrucciones evaluada mediante el harness oficial `lm-eval` 0.4.13 (IFEval).
+- Kernels nativos para AMD RDNA 3 (`gfx1102` Wave32), CPU x86-64 AVX2+FMA3, NVIDIA Ampere/Blackwell (`sm_80`/`sm_120`, PTX inline) y TPU `v5e-1` (Pallas).
+- No se indica soporte de vision, audio ni tool calling en la información disponible.
 
 ## Casos de uso
-- Inferencia en GPU de consumo de 8 GB: el modelo está optimizado para ejecutarse en 5,27 GB de VRAM (RX 7600 a 10,85 tok/s), lo que permite desplegar un MoE de 10B en tarjetas de gama media sin necesidad de servidores.
-- Despliegue en CPU sin GPU: los kernels AVX2+FMA3 permiten ejecutar el modelo en 6,04 GB de RAM a 2,56-3,23 tok/s, útil para entornos sin acelerador o pruebas locales en portátiles.
-- Atención al cliente y conversación en coreano: los adaptadores coreanos en L36-L41 y el co-entrenamiento selectivo están orientados a conversación multi-turno en coreano, con contexto de 64K para historiales largos.
-- Recuperación de información en documentos extensos: la ventana de 64K tokens verificada a 65.466 tokens permite procesar contratos, informes técnicos o documentación de API completos en una sola pasada.
-- Generación y revisión de código: los 672 expertos SWE injertados de Qwen4-35B-A3B y los adaptadores de ingeniería de Inkling-2 están orientados a tareas de programación y razonamiento técnico, aplicables en pipelines de revisión o asistencia en IDE.
-- Razonamiento multi-paso con presupuesto de memoria fijo: la recurrencia `Looped-v5` permite incrementar las pasadas de razonamiento (T=1, 2 o 3) sin aumentar la memoria KV, útil en entornos con VRAM muy ajustada.
-- Experimentación en investigación sobre arquitecturas quimera y kernel nativo: el repositorio incluye checkpoints auditables, scripts de evaluación y kernels para cuatro arquitecturas, lo que facilita la reproducción y el estudio de injertos entre familias de modelos.
-- Inferencia en TPU de Google Cloud: los kernels Mosaic Pallas permiten desplegar el modelo en TPU `v5e`/`v6e` para cargas en la nube.
+
+- Atención al cliente bilingüe inglés-coreano: el coentrenamiento selectivo en coreano y la ventana de 64K permiten mantener conversaciones multi-turno largas con historial extenso sin crecer en memoria KV.
+- Asistente de programación en entornos con GPU de consumo: con 4,4B parámetros activos y cuantización de 4 bits puede ejecutarse en tarjetas de 8 GB, generando parches y respondiendo consultas de código con latencia aceptable.
+- Procesamiento de documentos largos en local: la recuperación verificada a 65.466 tokens permite responder preguntas sobre informes, contratos o bases de código sin dividir el contexto.
+- Inferencia en servidores sin GPU: el kernel CPU AVX2+FMA3 (2,56-3,23 tok/s en 6,04 GB de RAM) habilita despliegues en máquinas x86 sin acelerador.
+- Ejecución en clúster TPU: el kernel Pallas para TPU `v5e-1` (62,61 tok/s, 6,83 GB de HBM) permite servir el modelo completo en un solo chip para pruebas a escala.
+- Investigación sobre arquitecturas MoE híbridas: sirve como referencia reproducible para estudiar compartición de KV, recurrencia latente e injerto de expertos entre familias.
+- Prototipado de agentes con razonamiento iterativo: las pasadas T = 2 y T = 3 ofrecen más cómputo de razonamiento sin memoria KV adicional, útil en tareas de análisis multi-paso.
 
 ## Benchmarks y rendimiento
 
-Datos verificados publicados en la model card (salidas sin procesar en `eval_results/` y hashes en `SHA256SUMS.txt`):
-
-| Benchmark | Modo de servicio / decodificación | Resultado |
+| Benchmark | Configuración | Resultado |
 |---|---|---|
-| IFEval (`lm-eval 0.4.13`, 541/541) | `T=1`, `think=off`, `temp=0.0`, `max=1024` | 80,58 % Inst-Loose · 79,50 % Inst-Strict · 73,57 % Prompt-Loose (398/541) · 71,90 % Prompt-Strict (389/541) |
-| HumanEval (EvalPlus, 164/164) | `evalplus.evaluate --greedy` | 62,20 % Base (102/164) |
-| HumanEval+ (EvalPlus, 164/164) | `evalplus.evaluate --greedy` | 57,32 % Plus (94/164) |
+| IFEval (Inst-Loose) | `T=1`, `think=off`, `temp=0.0`, `max=1024` | 80,58% |
+| IFEval (Inst-Strict) | `T=1`, `think=off`, `temp=0.0`, `max=1024` | 79,50% |
+| IFEval (Prompt-Loose) | misma | 73,57% (398/541) |
+| IFEval (Prompt-Strict) | misma | 71,90% (389/541) |
+| HumanEval (EvalPlus, greedy) | `evalplus.evaluate --greedy` | 62,20% (102/164) |
 
-Notas de auditoría publicadas: 672/834 instrucciones en modo loose y 663/834 en estricto, con 0/541 fugas de tokens de control; caída de Base a Plus de 4,88 puntos porcentuales (descrita en la model card como "80× Edge-Test Plus drop" en pruebas de borde). No se han publicado resultados de MMLU, GSM8K ni LiveCodeBench en la información disponible, pese a figurar en la descripción general como harnesses empleados.
+La información proporcionada menciona evaluación en GSM8K y LiveCodeBench, pero los resultados no están disponibles en el material. Los datos de IFEval indican 0/541 fugas de tokens de control. No se comparan cifras con modelos de referencia en la información disponible.
 
 ## Requisitos de hardware
-- VRAM en inferencia 4-bit: aproximadamente 5,27 GB en GPU AMD RX 7600 (8 GB) con kernel RDNA 3 Wave32.
-- RAM en inferencia CPU: aproximadamente 6,04 GB con kernel x86-64 AVX2+FMA3.
-- GPU compatibles declaradas: NVIDIA `sm_80` (Ampere) y `sm_120` (Blackwell); AMD RDNA 3 `gfx1102`; TPU `v5e`/`v6e`.
-- Cabe en GPU de consumo de 8 GB (RX 7600, y por equivalencia de memoria en GPU NVIDIA con 8 GB o más con kernel PTX).
-- Rendimiento declarado: 10,85 tok/s en RX 7600; 2,56-3,23 tok/s en CPU AVX2 sin GPU.
-- Opciones de despliegue: kernels nativos propios (ASM RDNA 3, ASM AVX2, PTX inline, Mosaic Pallas para TPU). No se menciona integración con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+
+- VRAM estimada: 5,27 GB en una AMD RX 7600 de 8 GB (RDNA 3 `gfx1102`, 10,85 tok/s).
+- RAM estimada en CPU: 6,04 GB para el kernel AVX2+FMA3, sin GPU (2,56-3,23 tok/s).
+- TPU: 6,83 GB de HBM en `v5e-1` completo a 42 capas (62,61 tok/s, 152,3 TFLOPS, 2,852× frente a XLA BF16).
+- GPU NVIDIA: se mencionan kernels PTX para `sm_80` (Ampere) y `sm_120` (Blackwell), sin cifras de rendimiento publicadas. Caben GPUs de consumo de 8 GB o más.
+- Opciones de despliegue: librería `pytorch`; se detallan kernels nativos para ROCm, CUDA y TPU Pallas. No se indica compatibilidad con vLLM, llama.cpp ni Ollama en la información disponible.
+- Almacenamiento: tamaño del repositorio 7,8 GB; checkpoint completo 1,17 GB y adaptador 157,8 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| `nextsideai/JjamTong-10B-final` | 10,1 B (MoE) | 4,4 B | 64K | `other` (gemma) | Quimera de Gemma 4, Qwen4 y Inkling-2 en 4-bit |
-| `Qwen/Qwen4-35B-A3B` | 35 B (MoE) | 3 B | no disponible | no disponible | Donante de los 672 expertos SWE; precisión completa |
-| `google/gemma-4-E4B-it` | no disponible | E4B | no disponible | gemma | Columna vertebral completa; precisión completa |
-| `thinkingmachines/Inkling-2-Mini-Base` | no disponible (Mini) | no disponible | no disponible | no disponible | Donante de 336 expertos de razonamiento e ingeniería; precisión completa |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| JjamTong-10B-final | 10,1B totales / 4,4B activos | 64K | Terms of Gemma | MoE quimérica en 4 bits, injerto de 3 familias, recursión latente |
+| google/gemma-4-E4B-it | no disponible en la información | no disponible | Terms of Gemma | Columna vertebral huésped del modelo |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Donante de 672 expertos de software |
+| thinkingmachines/Inkling-2-Mini-Base | no disponible | no disponible | no disponible | Donante de 336 expertos de razonamiento |
 
-La model card incluye una figura comparativa `SOLAR-10.7B DUS vs JjamTong-10B-final` en `assets/jjamtong_vs_solar_dus.svg`, pero no se proporcionan números concretos de SOLAR-10.7B en la información disponible. El autor advierte de pérdidas residuales de precisión y de conocimiento de cola larga frente a los tres modelos base sin modificar.
+No hay cifras comparativas de rendimiento entre estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
-- Compresión agresiva: la cuantización 4-bit `H_128 MXINT4`, la poda de vocabulario de 262.144 a 65.536 tokens y la cosecha parcial de expertos (32/256 por capa de Qwen4, 16/128 por capa de Inkling-2) implican pérdidas residuales de precisión y de conocimiento de cola larga frente a los modelos base de precisión completa.
-- Licencia: `other` con nombre `gemma`; las condiciones de uso comercial vienen determinadas por los términos de Gemma de Google (https://ai.google.dev/gemma/terms). Deben revisarse antes de cualquier despliegue comercial, especialmente por ser una quimera con pesos derivados de tres modelos distintos.
-- Idiomas: solo inglés y coreano; no hay soporte declarado de otros idiomas, incluido el español.
-- Riesgo de alucinación: no se han publicado tasas de alucinación; como modelo de 4 bits con poda de vocabulario y expertos, debe validarse en dominio antes de usar en producción.
-- Autoría: el modelo ha sido publicado por un autor individual con 0 descargas y 0 likes en el momento de la ficha, y no se indica proceso de revisión por pares de los resultados.
-- Co-entrenamiento limitado: solo 15.436 filas únicas y un máximo de 2 épocas, lo que restringe la cobertura de la adaptación coreana y de los adaptadores L36-L41.
-- Sin soporte declarado de tool calling, visión o audio.
-- Los resultados de MMLU, GSM8K y LiveCodeBench no están publicados en la información disponible, pese a mencionarse sus harnesses en la descripción.
+
+- El autor reconoce pérdidas de precisión y de conocimiento de cola larga frente a los modelos originales a plena precisión por la cuantización a 4 bits, la poda del vocabulario BPE y la cosecha parcial de expertos.
+- Solo se declaran inglés y coreano; no hay garantía de calidad en otros idiomas.
+- El vocabulario reducido a 65.536 entradas puede degradar la tokenización de textos con caracteres poco frecuentes o dominios especializados.
+- Licencia Gemma con términos propios; es necesario revisar las condiciones para uso comercial (https://ai.google.dev/gemma/terms).
+- Modelo muy reciente (creado el 28-12-2026) con 2 likes y 0 descargas: comunidad y soporte limitados; el despliegue exige los kernels personalizados incluidos en el repositorio.
+- Riesgo de alucinación no cuantificado en la información disponible; no se han publicado evaluaciones de sesgo.
+- El modo de bucle T > 1 cambia el comportamiento de decodificación; las cifras de rendimiento publicadas corresponden a `T=1`, `think=off`.
+- El resultado de GSM8K y LiveCodeBench se menciona pero no se detalla; no debe asumirse un rendimiento concreto.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/nextsideai/JjamTong-10B-final
+
+- Modelo en Hugging Face: https://huggingface.co/nextsideai/JjamTong-10B-final
+- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
 - Dataset: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms

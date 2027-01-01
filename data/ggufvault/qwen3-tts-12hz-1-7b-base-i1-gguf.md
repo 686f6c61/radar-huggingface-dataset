@@ -2,63 +2,58 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF de Qwen3-TTS-12Hz-1.7B-Base, la variante de 1,7B de la familia de modelos text-to-speech de Qwen con representaciones acústicas a 12 Hz. Los archivos han sido generados por ggufvault con llama.cpp aplicando cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS e IQ3_M) con protección de tensores de salida y embeddings en Q8_0, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+`ggufvault/Qwen3-TTS-12Hz-1.7B-Base-i1-GGUF` es una cuantización GGUF en formato i1 (iMatrix) del modelo base `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, un modelo de síntesis de voz (text-to-speech) de la familia Qwen3-TTS con una frecuencia de generación de 12 Hz. Lo publica el usuario ggufvault, no el equipo de Qwen, y su propósito es ofrecer versiones compactas (IQ4_NL, IQ4_XS e IQ3_M) ejecutables con llama.cpp, Ollama, LM Studio, Jan y Open WebUI en equipos locales.
 
-El modelo base pertenece a Qwen y se publica con licencia Apache 2.0. La cuantización reduce el peso de los 1,93B parámetros hasta repositorios de unos pocos gigabytes, lo que permite ejecutar síntesis de voz en GPU de consumo. La arquitectura declarada es Qwen3TTSForConditionalGeneration (qwen3_tts), aunque el pipeline etiquetado en el Hub es text-generation.
+Aunque el pipeline declarado en el Hub es `text-generation` y la librería es `transformers`, la arquitectura real declarada en la model card es `Qwen3TTSForConditionalGeneration` (`qwen3_tts`), orientada a síntesis de voz y no a generación de texto convencional. El modelo base tiene 1.733.157.888 parámetros según los metadatos del Hub (la model card indica 1,93B), y el repositorio de cuantizaciones ocupa 3,3 GB.
 
-Es relevante ahora porque ofrece una alternativa estándar y reproducible de TTS en abierto, con benchmark de consistencia de contenido sobre SEED test-zh y test-en en el que la variante de 1,7B a 12 Hz obtiene 0,77 y 1,24, el mejor resultado de la familia Qwen3-TTS-12Hz publicada y competitivo con sistemas propietarios.
+Su relevancia actual radica en que permite desplegar un modelo TTS de 1,7B en hardware de consumo mediante cuantizaciones no lineales con protección de tensores de salida y embeddings en Q8_0, manteniendo la licencia Apache 2.0 del modelo original. El repositorio se creó el 29 de diciembre de 2026 y acumula 832 descargas y 1 like.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3TTSForConditionalGeneration (qwen3_tts) |
-| Parametros totales | 1.733.157.888 (metadatos del Hub); 1,93B segun la model card |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3TTSForConditionalGeneration (`qwen3_tts`), arquitectura TTS con generación a 12 Hz |
+| Parametros totales | 1.733.157.888 (metadatos del Hub); 1,93B según la model card |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); Q8_0 en tensores de salida y embeddings |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (perfil i1 con protección de tensores, `sota_protect`, corpus `bartowski_v6`) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en safetensors/transformers |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 
-Datos adicionales: tamaño del repositorio 3,3 GB; autor de la cuantización ggufvault; modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base; configuración de generación recomendada temperature=0.9, top_p=1.0, top_k=50, repetition_penalty=1.05.
+Nota: las cuantizaciones estáticas K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) se distribuyen por separado en `ggufvault/Qwen3-TTS-12Hz-1.7B-Base-GGUF`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema text-to-speech de Qwen3 que combina un transformer lenguaje Qwen3 con una cabeza de generación condicional de tokens acústicos (Qwen3TTSForConditionalGeneration). La variante 12Hz opera con una tasa de tramas acústicas de 12 Hz, inferior a la variante 25Hz, lo que reduce la longitud de la secuencia generada y el coste computacional. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO, ya que la información proporcionada no los incluye.
+El modelo base emplea la arquitectura `Qwen3TTSForConditionalGeneration` (`qwen3_tts`), una arquitectura específica de síntesis de voz con generación a 12 Hz, según la model card. No se dispone de detalles sobre el número de capas, dimensión oculta, mecanismo de atención, tokens de entrenamiento ni proceso de alineación (RLHF/DPO) en la información proporcionada.
 
-La cuantización se ha realizado con llama.cpp siguiendo el esquema iMatrix: cuantizaciones no lineales compactas (IQ4_NL, IQ4_XS e IQ3_M) calculadas con una matriz de importancia, manteniendo en Q8_0 los tensores de salida y los embeddings para preservar la fidelidad de la predicción acústica. El chat template es ChatML, con tokens de parada e inicio |im_end| y |im_start|.
+Esta publicación concreta no reentrena el modelo: aplica cuantización no lineal IQ* con llama.cpp sobre el modelo base, protegiendo los tensores de salida y embeddings en Q8_0. La calibración se realizó con el corpus `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool calling, código y chain-of-thought), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los valores por defecto de muestreo del modelo base son `temperature=0.9`, `top_p=1.0`, `top_k=50` y `repetition_penalty=1.05`.
 
 ## Capacidades
 
-- Generación text-to-speech: convierte texto en representaciones acústicas y audio mediante la cabeza Qwen3TTS.
-- Soporte de representaciones a 12 Hz, con menor número de tramas por segundo para inferencia más rápida.
-- Modo base con configuración de generación determinista por defecto (temperature 0.9, top_p 1.0, top_k 50, repetition_penalty 1.05).
-- Compatibilidad con llama.cpp, Ollama, LM Studio, Jan y Open WebUI para ejecución local.
-- Pipeline etiquetado en el Hub como text-generation; el README no documenta capabilities adicionales como tool calling, agentes o visión.
+- Síntesis de voz (text-to-speech) a 12 Hz, función principal del modelo base Qwen3-TTS.
+- Generación condicional de audio a partir de texto, según la arquitectura `Qwen3TTSForConditionalGeneration`.
+- Ejecución local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con la librería `transformers`.
+- Soporte de cuantización con cuantizaciones IQ4_NL, IQ4_XS e IQ3_M para reducir huella de memoria.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento para esta publicación.
 
 ## Casos de uso
 
-- Generación de locuciones para podcasts y videos: el modelo convierte guiones de texto en audio a 12 Hz, lo que reduce la longitud de secuencia y permite síntesis más rápida en máquinas locales.
-- Asistentes de voz embebidos en aplicaciones de escritorio: las cuantizaciones IQ4 e IQ3 caben en GPU de consumo, por lo que se puede integrar TTS local en clientes sin depender de una API externa.
-- Audio-guías y accesibilidad: lectura automática de artículos o documentos largos en castellano, un contexto de texto largo traducido a audio por segmentos.
-- Prototipado de voces sintéticas con el modo base: el modelo base sin fine-tuning permite experimentar con ingeniería de prompts y configuraciones de sampling antes de entrenar variantes.
-- Evaluación de cuantizaciones en pipelines de investigación: el repositorio permite comparar IQ4_NL frente a IQ4_XS e IQ3_M respecto a las K-quants estándar para medir degradación acústica.
-- Integración en servidores Ollama o llama.cpp: un endpoint local de TTS para herramientas de terceros (por ejemplo, Open WebUI) que consuman audio generado.
-- Streaming de audio de baja latencia en aplicaciones interactivas: gracias a la menor tasa de tramas (12 Hz) y a cuantizaciones que reducen la memoria necesaria.
+- Lectura de textos en local: convertir artículos, documentos o contenido de blog en audio mediante llama.cpp u Ollama con una cuantización IQ4_XS, reduciendo el peso del modelo a un rango manejable en GPU de consumo.
+- Asistentes de voz en aplicaciones de escritorio: integrar el GGUF en LM Studio, Jan o Open WebUI para generar respuestas habladas sin depender de servicios en la nube.
+- Accesibilidad: leer en voz alta notificaciones, correos o mensajes en aplicaciones de escritorio y móviles con soporte de llama.cpp.
+- Generación de audiolibros y pódcast: sintetizar textos largos en lotes en un servidor con GPU de gama media, aprovechando la cuantización IQ4_NL para equilibrar calidad y velocidad.
+- Pruebas de concepto de TTS en entornos con VRAM limitada: usar IQ3_M cuando la memoria sea escasa y IQ4_XS cuando se busque mejor fidelidad.
+- Automatización de avisos por voz en sistemas de monitorización: generar mensajes de alerta hablados desde scripts que invocan el modelo vía Ollama o llama.cpp.
+- Evaluación comparativa de cuantizaciones: medir calidad de audio y latencia entre IQ4_NL, IQ4_XS e IQ3_M frente a las K-Quants del repositorio hermano.
 
 ## Benchmarks y rendimiento
 
-Se muestran los datos de consistencia de contenido (SEED, test-zh y test-en) copiados del modelo base antes de cuantización. No hay datos específicos de los archivos GGUF cuantizados.
+La model card incluye resultados de consistencia de contenido del modelo base Qwen3-TTS en el conjunto SEED (test-zh y test-en). Los valores disponibles son los siguientes (no se indica si son errores o puntuaciones donde menor es mejor):
 
-| Modelo | test-zh | test-en |
+| Modelo | SEED test-zh | SEED test-en |
 |---|---|---|
-| CosyVoice 3 | 0,71 | 1,45 |
-| MiniMax-Speech | 0,83 | 1,65 |
-| Qwen3-TTS-25Hz-0.6B-Base | 1,18 | 1,64 |
-| Qwen3-TTS-25Hz-1.7B-Base | 1,10 | 1,49 |
-| Qwen3-TTS-12Hz-0.6B-Base | 0,92 | 1,32 |
-| Qwen3-TTS-12Hz-1.7B-Base | 0,77 | 1,24 |
 | Seed-TTS | 1,12 | 2,25 |
 | MaskGCT | 2,27 | 2,62 |
 | E2 TTS | 1,97 | 2,19 |
@@ -67,44 +62,51 @@ Se muestran los datos de consistencia de contenido (SEED, test-zh y test-en) cop
 | Llasa-8B | 1,59 | 2,97 |
 | KALL-E | 0,96 | 1,94 |
 | FireRedTTS 2 | 1,14 | 1,95 |
+| CosyVoice 3 | 0,71 | 1,45 |
+| MiniMax-Speech | 0,83 | 1,65 |
+| Qwen3-TTS-25Hz-0.6B-Base | 1,18 | 1,64 |
+| Qwen3-TTS-25Hz-1.7B-Base | 1,10 | 1,49 |
 
-Métricas más bajas indican mejor consistencia de contenido. Qwen3-TTS-12Hz-1.7B-Base alcanza el mejor resultado en test-en (1,24) y el segundo mejor en test-zh (0,77), solo por detrás de CosyVoice 3.
+La información proporcionada no incluye las filas correspondientes a Qwen3-TTS-12Hz-1.7B-Base ni a las versiones 12Hz de 0.6B, por lo que no se dispone de resultados propios de esta variante a 12 Hz. Tampoco hay benchmarks de la versión cuantizada IQ4_NL, IQ4_XS o IQ3_M frente al modelo original.
 
 ## Requisitos de hardware
 
-- VRAM estimada en cuantización: alrededor de 1,0–1,5 GB para IQ3_M/IQ4_XS/IQ4_NL, más memoria de contexto y estado acústico; el repo completo ocupa 3,3 GB.
-- GPU recomendadas para 1,93B en GGUF: RTX 3060/4070/4090, L4, A10; cualquier GPU con más de 4 GB de VRAM es suficiente para las variantes IQ.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 24 GB y Apple Silicon con 8 GB o más.
-- Despliegue: llama.cpp (binario llama-cli/servidor), Ollama (Modelfile desde GGUF), LM Studio, Jan y Open WebUI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; como referencia, el repositorio de cuantizaciones ocupa 3,3 GB en su conjunto, por lo que cada archivo IQ4 o IQ3 debería situarse en un rango de aproximadamente 1 a 2 GB, aunque ese dato concreto no figura en la información.
+- GPU recomendadas: GPU de consumo con 6-8 GB de VRAM son suficientes para cuantizaciones IQ4/IQ3; GPU profesionales como A100 o H100 para servir múltiples sesiones o cargas por lotes.
+- Compatibilidad con GPU de consumo: sí, probablemente en GPU con 8 GB de VRAM o más usando IQ4_XS o IQ3_M (estimación no confirmada en la información).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y `transformers`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SEED test-zh / test-en | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-1.7B-Base (este repo, GGUF) | 1,93B | no disponible | 0,77 / 1,24 | apache-2.0 | GGUF en HF |
-| Qwen3-TTS-12Hz-0.6B-Base | ~0,6B | no disponible | 0,92 / 1,32 | no disponible en ficha | HF |
-| Qwen3-TTS-25Hz-1.7B-Base | ~1,7B | no disponible | 1,10 / 1,49 | no disponible en ficha | HF |
-| CosyVoice 3 | no disponible | no disponible | 0,71 / 1,45 | no disponible | paper |
-| MiniMax-Speech | no disponible | no disponible | 0,83 / 1,65 | propietario | API |
+Datos del modelo base Qwen3-TTS en SEED (consistencia de contenido):
 
-Los resultados muestran que la variante 12Hz-1.7B supera a sus hermanas 0.6B y 25Hz-1.7B en consistencia de contenido y es competitiva con CosyVoice 3 y MiniMax-Speech.
+| Modelo | Parametros | Frecuencia | SEED test-zh | SEED test-en | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-TTS-12Hz-1.7B-Base (base de esta ficha) | 1,7B-1,93B | 12 Hz | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3-TTS-25Hz-1.7B-Base | 1,7B | 25 Hz | 1,10 | 1,49 | Apache 2.0 (según base) | Hugging Face |
+| Qwen3-TTS-25Hz-0.6B-Base | 0,6B | 25 Hz | 1,18 | 1,64 | Apache 2.0 (según base) | Hugging Face |
+| CosyVoice 3 | no disponible | no disponible | 0,71 | 1,45 | no disponible | no disponible |
+| FireRedTTS 2 | no disponible | no disponible | 1,14 | 1,95 | no disponible | no disponible |
+
+No se dispone de datos de las variantes 12Hz de 0.6B ni de benchmarks de la versión cuantizada frente a otras cuantizaciones del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni tasas de alucinación; al ser un sistema TTS, los errores se manifiestan como malas pronunciaciones, omisiones o inserciones de contenido.
-- No se detallan los idiomas soportados oficialmente; los benchmarks solo cubren chino (test-zh) e inglés (test-en), por lo que el soporte de castellano no está garantizado.
-- La cuantización introduce degradación respecto al modelo base; los benchmarks mostrados corresponden al modelo sin cuantizar y no a los GGUF.
-- El pipeline del Hub figura como text-generation, pero el modelo es TTS: los consumidores deben usar la cabeza Qwen3TTSForConditionalGeneration, no un texto→texto convencional.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos empleados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la captura: es un artefacto nuevo y sin validación comunitaria extensa.
-- No se proporcionan datos de VRAM, latencia o throughput reales para las cuantizaciones i1-GGUF.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación y artefactos de audio: las cuantizaciones IQ3_M e IQ4_XS degradan los pesos de forma más agresiva que las K-Quants; se recomienda evaluar la calidad auditiva antes de producción.
+- Etiqueta de pipeline errónea: el Hub declara `text-generation` y la librería `transformers`, pero la arquitectura es de síntesis de voz (`qwen3_tts`). No asumir que el modelo funcione como un LLM de texto convencional.
+- Idiomas soportados: no disponible en la información; no asumir multilingüismo sin verificar la model card del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `Qwen/Qwen3-TTS-12Hz-1.7B-Base` por si añade condiciones adicionales.
+- Es una cuantización no oficial publicada por un tercero (ggufvault), no por el equipo de Qwen; la reproducibilidad y exactitud de la cuantización no están garantizadas por el autor original del modelo.
+- No se indican parámetros de contexto, tamaño de vocabulario ni requisitos de hardware específicos para esta cuantización.
+- En caso de usarse en producción, fijar los parámetros de muestreo documentados (`temperature=0.9`, `top_p=1.0`, `top_k=50`, `repetition_penalty=1.05`) en lugar de valores arbitrarios.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-Base-i1-GGUF
+- Modelo cuantizado: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-Base-i1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M): https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-Base-GGUF
-- Perfil del autor de la cuantización: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Imagen de la arquitectura del modelo base: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-Repo/overview.png
+- Cuantizaciones K-Quants alternativas: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-Base-GGUF
+- Perfil del autor de cuantizaciones: https://huggingface.co/ggufvault
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Figura de arquitectura de Qwen3-TTS (referenciada en la model card): https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-Repo/overview.png

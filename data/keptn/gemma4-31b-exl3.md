@@ -2,121 +2,105 @@
 
 ## Resumen
 
-`keptn/gemma4-31b-exl3` es una cuantizacion comunitaria de `google/gemma-4-31B-it` realizada por el equipo KTQuant y publicada bajo el identificador `keptn`. No es un modelo nuevo: es un reempaquetado del modelo multimodal de Google (texto e imagen) en contenedores propietarios `.rad` con el metodo KTQ-v1 (Knapsack Trellis Quant), pensado para ejecutarse en el runtime Radiance 2.13.0 o superior sobre GPUs AMD RDNA4 (por ejemplo, Radeon AI PRO R9700).
+`keptn/gemma4-31b-exl3` es un conjunto de contenedores cuantizados en precisión mixta del modelo multimodal `google/gemma-4-31B-it`, publicado por el usuario keptn el 19 de noviembre de 2026. La cuantización emplea el esquema KTQ-v1 (Knapsack Trellis Quant, con pasos fraccionarios de 1/8 bit por peso) en su variante híbrida `cub` + `mad`, y está diseñada específicamente para el runtime Radiance 2.14.0 o superior con el plugin `radiance-ktq` (r0.7.18+), orientado a GPUs AMD con ROCm y arquitectura RDNA 4.
 
-El objetivo es reducir el peso de 58,26 GiB en BF16 a un rango de entre 17,40 GiB y 28,92 GiB segun el nivel de compresion elegido, manteniendo las torres de vision y video en BF16, los embeddings `token_embd` sin perdida y el borrador MTP de 4 capas propio de Google para decodificacion especulativa (hasta 6 tokens especulativos y un 4,72x de aceleracion en decodificacion con 2x R9700).
+El modelo resuelve el problema de ejecutar un modelo de 31.000 millones de parámetros con torres de visión y vídeo en hardware de consumo y semi-profesional: el repositorio ocupa 479 GB en total porque incluye cinco niveles (tiers) de cuantización que van desde 27,91 GiB hasta 17,40 GiB, permitiendo desplegar el modelo en configuraciones de una o dos tarjetas de 16, 24 o 32 GiB. Cada contenedor conserva las torres de visión y vídeo en BF16 completo, los embeddings de tokens sin pérdida y el cabezal LM en orden natural con `softcap=30.0`.
 
-Su relevancia ahora es practica: permite servir un modelo de 31B con vision y contexto de 262K en una sola tarjeta de 32 GB o en dos tarjetas de 16-32 GB, algo imposible con los pesos BF16 originales, a cambio de una perdida medible en KLD y una dependencia fuerte de un stack de inferencia especifico (Radiance + radiance-ktq) que no es compatible con vLLM, llama.cpp ni Ollama.
+La relevancia actual reside en que demuestra que es posible mantener una fidelidad casi sin pérdidas (KLD medio de 0,001285 en el tier superior sobre razonamiento nativo, con 0 de 4.586 cambios de alta confianza) mientras se reduce el peso a menos de la mitad del BF16 de referencia (58,47 GiB), con un rendimiento verificado de hasta 2.869 tok/s en prefill de 16K y 491,7 tok/s con concurrencia 8 sobre dos Radeon AI PRO R9700.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de `google/gemma-4-31B-it` (torres de vision y video en BF16, LM con 60 capas y borrador MTP de 4 capas); detalles internos de atencion y FFN no disponibles |
-| Parametros totales | 31B (segun el nombre del modelo base); desglose exacto por torre no disponible |
-| Parametros activos | No es MoE segun la informacion disponible |
-| Longitud de contexto | Hasta 262.144 tokens en TP2; 131.072 tokens en TP1 (`m425`, `m362`) segun la configuracion recomendada |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant) con asignacion de 0,125 bits y contenedores hibridos `cub` + `mad`/`hout`; activaciones FP16 puras; sin pesos `a8g128`; KV cache en `i8` en los perfiles recomendados; pesos BF16 en torres de vision/video y `token_embd` |
-| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base es de Google, pero la ficha no lista idiomas) |
-| Licencia | `gemma` (Gemma Terms of Use) |
-| Formato de pesos | `.rad` (contenedores propietarios de Radiance); tamano de repo 359,3 GB; sumas de verificacion en `SHA256SUMS` |
-
-Ademas, cinco variantes publicadas en el mismo repositorio con tamanos exactos:
-
-| Variante | Tamano exacto |
-|---|---|
-| `gemma4-31b-ktq-v1-m687.rad` | 28,92 GiB |
-| `gemma4-31b-ktq-v1-m575.rad` | 24,87 GiB |
-| `gemma4-31b-ktq-v1-m487.rad` | 21,77 GiB |
-| `gemma4-31b-ktq-v1-m425.rad` | 19,53 GiB |
-| `gemma4-31b-ktq-v1-m362.rad` | 17,40 GiB |
+| Arquitectura | Transformer multimodal (Gemma 4) con torres de visión y vídeo, cabezal LM con softcap=30.0 y borrador especulativo MTP de 4 capas |
+| Parametros totales | 31.000 millones (modelo base `google/gemma-4-31B-it`) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (vocabulario completo de 262.144 tokens; verificado con aguja de 114.004 tokens) |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant), precisión mixta con pasos fraccionarios de 1/8 bit por peso; híbrido `mad` a8g128 (INT8 WMMA RDNA 4) en proyecciones FFN y `cub` FP16 (K6.5..K8.0) en atención y cabezal LM; cinco tiers: m658, m575, m487, m425 y m362 |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (términos de licencia de Google Gemma) |
+| Formato de pesos | Contenedores `.rad` para Radiance (runtime `stilldeadcode/radiance:2.14.0+` con plugin `radiance-ktq` r0.7.18+) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo `google/gemma-4-31B-it`: un transformer multimodal de 31B de parametros con capacidad de entrada imagen-texto y texto-video, 60 capas en el modelo de lenguaje y una cabeza LM con `softcap=30.0` en orden natural. La cuantizacion no altera la arquitectura: sustituye los pesos lineales por representaciones KTQ-v1 con un presupuesto de bits asignado por programacion dinamica tipo mochila (Knapsack DP) a 0,125 bits de granularidad entre las 60 capas, y usa contenedores hibridos `cub` (matrices densas) y `mad`/`hout` segun el tipo de tensor. Las activaciones se mantienen en FP16 puro y las torres de vision y video, junto con `token_embd`, se conservan en BF16 sin cuantizar.
+El modelo base es `google/gemma-4-31B-it`, un transformer multimodal de 31.000 millones de parámetros con capacidad de entrada imagen-texto y vídeo-texto, además de un borrador especulativo MTP (multi-token prediction) de 4 capas denominado Assistant MTP, que acelera la decodificación. La cuantización KTQ-v1 reparte la precisión de forma no uniforme: las proyecciones FFN se cuantizan a INT8 con grupos de 128 (`a8g128`, entre el 99,4 % y el 100 % de las proyecciones según el tier), lo que aprovecha las instrucciones WMMA de RDNA 4, mientras que las proyecciones de atención y el cabezal LM se mantienen en FP16 con pasos fraccionarios de 1/8 bit por peso (`cub`). Todas las variantes preservan las torres de visión y vídeo en BF16 íntegro, los embeddings de tokens en BF16 sin pérdida y el cabezal LM en orden natural con `softcap=30.0`.
 
-Un elemento innovador clave es la preservacion del borrador MTP (multi-token prediction) de 4 capas de Google, que habilita decodificacion especulativa con `num-speculative-tokens: 6` y mantiene paridad exacta de tokens respecto a `spec=0`. El autor indica que el modelo base fue entrenado con RL sobre su plantilla nativa `<|turn>` (etiquetas think para el modo de razonamiento), por lo que la evaluacion de KLD se hace sobre documentos formateados con esa plantilla y no sobre texto plano.
-
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, etapas de RLHF/DPO) en el material proporcionado. Tampoco se detalla el proceso de calibracion usado para derivar los factores KTQ-v1, mas alla de que el conjunto de evaluacion no se solapa con el de calibracion.
+No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada. La cuantización sí incluye verificación exhaustiva frente a la referencia BF16 de 58,47 GiB: los cinco tiers superan todas las puertas de completitud en silicio (modo thinking activado y desactivado, llamadas a herramientas estructuradas, aguja de 114.004 tokens, OCR de imágenes PNG con la torre de visión BF16 y paridad del borrador MTP), con cero errores en tiempo de ejecución. En razonamiento nativo (`openthoughts3` + `s1k`, 12.285 posiciones, perplejidad de referencia 4,99), los cinco tiers registran 0 de 4.586 cambios de alta confianza (confianza ≥ 99 %).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo estandar y en modo pensamiento (etiquetas think), con la plantilla nativa de Gemma 4.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con torres de vision y video conservadas en BF16; el autor reporta OCR de vision en BF16 verificado en vivo.
-- Procesamiento de video como modalidad de entrada, segun las torres BF16 preservadas en los contenedores.
-- Llamadas a herramientas y function calling estructurado (verificado en la prueba en vivo con TP2).
-- Flujos de agente y razonamiento multietapa mediante tool calls y modo pensamiento.
-- Contexto largo: ventana verificada de 115,3K tokens en la prueba de aguja (needle) y configuracion recomendada de 262K en TP2.
-- Decodificacion especulativa integrada con el borrador MTP de 4 capas (hasta 6 tokens especulativos, 4,72x de mejora en decodificacion).
-- Capacidades multilingues: no detalladas en la informacion disponible.
+- Generación de texto y razonamiento multi-paso en formato de chat nativo de Gemma 4 (etiquetas de turno `<bos><|turn>...`).
+- Comprensión de imágenes (image-text-to-text) con torre de visión en BF16 sin cuantizar, verificada mediante OCR de imágenes PNG.
+- Comprensión de vídeo, con torre de vídeo también en BF16.
+- Modo de razonamiento explícito (thinking), verificado tanto activado como desactivado.
+- Llamadas a herramientas y funciones estructuradas, validadas en el conjunto `hermes-fc`.
+- Decodificación especulativa mediante el borrador Assistant MTP de 4 capas incluido en cada contenedor.
+- Contexto largo de hasta 262.144 tokens, verificado con una prueba de aguja de 114.004 tokens.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo acepta capturas o fotos del usuario junto con texto y mantiene conversaciones multi-turno largas gracias a su ventana de 131K-262K tokens; la cuantizacion permite servirlo en una sola GPU de 32 GB en produccion.
-- Analisis de documentos con OCR: la torre de vision en BF16 permite extraer texto de imagenes y combinarlo con razonamiento posterior; util en digitalizacion de facturas o formularios en flujos internos.
-- Agentes con tool calling: el modelo soporta llamadas estructuradas a funciones y razonamiento multietapa (verificado en la prueba en vivo), adecuado para orquestar APIs en tareas de investigacion o automatizacion.
-- Asistentes sobre codigo base o documentacion extensa: con 115K tokens de contexto verificados en la prueba de aguja, se puede inyectar un repositorio o manual completo y razonar sobre el sin trocear.
-- Analisis de video o secuencias de imagenes: las torres de video se mantienen en BF16 y permiten tareas de descripcion o extraccion de informacion en clips cortos.
-- Despliegue en hardware AMD RDNA4 on-premise: el caso de uso principal es servir un 31B multimodal en GPUs Radeon AI PRO R9700 o equivalentes, con TP1 en 32 GB o TP2 en dos tarjetas de 16-32 GB, algo que no cabe con los pesos BF16.
-- Generacion aumentada por recuperacion con contexto largo: la combinacion de 262K de ventana y decodificacion especulativa 4,72x reduce el coste sobre corpus extensos ya indexados.
+- Atención al cliente multimodal automatizada: el modelo acepta texto e imágenes en conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite adjuntar capturas, documentos escaneados o fotografías de producto y mantener hilos largos sin truncar el historial.
+- Análisis de documentos con OCR: la torre de visión en BF16 íntegro y la prueba de OCR verificada permiten extraer texto de imágenes y PDFs renderizados, integrándose en flujos de digitalización de facturas o formularios.
+- Asistente de programación con llamadas a herramientas: el soporte verificado de tool calling estructurado y el modo thinking permiten construir agentes que consulten APIs, ejecuten búsquedas o encadenen pasos de razonamiento en pipelines de CI/CD.
+- Procesamiento de vídeo para moderación o indexación: la torre de vídeo BF16 permite describir y clasificar contenido audiovisual, con el tier m425 o m362 como opción en una sola tarjeta de 24-32 GiB.
+- Despliegue en estaciones de trabajo AMD con ROCm: el tier m425 (19,53 GiB) cabe en una única tarjeta de 32 GiB con visión en RAM, y el m362 (17,40 GiB) en una de 24 GiB o en dos de 16 GiB, lo que habilita inferencia local de un modelo de 31B en hardware RDNA 4 sin depender de GPUs NVIDIA.
+- Servicio de alto rendimiento con concurrencia: el tier m575 sobre dos R9700 alcanza 117,0 tok/s en decodificación ponderada con concurrencia 1 y 510,7 tok/s con concurrencia 8, adecuado para servir a varios usuarios simultáneos con vLLM-style batching gestionado por Radiance TP2.
+- Razonamiento con presupuesto de contexto largo: la aguja de 114.004 tokens verificada permite tareas de recuperación de información en corpus extensos, como resúmenes de contratos o búsqueda semántica sobre documentación técnica.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son evaluaciones de fidelidad de cuantizacion (KLD de vocabulario completo frente a una referencia BF16 en el benchmark de chat nativo de Gemma 4, 35.602 posiciones, PPL de referencia 8,689) y rendimiento medido en RDNA4. No hay benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente a la referencia BF16 y de throughput:
 
-| Modelo / nivel | Tamano | KLD medio | Top-1 | PPL | KLD en razonamiento (ot+s1k) / Top-1 |
+| Tier | Tamano | KLD razonamiento (`ot+s1k`) | Top-1 razonamiento | KLD chat limpio (35,6K tok) | Top-1 chat limpio |
 |---|---:|---:|---:|---:|---:|
-| Referencia BF16 | 58,26 GiB | 0,000000 | 100,00% | 8,689 | 0,000000 / 100,00% |
-| `m687` | 28,92 GiB | 0,018882 | 98,60% | 8,726 | 0,000735 / 99,48% |
-| `m575` | 24,87 GiB | 0,031604 | 98,07% | 8,702 | 0,001008 / 99,28% |
-| `m487` | 21,77 GiB | 0,041701 | 97,40% | 8,874 | 0,003547 / 99,05% |
-| `m425` | 19,53 GiB | 0,052883 | 96,67% | 8,725 | 0,004722 / 98,49% |
-| `m362` | 17,40 GiB | 0,088735 | 95,30% | 8,676 | 0,012619 / 97,63% |
+| m658 | 27,91 GiB | 0,001285 | 99,22 % | 0,025886 | 98,00 % |
+| m575 | 24,87 GiB | 0,001919 | 99,29 % | 0,029691 | 98,13 % |
+| m487 | 21,77 GiB | 0,003238 | 99,05 % | 0,037639 | 97,44 % |
+| m425 | 19,53 GiB | 0,006173 | 98,40 % | 0,055542 | 96,55 % |
+| m362 | 17,40 GiB | 0,011503 | 97,48 % | 0,083414 | 95,19 % |
 
-Mediciones en vivo reportadas por el autor:
+Rendimiento verificado en BetterBench 26.12.2.2 con TP2 sobre 2x AMD Radeon AI PRO R9700 (`gfx1201`, `tp-wire: exact`, KV en BF16, `spec=0`):
 
-| Configuracion | Contexto | KV | Tokens/s en decodificacion | Notas |
-|---|---|---:|---:|---|
-| TP2, `m487`, R9700 x2 | 131K | i8 | 233,8 | MTP `spec=6`; 49,5 tok/s con `spec=0` (4,72x); prefill 1.703,7 tok/s en aguja de 115,3K |
-| TP1, `m425`, 1x R9700 32 GB | 32K | i8 | 101,2 | Pools de 20,96 GiB de VRAM, 0 errores en runtime |
+| Tier | Prefill 2K | Prefill 16K | Prefill 64K | Decodificación c=8 | Decodificación c=1 |
+|---|---:|---:|---:|---:|---:|
+| m658 | 2.784 tok/s | 2.869 tok/s | 2.229 tok/s | 491,7 tok/s | No disponible |
+| m575 | No disponible | No disponible | No disponible | 510,7 tok/s | 117,0 tok/s (ponderado) |
+
+Referencia BF16: 58,47 GiB de tamaño. En razonamiento nativo, todos los tiers registran 0 de 4.586 cambios de alta confianza (≥ 99 %). En los seis cortes de chat nativo de baja perplejidad (35.602 posiciones, perplejidad de referencia 8,67), los cambios de alta confianza oscilan entre 13 y 44 sobre 16.839 posiciones según el tier.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: entre 17,40 GiB (`m362`) y 28,92 GiB (`m687`) segun variante; hay que sumar KV cache (`i8` en los perfiles recomendados) y buffers de runtime.
-- Perfiles recomendados por variante: `m687` y `m575` para 2x 32 GB en TP2; `m487` para 2x 16-32 GB en TP2; `m425` para una sola tarjeta de 32 GB en TP1 con `vision-tower-placement: ram`; `m362` para 1x 24 GB o 2x 16 GB.
-- Cabe en GPU de consumo: no hay soporte documentado para GPUs NVIDIA de consumo; el runtime apunta a AMD RDNA4 (Radeon AI PRO R9700 mencionada explicitamente). Otras tarjetas de 24-32 GB con RDNA4 podrian encajar en `m362` o `m425`, pero no se confirma en la informacion disponible.
-- GPUs validadas: Radeon AI PRO R9700 (`gfx1201`), configuraciones TP1, TP2 y TP4 en las pruebas publicadas. A100, H100 o RTX 4090 no aparecen en la ficha.
-- Opciones de despliegue: exclusivamente Radiance 2.13.0+ con `radiance-ktq` `r0.7.14+` y variable de entorno `RADIANCE_KTQ_PREFILL=f16`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Nota de configuracion: no usar `tp: 3`, ya que 32 cabezas de atencion no son divisibles entre 3.
-- Latencia y throughput: prefill de 1.703,7 tok/s en una aguja de 115,3K tokens (TP2) y decodificacion de 233,8 tok/s con `spec=6` en TP2; 101,2 tok/s en TP1 con `spec=6` y 32K de contexto.
+- VRAM estimada para inferencia: entre 17,40 GiB (m362) y 27,91 GiB (m658) de peso, más el espacio para KV cache en BF16 y los buffers de activación; el tier m425 con visión en RAM requiere 19,53 GiB.
+- GPU recomendadas: AMD Radeon AI PRO R9700 (RDNA 4, `gfx1201`), en configuración de una tarjeta de 32 GiB para el tier m425 o dos tarjetas de 16-32 GiB para los tiers superiores; los tiers m658 y m575 están pensados para TP2 en dos R9700 de 32 GiB.
+- Cabe en GPU de consumo: el tier m362 (17,40 GiB) cabe en una tarjeta de 24 GiB o en dos de 16 GiB; los tiers m487 (21,77 GiB) y m425 (19,53 GiB) caben en tarjetas de 32 GiB.
+- Opciones de despliegue: exclusivamente el runtime Radiance 2.14.0 o superior (`stilldeadcode/radiance:2.14.0`) con el plugin `radiance-ktq` r0.7.18 o superior, con soporte de tensor-parallel TP2; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: en TP2 sobre 2x R9700, el tier m658 alcanza 2.784 tok/s en prefill de 2K, 2.869 tok/s en prefill de 16K, 2.229 tok/s en prefill de 64K y 491,7 tok/s con concurrencia 8; el tier m575 alcanza 117,0 tok/s ponderado con concurrencia 1 y 510,7 tok/s con concurrencia 8.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks de tareas para comparar de forma equitativa con otros modelos. La comparativa se limita a la relacion con el modelo base y otras cuantizaciones no disponibles en la informacion.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `keptn/gemma4-31b-exl3` (KTQ-v1) | 31B | 131K-262K | KLD medio 0,0189-0,0887 frente a BF16; Top-1 95,3-98,6% | gemma | Hugging Face, solo runtime Radiance |
-| `google/gemma-4-31B-it` (BF16) | 31B | No disponible | Referencia (KLD 0, Top-1 100%) | gemma | Hugging Face, runtime estandar |
-| Otras cuantizaciones comunitarias del mismo base (GGUF, AWQ, etc.) | 31B | No disponible | No disponible | gemma | No disponible en la informacion |
-| Modelos comparables de otros fabricantes | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `keptn/gemma4-31b-exl3` | 31.000 M | 262.144 | Contenedores `.rad`, Radiance | Gemma | Hugging Face, 1.339 descargas |
+| `google/gemma-4-31B-it` (BF16) | 31.000 M | 262.144 | Safetensors / runtime estándar | Gemma | Hugging Face |
+| Otros modelos de 31B con cuantización GGUF/EXL3 | No disponible | No disponible | GGUF, EXL3 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un runtime no estandar: los pesos `.rad` solo se cargan con Radiance 2.13.0+ y `radiance-ktq` r0.7.14+, lo que excluye vLLM, llama.cpp, Ollama y TGI; portabilidad practicamente nula.
-- Licencia `gemma`: los Gemma Terms of Use imponen condiciones de uso comercial, redistribucion y notificacion; conviene revisarlos antes de un despliegue en produccion.
-- Perdida de calidad medible: incluso en `m687` la KLD media es 0,018882 y el Top-1 baja al 98,60%; en `m362` la KLD sube a 0,088735 y el Top-1 al 95,30%, con KLD de razonamiento de 0,012619. La perdida en p99.9 (hasta 10,71 en `m362`) es relevante para tareas sensibles a la precision.
-- El repo ocupa 359,3 GB al contener las cinco variantes; descargar solo la variante deseada para no necesitar ese espacio.
-- Requiere GPU AMD RDNA4 para el rendimiento declarado; el rendimiento en otras arquitecturas no esta documentado.
-- No hay informacion sobre sesgos, alucinacion o cobertura de idiomas del base en el material proporcionado; las advertencias habituales de un modelo generativo multimodal siguen aplicando.
-- La evaluacion del autor usa un conjunto de calibracion distinto del de evaluacion, pero no se documenta el metodo de calibracion ni su variabilidad entre ejecuciones.
-- La variante `tp: 3` esta explicitamente prohibida por la forma de las cabezas de atencion; una configuracion mal puesta puede fallar al arrancar.
+- El modelo está fuertemente ajustado por RL al formato de chat nativo de Gemma 4 (`<bos><|turn>user...<turn|>`); el propio autor advierte que en texto sin formato o fuera de distribución el comportamiento puede degradarse.
+- La cuantización conlleva pérdida de calidad no nula: el KLD medio en chat limpio crece de 0,025886 (m658) a 0,083414 (m362), con hasta 44 cambios de alta confianza sobre 16.839 posiciones en el tier más compacto.
+- Riesgo de alucinación: no se dispone de evaluaciones específicas de tasas de alucinación; el modelo base es un modelo de lenguaje generativo y está sujeto a errores factuales.
+- Restricciones de licencia: la licencia Gemma impone condiciones de uso comercial, política de uso prohibido y obligaciones de atribución; debe revisarse antes de un despliegue en producción.
+- Dependencia de un runtime propietario: los contenedores `.rad` solo son compatibles con Radiance 2.14.0+ y el plugin `radiance-ktq` r0.7.18+, orientados a AMD ROCm y RDNA 4; no hay soporte documentado para GPUs NVIDIA ni para otros motores de inferencia.
+- Idiomas soportados no disponibles: no se ha publicado la lista de idiomas del modelo base en esta información.
+- El repositorio de 479 GB contiene los cinco tiers; descargar el conjunto completo requiere un espacio en disco considerable y conviene seleccionar únicamente el tier necesario.
+- Soporte de concurrencia y throughput medidos únicamente en configuración TP2 sobre dos R9700; en hardware inferior el rendimiento puede ser sustancialmente menor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/keptn/gemma4-31b-exl3
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Runtime Radiance: https://git.stilldeadco.de/radiance/radiance-ro
-- Plugin `radiance-ktq`: https://git.stilldeadco.de/ktquant/radiance-ktq
-- Checksums: `SHA256SUMS` en el repositorio de Hugging Face
-- Contacto citado por el autor: mail@ktquant.org (`@keptn42`, `@Hero422`)
+- Plugin radiance-ktq: https://git.stilldeadco.de/ktquant/radiance-ktq
+- Releases del plugin: https://git.stilldeadco.de/ktquant/radiance-ktq/releases
+- Ejemplo de configuración TP2: https://git.stilldeadco.de/ktquant/radiance-ktq/src/branch/main/examples/gemma4-31b-tp2.yaml

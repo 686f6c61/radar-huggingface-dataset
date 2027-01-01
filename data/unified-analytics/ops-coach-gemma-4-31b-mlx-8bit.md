@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`ops-coach-gemma-4-31b-MLX-8bit` es una adaptacion cuantizada en 8 bits para Apple Silicon (formato MLX) del modelo `ops-coach-gemma-4-31b`, un fine-tuning de `google/gemma-4-31B-it` orientado a coaching operativo, liderazgo de equipos y mejora continua. Lo publica Unified Analytics, consultora noruega, y esta disenado para ejecutarse integramente en local en Mac con memoria unificada alta (48-64 GB o mas), de modo que planes operativos, notas internas y conversaciones laborales sensibles no salen del equipo del usuario.
+`ops-coach-gemma-4-31b-MLX-8bit` es un ajuste fino del modelo `google/gemma-4-31B-it` publicado por Unified Analytics, orientado a coaching operativo, liderazgo de equipos, comunicacion laboral y mejora continua. El modelo se distribuye en formato MLX de 8 bits con cuantizacion afin (grupo 64, 8,65 bits por peso) y ocupa 31,0 GB en disco, lo que permite ejecutarlo completamente en local sobre Apple Silicon de alta memoria (Mac Studio y portatiles con 48-64 GB o mas de memoria unificada) sin enviar datos a la nube.
 
-El modelo hereda del base una ventana de contexto nativa de 262.144 tokens y soporte de modo de razonamiento con etiquetas think. Cubre diez idiomas europeos: noruego, sueco, danes, neerlandes, aleman, polaco, frances, espanol, italiano e ingles. La cuantizacion es afin de 8 bits con grupo de 64 y 8,65 bits por peso, lo que ocupa 31,0 GB en disco y se presenta como practicamente sin perdida frente a BF16.
+Su relevancia reside en dos factores: por un lado, hereda del modelo base una ventana de contexto nativa de 262.144 tokens y soporte nativo de modo pensamiento, lo que habilita sesiones largas de analisis documental y conversaciones multi-turno complejas; por otro, cubre diez idiomas europeos (noruego, sueco, danes, neerlandes, aleman, polaco, frances, espanol, italiano e ingles), algo poco frecuente en modelos ajustados de este tamano. El ajuste esta disenado para que el asistente pregunte primero sobre el contexto real del usuario antes de proponer planes genericos.
 
-Su relevancia actual radica en la combinacion de tres factores: un modelo de 31B con contexto muy largo, un ajuste especifico para un dominio profesional concreto y un despliegue 100 % local en hardware de consumo de gama alta (Apple M-series), sin depender de APIs en la nube.
+Las cifras de descargas (41) y likes (13) son muy bajas, lo que indica que se trata de un lanzamiento reciente (creado el 28 de diciembre de 2026) con validacion limitada por la comunidad. No se ha publicado informacion sobre la licencia del ajuste, lo que debe tenerse en cuenta antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura Gemma 4; no se detalla variante concreta en la informacion disponible) |
-| Parametros totales | 31B (segun nombre y modelo base; recuento no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (nativa del modelo base) |
+| Arquitectura | Transformer autoregresivo derivado de Gemma 4 (soporte de modo pensamiento nativo); arquitrectura exacta no disponible |
+| Parametros totales | 31B segun el modelo base `google/gemma-4-31B-it` (recuento sin verificar) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (heredada del modelo base) |
 | Tipos de cuantizacion | MLX 8-bit afin, group size 64, 8,65 bits por peso |
 | Idiomas soportados | en, nb, sv, da, nl, de, pl, fr, es, it |
-| Licencia | no disponible |
-| Formato de pesos | MLX (safetensors), libreria `mlx` / `mlx-vlm` |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (MLX), 31,0 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `google/gemma-4-31B-it`, un transformer de 31.000 millones de parametros con ventana de contexto de 262.144 tokens y soporte nativo de razonamiento con etiquetas think. La informacion disponible no detalla la composicion del dataset de ajuste, el numero de tokens empleados ni si se aplicaron tecnicas de RLHF o DPO; tampoco se especifica si la arquitectura concreta de Gemma 4 incorpora innovaciones como atencion lineal o decodificacion especulativa.
+El modelo parte de `google/gemma-4-31B-it`, un modelo de 31.000 millones de parametros con soporte nativo de pensamiento y una ventana de contexto de 262.144 tokens. Sobre esa base se aplico un ajuste fino orientado a dominios de liderazgo operativo, gestion de turnos, comunicacion interna y mejora continua en diez idiomas europeos. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste.
 
-La innovacion principal de esta release es el empaquetado: una cuantizacion afin de 8 bits en formato MLX con group size 64 (8,65 bpw) que reduce el peso en disco a 31,0 GB manteniendo, segun el autor, una fidelidad practicamente equivalente a BF16. El modelo se carga mediante `mlx-vlm` (no `mlx-lm`), lo que indica que la arquitectura de Gemma 4 requiere el soporte de vision-language de MLX. El ajuste esta orientado a un estilo conversacional concreto: escuchar primero, hacer preguntas fundamentadas sobre la jornada real del usuario y co-disenar pasos siguientes, en lugar de volcar listas genericas en el primer turno.
+La innovacion tecnica principal es la cuantizacion MLX de 8 bits con parametros afin y group size 64, que mantiene 8,65 bits por peso y, segun el autor, se comporta de forma casi sin perdidas frente al BF16 original. El autor indica que Gemma 4 requiere `mlx-vlm` (no `mlx-lm`) para obtener soporte nativo de arquitectura en Apple Silicon. El ajuste se orienta a un estilo de respuesta que pregunta antes de proponer, con la etiqueta de pensamiento activada por defecto para favorecer la curiosidad disciplinada en conversaciones multi-turno.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en diez idiomas europeos (en, nb, sv, da, nl, de, pl, fr, es, it).
-- Razonamiento con modo de pensamiento activable mediante `enable_thinking=True` en la plantilla de chat; funciona tambien con el razonamiento desactivado.
-- Coaching operativo y de liderazgo: gestion de equipos, comunicacion, rutinas, mejora continua y resolucion de conflictos entre turnos.
-- Ventana de contexto de 262.144 tokens, adecuada para sesiones largas con multiples documentos.
-- Respuesta en el idioma del usuario (comportamiento indicado en el prompt de sistema de ejemplo).
-- Servidor local compatible con la API de OpenAI mediante `mlx_vlm.server`.
-- Integracion con LM Studio (motor MLX).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible, aunque el modelo base es de la familia Gemma 4 y se carga con `mlx-vlm`.
+- Generacion de texto conversacional y razonamiento multi-turno, con soporte nativo de etiquetas think y opcion de desactivarlo.
+- Coaching operativo: exploracion del contexto laboral del usuario y cocreacion de pasos siguientes.
+- Soporte multilingue en diez idiomas europeos (en, nb, sv, da, nl, de, pl, fr, es, it), con instancias de documentacion y conversacion en espanol incluido.
+- Gestion de contexto largo (hasta 262.144 tokens) para sesiones con historial extenso o documentos.
+- Servidor local compatible con la API de OpenAI mediante `mlx-vlm.server`.
+- Integracion con LM Studio y ejecucion via lineas de comandos de `mlx-vlm`.
+- Capacidad de respuesta en el mismo idioma que el usuario, segun el prompt de sistema sugerido.
+- No se documenta soporte especifico de tool calling, vision, audio ni uso de agentes multi-paso, aunque el modelo base y la libreria `mlx-vlm` podrian habilitar vision; no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Coaching de liderazgo operativo en local: un responsable de turno plantea un conflicto entre dos lideres de turno y el modelo pregunta primero por el contexto real antes de proponer pasos, con temperatura 0,4-0,5 para respuestas sobrias. Es adecuado porque el ajuste esta entrenado especificamente para ese patron de conversacion.
-- Gestion de la privacidad en entornos regulados: planes operativos, notas internas y conversaciones laborales se procesan en el propio Mac sin salir a la nube, gracias al despliegue MLX local. Relevante para organizaciones con requisitos de confidencialidad estrictos.
-- Equipos multilingues en Europa del Norte y Central: un mismo asistente atiende en noruego, sueco, danes, neerlandes, aleman y polaco sin cambiar de modelo, util para empresas con plantilla distribuida en varios paises.
-- Mejora continua y retrospectivas: sesiones largas de analisis de procesos con documentos extensos aprovechando los 262.144 tokens de contexto para cargar procedimientos, actas y notas en una sola conversacion.
-- Formacion de mandos intermedios: simulacion de conversaciones dificiles (retroalimentacion, delegacion, gestion de turnos) con el modo de razonamiento activado para obtener respuestas mas matizadas.
-- Asistencia en la estandarizacion de handovers entre turnos: el modelo co-disenia rutinas de traspaso de turno a partir de la descripcion del flujo actual del usuario, como ilustra el ejemplo de la model card en aleman y sueco.
-- Despliegue en estaciones de trabajo Apple Silicon de gama alta: integracion via servidor local OpenAI-compatible para conectar herramientas internas (chat corporativo, wikis) sin infraestructura GPU dedicada.
+- Coaching operativo en almacen o produccion: el modelo guia al supervisor para identificar cuellos de botella en el turno, preguntas sobre turnos, personas y tareas concretas y propone cambios incrementales. Su tamano de 31B y contexto de 262k permiten incorporar partes de turno e historiales largos.
+- Comunicacion interna multilingue: un equipo con personal en Noruega, Suecia, Dinamarca y Espana puede mantener conversaciones en su idioma de trabajo, ya que el modelo cubre los diez idiomas europeos y responde en el idioma del usuario.
+- Preparacion de reuniones y retroalimentacion: sesiones con un directivo o coordinador para ensayar conversaciones dificiles, con preguntas guia y planes de accion realistas a partir del contexto laboral aportado.
+- Documentacion operativa y procedimientos: con 262.144 tokens de contexto, se pueden cargar manuales de turno, politicas internas y actas para redactar resumenes o proponer mejoras sobre ese material local.
+- Mejora continua en equipos pequenos: analisis de rutinas diarias y propuesta de experimentos incrementales sin enviar datos sensibles a servidores externos.
+- Asistencia local para datos sensibles: al ejecutarse en un Mac con MLX, las notas internas y planes permanecen en el dispositivo, adecuado para entornos con requisitos de privacidad ligados a confidencialidad de negocio.
+- Prototipado de asistentes de direccion: desarrollo de demos locales en Apple Silicon con servidor OpenAI-compatible para integrar en herramientas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento medido es la velocidad de generacion en Apple M5 Max (128 GB de memoria unificada) con `mlx-vlm 0.8.6` y `mlx 0.33.0`: aproximadamente 12-13 tokens por segundo.
+El unico dato de rendimiento publicado en la model card es la velocidad de generacion en un Apple M5 Max con 128 GB de memoria unificada: aproximadamente 12-13 tokens por segundo usando `mlx-vlm 0.8.6` y `mlx 0.33.0`.
+
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni comparativas cuantitativas).
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 48-64 GB o mas en Apple Silicon; el autor lo indica como ideal para sesiones RAG largas con multiples documentos.
-- Tamano en disco: 31,0 GB (pesos MLX 8-bit).
-- Hardware de referencia medido: Apple M5 Max con 128 GB de memoria unificada, ~12-13 tok/s.
-- Compatibilidad: exclusivamente Apple Silicon mediante MLX; no hay versiones GGUF en este repositorio (el autor publica variantes GGUF Q4_K_M, Q5_K_M y Q8_0 en repositorios hermanos para Ollama/`llama.cpp` en NVIDIA, AMD, CPU y Mac).
-- Opciones de despliegue: `mlx-vlm` (CLI y Python), servidor local OpenAI-compatible con `python -m mlx_vlm.server --port 8080`, y LM Studio con motor MLX.
-- Ajustes de inferencia recomendados: temperatura 0,4-0,5, top-p 0,9-0,95, razonamiento activado para mejor disciplina multi-turno.
-- No cabe en GPUs de consumo con menos de 48 GB de memoria unificada en esta cuantizacion; para equipos de 32 GB el autor ofrece la variante MLX 4-bit de 18,0 GB.
+- VRAM o memoria unificada estimada: 48-64+ GB de memoria unificada en Apple Silicon para este build de 8 bits de 31,0 GB en disco; el margen restante cubre el contexto largo y la sobrecarga de MLX.
+- GPU recomendadas: Apple M5 Max con 128 GB (medido), y Apple Silicon con al menos 48-64 GB de memoria unificada.
+- No cabe en GPU consumer con 24 GB o menos (como RTX 4090) en esta cuantizacion; para NVIDIA, AMD o CPU hay que usar la variante GGUF del mismo autor (`ops-coach-gemma-4-31b-GGUF`, 18,7-32,6 GB en Q4_K_M a Q8_0).
+- Opciones de despliegue: `mlx-vlm` (CLI y Python), `mlx-vlm.server --port 8080` con API compatible con OpenAI, LM Studio con motor MLX; para otras plataformas, los builds GGUF del autor con Ollama o llama.cpp.
+- Rendimiento: ~12-13 tokens/s en Apple M5 Max (128 GB); latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Hardware recomendado | Licencia |
+| Modelo | Formato / tamano | Contexto | Rendimiento publicado | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| `ops-coach-gemma-4-31b-MLX-8bit` (este) | 31B | 262.144 | MLX 8-bit, 31,0 GB | 48-64+ GB Apple Silicon | no disponible |
-| `ops-coach-gemma-4-31b-MLX-4bit` (hermano) | 31B | 262.144 | MLX 4-bit mixed_4_6, 18,0 GB | 32+ GB Apple Silicon | no disponible |
-| `ops-coach-gemma-4-12b-MLX-8bit` (hermano) | 12B | no disponible | MLX 8-bit, 12,0 GB | 24+ GB Apple Silicon (solo nb, sv, en) | no disponible |
-| `ops-coach-gemma-4-31b-GGUF` (hermano) | 31B | 262.144 | GGUF Q4_K_M / Q5_K_M / Q8_0, 18,7-32,6 GB | Ollama / llama.cpp (NVIDIA, AMD, CPU, Mac) | no disponible |
+| `ops-coach-gemma-4-31b-MLX-8bit` | MLX 8-bit, 31,0 GB | 262.144 tokens | 12-13 tok/s en M5 Max; sin benchmarks de tareas | No disponible | Apple Silicon 48-64+ GB |
+| `ops-coach-gemma-4-31b-MLX-4bit` | MLX 4-bit mixto 4-6, 18,0 GB | 262.144 tokens (modelo base) | No disponible | No disponible | Apple Silicon 32+ GB |
+| `ops-coach-gemma-4-31b-GGUF` | GGUF Q4_K_M a Q8_0, 18,7-32,6 GB | 262.144 tokens (modelo base) | No disponible | No disponible | NVIDIA, AMD, CPU, Mac |
+| `ops-coach-gemma-4-12b-MLX-8bit` | MLX 8-bit, 12,0 GB | No disponible | No disponible | No disponible | Apple Silicon 24+ GB |
+| `google/gemma-4-31B-it` | Base BF16 (modelo de referencia) | 262.144 tokens | No disponible | No disponible | Multiplataforma |
 
-La comparativa se limita a las variantes hermanas publicadas por el mismo autor, ya que la informacion disponible no incluye datos de modelos de terceros comparables en la misma tarea de coaching operativo.
+No se dispone de datos de rendimiento en benchmarks de tareas para ninguna de las alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible en la informacion proporcionada: no se puede confirmar si se permite uso comercial; conviene verificarla antes de desplegar en produccion.
-- El modelo esta ajustado para coaching operativo y liderazgo; su comportamiento fuera de ese dominio no esta documentado y puede ser menos fiable.
-- No sustituye a asesoria legal certificada, atencion medica o clinica, ni evaluaciones formales de salud laboral, segun el propio autor.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la tasa de errores factuales.
-- Sesgos conocidos no documentados en la informacion disponible.
-- El idioma de ajuste se concentra en noruego, sueco y danes junto con ingles; el rendimiento en espanol, italiano, polaco, neerlandes, aleman y frances no esta respaldado por evaluaciones publicadas.
-- Requiere `mlx-vlm` (no `mlx-lm`) para cargar la arquitectura de Gemma 4; el uso con otras librerias no esta garantizado.
-- El recuento de parametros de 31B proviene del nombre del modelo y del base, no de una verificacion independiente.
-- La cuantizacion 8-bit se anuncia como practicamente sin perdida, pero no se aportan metricas de evaluacion que lo confirmen.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso comunitario que sirva de validacion.
+- Licencia no disponible: el repositorio no declara licencia, lo que impide conocer las condiciones de uso comercial y de redistribucion. Es un riesgo relevante para produccion.
+- No sustituye a asesoramiento legal certificado, atencion medica o clinica ni evaluaciones formales de salud laboral, segun la model card.
+- Riesgo de alucinacion: no se publican evaluaciones cuantitativas; como modelo generativo de 31B, puede producir afirmaciones inexactas sobre procedimientos o normativa.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar ajustado a un dominio concreto, puede mostrar sesgos por sobre-ajuste a practicas operativas europeas.
+- Cobertura idiomatica: diez idiomas europeos, pero no se documenta el nivel de calidad por idioma ni su rendimiento fuera de ese conjunto.
+- Advertencia tecnica de ejecucion: Gemma 4 necesita `mlx-vlm` (no `mlx-lm`) en Apple Silicon; esto limita las herramientas compatibles.
+- Memoria: 31,0 GB de pesos y margen para contexto largo exigen 48-64 GB de memoria unificada; en equipos de 32 GB no es viable sin recurrir a la variante de 4 bits.
+- Verificacion de parametros: el recuento de parametros no esta verificado y no debe usarse para inferir VRAM; los datos de memoria proceden de la model card del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Demo en vivo: https://coach.unifiedanalytics.no
+- Demo: https://coach.unifiedanalytics.no
 - Organizacion: https://unifiedanalytics.no
-- Hermano MLX 4-bit 31B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-MLX-4bit
-- Hermano MLX 8-bit 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-MLX-8bit
-- Hermano MLX 4-bit 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-MLX-4bit
-- Hermano GGUF 31B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-GGUF
-- Hermano GGUF 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-GGUF
+- Variante MLX 4-bit 31B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-MLX-4bit
+- Variante GGUF 31B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-GGUF
+- Variante MLX 8-bit 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-MLX-8bit
+- Variante MLX 4-bit 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-MLX-4bit
+- Variante GGUF 12B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-GGUF

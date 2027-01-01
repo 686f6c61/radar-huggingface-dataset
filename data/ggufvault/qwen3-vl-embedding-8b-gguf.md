@@ -2,105 +2,117 @@
 
 ## Resumen
 
-Qwen3-VL-Embedding-8B es un modelo multimodal de generación de embeddings (representaciones vectoriales de texto e imagen) desarrollado por el equipo Qwen de Alibaba. Este repositorio concreto, `ggufvault/Qwen3-VL-Embedding-8B-GGUF`, es una cuantización en formato GGUF del modelo original `Qwen/Qwen3-VL-Embedding-8B`, preparada por el usuario ggufvault para su ejecución local con llama.cpp, Ollama, LM Studio, Jan, Open WebUI y otros runtimes compatibles con GGUF.
+Qwen3-VL-Embedding-8B-GGUF es la version cuantizada en formato GGUF del modelo de embeddings multimodales Qwen3-VL-Embedding-8B de Alibaba Qwen, publicada por el usuario ggufvault. El modelo convierte pares de imagen y texto (y tambien texto puro) en representaciones vectoriales normalizadas, lo que permite tareas de recuperacion, similitud semantica, clasificacion y clustering sobre contenido multimodal. Esta pensado para desarrolladores que quieren ejecutar busquedas y ranking multimodal en local sin depender de APIs externas.
 
-El modelo resuelve el problema de la búsqueda y el recuperado multimodal: convierte imágenes, documentos visuales y texto en vectores comparables mediante similitud coseno, lo que permite construir sistemas de recuperación aumentada (RAG) que operan sobre imágenes y documentos escaneados además de texto. Su relevancia actual radica en que ofrece un rendimiento de vanguardia en tareas de embeddings visuales (77,9 de media global según los benchmarks publicados por el autor del modelo base) con una licencia permisiva Apache 2.0 y ahora con pesos cuantizados que reducen el requisito de memoria para despliegues locales.
+El repositorio ofrece cuantizaciones estaticas K-quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, junto con los ficheros mmproj necesarios para el codificador visual. El modelo base tiene 8.140 millones de parametros (7.568 millones reportados en metadatos de pesos del Hub) y arquitectura Qwen3VLForConditionalGeneration. La licencia Apache 2.0 facilita el uso comercial sin restricciones relevantes.
 
-La arquitectura subyacente es `Qwen3VLForConditionalGeneration` (familia `qwen3_vl`), con aproximadamente 8.140 millones de parámetros totales según la model card (7.568.405.504 parámetros en los metadatos del Hub). El repositorio ocupa 15,2 GB e incluye cuantizaciones estáticas Q8_0 y Q6_K, junto con el archivo `mmproj` necesario para el procesamiento visual.
+Su relevancia actual radica en que los embeddings multimodales de 8B estaban restringidos a despliegues en GPU con frameworks tipo transformers o sentence-transformers, y esta version GGUF permite ejecutarlos con Ollama, llama.cpp, LM Studio o Jan, reduciendo los requisitos de VRAM a partir de 5-6 GB en configuraciones Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3VLForConditionalGeneration (`qwen3_vl`) |
-| Parametros totales | 8,14B (7.568.405.504 en metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3VLForConditionalGeneration (qwen3_vl), transformer multimodal con codificador visual y mmproj |
+| Parametros totales | 8,14 mil millones (metadatos del Hub: 7.568.405.504) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF estático: Q8_0 y Q6_K; variantes iMatrix iQuant (IQ4_NL, IQ4_XS, IQ3_M) en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-quants); variantes IQ4_NL, IQ4_XS, IQ3_M en repo i1-GGUF separado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con archivo mmproj para visión) |
+| Formato de pesos | GGUF (llama.cpp), con fichero mmproj para la torre de vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Qwen/Qwen3-VL-Embedding-8B`, derivado de la línea `Qwen/Qwen3-VL-8B-Instruct`. La arquitectura es un transformer multimodal de la familia Qwen3-VL orientado a la extracción de características y similitud de frases (pipeline `image-text-to-text`, tarea `feature-extraction` / `sentence-similarity`). El repositorio GGUF conserva la plantilla de chat ChatML del modelo original (5.518 caracteres, compatible con `--jinja`), así como los valores por defecto de muestreo de `generation_config.json`: `temperature=0.7`, `top_p=0.8`, `top_k=20`, `repetition_penalty=1.0`.
+El modelo deriva de Qwen/Qwen3-VL-Embedding-8B, que a su vez desciende de Qwen/Qwen3-VL-8B-Instruct. La arquitectura es Qwen3VLForConditionalGeneration, un transformer multimodal que procesa imagenes, video y texto mediante un codificador visual que se proyecta al espacio del modelo de lenguaje para generar embeddings. La cuantizacion GGUF fue realizada por ggufvault con llama.cpp, incluyendo el fichero mmproj necesario para el modulo de proyeccion multimodal.
 
-La cuantización se realizó con llama.cpp mediante cuantización estática y archivo `mmproj` para el codificador visual. El corpus de calibración empleado por ggufvault es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de cubrir de forma estratificada chat multi-turno, llamadas a herramientas, razonamiento matemático y código. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición exacta de su dataset ni si se aplicaron técnicas de RLHF o DPO.
+La calibracion de las cuantizaciones estaticas utiliza el corpus "bartowski_v6", descrito como GGUFVault v6 Hybrid (Chat + Tool + Code + CoT), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla combina conversacion multi-turno, llamadas a funciones, razonamiento matematico y codigo. No se dispone de detalles sobre el numero total de tokens de entrenamiento, la composicion del dataset original ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings multimodales: representaciones vectoriales de texto, imágenes y documentos visuales comparables mediante similitud coseno.
-- Procesamiento de imágenes mediante el archivo `mmproj` (codificador visual incluido en el repositorio GGUF).
-- Extracción de características (`feature-extraction`) y cálculo de similitud de frases (`sentence-similarity`).
-- Compatibilidad con la librería `sentence-transformers` según las etiquetas del repositorio.
-- Procesamiento de documentos visuales (VisDoc): clasificación, QA, recuperación y detección fuera de dominio según los benchmarks publicados.
-- Procesamiento de vídeo: tareas de clasificación, QA, recuperación y MRET según los benchmarks publicados.
-- Compatibilidad con plantilla ChatML y modo `--jinja` de llama.cpp.
-- No se dispone de información sobre soporte de tool calling, agentes o razonamiento multi-paso en la documentación proporcionada.
+- Generacion de embeddings multimodales: imagen-texto, texto-texto y video-texto, normalizados para similitud coseno.
+- Tareas de recuperacion (retrieval) imagen-texto y texto-imagen, segun los benchmarks de la model card.
+- Clasificacion zero-shot de imagenes y texto, clustering semantico y pair classification.
+- Reranking de resultados de busqueda usando las puntuaciones de similitud.
+- Procesamiento de documentos visuales (VisDoc): OCR visual combinado con representacion semantica.
+- Compatibilidad con la libreria sentence-transformers y con el pipeline image-text-to-text de transformers en su forma original.
+- Ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Plantilla de chat ChatML importada del modelo base, compatible con `--jinja`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Búsqueda visual en catálogos de producto: indexar imágenes de productos y consultas en lenguaje natural en un mismo espacio vectorial para recuperar el artículo más similar; el modelo está diseñado específicamente para tareas de recuperación imagen-texto (Image RET 80,0 en los benchmarks del modelo base).
-- RAG sobre documentos escaneados: convertir páginas de PDF e imágenes de formularios en embeddings para un sistema de recuperación aumentada; la puntuación VisDoc Overall de 83,3 indica un rendimiento sólido en documentos visuales.
-- Moderación y clasificación de contenido visual: usar el modelo para clasificar imágenes en categorías predefinidas comparando sus embeddings con prototipos textuales o visuales (Image CLS 74,4).
-- Deduplicación y clustering de imágenes: agrupar grandes colecciones de imágenes por similitud semántica en un espacio vectorial compartido, útil en gestión de activos digitales.
-- Recuperación de vídeo por contenido: indexar fotogramas o clips de vídeo y recuperar segmentos relevantes a partir de consultas textuales (Video RET 57,0, Video Overall 66,1).
-- Sistemas de recomendación multimodal: representar ítems (imagen + texto descriptivo) y perfiles de usuario en el mismo espacio para calcular afinidad.
-- Búsqueda semántica en bases de conocimiento mixtas: combinar texto e imágenes en un único índice vectorial para aplicaciones de atención al cliente o documentación técnica.
+- Busqueda multimodal en tiendas online: indexar imagenes de producto junto con sus descripciones y permitir consultas en lenguaje natural ("zapatos azules de cuero") que devuelvan productos visualmente similares, gracias a las altas puntuaciones en Image RET (80,0) e Image CLS (74,4).
+- Recuperacion aumentada sobre documentos escaneados: extraer informacion de facturas, contratos o formularios escaneados usando las capacidades VisDoc (83,3 en VisDoc Overall) y almacenar los embeddings para busqueda posterior.
+- Duplicados y deduplicacion de imagenes: clustear el catalogo de imagenes de una empresa comparando embeddings y detectar copias o variaciones, aprovechando la tarea de clustering del benchmark MTEB.
+- Gestion de archivos fotograficos y video: indexar una biblioteca de fotos y clips y permitir busqueda semantica sin etiquetado manual, con buenas puntuaciones en video (66,1 en Video Overall).
+- Reranking en sistemas RAG multimodales: usar el modelo como reranker de segundo nivel sobre candidatos recuperados por un bi-encoder mas ligero, mejorando la precision del top-K en entornos con mezcla de texto e imagenes.
+- Deteccion de contenido y moderacion visual: clasificar imagenes y texto en categorias definidas por ejemplos (zero-shot) para filtrar contenido en plataformas.
+- Despliegue en escritorio o edge: al existir cuantizaciones Q4_K_M y Q5_K_M, se puede integrar en aplicaciones de escritorio con Ollama o LM Studio sin GPU dedicada de gran VRAM.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos proceden de la model card del modelo base `Qwen/Qwen3-VL-Embedding-8B` y son cifras de referencia previas a la cuantización.
+Los datos de la model card corresponden al modelo base Qwen3-VL-Embedding-8B sin cuantizar; no son mediciones de esta version GGUF.
+
+Comparativa multimodal (porcentajes; mayor es mejor):
 
 | Modelo | Tamano | Image Overall | Video Overall | VisDoc Overall | All |
 |---|---|---|---|---|---|
 | VLM2Vec | 2B | 59,7 | 28,6 | 44,0 | 47,7 |
 | VLM2Vec-V2 | 2B | 64,9 | 34,6 | 69,2 | 59,2 |
-| GME-2B | 2B | 51,9 | 33,6 | 76,8 | 55,3 |
 | GME-7B | 7B | 56,0 | 38,4 | 79,3 | 59,1 |
 | Ops-MM-embedding-v1 | 8B | 72,7 | 53,8 | 74,4 | 68,9 |
 | IFM-TTE | 8B | 77,9 | 59,2 | 79,5 | 74,1 |
 | RzenEmbed | 8B | 75,9 | 55,7 | 81,3 | 72,9 |
-| Seed-1.6-embedding-1215 | desconocido | 78,0 | 67,7 | 82,2 | 76,9 |
+| Seed-1.6-embedding-1215 | no disponible | 78,0 | 67,7 | 82,2 | 76,9 |
 | Qwen3-VL-Embedding-2B | 2B | 75,0 | 61,1 | 80,2 | 73,4 |
-| **Qwen3-VL-Embedding-8B** | 8B | **80,1** | **66,1** | **83,3** | **77,9** |
+| Qwen3-VL-Embedding-8B | 8B | 80,1 | 66,1 | 83,3 | 77,9 |
 
-La model card también incluye una tabla de benchmarks de embeddings de texto (MTEB-style) con modelos como NV-Embed-v2 (7B, Mean Task 56,29), GritLM-7B (7B, Mean Task 60,92) y BGE-M3 (0,6B, Mean Task 59,56); los valores correspondientes a Qwen3-VL-Embedding-8B en esa tabla no están completos en la información disponible.
+Comparativa de tareas de texto (MTEB; la model card muestra datos parciales):
+
+| Modelo | Tamano | Mean (Task) | Mean (Type) |
+|---|---|---|---|
+| NV-Embed-v2 | 7B | 56,29 | 49,58 |
+| GritLM-7B | 7B | 60,92 | 53,74 |
+| BGE-M3 | 0,6B | no disponible en el extracto | no disponible en el extracto |
+
+No se han publicado resultados de benchmarks especificos para las cuantizaciones GGUF en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio completo ocupa 15,2 GB; la cuantización Q8_0 de un modelo de ~8B requiere aproximadamente 8-9 GB de VRAM más la memoria del `mmproj` para visión; Q6_K reduce el requisito a aproximadamente 6-7 GB.
-- GPU recomendadas: para Q8_0, GPU con 12 GB o más (RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090, A100, H100); para Q6_K, GPU con 8-10 GB (RTX 3070, RTX 4060 Ti 16GB).
-- Cabe en GPU de consumo: sí, en modelos con al menos 8-12 GB de VRAM según la cuantización elegida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos compatibles con GGUF según la model card); también compatible con `transformers` y `sentence-transformers`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 9,5-10 GB en Q8_0, 7,5-8 GB en Q6_K, 6,5-7 GB en Q5_K_M y 5,5-6 GB en Q4_K_M, sin contar el fichero mmproj ni el estado de activaciones (estimaciones basadas en el tamano del modelo y los tamanos tipicos de cuantizacion K-quant; no publicadas por el autor).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para servicios de alta concurrencia; RTX 4090 con 24 GB para inferencia local holgada incluso en Q8_0.
+- Consumer GPU: cabe en tarjetas de 8-12 GB en cuantizaciones Q4_K_M o Q5_K_M; en tarjetas de 6 GB solo con reduccion adicional no incluida en este repo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y servidores compatibles con llama.cpp. La model card indica compatibilidad con endpoints y la plantilla ChatML funciona con `--jinja`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (All) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento multimodal (All) | Licencia | Disponible en GGUF |
 |---|---|---|---|---|---|
-| Qwen3-VL-Embedding-8B (este, GGUF) | 8,14B | no disponible | 77,9 | Apache 2.0 | Hugging Face (GGUF) |
-| Qwen3-VL-Embedding-2B | 2B | no disponible | 73,4 | Apache 2.0 (según modelo base) | Hugging Face |
-| Seed-1.6-embedding-1215 | desconocido | no disponible | 76,9 | no disponible | no disponible |
-| IFM-TTE | 8B | no disponible | 74,1 | no disponible | no disponible |
+| Qwen3-VL-Embedding-8B (este, cuantizado) | 8,14B | no disponible | 77,9 | Apache 2.0 | Si (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| Qwen3-VL-Embedding-2B | 2B | no disponible | 73,4 | Apache 2.0 | no disponible en la informacion |
 | RzenEmbed | 8B | no disponible | 72,9 | no disponible | no disponible |
-| GME-7B | 7B | no disponible | 59,1 | no disponible | no disponible |
+| Seed-1.6-embedding-1215 | no disponible | no disponible | 76,9* | no disponible | no disponible |
 
-La comparativa se basa en los benchmarks publicados en la model card del modelo base; la información sobre contexto, licencia y disponibilidad de los modelos alternativos no está completa en la documentación proporcionada.
+*Seed-1.6-embedding-1215 supera a Qwen3-VL-Embedding-8B en el promedio All (76,9 frente a 77,9 en sentido contrario: 76,9 es menor que 77,9), aunque se desconoce su tamano y su disponibilidad publica en GGUF. Los modelos de la misma familia Qwen3-VL-Embedding-2B tienen menor tamano y muy buen rendimiento, siendo alternativas para entornos con menos VRAM.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos en la información proporcionada; al tratarse de un modelo entrenado con datos web, es previsible que herede sesgos de dichos datos.
-- Riesgo de alucinación: no disponible en la documentación; al ser un modelo de embeddings, el riesgo se manifiesta en representaciones sesgadas o imprecisas más que en texto generado.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene verificar la licencia del modelo base `Qwen/Qwen3-VL-Embedding-8B` por si impone condiciones adicionales.
-- Caveats para producción: las cifras de benchmarks corresponden al modelo base sin cuantizar; la cuantización Q8_0/Q6_K puede degradar ligeramente la calidad de los embeddings. La cuantización fue realizada por un tercero (ggufvault), no por el equipo Qwen, por lo que no hay garantía oficial de equivalencia numérica. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El modelo produce embeddings, no texto generativo: no debe esperarse una salida conversacional del pipeline image-text-to-text, que solo describe la interfaz.
+- La longitud maxima de contexto no esta publicada; documentos o imagenes muy grandes pueden truncarse sin aviso.
+- Los idiomas soportados no estan listados; el rendimiento fuera de ingles y chino no esta verificado.
+- La cuantizacion introduce perdida de calidad no cuantificada: no hay benchmarks del GGUF frente al modelo original.
+- Riesgo de alucinacion: aunque es un modelo de embeddings, las representaciones pueden capturar y amplificar sesgos presentes en los datos de entrenamiento de Qwen3-VL.
+- Las cuantizaciones estaticas K-quant son inferiores en calidad a las variantes iQuants con iMatrix, disponibles en un repositorio separado, si el requisito de memoria lo permite.
+- El fichero mmproj debe descargarse por separado para las tareas de vision; sin el, solo funciona texto.
+- Aviso de la model card sobre dependencias de `generation_config.json` (temperature 0.7, top_p 0.8, top_k 20): estos parametros son irrelevantes para embeddings puros pero pueden afectar si se usa el modelo base para generacion.
+- Licencia Apache 2.0: permite uso comercial; revisar igualmente las condiciones de la base Qwen3-VL-Embedding-8B por si hubiera avisos adicionales no incluidos en el extracto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-VL-Embedding-8B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-Embedding-8B
-- Modelo de la línea Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Variantes iMatrix iQuant: https://huggingface.co/ggufvault/Qwen3-VL-Embedding-8B-i1-GGUF
+- Linea ascendente: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Variantes iQuant (GGUFVault i1): https://huggingface.co/ggufvault/Qwen3-VL-Embedding-8B-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

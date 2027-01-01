@@ -1,87 +1,106 @@
 # LutarianBlackBeard/hagglebot-0.6b
 
 ## Resumen
-Hagglebot 0.6B es un modelo de lenguaje especializado en tareas de negociación telefónica, desarrollado por LutarianBlackBeard como componente interno del proyecto Hagglebot, un sistema en el que los agentes de dos personas negocian el precio de un artículo durante una llamada en directo. Parte de Qwen3-0.6B y se ha afinado para cuatro tareas concretas: interpretar lo que un usuario comunica a su agente antes de la llamada, entender comentarios privados durante la conversación, seleccionar una táctica de negociación de un menú previamente tarifado por código, y formular la frase final usando un marcador `PRICE` para el importe.
 
-Con 596 millones de parámetros y un único archivo GGUF Q8 de aproximadamente 0,6 GB, está pensado para ejecutarse en un procesador convencional con alrededor de 1 GB de memoria, sin necesidad de GPU. Su licencia es Apache 2.0 y el idioma soportado es únicamente inglés. Es relevante como ejemplo de fine-tuned de tamaño muy reducido orientado a una aplicación vertical concreta, donde el código externo fija todos los números y valida las respuestas del modelo, en lugar de confiar en el modelo como razonador general.
+Hagglebot 0.6B es un ajuste fino de Qwen3-0.6B (596.049.920 parametros, licencia Apache 2.0) desarrollado por LutarianBlackBeard para un unico proposito: ser el modelo de lenguaje que impulsa un agente conversacional que negocia en nombre de una persona durante una llamada telefonica en directo, ya sea contra otro agente o contra una persona. No es un modelo de chat general: tiene seis tareas acotadas (interpretar instrucciones previas del usuario, comentarios privados durante la llamada, intervenciones de la contraparte sin agente, localizacion de hechos conocidos, seleccion de tactica de una lista de precios fijada por codigo y redaccion de la frase con un marcador `PRICE`).
 
-No es un modelo de chat general: el propio autor advierte explícitamente de que no debe usarse para negociar sin los controles de código que acompañan al proyecto.
+Su relevancia practica radica en el despliegue: se distribuye en formato GGUF (cuantizacion de 8 bits) para llama.cpp y corre en un procesador convencional con aproximadamente 1 GB de memoria, lo que permite integrar un agente de negociacion en infraestructura sin GPU. El diseno delega toda la aritmetica y la validacion en codigo externo, de modo que el modelo solo interpreta y redacta; el autor advierte explicitamente de que no debe usarse sin esas comprobaciones. El repositorio ocupa 1,3 GB y acumula 561 descargas y 1 like desde su publicacion el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen3-0.6B (no disponible el detalle interno exacto) |
-| Parametros totales | 596.049.920 (≈0,6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8 (archivo `hagglebot-0.6b-q8.gguf`) |
-| Idiomas soportados | inglés |
+| Arquitectura | Transformer derivado de Qwen3-0.6B (ajuste fino de las 14 capas superiores) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos almacenados en 8 bits; GGUF Q8 (`hagglebot-0.6b-q8.gguf`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo se construye a partir de Qwen3-0.6B (Qwen team, Apache 2.0) mediante un fine-tuning que modifica únicamente las **14 capas superiores**, manteniendo el resto de la red base. Los datos de entrenamiento proceden de tres fuentes propias: un banco de frases elaborado por el equipo, self-play entre dos agentes y líneas generadas por agentes basados en Qwen3-4B que debatieron entre sí. No se han usado llamadas reales ni datos personales.
 
-Los pesos publicados son la media de dos ejecuciones de entrenamiento, almacenados en formato de 8 bits (`hagglebot-0.6b-q8.gguf`, SHA-256 `955fd4a0003c49bd9f82bcf8e4cb2f9e63687785cafa6f6dadc6e83070b38449`). El pipeline de entrenamiento es público en el repositorio de GitHub del proyecto. No se menciona uso de RLHF o DPO, ni detalles sobre número de tokens o composición exacta del dataset.
+El modelo parte de Qwen3-0.6B (Apache 2.0) y aplica entrenamiento adicional sobre las 14 capas superiores, dejando intacto el resto de la red. Los datos de entrenamiento proceden de tres fuentes sinteticas: un banco de frases propio, autojuego (self-play) entre dos agentes y lineas generadas y debatidas por agentes basados en Qwen3-4B (Apache 2.0). No se emplearon llamadas reales ni datos personales. La ultima fase de entrenamiento utilizo 5.787 ejemplos sintetizados por voces artificiales, reproducidos a traves de una linea telefonica simulada y transcritos de nuevo por un reconocedor de voz, partiendo de la media de dos ejecuciones anteriores. El pipeline de entrenamiento es publico.
+
+La innovacion principal no es arquitectonica sino de diseno del sistema: el modelo no calcula precios ni valida hechos, sino que elige una tactica por nombre de un menu cuyos importes fija el codigo y redacta la intervencion insertando el marcador `PRICE` donde corresponde la cifra. El codigo comprueba cada respuesta antes de emitirla. El prompt format esta definido en los ficheros `backend/hagglebot/shorthand.py`, `strategy.py` y `speech.py` del repositorio.
 
 ## Capacidades
-- Interpretación de instrucciones prellamada: entender qué quiere el usuario antes de iniciar la negociación.
-- Comprensión de comentarios privados durante la llamada (los que el usuario comunica solo a su agente).
-- Selección de tácticas de negociación por nombre, a partir de un menú cuyos precios y condiciones fija el código externo.
-- Generación de la frase de réplica con el hueco `PRICE` reservado para que el código inserte el importe.
-- Abstención ante baja confianza: cuando no entiende una pista o jerga, el sistema pide aclaración al usuario.
-- Modo conversacional en inglés, orientado a diálogo corto de negociación.
+
+- Interpretacion de instrucciones del usuario antes de la llamada (preferencias, limites y objetivos de negociacion).
+- Procesamiento de comentarios privados del usuario durante la llamada, separados del dialogo con la contraparte.
+- Comprension del discurso de una persona sin agente.
+- Localizacion de hechos conocidos para responder preguntas concretas sobre el objeto negociado.
+- Seleccion de tactica por nombre a partir de un menu previamente valorado por codigo.
+- Generacion de texto con plantilla: redaccion de la intervencion con el marcador `PRICE` en lugar del importe.
+- Capacidad multilingue: limitada a ingles.
+- Capacidad de vision, audio o modo de razonamiento explicito: no disponible.
+- Tool calling y function calling genericos: no disponibles como capacidades del modelo; la interaccion con herramientas se resuelve mediante el protocolo acotado de tacticas y marcadores descrito.
+- Razonamiento multi-paso dentro de las seis tareas definidas; no es un modelo de proposito general.
 
 ## Casos de uso
-- Negociación telefónica automatizada entre agentes: el modelo se integra en el backend de Hagglebot para generar turnos de negociación en tiempo real durante una llamada, apoyándose en el control de precios por código.
-- Asistente de voz para venta de segunda mano: el modelo interpreta el objetivo del vendedor o comprador antes de la llamada y formula ofertas consistentes con el menú de tácticas.
-- Sistemas de puja con reglas de negocio externas: la combinación de un modelo pequeño y código que valida cada importe sirve para entornos donde no se puede confiar en un LLM generalista para fijar cifras.
-- Despliegue local en hardware sin GPU: al caber en ~1 GB de RAM ejecutado con llama.cpp, encaja en entornos de borde, Raspberry Pi o portátiles sin aceleración.
-- Prototipado de agentes de voz dentro de hackathons o demos: el modelo y su pipeline público facilitan reproducir el flujo completo sin dependencias de nube.
-- Investigación sobre fine-tuning de modelos pequeños para tareas verticales: sirve como referencia metodológica por el ajuste limitado a las 14 capas superiores y el uso de self-play.
+
+- Negociacion telefonica automatizada de segunda mano: el modelo gestiona la conversacion en tiempo real sobre una linea de voz, eligiendo tacticas y redactando frases con el marcador `PRICE` que el codigo sustituye por la cifra validada. Es adecuado porque su entrenamiento se realizo sobre voces sinteticas retransmitidas por linea telefonica simulada y transcritas por ASR, exactamente el ruido de canal del caso de uso.
+- Asistente de negociacion para el usuario final: el usuario dicta su objetivo antes de la llamada y emite comentarios privados durante la conversacion; el modelo distingue ambos canales de la voz de la contraparte, lo que permite ajustar la estrategia sin intervenir en la locucion.
+- Evaluacion de estrategias de regateo en investigacion: la seleccion de tactica por nombre sobre un menu de precios fijado por codigo convierte la negociacion en un problema observable y reproducible, util para comparar politicas de negociacion con las reglas escritas como linea base.
+- Prototipos de agentes de voz en hardware sin GPU: con aproximadamente 1 GB de memoria y distribucion GGUF para llama.cpp, el modelo cabe en un procesador de portatil, Raspberry Pi o contenedor de bajo coste, lo que lo hace apto para demos y entornos de desarrollo sin aceleradores.
+- Redaccion de intervenciones restringidas: el patron de generar texto con huecos (`PRICE`) rell enados por codigo es reutilizable en otros dominios donde el modelo no debe producir cifras, fechas o identificadores por si mismo, como presupuestos o citas.
+- Integracion como componente de un pipeline de voz completo: el repositorio proporciona el proceso de descarga y configuracion (`uv sync --extra local`, `python -m hagglebot.get_model`) y la variable `LOCAL_MODEL_PATH`, de modo que el modelo se inserta como eslabon de un sistema mas amplio que orquesta reconocimiento de voz, logica de negocio y sintesis de voz.
+- Evaluacion de robustez frente a asr: el modelo puede emplearse como sujeto de pruebas en tareas de comprension de voz telefonica, donde se miden tasas de acierto y de error sin solicitar aclaracion antes de cometer un fallo.
 
 ## Benchmarks y rendimiento
-Únicos resultados publicados en la model card, correspondientes a exámenes propios del equipo:
 
-| Metrica | Este modelo | Solo reglas escritas |
-| --- | --- | --- |
-| Examen de práctica (207 casos), aciertos | 89,4% | 50,2% |
-| Examen de práctica, errados sin preguntar antes | 4,8% | 29,0% |
-| Examen final (77 casos), aciertos | 89,6% | 50,6% |
-| Examen final, errados sin preguntar antes | 0 de 77 | 19 de 77 |
-| Frases excluidas del entrenamiento (95), aciertos | 77,9% | no ejecutado |
+Los datos publicados por el autor comparan el modelo con una linea base de reglas escritas en tareas de examen propias, no en benchmarks estandar como MMLU o HumanEval.
 
-El autor advierte de que los exámenes y los datos de entrenamiento fueron creados por el propio equipo, por lo que en llamadas reales cabe esperar prestaciones inferiores. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados.
+| Prueba | Modelo | Reglas escritas |
+|---|---|---|
+| Examen de practica, 207 casos, aciertos | 91,3% | 54,6% |
+| Examen de practica, errores sin preguntar antes | 2,4% | 24,2% |
+| El mismo, transmitido por linea telefonica simulada, aciertos | 84,1% | 49,8% |
+| El mismo, errores sin preguntar antes | 5,3% | 25,1% |
+| Examen final, 77 casos, aciertos | 90,9% | 55,8% |
+| Examen final, errores sin preguntar antes | 0 de 77 | 15 de 77 |
+| Examen final para personas sin agente, 40 casos, aciertos | 82,5% | 50,0% |
+| El mismo, errores sin preguntar antes | 3 de 40 | 4 de 40 |
+| Frases excluidas del primer entrenamiento, 95 casos, aciertos | 80,0% | No ejecutado |
+
+Los examenes finales se puntuaron una sola vez sobre esta version; los 77 casos tambien se puntuaron una sola vez sobre la version anterior. El autor indica que tanto los datos de entrenamiento como los examenes son propios y que cabe esperar puntuaciones inferiores con interlocutores reales. No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
-- Memoria estimada: ~1 GB de RAM con la cuantización Q8 publicada.
-- GPU recomendadas: no necesaria; funciona en CPU (procesador ordinario).
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo, aunque está diseñado para no requerirla.
-- Opciones de despliegue: llama.cpp / GGUF; el proyecto ofrece scripts (`uv sync --extra local` y `hagglebot.get_model`) para descargar e integrar el modelo localmente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM/memoria estimada: aproximadamente 1 GB de memoria en cuantizacion de 8 bits segun el autor; el repositorio completo ocupa 1,3 GB.
+- GPU recomendadas: no se especifican; el modelo esta diseñado para ejecutarse en CPU.
+- GPU de consumo: no aplica como requisito; al estar en GGUF puede cargarse en cualquier GPU con llama.cpp, pero el perfil previsto es CPU.
+- Opciones de despliegue: llama.cpp (formato nativo del repositorio) y, por compatibilidad GGUF, Ollama y otros runners basados en llama.cpp. El modelo estan marcado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hagglebot 0.6B | ~0,6B | no disponible | 89,4–89,6% en exámenes propios | Apache 2.0 | GGUF en HF + repo GitHub |
-| Qwen3-0.6B (base) | ~0,6B | no disponible | no disponible en esta ficha | Apache 2.0 | HF |
-| Qwen3-4B (usado en entrenamiento) | ~4B | no disponible | no disponible en esta ficha | Apache 2.0 | HF |
+| Hagglebot 0.6B | 596.049.920 | No disponible | 90,9% en examen final propio de 77 casos; 84,1% en version telefonica simulada | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-0.6B (base) | 0,6B (familia Qwen3) | No disponible | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| Reglas escritas (linea base del autor) | No es un modelo neuronal | No aplica | 55,8% en el mismo examen final de 77 casos | No aplica | Codigo del repositorio |
 
-No se dispone de datos comparativos con otros modelos de negociación especializados en la información proporcionada.
+No se dispone de datos comparativos frente a otros modelos de negociacion conversacional ni frente a benchmarks publicos de Qwen3-0.6B en la informacion suministrada.
 
 ## Limitaciones y advertencias
-- Solo inglés; no cubre otros idiomas.
-- Entrenado con intercambios simulados de segunda mano entre dos personas, no con llamadas reales.
-- Puede malinterpretar jerga y pistas implícitas; el sistema debe pedir aclaración cuando la confianza baja.
-- Puede describir artículos de manera que no coincida con el anuncio original; los controles de código cubren solo los casos conocidos.
-- No debe usarse como modelo generalista de chat.
-- Riesgo de alucinación en importes o descripciones si no se aplica la validación por código descrita por el autor.
-- Resultados de los benchmarks autoinformados y con exámenes propios, sin validación externa.
+
+- Solo ingles y entrenado sobre compraventa de segunda mano entre dos personas; el dominio fuera de ese escenario no esta cubierto.
+- Puede malinterpretar jerga y pistas indirectas; el sistema pregunta al usuario cuando la confianza cae por debajo de un umbral fijado.
+- Puede describir un articulo con caracteristicas que no aparecen en el anuncio; las comprobaciones de Hagglebot bloquean las categorias conocidas, pero no todas.
+- El autor advierte de que no debe usarse para regatear sin las validaciones de codigo: el modelo no fija precios ni verifica hechos por si mismo.
+- Riesgo de alucinacion en la descripcion del objeto negociado, mitigado parcialmente por validaciones externas.
+- No es un modelo de chat general; su uso fuera de las seis tareas previstas no esta soportado.
+- El autor señala las pistas indirectas (por ejemplo, "mi vecino tiene una plataforma que nunca usa") como el area mas debil.
+- Las puntuaciones publicadas proceden de examenes escritos por el propio autor y con interlocutores sinteticos; cabe esperar un rendimiento inferior con llamantes reales.
+- Sin restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0 heredada del modelo base, que exige conservar avisos de licencia y atribucion.
+- Contexto maximo no documentado en la informacion disponible, lo que impide garantizar margen en conversaciones muy largas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/LutarianBlackBeard/hagglebot-0.6b
-- Proyecto GitHub: https://github.com/RatChakraborty/TwilioVoiceAIHackathonProject
-- Pipeline de entrenamiento: https://github.com/RatChakraborty/TwilioVoiceAIHackathonProject/tree/hagglebot/model
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+
+- Modelo en Hugging Face: https://huggingface.co/LutarianBlackBeard/hagglebot-0.6b
+- Repositorio del proyecto (rama `hagglebot/model`): https://github.com/RatChakraborty/TwilioVoiceAIHackathonProject/tree/hagglebot/model
+- Repositorio del proyecto (raiz): https://github.com/RatChakraborty/TwilioVoiceAIHackathonProject
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Fichero GGUF referenciado, SHA-256 `hagglebot-0.6b-q8.gguf`: aaf579910335f67b8909d7bcaa309c305655a79f6fb0c1e932d17b76333d9f49

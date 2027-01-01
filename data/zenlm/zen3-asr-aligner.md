@@ -1,89 +1,76 @@
 # zenlm/zen3-asr-aligner
 
 ## Resumen
+Zen Aligner (ID en el Hub `zenlm/zen3-asr-aligner`, slug de repositorio `zenlm/zen-aligner`) es un modelo abierto de alineamiento forzado entre texto y audio, especializado en asignar marcas de tiempo a nivel de palabra para la generación de subtítulos y leyendas. Lo desarrolla Zen LM, una suite de especialistas independientes co-desarrollada por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation (organización 501(c)(3)).
 
-zen3-asr-aligner (zenlm/zen3-asr-aligner) es un modelo de alineamiento forzado (forced alignment) de voz a texto publicado bajo la marca Zen LM, desarrollado conjuntamente por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation. Su funcion es asignar marcas temporales precisas a transcripciones de audio ya existentes, un paso previo imprescindible para generar subtitulos sincronizados, resaltado de palabras y segmentacion fina de audio. Resuelve el problema de carecer de timestamps fiables cuando se dispone de texto transcrito pero no de su posicion exacta en la pista de audio.
+A diferencia de un modelo de reconocimiento de voz completo, su tarea es recibir una transcripción ya conocida junto con el audio y determinar en qué instante se pronuncia cada palabra, lo que resulta útil en pipelines de subtitulado, doblaje y sincronización. El modelo se publica bajo licencia Apache-2.0, con pesos en formato safetensors y compatibilidad con la librería `transformers` mediante el pipeline `automatic-speech-recognition`.
 
-Se distribuye con la libreria transformers, pipeline automatic-speech-recognition y pesos en safetensors, con 917.728.896 parametros y un repo de 1,8 GB. Soporta los idiomas ingles y chino. El autor lo etiqueta como un checkpoint legado o de utilidad dentro del catalogo Zen LM, no certificado como flagship de generacion de texto; para modelos activos remite a zen7-35b-a3b y zen6-nano.
-
-Es relevante ahora por dos motivos: publica un alineador forzado con licencia Apache-2.0, poco habitual frente a alternativas con licencias mas restrictivas, y se integra en el ecosistema transformers sin requerir infraestructura especifica de alineamiento como Montreal Forced Aligner.
+Los metadatos del Hub indican 917.728.896 parámetros y un tamaño de repositorio de 1,8 GB. La información publicada no detalla la arquitectura interna, el proceso de entrenamiento ni resultados de benchmarks, por lo que los apartados correspondientes se limitan a lo disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_asr (transformer de reconocimiento de voz adaptado a alineamiento forzado) |
+| Arquitectura | no disponible (el Hub la etiqueta como `qwen3_asr` a nivel de tipo de transformers) |
 | Parametros totales | 917.728.896 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+La información disponible no describe la arquitectura interna del modelo. Los metadatos del Hub lo clasifican dentro del tipo `qwen3_asr` de `transformers` y el pipeline es `automatic-speech-recognition`, lo que sugiere una implementación basada en la familia de modelos ASR de Qwen3, pero la model card no confirma detalles sobre capas, mecanismo de atención ni si emplea alguna variante híbrida.
 
-La arquitectura esta basada en qwen3_asr, segun los tags de la model card y el tipo de modelo del Hub, adaptada a la tarea de alineamiento forzado: dado un audio y su transcripcion, el modelo estima la correspondencia temporal entre segmentos de audio y unidades de texto para emitir marcas de tiempo. Los metadatos indican 917.728.896 parametros de pesos completos y un repo de 1,8 GB, coherente con pesos en safetensors de precision alta. El pipeline declarado es automatic-speech-recognition.
-
-No se proporcionan en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (CTC, attention-based o hibridas), uso de RLHF/DPO ni innovaciones tecnicas adicionales. El autor lo clasifica como checkpoint legado o de utilidad del catalogo Zen LM, no certificado para generacion de texto flagship.
+Tampoco se publican datos sobre el entrenamiento: no se indica el número de tokens, la composición del dataset de audio-texto, ni si hubo etapas de ajuste supervisado, RLHF o preferencias. El único dato operativo explícito es que se trata de un modelo de alineamiento forzado (forced alignment) orientado a producir marcas de tiempo por palabra.
 
 ## Capacidades
-
-- Alineamiento forzado de transcripciones sobre audio: asignacion de marcas temporales a nivel de palabra o segmento.
-- Generacion de subtitulos sincronizados a partir de audio y texto transcrito.
-- Timestamping de salidas de ASR para resaltado de palabras y navegacion en interfaces de audio.
-- Soporte multilingue limitado a ingles (en) y chino (zh), segun los metadatos del Hub.
-- Integracion en pipelines automatic-speech-recognition de transformers.
-- No descrito: tool calling, function calling, agentes, modo de razonamiento, vision o audio generativo.
+- Alineamiento forzado entre una transcripción dada y la señal de audio, asignando marcas de tiempo a nivel de palabra.
+- Generación de marcas de tiempo para subtítulos y leyendas.
+- Integración con el pipeline `automatic-speech-recognition` de `transformers`.
+- Soporte de los idiomas inglés (en) y chino (zh) según los metadatos del Hub.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
-
-- Subtitulado de video y podcasts: al alinear la transcripcion con el audio, el modelo produce marcas temporales por palabra o segmento que permiten generar archivos SRT/VTT sincronizados, adecuado para contenido en ingles o chino.
-- Resaltado de palabra en reproductores de audio: usando los timestamps por palabra, una interfaz puede resaltar en tiempo real la palabra que se esta pronunciando, mejorando la accesibilidad de apps de lectura y aprendizaje de idiomas.
-- Segmentacion de corpus de voz para entrenamiento ASR: el alineador permite cortar audios largos en fragmentos exactos emparejados con su texto, util para construir datasets limpios en en y zh.
-- Post-procesado de salidas de ASR sin timestamps: cuando un sistema de reconocimiento devuelve texto plano, el alineador reconstruye los tiempos reales de cada fragmento antes de almacenarlo o mostrarlo.
-- Investigacion en fonetica y linguistica de corpus: los timestamps por palabra permiten localizar rapidamente eventos acusticos en grabaciones etiquetadas y medir duraciones de segmentos.
-- Generacion de capitulos y marcas de tiempo en plataformas en linea: a partir de la transcripcion alineada, se pueden crear capitulos o marcas en un pódcast o una clase para mejorar la navegacion.
-- Evaluacion y control de calidad de ASR: al comparar los tiempos predichos por un sistema ASR con los del alineador, se detectan desincronizaciones o transcripciones erroneas de forma sistematica.
+- Subtitulado automático de vídeo: a partir de una transcripción existente y el audio, el modelo asigna los instantes de inicio y fin de cada palabra para generar ficheros SRT o VTT sincronizados.
+- Sincronización de transcripciones de reuniones: partiendo de una transcripción revisada por humanos, se obtienen marcas de tiempo que permiten navegar por el audio y resaltar el segmento correspondiente.
+- Doblaje y localización: el alineamiento por palabra permite ajustar la duración de frases dobladas y verificar la sincronía con la locución original.
+- Indexación y búsqueda en archivos de audio: las marcas de tiempo habilitan búsquedas por palabra clave que devuelven el instante exacto en el que se pronuncia.
+- Procesado por lotes de archivos de audio en inglés o chino: al ser compatible con el pipeline `automatic-speech-recognition` de `transformers`, puede integrarse en scripts de transcripción masiva.
+- Post-procesado de ASR: combinar la salida de un modelo de transcripción (como Zen ASR o Zen ASR 0.6B, citados en la model card) con este alineador para añadir timestamps por palabra a transcripciones que no los incluyen.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 917.728.896 parametros (aprox. 0,92 mil millones), se estima en torno a 1,8-2 GB en FP16/BF16 y en torno a 1 GB o menos con cuantizacion a 8 bits o 4 bits; es una estimacion a partir del numero de parametros, no publicada por el autor.
-- GPU recomendadas: no disponible; el tamano es pequeno y cabe en GPU de consumo.
-- Cabe en GPU de consumo: si, por tamano de parametros es compatible con tarjetas de consumo tipo RTX 3060 o superiores, incluidas de gama media; no se especifica una lista oficial.
-- Opciones de despliegue: transformers, integrado en el pipeline automatic-speech-recognition; no se documentan opciones de vLLM, llama.cpp, Ollama ni TGI (los pesos estan en safetensors y no se certifican formatos GGUF en la model card).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 917.728.896 parámetros y pesos safetensors en fp16, la estimación ronda los 1,8 GB solo de pesos, más la memoria correspondiente a las activaciones y al extractor de características del audio. La información disponible no detalla cuantizaciones soportadas.
+- GPU recomendadas: no se especifican en la model card. Por tamaño de pesos, el modelo es inferior a 2 GB en precisión de 16 bits, lo que lo hace asequible en GPU de consumo.
+- Cabe en GPU de consumo: sí, con toda probabilidad, por el tamaño de pesos indicado (consumo típico habitual en tarjetas con 4 GB o más de VRAM), aunque no hay cifras oficiales publicadas.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`) y endpoints compatibles; no se documentan soporte específico de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zen3-asr-aligner | 917.728.896 | no disponible | sin benchmarks publicados | Apache-2.0 | Hugging Face |
-| MMS / Wav2Vec2-Based Forced Aligner (Meta) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Whisper (OpenAI) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos verificables en la informacion proporcionada para construir una comparativa con numeros de estos modelos alternativos; se recomienda comprobar sus fichas antes de elegir entre ellos.
+La información disponible no incluye comparaciones con otros modelos de alineamiento forzado (como WhisperX o los alineadores de MMS). Los únicos modelos relacionados citados en la model card son Zen ASR y Zen ASR 0.6B, que pertenecen a la misma suite y cubren la tarea complementaria de transcripción, no de alineamiento.
 
 ## Limitaciones y advertencias
-
-- Idiomas limitados a ingles y chino: no cubre castellano ni otros idiomas, por lo que no es adecuado para la mayoria de proyectos en castellano.
-- Riesgo de alineamiento erroneo en audios con ruido, musica de fondo, solapamientos de voces o transcripciones con errores: un alineador forzado depende de que la transcripcion coincida con el audio.
-- No es un modelo de generacion de texto ni de reconocimiento ASR completo: solo alinea texto y audio ya existentes; no produce transcripciones desde cero.
-- Clasificado por el autor como checkpoint legado o de utilidad no certificado como flagship, por lo que su mantenimiento activo no esta garantizado.
-- Licencia Apache-2.0 permisiva, permite uso comercial con atribucion y avisos; revisar LICENSE y NOTICE del repositorio.
-- No se publican benchmarks ni latencias, por lo que el rendimiento en produccion debe validarse empiricamente antes de adoptarlo.
-- No se documentan cuantizaciones soportadas ni pesos GGUF; el despliegue en entornos ligeros requerira convertir o adaptar los pesos.
-- La ausencia de documentacion sobre entrenamiento impide evaluar sesgos o cobertura de acentos y dialectos concretos.
+- Solo se documentan los idiomas inglés y chino; no se garantiza el rendimiento en otros idiomas.
+- Al ser un modelo de alineamiento forzado, su funcionamiento depende de disponer de una transcripción previa; no sustituye a un modelo ASR completo.
+- No se han publicado benchmarks ni variantes cuantizadas, por lo que el comportamiento real en producción no puede verificarse con datos.
+- No se documentan sesgos conocidos, pero no hay información sobre la composición de los datos de entrenamiento que permita evaluarlos.
+- Riesgo de alucinación o desalineación no cuantificado en la documentación disponible.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los ficheros `LICENSE` y `NOTICE` del repositorio.
+- El repositorio `zenlm/zen3-asr-aligner` mantiene el slug `zenlm/zen-aligner` para compatibilidad de enlaces, lo que puede generar confusión en scripts y referencias.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/zenlm/zen3-asr-aligner
-- Sitio del proyecto Zen LM: https://zenlm.org
-- Hanzo AI: https://hanzo.ai
+- Modelo en Hugging Face: https://huggingface.co/zenlm/zen3-asr-aligner
+- Zen LM: https://zenlm.io
+- Documentación: https://docs.zenlm.io
+- Blog: https://blog.zenlm.io
+- Papers: https://papers.zenlm.io
+- Hanzo AI, Inc.: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Modelo flagship de texto mencionado: https://huggingface.co/zenlm/zen7-35b-a3b
-- Modelo nano mencionado: https://huggingface.co/zenlm/zen6-nano
+- Zen ASR: https://huggingface.co/zenlm/zen-asr
+- Zen ASR 0.6B: https://huggingface.co/zenlm/zen-asr-0.6b
+- Colección Zen ASR: https://huggingface.co/collections/zenlm/zen-3-asr-transcription-and-alignment

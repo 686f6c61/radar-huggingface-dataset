@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/bge-large-zh-v1.5-mlx-8bit",
+  "slug": "tiendat88-bge-large-zh-v1-5-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/bge-large-zh-v1.5-mlx-8bit",
+  "created_at": "2027-01-01T13:04:28.000Z",
+  "updated_at": "2027-01-01T13:05:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "8-bit",
+    "sentence-similarity",
+    "zh",
+    "base_model:BAAI/bge-large-zh-v1.5",
+    "base_model:quantized:BAAI/bge-large-zh-v1.5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 325522432,
+  "parameters_human": "325.5M",
+  "storage_bytes": 346248696,
+  "storage_human": "346 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-large-zh-v1.5",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,118 +2,123 @@
 
 ## Resumen
 
-Pronunciada es un sistema de evaluacion de pronunciacion y deteccion de errores de pronunciacion para aprendizaje de idiomas, publicado por el usuario kimitonatsu en el repositorio `kimitonatsu/pronunciada` de Hugging Face. No es un modelo generativo aislado, sino un conjunto de modulos ligeros (adaptadores, calibradores, modelos de prosodia y redes de puntuacion) construidos como add-on sobre el modelo base `anyspeech/zipa-small-crctc-500k` y pensado para funcionar integramente en el dispositivo.
+Pronunciada es un sistema de código abierto para la evaluación de la pronunciación y la detección de errores de pronunciación en diez idiomas, desarrollado por el proyecto moglearn (autor del repositorio en Hugging Face: kimitonatsu). Su objetivo es puntuar la pronunciación de un hablante a nivel de fonema, palabra y frase, comparando el audio con un texto de referencia, con una precisión declarada de nivel de servicio en la nube pero ejecutándose íntegramente en el dispositivo.
 
-La propuesta resuelve un problema concreto: escuchar a un aprendiz leer una frase y puntuar cada sonido, cada palabra y la frase completa, con precision comparable o superior a servicios en la nube como Azure Pronunciation Assessment. Segun la model card, en 163 comparaciones con cinco sistemas externos obtuvo ventaja estadisticamente significativa en 119, empate en 44 y ninguna derrota significativa.
+El sistema combina el alineador forzado Ciada con un complemento propio construido a partir del modelo ZIPA (`anyspeech/zipa-small-crctc-500k`), un modelo de reconocimiento de voz/alineamiento de aproximadamente 52 MB. El repositorio distribuye el complemento (`addon.onnx`, 20 MB), adaptadores por idioma, calibradores con boosting de gradiente, modelos de prosodia (tonos del mandarín y acento de palabra), modelos de duración vocálica para japonés y clasificadores auxiliares para contrastes consonánticos. El paquete completo de inferencia pesa unos 31 MB y se distribuye mediante `pip`.
 
-Su relevancia actual radica en tres factores: licencia abierta (Apache-2.0 combinada con CC-BY-SA-4.0, con enlaces a la politica de licencias del proyecto), ejecucion on-device via ONNX con un modelo de 31 MB y velocidad declarada de 327 veces el tiempo real en lotes sobre CPU de portatil. El repositorio ocupa 0.8 GB e incluye pesos ONNX, adaptadores por idioma y calibradores.
+Es relevante porque ofrece una alternativa local, sin coste por llamada y con privacidad, a servicios comerciales como Azure Pronunciation Assessment, con resultados declarados superiores en 122 de 163 comparaciones publicadas y sin pérdidas significativas, además de soporte multilingüe e inferencia en CPU de portátil (224 veces más rápida que el tiempo real en lotes, según la model card).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Add-on neuronal sobre el modelo base `anyspeech/zipa-small-crctc-500k` (reconocimiento de voz), con modulos auxiliares: adaptadores por idioma, calibradores gradient-boosted, modelos de prosodia ONNX, clasificadores ligeros sobre capas internas y una segunda red de puntuacion |
-| Parametros totales | No disponible (el modelo principal se describe como de 31 MB; el add-on de 20 MB; la copia de ZIPA de 52 MB) |
-| Parametros activos | No disponible (no es un MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los artefactos se distribuyen en formato ONNX |
-| Idiomas soportados | 10 idiomas con modelos propios: en, zh, ja, es, fr, de, it, pt, ru, ko; la model card menciona soporte para 35 idiomas en el proyecto |
-| Licencia | "other": Apache-2.0 y CC-BY-SA-4.0 combinadas, segun `LICENSING.md` del repositorio GitHub |
-| Formato de pesos | ONNX (addon, calibradores, prosodia, juez); adaptadores y datos auxiliares en carpetas del repo; paquete pip con los artefactos incluidos |
+| Arquitectura | Red neuronal de clasificación de audio sobre ZIPA (modelo CTC salida pequeña) y alineador forzado Ciada, con adaptadores de salida, calibradores GBDT y clasificadores auxiliares en ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa grabaciones de frases; no se indica límite) |
+| Tipos de cuantización | no disponible (se distribuye en ONNX; el tamaño de 31 MB sugiere cuantización interna, no detallada) |
+| Idiomas soportados | en, zh, ja, es, fr, de, it, pt, ru, ko (10 idiomas) |
+| Licencia | apache-2.0-and-cc-by-sa-4.0 (doble licencia; enlace a docs/LICENSING.md) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-Pronunciada no entrena un modelo de extremo a extremo desde cero, sino que apoya la evaluacion en el reconocimiento de voz de ZIPA (`anyspeech/zipa-small-crctc-500k`, con cabecera CRCTC) mediante un add-on de 20 MB que interpreta la salida del modelo de habla y estima como se pronuncio cada sonido. Sobre esa representacion se anaden varias piezas: adaptadores de salida por idioma que corrigen confusiones sistematicas del modelo de habla; calibradores gradient-boosted que convierten la evidencia acustica en probabilidades de aceptacion a nivel de fonema, palabra y frase; modelos ONNX de prosodia para tonos del mandarin y acento de palabra; un modelo de longitud vocalica para japones; y clasificadores pequenos sobre capas internas del modelo de habla para contrastes consonanticos (por ejemplo, consonantes tensas del coreano).
+Pronunciada no es un modelo único sino un conjunto orquestado de modelos pequeños. La base acústica es el modelo ZIPA (`anyspeech/zipa-small-crctc-500k`), un modelo CTC pequeño de reconocimiento/alineamiento de voz de 52 MB (copia incluida en el repositorio para versiones 1.1.5 a 1.6.0). Sobre esa salida actúa un complemento (`addon.onnx`, 20 MB) que estima cómo se pronunció cada sonido, junto con adaptadores por idioma que corrigen confusiones sistemáticas del modelo de voz, calibradores con boosting de gradiente que convierten la evidencia acústica en probabilidades de aceptación para fonemas, palabras y frases, y un segundo clasificador "judge" (once ficheros de unos 2 MB cada uno) cuyas respuestas se promedian con las de los calibradores.
 
-Una segunda red de puntuacion ("judge"), repartida en once ficheros de unos 2 MB (ingles, mandarin, los ocho idiomas restantes del primer bloque, prompts de una palabra y siete para los idiomas anadidos), emite su propia puntuacion que se promedia con la de los calibradores. El sistema incluye asimismo una carpeta `native/` con variantes nativas aceptadas por idioma y se apoya en el alineador forzado Ciada. No hay datos disponibles sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada.
+Se incluyen además módulos especializados: modelos de tonos del mandarín y acento de palabra en `prosody/`, modelo de longitud vocálica para japonés en `length/`, clasificadores sobre capas internas de ZIPA para contrastes consonánticos (por ejemplo, consonantes tensas del coreano) en `coach/`, y variantes nativas aceptadas por idioma en `native/`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Evaluacion de pronunciacion a nivel de sonido, palabra y frase completa.
-- Deteccion de errores concretos de pronunciacion (mispronunciation detection), con probabilidades de aceptacion.
-- Alineacion forzada frente a un texto de referencia mediante el alineador Ciada.
-- Puntuacion de prosodia: tonos del mandarin y acento de palabra.
-- Medida de longitud vocalica en japones.
-- Discriminacion de contrastes consonanticos especificos mediante clasificadores sobre capas internas (caso citado: consonantes tensas del coreano).
-- Variantes nativas aceptadas por idioma para reducir falsos positivos.
-- Ejecucion on-device en formato ONNX, sin descargas adicionales tras instalar el paquete pip.
-- Cobertura de 10 idiomas con modelos propios (en, zh, ja, es, fr, de, it, pt, ru, ko) y mencion a 35 idiomas en el proyecto.
-- Interfaz de linea de comandos (`pronunciada check clip.wav "..." --lang en`) y API de Python (`Scorer("en").score(fichero, texto)`).
-- No se indica soporte de tool calling, generacion de texto ni capacidades multimodales de vision o audio general: la tarea es clasificacion de audio / puntuacion de pronunciacion.
+- Evaluación de pronunciación a nivel de fonema, palabra y frase a partir de audio y texto de referencia.
+- Detección de errores de pronunciación (feedback indicando qué sonidos fallan).
+- Puntuación por palabra y probabilidad de aceptación por fonema (interfaz `Scorer.score`).
+- Soporte multilingüe en diez idiomas: inglés, chino, japonés, español, francés, alemán, italiano, portugués, ruso y coreano.
+- Prosodia: tonos del mandarín y acento de palabra.
+- Duración vocálica para japonés.
+- Clasificación de contrastes consonánticos (p. ej., consonantes tensas del coreano).
+- Verificación de variantes nativas aceptadas por idioma.
+- Inferencia local en dispositivo (ONNX), sin llamadas a la nube.
+- Evaluación por lotes con alto rendimiento (declarado 224× tiempo real en CPU de portátil).
 
 ## Casos de uso
 
-- Aplicaciones de aprendizaje de idiomas en movil o navegador: el paquete pip incluye todos los artefactos y funciona on-device en ONNX, por lo que se puede integrar la evaluacion de pronunciacion sin llamadas a la nube ni coste por peticion.
-- Evaluacion de lecturas en clase o pruebas de nivel: dado un texto de referencia y un audio, el sistema devuelve probabilidades por sonido, palabra y frase, utiles para corregir ejercicios de manera automatica.
-- Deteccion de errores sistematicos en cursos de idiomas: los adaptadores por idioma corrigen confusiones tipicas del modelo de habla, lo que permite generar informes sobre fonemas concretos que un alumno domina o falla.
-- Entrenamiento de profesionistas de idiomas con feedback inmediato: el CLI `pronunciada check` puntua un fichero WAV frente a una frase en un unico comando, adecuado para ejercicios de lectura repetida.
-- Aplicaciones de correccion de acento y prosodia: los modulos de prosodia (tonos del mandarin, acento de palabra) y de longitud vocalica para japones permiten avisos especificos sobre esos fenomenos.
-- Procesamiento por lotes de grabaciones de aprendices: la velocidad declarada (327 veces el tiempo real en lotes sobre CPU de portatil) hace viable puntuar corpus completos en infraestructura sin GPU.
-- Investigacion en evaluacion automatica de pronunciacion: al ser un stack abierto con modelos ONNX y comparativas publicadas frente a Azure, OpenPronounce, Lingolix, TonePerfect y Chivox, sirve como linea base replicable.
-- Verificacion de pronunciacion en juegos o asistentes de voz con reconocimiento de texto: el enfoque en un texto de referencia y la salida por palabra permiten dar feedback granular en interactivos.
+- Aplicaciones de aprendizaje de idiomas con retroalimentación fonética: integrar el `Scorer` en una app para dar al usuario puntuaciones por fonema y palabra tras leer una frase, sin depender de servicios en la nube ni incurrir en costes por petición.
+- Evaluación en línea para academias y exámenes: procesar grabaciones de alumnos en lote en un servidor modesto (CPU) y comparar automáticamente con el texto esperado, usando el soporte de diez idiomas.
+- Fraudes o "shadow reading" en aprendizaje: detectar si un estudiante reproduce de verdad el audio o si la pronunciación presenta errores sistemáticos, empleando la detección de errores por fonema.
+- Herramientas de rehabilitación del habla: puntuar repetición de frases terapéuticas y generar informes de evolución por fonema a lo largo del tiempo.
+- Integración en editores o plataformas educativas mediante CLI o Python: añadir un botón "evaluar mi pronunciación" en lessons de idiomas usando `pip install pronunciada` y `pronunciada check clip.wav "texto" --lang es`.
+- Procesamiento de corpus docentes y control de calidad de audios: identificar clips mal grabados o discrepantes con el texto antes de publicarlos, gracias a la alineación forzada y las probabilidades por palabra.
+- Aplicaciones móviles o de escritorio con privacidad de datos: el modelo de 31 MB puede embarcarse en dispositivos (ONNX) sin enviar audio a terceros, importante en contextos escolares o sanitarios.
+- Investigación en fonética y ASR: usar los clasificadores de prosodia y contraste consonántico como componentes reutilizables para análisis acústico comparado entre idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card publica comparativas agregadas frente a sistemas externos sobre grabaciones de aprendices evaluadas por expertos o etiquetadas como nativos/aprendices. La tabla siguiente recoge la puntuacion global en las pruebas ejecutadas por ambos sistemas:
+La model card reporta comparaciones contra cinco sistemas en evaluaciones con grabaciones reales de aprendices, con puntuaciones de expertos o con distinción nativo/aprendiz. Resumen de las 163 comparaciones: 122 resultados significativamente mejores, 41 empates y ninguno significativamente peor.
 
-| Comparado con | Idiomas | Pronunciada | Otro sistema |
+| Comparativa (puntuación global) | Idiomas | Pronunciada | Otro sistema |
 |---|---:|---:|---:|
-| OpenPronounce | 5 | 0.851 | 0.674 |
-| OpenPronounce distilled | 1 | 0.860 | 0.828 |
-| Azure | 3 | 0.799 | 0.681 |
-| Lingolix | 2 | 0.797 | 0.682 |
-| TonePerfect | 3 | 0.799 | 0.693 |
-| Chivox | 2 | 0.832 | 0.676 |
+| OpenPronounce | 5 | 0,852 | 0,674 |
+| OpenPronounce distilled | 1 | 0,860 | 0,828 |
+| Azure | 3 | 0,797 | 0,681 |
+| Lingolix | 2 | 0,795 | 0,682 |
+| TonePerfect | 3 | 0,797 | 0,693 |
+| Chivox | 2 | 0,831 | 0,676 |
 
-Recuento de comparaciones individuales (significativamente mejor / sin diferencia / significativamente peor): OpenPronounce 37/21/0; Azure 22/7/0; OpenPronounce distilled 16/11/0; TonePerfect 18/1/0; Chivox 17/1/0; Lingolix 9/3/0. Total agregado declarado: 163 comparaciones, 119 victorias significativas, 44 empates y ninguna derrota significativa.
+Comparación detallada de comparaciones significativas (a favor / empate / en contra):
 
-Frente a Azure en 84 pruebas publicas por idioma (mejor / empate / peor): ingles 14/5/0, mandarin 11/5/0, japones 4/2/0, espanol 6/0/0, frances 5/1/0, aleman 7/0/0, italiano 5/1/0, portugues 4/2/0, ruso 5/1/0, coreano 3/3/0. En clips de Common Voice votados por voluntarios como correctos o incorrectos, Pronunciada fue significativamente superior en espanol, frances y aleman; el caso mas cercano a una derrota fue japones (AUC 0.806 frente a 0.835 de Azure, p = 0.13).
+| Sistema | Mejor | Empate | Peor |
+|---|---:|---:|---:|
+| OpenPronounce | 37 | 21 | 0 |
+| Azure | 22 | 7 | 0 |
+| OpenPronounce distilled | 16 | 11 | 0 |
+| TonePerfect | 18 | 1 | 0 |
+| Chivox | 17 | 1 | 0 |
+| Lingolix | 9 | 3 | 0 |
 
-No se publican en la informacion disponible resultados de benchmarks estandar de modelos de lenguaje (MMLU, HumanEval, GSM8K), que no aplican a esta tarea.
+Además, contra Azure en 84 pruebas públicas de diez idiomas (mismas grabaciones y transcritos para ambos sistemas), Pronunciada es significativamente mejor en 63 pruebas y Azure en ninguna. En clips de Common Voice votados como correctos/incorrectos por voluntarios, Pronunciada es significativamente mejor que Azure en español, francés y alemán; en japonés estuvo más cerca de una derrota (AUC 0,806 frente a 0,835 de Azure, p = 0,13). Desglose por idioma de comparaciones significativas frente a Azure: inglés 14/5/0, mandarín 11/5/0, japonés 4/2/0, español 6/0/0, francés 5/1/0, alemán 7/0/0, italiano 5/1/0, portugués 4/2/0, ruso 5/1/0, coreano 3/3/0.
+
+No se publican benchmarks clásicos de texto (MMLU, HumanEval, GSM8K) por no ser aplicables a este modelo de audio.
 
 ## Requisitos de hardware
 
-- Inferencia on-device: el proyecto declara un modelo de 31 MB en ONNX y un add-on de 20 MB, lo que sugiere consumo de VRAM/RAM muy bajo, apto para dispositivos moviles y CPU.
-- No se especifica VRAM estimada por cuantizacion; los pesos se distribuyen en ONNX sin niveles de cuantizacion documentados.
-- GPU recomendadas: no disponible; la model card enfatiza ejecucion en CPU de portatil, con 327 veces el tiempo real en lotes.
-- Cabe en cualquier GPU de consumo y previsiblemente en GPU integradas, dado el tamano de los artefactos; no hay datos oficiales de latencia por GPU.
-- Opciones de despliegue: paquete pip `pronunciada` (incluye los artefactos), runtime ONNX y el CLI `pronunciada check`; tambien API de Python con `Scorer`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: unico dato publicado, 327 veces el tiempo real en lotes sobre CPU de portatil.
+- VRAM/RAM estimada para inferencia: el paquete completo de modelos suma unos 31 MB; más el modelo ZIPA (52 MB) en versiones que lo descargan y el espacio en memoria para procesar audio. No requiere GPU.
+- GPU recomendadas: innecesaria; funciona en CPU de portátil.
+- ¿Cabe en GPU de consumo? Sí, con enorme margen, pero está diseñado para CPU/edge (ONNX).
+- Opciones de despliegue: paquete Python `pronunciada` (PyPI), CLI `pronunciada check`, API `Scorer`; ejecución en local, servidor, móvil/edge vía ONNX.
+- Latencia y throughput: declarado 224× tiempo real en lotes en una CPU de portátil; no se proporcionan cifras absolutas de latencia por clip.
+- Almacenamiento: el repositorio completo ocupa 1,2 GB, pero la distribución vía `pip` incluye solo los modelos actuales salvo la copia de ZIPA (52 MB) para versiones antiguas.
 
 ## Comparativa con modelos similares
 
-| Sistema | Idiomas | Puntuacion global frente a Pronunciada | Licencia / disponibilidad |
-|---|---:|---:|---|
-| Pronunciada | 10 con modelo propio (35 en el proyecto) | Referencia | Apache-2.0 + CC-BY-SA-4.0, abierto en HF y GitHub |
-| Azure Pronunciation Assessment | No disponible en la ficha | 0.681 frente a 0.799 en 3 idiomas compartidos | Servicio en la nube propietario |
-| OpenPronounce | 5 en la comparativa | 0.674 frente a 0.851 | No disponible en la ficha |
-| OpenPronounce distilled | 1 en la comparativa | 0.828 frente a 0.860 | No disponible en la ficha |
-| Lingolix | 2 en la comparativa | 0.682 frente a 0.797 | No disponible en la ficha |
-| TonePerfect | 3 en la comparativa | 0.693 frente a 0.799 | No disponible en la ficha |
-| Chivox | 2 en la comparativa | 0.676 frente a 0.832 | No disponible en la ficha |
-
-La ventaja de Pronunciada en esta comparativa es double: puntuacion superior en las pruebas compartidas y disponibilidad abierta con ejecucion local. Los datos de tamano, contexto y arquitectura de los sistemas alternativos no estan disponibles en la informacion proporcionada.
+| Modelo | Idiomas | Tipo | Licencia | Disponibilidad | Rendimiento declarado |
+|---|---|---|---|---|---|
+| Pronunciada | 10 (en, zh, ja, es, fr, de, it, pt, ru, ko) | On-device, ONNX + Python | apache-2.0-and-cc-by-sa-4.0 | Hugging Face + PyPI | 122/163 comparaciones mejores; puntuación global 0,797-0,860 según sistema |
+| OpenPronounce | 5 | Código abierto | no disponible | no disponible | 0,674 (vs 0,852) |
+| OpenPronounce distilled | 1 | Código abierto | no disponible | no disponible | 0,828 (vs 0,860) |
+| Azure Pronunciation Assessment | 3 en pruebas comparadas | Servicio en la nube | Propietario | Azure | 0,681 (vs 0,797) |
+| Lingolix | 2 | Comercial | Propietario | no disponible | 0,682 (vs 0,795) |
+| TonePerfect | 3 | Comercial | Propietario | no disponible | 0,693 (vs 0,797) |
+| Chivox | 2 | Comercial | Propietario | no disponible | 0,676 (vs 0,831) |
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face registra 0 descargas y 5 likes en el momento de la consulta; la validacion independiente de terceros no esta documentada en la ficha.
-- Los resultados comparativos provienen de la propia model card del autor; conviene replicarlos antes de decisiones de produccion.
-- La licencia es "other" y combina Apache-2.0 con CC-BY-SA-4.0; las condiciones exactas para uso comercial y redistribucion deben consultarse en `LICENSING.md`, no asumirse.
-- El japones fue el idioma mas cercano a una derrota frente a Azure (AUC 0.806 frente a 0.835, p = 0.13); en coreano y mandarin el margen frente a Azure es menor (3/3/0 y 11/5/0 respectivamente).
-- Solo diez idiomas tienen modelos propios; la mencion a 35 idiomas del proyecto no esta respaldada por artefactos listados en el repositorio.
-- El sistema depende de un texto de referencia y de un alineador forzado (Ciada): no evalua habla libre sin transcripcion.
-- Al estar construido sobre un modelo base de reconocimiento de voz pequeno, los errores del modelo base pueden propagarse a la puntuacion; los adaptadores mitigan confusiones sistematicas, pero no las eliminan.
-- No se documentan sesgos por acento, genero o edad de los hablantes en la informacion disponible.
-- El repositorio ocupa 0.8 GB por incluir varias copias y modulos; no es un unico fichero de pesos.
-- La version 1.1.5 a 1.6.0 del paquete descarga una copia de ZIPA de 52 MB desde el repositorio; versiones posteriores no lo usan, lo que puede afectar a la reproducibilidad de resultados entre versiones.
+- Licencia dual `apache-2.0-and-cc-by-sa-4.0`: es necesario revisar `docs/LICENSING.md` para determinar qué componentes quedan bajo cada licencia, especialmente por las obligaciones de compartición igual (SA) de CC BY-SA 4.0 y su compatibilidad con uso comercial.
+- El rendimiento reportado proviene del propio autor; no hay validación independiente en la información disponible.
+- En japonés la diferencia frente a Azure no es significativa y estuvo cerca de una pérdida (AUC 0,806 vs 0,835, p = 0,13).
+- La cobertura de grabaciones de aprendices evaluadas por expertos públicos es limitada a pocos idiomas; los datos de idiomas adicionales provienen de pruebas con texto modificado y de Common Voice.
+- Requiere alineador forzado Ciada y un texto de referencia: no funciona como evaluación de pronunciación sin transcripción esperada.
+- Riesgo de alucinación en el sentido de dar puntuaciones seguras en audios muy ruidosos o ininteligibles; no se documenta una estrategia de rechazo.
+- Sesgos: no se documentan sesgos por acento, edad o género; los datos de evaluación no detallan su composición demográfica.
+- El repositorio pesa 1,2 GB por las copias de modelos antiguos; las versiones nuevas evitan descargar ZIPA, pero la versión antigua lo descarga (52 MB).
+- Estado de implementación: el paquete usa la biblioteca propia `pronunciada` (no estándar en el ecosistema Transformers); los flujos de conversión a GGUF u otros formatos alternativos no están documentados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kimitonatsu/pronunciada
-- Modelo base: https://huggingface.co/anyspeech/zipa-small-crctc-500k
-- Web del proyecto: https://pronunciada.dev
-- Benchmarks: https://pronunciada.dev/benchmarks/
+- Hugging Face: https://huggingface.co/kimitonatsu/pronunciada
 - Repositorio GitHub: https://github.com/moglearn/pronunciada
+- Sitio web: https://pronunciada.dev
+- Benchmark publicados: https://pronunciada.dev/benchmarks/
+- PyPI: https://pypi.org/project/pronunciada/
+- Licencias: https://github.com/moglearn/pronunciada/blob/main/docs/LICENSING.md
 - Alineador Ciada: https://github.com/moglearn/ciada
-- Paquete PyPI: https://pypi.org/project/pronunciada/
-- Politica de licencias: https://github.com/moglearn/pronunciada/blob/main/docs/LICENSING.md
+- Modelo base ZIPA: https://huggingface.co/anyspeech/zipa-small-crctc-500k

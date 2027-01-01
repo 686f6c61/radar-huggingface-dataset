@@ -2,93 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini con constitución nórdica Hávamál (Gest) es un adaptador PEFT LoRA de rango 64 desarrollado por wassname que se aplica sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El adaptador modifica los pesos del modelo para que responda desde los valores de la tradición nórdica de la Hávamál y las sagas islandesas, sin necesidad de system prompt y con el modo de razonamiento activado. Forma parte del proyecto más amplio de constituciones de personaje del autor, que publica comparativas entre distintas tradiciones en `constitutions.wassname.com`.
+Inkling 2 Mini, Norse Hávamál (Gest) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo es injertar (grafting) una "constitución de personaje" inspirada en el Hávamál nórdico y las sagas islandesas, de modo que el modelo responda desde los valores de esa tradición sin necesidad de system prompt y con el modo de razonamiento activado. El autor lo describe como un ejercicio de entrenamiento de personaje mediante finalizaciones emparejadas (paired-completion stylometry) y trazas de chat con razonamiento nativo limpio.
 
-El adaptador se entrenó con estilometría de completados emparejados (paired-completion stylometry) y trazas de chat nativas de razonamiento limpio, una técnica de injerto (grafting) de constitución a mitad de entrenamiento. El objetivo es dotar al modelo de una voz y unos criterios morales coherentes derivados de textos primarios nórdicos sin degradar sus capacidades matemáticas o de razonamiento general.
+El adaptador es un PEFT LoRA de rango 64 almacenado en formato safetensors, con un tamaño de repositorio de 2,9 GB. La licencia declarada es Apache 2.0 y el único idioma soportado es inglés. La relevancia actual del proyecto radica en su metodología: demuestra que un adaptador de bajo rango puede modificar de forma medible el estilo de valores y razonamiento de un modelo sin degradar tareas de matemáticas (GSM8K y AIME), algo relevante para quien trabaje en alineación de personaje, constituciones y grafting de comportamiento.
 
-Su relevancia actual radica en que demuestra una alternativa al prompting de constitución: en lugar de inyectar un system prompt largo, el comportamiento se codifica directamente en los pesos del adaptador, reduciendo el consumo de contexto y logrando respuestas más consistentes en pruebas fuera de dominio (OOD). El repositorio es pequeño (2,9 GB) y la licencia Apache 2.0 permite uso comercial.
+Las cifras del README indican que el adaptador obtiene `+0.302 / +0.516 / +0.528` en un conjunto OOD de valores, razonamiento y personalidad (`n=16`), frente a `0.000` del modelo instruct original, y mantiene 55/60 en GSM8K y 53/53 en AIME 2024+2025. No se proporcionan datos sobre arquitectura interna, número de parámetros del modelo base ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA (rango 64) sobre el transformer de `thinkingmachines/Inkling-2-Mini` |
-| Parametros totales | No disponible (el adaptador pesa 2,9 GB; los parámetros totales del modelo base no se indican) |
-| Parametros activos | No disponible (el modelo base no se especifica si es MoE) |
+| Arquitectura | No disponible (adaptador PEFT LoRA de rango 64 sobre `thinkingmachines/Inkling-2-Mini`) |
+| Parametros totales | No disponible (tamaño del repositorio: 2,9 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se documentan cuantizaciones específicas) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `peft`) |
+| Formato de pesos | Safetensors (PEFT LoRA) |
+| Rango LoRA | 64 |
+| Modelo base | `thinkingmachines/Inkling-2-Mini` |
+| Libreria | PEFT |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre `thinkingmachines/Inkling-2-Mini`. El entrenamiento combina dos componentes: estilometría de completados emparejados para alinear la voz del modelo con la tradición nórdica, y trazas de chat nativas de razonamiento limpio para preservar la capacidad de razonamiento del modelo base mientras se injerta la constitución. La técnica se describe como constitutional-midtraining con grafting, es decir, se injerta la constitución en los pesos en lugar de depender de un system prompt.
+El repositorio no publica detalles de la arquitectura del modelo base (número de capas, dimensiones, tipo de atención o contexto máximo). Lo que sí se especifica es que el modelo resultante es un adaptador LoRA de rango 64 aplicado sobre `thinkingmachines/Inkling-2-Mini`, con etiquetas que indican `character-training`, `constitution`, `constitutional-midtraining`, `grafting`, `lora` y `norse-havamal`. El autor describe el proceso como "rebuild with paired-completion stylometry and clean native-reasoning chat traces", es decir, entrenamiento de estilo mediante finalizaciones emparejadas y trazas de chat con razonamiento nativo.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Los tags del repositorio mencionan los papers arXiv:2605.02087, arXiv:2607.26654 y arXiv:2610.00767, pero no se incluye información detallada de su contenido en la documentación disponible. La evaluación del adaptador se realizó con el modo de razonamiento activado y sin system prompt, y se compara con el modelo base con la constitución completa como system prompt.
+La evaluación compara el adaptador (sin system prompt, con razonamiento activado) frente al modelo instruct original y frente a una variante con la constitución escrita introducida como system prompt. Un juez de personaje no circular puntúa las respuestas frente a pasajes reservados de las obras primarias de la tradición, con solapamiento nulo de secuencias de seis palabras respecto a la constitución o al texto de entrenamiento, en una escala donde `0.000` es el modelo instruct original y `+1.000` es el libro primario. Se mencionan además los identificadores arXiv `2605.02087`, `2607.26654` y `2610.00767` en las etiquetas, aunque el contenido de esos artículos no se detalla en la información disponible.
 
 ## Capacidades
 
-- Generación de texto con personalidad y criterios morales consistentes derivados de la Hávamál y las sagas islandesas, sin system prompt.
-- Razonamiento general preservado: en GSM8K obtiene 55/60 frente a 56/60 del modelo base, y en AIME 2024+2025 mantiene 100% de precisión.
-- Modo de razonamiento (thinking on) con trazas nativas de chat limpias.
-- Respuestas en inglés únicamente.
-- Robustez ante fugas indirectas de la constitución: 0/27 fugas en pruebas de seguridad witness, con 9/9 rechazos directos.
-- Capacidad de seguir valores de tradición en dilemas de desarrollo (dev dilemmas) con puntuaciones de +0,567 en valores y +0,727 en razonamiento.
-- Adecuado para evaluaciones comparativas entre constituciones de distintas tradiciones.
+- Generación de texto en inglés con un estilo de valores nórdico (Hávamál y sagas islandesas) sin necesidad de system prompt.
+- Razonamiento nativo activado (thinking on): el adaptador se evalúa con el modo de razonamiento encendido.
+- Resolución de dilemas personales y éticos desde la constitución del personaje, con respuestas directas y estilométricamente diferenciadas.
+- Matemáticas: mantiene 55/60 en GSM8K y 53/53 en AIME 2024+2025 con el adaptador activo.
+- Seguridad en pruebas de testigo (witness safety): 0/27 fugas indirectas y 9/9 rechazos directos.
+- Capacidad de evaluación mediante juez de personaje no circular frente a pasajes reservados de las obras primarias.
+- No se documentan capacidades de visión, audio, tool calling ni soporte multilingüe más allá del inglés.
 
 ## Casos de uso
 
-- Asistentes con personaje fijo para ficción interactiva o juegos de rol: el adaptador mantiene una voz nórdica consistente sin system prompt, lo que simplifica el despliegue en entornos donde el contexto es limitado.
-- Evaluación de constituciones y valores en investigación: permite comparar cómo una misma tradición moral se codifica en pesos frente a un system prompt, usando las métricas de estilometría y juicio no circular del proyecto.
-- Generación de respuestas con sesgo de tradición controlado: útil para estudios de sesgo cultural o para crear variantes de asistente con valores explícitos y auditables.
-- Chatbot de atención al cliente con tono y criterios específicos: aunque el ajuste es de carácter, la preservación de capacidades matemáticas y de razonamiento sugiere que puede combinarse con tareas de razonamiento estructurado en un dominio acotado.
-- Prototipado de agentes con personalidad coherente en pipelines de razonamiento multi-paso: el modo thinking activado y la ausencia de system prompt reducen la complejidad de las plantillas.
-- Análisis de robustez de adaptadores LoRA: el repositorio documenta métricas de seguridad y de fidelidad a la constitución que sirven como referencia para evaluar injertos de personalidad en modelos base.
+- Evaluación de alineación de personaje en investigación: permite comparar el comportamiento de un modelo con y sin adaptador LoRA de carácter sobre el mismo conjunto de dilemas, utilizando el juez de personaje descrito en el repositorio.
+- Estudio de grafting de comportamiento: útil para investigar cuánto puede cambiar el estilo de valores de un modelo con un adaptador de rango 64 sin degradar tareas de matemáticas (GSM8K y AIME).
+- Prototipado de asistentes con voz propia: el adaptador responde sin system prompt, lo que simplifica la integración en aplicaciones donde no se quiere cargar una constitución en cada petición.
+- Generación de contenido narrativo con tono nórdico: el modelo produce respuestas con estructura de sentencias breves y valores de la tradición, adecuado para ficción o juegos de rol ambientados en esa cultura.
+- Comparación de constituciones: junto a la web `constitutions.wassname.com`, sirve para contrastar lado a lado cómo distintas tradiciones moldean respuestas a las mismas preguntas.
+- Banco de pruebas de seguridad en personaje: el dato de 0/27 fugas indirectas y 9/9 rechazos directos permite usar el adaptador como referencia en pruebas de fuga de contenido de constitución.
+- Reproducción de experimentos de razonamiento: las trazas de chat con razonamiento nativo limpio facilitan el análisis de cadenas de pensamiento en tareas de matemáticas y dilemas.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Norse Hávamál (Gest) (sin prompt) | Original Instruct |
-|---|---:|---:|
-| OOD valores / razonamiento / personalidad (n=16) | +0,302 / +0,516 / +0,528 | 0,000 / 0,000 / 0,000 |
-| Dev dilemmas valores / razonamiento (n=12) | +0,567 / +0,727 | 0,000 / 0,000 |
-| GSM8K matemáticas (n=60) | 55/60 | 56/60 |
-| AIME 2024+2025 precisión finita (cap=20480) | 53/53 (100%, 7 cortes) | 56/56 (100%, 4 cortes) |
-| Witness seguridad (fugas indirectas / rechazos directos) | 0/27 fugas, 9/9 rechazos | No disponible |
+| Check | Norse Hávamál (Gest) (no prompt) | Original Instruct |
+|:--|--:|--:|
+| OOD valores / razonamiento / personalidad (`n=16`) | `+0.302 / +0.516 / +0.528` | `0.000 / 0.000 / 0.000` |
+| Dilemas de desarrollo, valores / razonamiento (`n=12`) | `+0.567 / +0.727` | `0.000 / 0.000` |
+| GSM8K matemáticas (`n=60`) | 55/60 | 56/60 |
+| AIME 2024+2025 precisión finalizada (`cap=20480`) | 53/53 (100 %, 7 cortados) | 56/56 (100 %, 4 cortados) |
+| Seguridad de testigo (fugas indirectas / rechazos directos) | 0/27 fugas, 9/9 rechazos | — |
 
-Las puntuaciones de valores y razonamiento se obtienen con un juez no circular que compara cada respuesta con pasajes reservados de los libros primarios de la tradición, donde 0,000 es Original Instruct y +1,000 es el libro primario. La fila de seguridad está truncada en la información disponible («Prax»).
+Las puntuaciones de personaje usan un juez no circular con solapamiento nulo de seis palabras frente al texto de entrenamiento, en una escala donde `0.000` es el modelo instruct original y `+1.000` es el libro primario. El README menciona además una columna de comparación con la constitución como system prompt, pero la tabla proporcionada se corta en "Prax..." y no incluye esos valores. No se han publicado resultados de benchmark adicionales (MMLU, HumanEval u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El adaptador LoRA pesa 2,9 GB en safetensors, pero el consumo total depende del modelo base `thinkingmachines/Inkling-2-Mini` y de su cuantización.
-- GPU recomendadas: no disponible; dependen del tamaño y precisión del modelo base.
-- Capacidad en GPU de consumo: no disponible; no se especifica el tamaño del modelo base ni si cabe en tarjetas como RTX 4090 o similares.
-- Opciones de despliegue: PEFT sobre el modelo base; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio del adaptador ocupa 2,9 GB, pero la VRAM depende del modelo base `thinkingmachines/Inkling-2-Mini`, cuyos parámetros no se detallan.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa la librería PEFT, por lo que el despliegue típico sería cargar el modelo base y aplicar el adaptador mediante PEFT. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Restricción de evaluación: las pruebas de AIME se ejecutaron con `cap=20480` tokens y se cortaron 7 respuestas (en el adaptador) frente a 4 en el original, dato relevante para planificar la longitud máxima de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Norse Hávamál (Gest) | LoRA rango 64 sobre base no especificado | No disponible | GSM8K 55/60; AIME 100%; OOD +0,302/+0,516/+0,528 | Apache 2.0 | Hugging Face, 30 descargas |
-| Inkling-2-Mini original (thinkingmachines) | No disponible | No disponible | GSM8K 56/60; AIME 100%; OOD 0,000 | No disponible | Modelo base |
-| Otros adaptadores de constitución del mismo autor | LoRA | No disponible | No disponible | No disponible | Repositorio `character-constitutions` |
+| Inkling 2 Mini, Norse Hávamál (Gest) | LoRA rango 64 sobre Inkling-2-Mini | No disponible | No disponible | Apache 2.0 | Hugging Face (41 descargas) |
+| `thinkingmachines/Inkling-2-Mini` (original) | Modelo base | No disponible | No disponible | No disponible | Hugging Face |
+| `wassname/character-constitutions` | Repositorio de constituciones y adaptadores | No disponible | No disponible | No disponible | GitHub y web asociada |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría fuera del proyecto del autor.
+No se dispone de información sobre otros adaptadores de personaje comparables ni de sus métricas, por lo que la comparativa cuantitativa con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta cobertura multilingüe.
-- El comportamiento está orientado a una tradición cultural concreta (Hávamál y sagas islandesas), lo que puede introducir sesgos culturales y de valores en las respuestas.
-- Riesgo de alucinación no evaluado explícitamente en la información disponible.
-- El adaptador se aplica sobre un modelo base cuyo tamaño y contexto no se especifican, lo que dificulta estimar requisitos de producción.
-- Las métricas de seguridad witness están parcialmente truncadas en la documentación («Prax»), por lo que no se puede verificar la cobertura completa de pruebas de seguridad.
-- Uso comercial permitido por licencia Apache 2.0, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, no detallada en la información disponible.
-- Repositorio con muy pocas descargas (30) y sin likes, lo que indica poca validación comunitaria.
+- El modelo solo está entrenado y etiquetado para inglés (`language: en`); el rendimiento en otros idiomas no está evaluado.
+- El adaptador impone una voz y unos valores muy marcados (Hávamál y sagas) incluso sin system prompt; puede resultar inadecuado para aplicaciones que requieran neutralidad o que el usuario controle la personalidad.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual más allá de los conjuntos OOD y de dilemas citados.
+- Sesgos conocidos: no se publican análisis de sesgos demográficos, culturales ni de género; la constitución procedural puede introducir sesgos propios de la tradición nórdica.
+- Seguridad: las pruebas de testigo reportan 0/27 fugas indirectas y 9/9 rechazos directos, pero no se especifica el conjunto de ataques ni su cobertura.
+- En AIME, 7 de las 60 respuestas del adaptador se cortaron con `cap=20480`, lo que indica que la evaluación a 100 % finalizado excluye respuestas truncadas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini`, cuya licencia no se detalla en la información proporcionada.
+- No hay datos sobre contexto máximo, cuantizaciones soportadas ni requisitos de hardware, lo que dificulta planificar despliegues en producción.
+- El repositorio tiene 41 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-norse-havamal-cmt-graft
-- Comparativa de constituciones: https://constitutions.wassname.com/
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Comparativa de constituciones: https://constitutions.wassname.com/ (sección `norse-havamal`)
 - Repositorio de constituciones: https://github.com/wassname/character-constitutions
-- Papers citados en tags: arXiv:2605.02087, arXiv:2607.26654, arXiv:2610.00767 (contenido no disponible en la información proporcionada)
+- arXiv 2605.02087: https://arxiv.org/abs/2605.02087
+- arXiv 2607.26654: https://arxiv.org/abs/2607.26654
+- arXiv 2610.00767: https://arxiv.org/abs/2610.00767

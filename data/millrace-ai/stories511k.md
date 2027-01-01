@@ -2,107 +2,101 @@
 
 ## Resumen
 
-stories511K es un modelo de generación de texto en inglés de 511.008 parámetros, entrenado desde cero en FP32 y posteriormente cuantizado a INT4 por el usuario millrace-ai. Su único propósito es la continuación de historias cortas y simples en inglés, siguiendo el estilo del corpus TinyStories de Eldan y Li. El paquete completo, incluyendo tokenizador, ocupa 235.952 bytes (230,4 KiB), lo que lo convierte en un experimento de mínima huella en disco más que en un modelo de uso general.
+stories511K es un modelo de generacion de texto en ingles de 511.008 parametros, entrenado desde cero por millrace-ai, un proyecto de investigacion independiente de Tim Osterhus. Su proposito es explorar el limite inferior de tamano util en modelos de lenguaje: genera continuaciones de historias infantiles sencillas y se distribuye empaquetado en INT4 dentro de un archivo de 235.952 bytes, tokenizer incluido. El modelo parte de la arquitectura y el tokenizer de llama2.c de Andrej Karpathy y se compara directamente con stories260K.
 
-El modelo se presenta como una alternativa empaquetada a stories260K de Andrej Karpathy: sobre las mismas 256 historias de validación, el paquete INT4 reduce el tamaño un 77,8 % y obtiene una pérdida de siguiente token de 1,31375 frente a 1,42403 del release FP32 original. En una reevaluación ciega siguió la premisa en las dos primeras frases en 99 de 192 continuaciones, frente a 41 de 192 del modelo de referencia. Sin embargo, solo una de sus 192 continuaciones alcanzó una resolución completa de la premisa confirmada por dos lectores, por lo que la ventaja en coherencia global y en desenlaces no está demostrada.
+La relevancia radica en la eficiencia de empaquetado: frente a los 1.064.185 bytes del stories260K en FP32, este paquete ocupa un 77,8% menos y obtiene una perdida de siguiente token de 1,31375 (frente a 1,42403) en 256 historias reservadas. El entrenamiento se realizo en FP32 sobre una GTX 1080 y se complemento con un ajuste fino de 200 actualizaciones sobre 41.117 historias completas filtradas por GPT-6 Luna Medium.
 
-Se trata de un modelo de investigación, no ajustado a instrucciones, con arquitectura derivada de llama2.c y entrenado sobre TinyStories. Su relevancia es acotada: sirve como banco de pruebas de empaquetado INT4 extremo, de protocolos de evaluación con pocos recursos y de linaje de entrenamiento reproducible, no como componente para aplicaciones en producción.
+Es un modelo de investigacion, no ajustado a instrucciones, y sus resultados de resolucion completa de la premisa son muy limitados: solo 1 de 192 continuaciones logro una resolucion completa confirmada por dos lectores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama2.c (derivada de Karpathy llama2.c), inicialización independiente |
+| Arquitectura | Transformer autoregresivo tipo llama2.c, con tokenizer propio incluido en el paquete |
 | Parametros totales | 511.008 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 con agrupación de 64 (group-64), exportación a formato XZ propio; el script de inferencia expande a FP32 en CPU |
-| Idiomas soportados | inglés (en) |
-| Licencia | no disponible |
-| Formato de pesos | paquete XZ personalizado (weights.int4.xz); checkpoints opcionales en FP32 (.pt) e INT4 (.xz) |
-| Tamano del paquete | 235.952 bytes (230,4 KiB), tokenizador incluido |
-| Dataset de entrenamiento | roneneldan/TinyStories |
-| Pipeline | text-generation |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 (exportacion group-64), pesos FP32 en los checkpoints opcionales |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | Pesos INT4 empaquetados en XZ (`weights.int4.xz`), expandidos a FP32 en tiempo de ejecucion; checkpoints alternativos en FP32 (`checkpoints/filtered-fp32.pt`, `checkpoints/base-fp32-step-16384.pt`, `checkpoints/base-fp32-step-8192.pt`) y control INT4 (`checkpoints/ordinary-control.int4.xz`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el linaje de llama2.c, un transformer decoder-only minimalista pensado para inferencia en CPU. El modelo parte de un checkpoint base entrenado en FP32 durante 16.384 actualizaciones en una GTX 1080, y después recibe una pasada adicional de 200 actualizaciones sobre 41.117 historias completas de TinyStories filtradas por GPT-6 Luna Medium con un criterio de "setup y payoff claro". El brazo de control (historias completas ordinarias) vio el mismo número de tokens con las mismas longitudes de ejemplo, de modo que la comparación aísla el efecto del filtrado. Ambos brazos finales usan la misma exportación INT4 group-64.
+El modelo replica el diseno de llama2.c de Karpathy: un transformer autoregresivo pequeno con su tokenizer, inicializado de forma independiente. El paquete ocupa 235.952 bytes (230,4 KiB) en disco con el tokenizer incluido; la carga en memoria expande los pesos a FP32, por lo que el consumo en ejecucion supera ampliamente ese tamano. La exportacion final aplica cuantizacion INT4 group-64 identica en ambas ramas de comparacion.
 
-La innovación principal no está en la arquitectura sino en el empaquetado y la metodología de evaluación: el paquete en disco se reduce a 235.952 bytes y la evaluación se realiza recargando los paquetes descargados, de forma que las métricas reflejan los pesos realmente distribuidos. El tokenizador va incluido en el paquete. No se documenta en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset más allá de TinyStories, ni si hubo RLHF o DPO; el ajuste se limita a la pasada supervisada sobre historias filtradas.
+El entrenamiento partio de una base FP32 de 16.384 actualizaciones, seguida de una pasada de 200 actualizaciones sobre 41.117 historias completas de TinyStories (Eldan y Li) seleccionadas con un filtro de GPT-6 Luna Medium que priorizaba historias con planteamiento y desenlace claros. La rama de control (historias completas sin filtrar) vio el mismo numero de tokens con las mismas longitudes de ejemplo. Las metricas se calcularon sobre los paquetes recargados, de modo que reflejan los pesos descargables.
 
 ## Capacidades
 
-- Generación de texto en inglés: continuación de historias cortas a partir de una apertura o desde el token de inicio de historia.
-- Seguimiento de premisa a corto plazo: en la evaluación ciega mantuvo la premisa en las dos primeras frases en 99 de 192 continuaciones.
-- Generación determinista por semilla: el script `generate.py` acepta `--seed` para reproducir continuaciones.
-- Inferencia en CPU: el script incluido expande los pesos a FP32 y ejecuta el modelo sin GPU.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es multilingüe: solo inglés.
-- No dispone de modo thinking, visión ni audio.
-- No está ajustado a instrucciones.
+- Generacion de texto en ingles: continuacion de aperturas de historias infantiles sencillas.
+- Generacion desde el token de inicio de historia cuando no se proporciona apertura.
+- Inferencia en CPU mediante el script incluido, que expande los pesos INT4 a FP32.
+- Semilla configurable para reproducibilidad (`--seed`).
+- No ajustado a instrucciones: no sigue ordenes ni formatos conversacionales.
+- Sin soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento con etiquetas think.
+- Capacidades very limitadas de mantencion de la premisa: solo 1 de 192 continuaciones logro resolucion completa confirmada por dos lectores.
 
 ## Casos de uso
 
-- Investigación sobre cuantización extrema: usar el paquete INT4 y su brazo de control para estudiar cómo afecta la cuantización group-64 a la pérdida de siguiente token en modelos de menos de un millón de parámetros.
-- Reproducción de experimentos de linaje de entrenamiento: los checkpoints intermedios (paso 8.192 y paso 16.384 en FP32) permiten replicar la curva de entrenamiento y verificar la metodología descrita en METHODOLOGY.md.
-- Docencia y demostración de transformers: con 511.008 parámetros y ejecución en CPU, sirve para ilustrar el ciclo completo de tokenización, atención y decodificación en un aula sin infraestructura GPU.
-- Evaluación de protocolos de filtrado de datos: comparar el brazo filtrado por GPT-6 Luna Medium con el control de historias completas ordinarias para medir el efecto del filtrado en el seguimiento de premisa.
-- Pruebas de empaquetado y distribución de artefactos: el formato XZ propio y el manifiesto MANIFEST.json permiten ensayar flujos de verificación de integridad y de tamaño de paquete en entornos con restricciones severas de almacenamiento.
-- Generación de cuentos simples para pruebas de pipelines de texto: útil como generador de texto sintético de bajo coste en tests de integración de sistemas de generación, siempre que no se requiera coherencia narrativa completa.
-- Benchmark de referencia para modelos diminutos: sirve como línea base de 511K parámetros frente a stories260K en experimentos de escalado a muy baja escala.
+- Investigacion de compresion de modelos: sirve como referencia reproducible para medir el efecto del empaquetado INT4 frente a FP32 en un modelo de tamano extremadamente reducido, gracias a que el repositorio incluye metodologia, manifiesto y resultados de la rama de control.
+- Docencia y estudio de transformers minimos: el codigo de generacion y la arquitectura heredada de llama2.c permiten ejecutar un modelo de lenguaje completo en CPU y seguir su funcionamiento interno sin infraestructura.
+- Evaluacion de tokenizacion y entrenamiento desde cero: con 16.384 actualizaciones base y una pasada de ajuste fino de 200 actualizaciones, es un caso de estudio manejable de pipelines de entrenamiento completos en una unica GPU consumer.
+- Pruebas de protocolos de evaluacion: el protocolo congelado de splitting y scoring, con paneles de 256 historias reservadas y 48 aperturas frescas por cuatro semillas, puede reutilizarse para comparar modelos diminutos con criterios reproducibles.
+- Generacion offline de microrelatos de prueba: en entornos muy restringidos de espacio en disco, el paquete de 230,4 KiB con tokenizer incluido permite generar continuaciones de historias simples en ingles para fixtures o datos sinteticos triviales.
+- Comparacion de filtrado de datos: la rama filtrada por GPT-6 Luna Medium frente al control de historias completas sin filtrar permite estudiar el efecto del cribado de datos a igual numero de tokens y longitudes de ejemplo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Bytes del paquete (tokenizador incluido) | NLL en held-out (↓) | Seguimiento temprano de premisa (↑) | Resolución completa (dos lectores) |
+| Modelo | Bytes del paquete (con tokenizer) | NLL en reserva (↓) | Seguimiento temprano de la premisa (↑) | Resolucion completa, dos lectores |
 |---|---:|---:|---:|---:|
 | Karpathy stories260K FP32 | 1.064.185 | 1,42403 | 41/192 | 0/192 |
-| Control de historias completas ordinarias INT4 | 235.980 | 1,32009 | 78/192 | 0/192 |
+| Control de historias completas INT4 | 235.980 | 1,32009 | 78/192 | 0/192 |
 | stories511K Luna-filtered INT4 | 235.952 | 1,31375 | 99/192 | 1/192 |
 
-Las cifras de NLL usan el split congelado y el protocolo de puntuación del propio proyecto. El panel de historias empleó 48 aperturas nuevas con cuatro semillas emparejadas por apertura. El autor indica que la coherencia global fue similar entre brazos y que el test no establece una ventaja fiable en los desenlaces. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las cifras de NLL usan el split y el protocolo de scoring congelados del proyecto. El panel de historias empleo 48 aperturas nuevas con cuatro semillas emparejadas por apertura; la coherencia global fue similar y el test no establece una ventaja fiable en los finales. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el flujo documentado; el script de referencia ejecuta en CPU expandiendo los pesos a FP32, lo que requiere del orden de 2 MB de RAM para los 511.008 parámetros en FP32, más el overhead del intérprete de Python.
-- GPU recomendadas: el entrenamiento se realizó en una GTX 1080; para inferencia no se especifica GPU y el flujo oficial es CPU.
-- Cabe en cualquier GPU consumer e incluso en CPU; no se documentan requisitos de VRAM para el paquete INT4 en disco.
-- Opciones de despliegue: únicamente el script `generate.py` incluido con el paquete y el módulo `upstream_model.py` de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota: el recuento de bytes describe el paquete en disco, no la RAM en tiempo de ejecución ni el tamaño total del repositorio.
+- Entrenamiento original: GTX 1080 en FP32, segun la model card.
+- Inferencia: el script incluido ejecuta el modelo en CPU expandiendo los pesos a FP32; los optimizadores en la nube no operan sobre el paquete XZ directamente, sino sobre los tensores expandidos (511.008 parametros en FP32, aproximadamente 2 MB de pesos, mas tokenizer y overhead del runtime).
+- GPU recomendadas: no disponible; el perfil de 511.008 parametros no requiere GPU y la model card documenta ejecucion en CPU.
+- Cabe en cualquier GPU consumer y en placas sin GPU dedicada; el cuello de botella es el proceso de expansion XZ, no la VRAM.
+- Opciones de despliegue: script propio `generate.py` con `requirements.txt`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | NLL held-out | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| stories511K (millrace-ai) | 511.008 | no disponible | 1,31375 | no disponible | Hugging Face, paquete XZ de 235.952 bytes |
-| stories260K (Karpathy, FP32) | 260.000 aprox. | no disponible | 1,42403 | no disponible en la información disponible | Hugging Face (karpathy/tinyllamas), 1.064.185 bytes |
-| Control de historias completas ordinarias INT4 | no disponible | no disponible | 1,32009 | no disponible | Incluido como checkpoint en el repo de stories511K |
+| Modelo | Parametros | Paquete (bytes, con tokenizer) | NLL en reserva (↓) | Licencia | Notas |
+|---|---:|---:|---:|---|---|
+| stories511K Luna-filtered INT4 (millrace-ai) | 511.008 | 235.952 | 1,31375 | No disponible (ver NOTICES.md del repo) | Ajuste fino filtrado, INT4 group-64 |
+| Control de historias completas INT4 (millrace-ai) | 511.008 (misma base) | 235.980 | 1,32009 | No disponible | Rama de control sin filtrar |
+| stories260K (Karpathy, tinyllamas) | No disponible en la información | 1.064.185 (FP32) | 1,42403 | No disponible en la información | Referencia de comparacion, llama2.c |
 
-La comparación se limita al eje de tamaño de paquete y a la pérdida de siguiente token bajo el protocolo del proyecto; no hay datos de benchmarks estándar ni de contexto para ninguno de los tres.
+No hay mas modelos comparables documentados en la informacion disponible. La model card no aporta licencias de los modelos de referencia; consultese la documentacion de cada repositorio.
 
 ## Limitaciones y advertencias
 
-- No está ajustado a instrucciones: no debe esperarse que siga comandos ni formatos de conversación.
-- Solo inglés; no hay soporte multilingüe.
-- Coherencia narrativa limitada: solo 1 de 192 continuaciones alcanzó resolución completa de la premisa confirmada por dos lectores, y el autor señala que el test no demuestra ventaja en los desenlaces.
-- Riesgo de alucinación y de deriva narrativa en historias largas; el modelo está pensado para continuaciones cortas y simples.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución. El autor remite a NOTICES.md para atribución y términos aplicables.
-- El formato de pesos es un XZ personalizado; no es compatible con ecosistemas estándar como GGUF o safetensors, lo que limita su integración en herramientas convencionales.
-- El recuento de 235.952 bytes corresponde al paquete en disco, no a la RAM en ejecución.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre TinyStories, hereda las limitaciones de dominio y estilo de ese corpus.
-- Sin datos publicados de latencia, throughput ni benchmarks estándar, lo que impide evaluar su idoneidad en producción.
+- Modelo de investigacion para historias infantiles en ingles muy sencillas; no esta ajustado a instrucciones y no debe usarse como asistente general.
+- Alucinacion y perdida de hilo: en el panel ciego solo 1 de 192 continuaciones logro una resolucion completa de la premisa confirmada por dos lectores; el test no demuestra una ventaja fiable en los desenlaces.
+- Las mejoras frente a stories260K se limitan al NLL en reserva y al seguimiento temprano de la premisa con el protocolo congelado del proyecto; no hay benchmarks estandar publicados.
+- Licencia no disponible en la ficha de Hugging Face; antes de cualquier uso comercial debe revisarse `NOTICES.md`, `MANIFEST.json` y los terminos de TinyStories y llama2.c.
+- El conteo de 235.952 bytes corresponde al paquete en disco (XZ), no al uso de RAM en tiempo de ejecucion ni al tamano de todo el repositorio.
+- Tamano extremadamente reducido (511.008 parametros): capacidad linguistica y de contexto muy acotada; no se ha documentado la longitud de contexto.
+- Solo ingles.
+- Depende de un formato XZ propio y de un script de expansion a FP32; no hay integracion lista con runtimes de produccion como vLLM o llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/millrace-ai/stories511K
-- Pesos empaquetados: https://huggingface.co/millrace-ai/stories511K/resolve/main/weights.int4.xz
+- Hugging Face: https://huggingface.co/millrace-ai/stories511K
+- Pesos empaquetados y tokenizer: https://huggingface.co/millrace-ai/stories511K/resolve/main/weights.int4.xz
+- Metodologia: https://huggingface.co/millrace-ai/stories511K/blob/main/METHODOLOGY.md
+- Guia de reproducibilidad: https://huggingface.co/millrace-ai/stories511K/blob/main/REPRODUCIBILITY.md
+- Manifiesto de artefactos: https://huggingface.co/millrace-ai/stories511K/blob/main/MANIFEST.json
+- Resultados del ajuste fino emparejado: https://huggingface.co/millrace-ai/stories511K/blob/main/reports/05-matched-fine-tune/comparison.md
+- Regrade ciego: https://huggingface.co/millrace-ai/stories511K/blob/main/reports/05-matched-fine-tune/luna-high-regrade/comparison.md
+- Avisos de datos y codigo: https://huggingface.co/millrace-ai/stories511K/blob/main/NOTICES.md
+- Sitio del autor: https://timosterhus.com/
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- llama2.c de Andrej Karpathy: https://github.com/karpathy/llama2.c
-- tinyllamas de Karpathy: https://huggingface.co/karpathy/tinyllamas
-- Metodología de entrenamiento (METHODOLOGY.md): no disponible como URL directa en la información proporcionada
-- Guía de reproducibilidad (REPRODUCIBILITY.md): no disponible como URL directa en la información proporcionada
-- Manifiesto de artefactos (MANIFEST.json): no disponible como URL directa en la información proporcionada
-- Resultados del fine-tune emparejado (reports/05-matched-fine-tune/comparison.md): no disponible como URL directa en la información proporcionada
-- Reevaluación ciega (reports/05-matched-fine-tune/luna-high-regrade/comparison.md): no disponible como URL directa en la información proporcionada
-- Avisos de datos y código (NOTICES.md): no disponible como URL directa en la información proporcionada
+- llama2.c: https://github.com/karpathy/llama2.c
+- tinyllamas (modelos de comparacion): https://huggingface.co/karpathy/tinyllamas

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "qmmughal/urdu-diacritizer",
+  "slug": "qmmughal-urdu-diacritizer",
+  "author": "qmmughal",
+  "url": "https://huggingface.co/qmmughal/urdu-diacritizer",
+  "created_at": "2027-01-01T14:37:20.000Z",
+  "updated_at": "2027-01-01T14:37:22.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "urdu-diacritizer-conv-bilstm",
+    "urdu",
+    "diacritization",
+    "aerab",
+    "اعراب",
+    "bilstm",
+    "urdu-open-nlp-suite",
+    "ur",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1726797,
+  "parameters_human": "1.7M",
+  "storage_bytes": 15592625,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

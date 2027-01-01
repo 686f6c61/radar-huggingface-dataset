@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "vamsimiriyala/incident-triage-classifier",
+  "slug": "vamsimiriyala-incident-triage-classifier",
+  "author": "vamsimiriyala",
+  "url": "https://huggingface.co/vamsimiriyala/incident-triage-classifier",
+  "created_at": "2027-01-01T18:27:47.000Z",
+  "updated_at": "2027-01-01T18:48:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "scikit-learn",
+  "languages": [],
+  "tags": [
+    "scikit-learn",
+    "joblib",
+    "devops",
+    "sre",
+    "log-analysis",
+    "kubernetes",
+    "incident-response",
+    "text-classification",
+    "dataset:vamsimiriyala/incident-triage-logs",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1132040,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Incident Triage Logs",
+      "metric": "Accuracy",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Incident Triage Logs",
+      "metric": "Macro F1 (triage label)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Incident Triage Logs",
+      "metric": "Macro F1 (severity)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Incident Triage Logs",
+      "metric": "Macro F1 (root cause)",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

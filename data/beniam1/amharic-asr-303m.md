@@ -2,47 +2,47 @@
 
 ## Resumen
 
-`beniam1/amharic-asr-303m` es un modelo de reconocimiento automatico del habla (ASR) especializado en amharico, desarrollado por el usuario beniam1 como ajuste fino (fine-tune) del modelo `badrex/Ethio-ASR-amharic`. Se basa en la arquitectura wav2vec2-BERT (w2v-BERT) con una cabeza de salida CTC y cuenta con aproximadamente 303 millones de parametros, segun se desprende del propio nombre del repositorio.
+`beniam1/amharic-asr-303m` es un modelo de reconocimiento automatico del habla (ASR) en amharico desarrollado por el usuario beniam1 y publicado en Hugging Face. Se trata de un ajuste fino de `badrex/Ethio-ASR-amharic`, una arquitectura Wav2Vec2-BERT (w2v-bert) con cabeza CTC, pensado para transcripcion de voz en amharico y optimizado mediante poda estructurada y cuantizacion para ejecucion en dispositivo (on-device) a traves de MLX.
 
-El modelo esta orientado a la inferencia en dispositivo (on-device) gracias a su formato MLX, la inclusion de tecnicas de poda estructurada (structured pruning) y cuantizacion. Esto lo hace relevante para desarrolladores que necesitan transcripcion de voz en amharico en entornos con recursos limitados, un idioma con relativamente pocos modelos ASR abiertos disponibles.
+El modelo tiene 303 millones de parametros y esta distribuido en formato MLX, con un repositorio de 3,5 GB. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo. La licencia es CC-BY-SA-4.0, lo que permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia.
 
-El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo. El modelo se publico el 24 de diciembre de 2026 y se actualizo el 27 de diciembre de 2026; en el momento de redactar esta ficha registra 6 descargas y 0 likes.
+Su relevancia actual reside en la combinacion de un modelo de voz especializado en un idioma de bajos recursos como el amharico con tecnicas de compresion (poda y cuantizacion) orientadas a inferencia local en hardware Apple, un nicho con pocas alternativas publicas y abiertas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2-BERT (w2v-BERT) con cabeza CTC |
-| Parametros totales | ~303 M (segun el identificador del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo ASR; la ventana de audio no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | Cuantizacion (no se detalla el esquema exacto); incluye poda estructurada |
-| Idiomas soportados | Amharico (`am`) |
+| Arquitectura | Wav2Vec2-BERT (w2v-bert) con cabeza CTC |
+| Parametros totales | 303 M (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | cuantizacion aplicada junto con poda estructurada (el detalle de bits no esta disponible) |
+| Idiomas soportados | amharico (am) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | MLX (libreria `mlx`); tambien etiquetado como `pytorch` |
+| Formato de pesos | MLX (libreria `mlx`); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea wav2vec2-BERT (w2v-BERT), una arquitectura de representacion auto-supervisada del habla que combina el preentrenamiento contrastivo de wav2vec 2.0 con el modelado de lenguaje enmascarado de BERT, y anade una cabeza de decodificacion CTC para la transcripcion. El modelo parte del ajuste fino de `badrex/Ethio-ASR-amharic`.
+El modelo parte de `badrex/Ethio-ASR-amharic`, un ajuste fino de w2v-bert con decodificacion CTC para amharico. Wav2Vec2-BERT es un modelo de representaciones de voz que combina el preentrenamiento de Wav2Vec2 con el transforer de BERT, orientado a tareas de habla como ASR. La cabeza CTC permite transcripcion sin necesidad de un modelo de lenguaje externo, lo que simplifica el despliegue.
 
-Segun las etiquetas del repositorio, el entrenamiento o ajuste utiliza el dataset `google/WaxalNLP` y aplica tecnicas de poda estructurada y cuantizacion para reducir el coste de inferencia y facilitar el despliegue en dispositivo. No se dispone de informacion detallada sobre el numero de tokens, la composicion exacta del dataset, el uso de RLHF/DPO (en general no aplicable a modelos ASR CTC) ni sobre innovaciones tecnicas adicionales especificas del autor.
+Sobre esa base, `beniam1/amharic-asr-303m` aplica poda estructurada y cuantizacion, y exporta los pesos a MLX para su ejecucion eficiente en dispositivos Apple. Los tags indican que el dataset asociado es `google/WaxalNLP`. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en amharico (`am`).
-- Transcripcion de audio a texto mediante decodificacion CTC.
-- Inferencia optimizada para dispositivo (formato MLX, poda estructurada y cuantizacion).
-- Compatible con la libreria `mlx` y con el ecosistema PyTorch (tambien etiquetado como `pytorch`).
-- No se documenta soporte de tool calling, agentes, vision, audio generativo, traduccion ni modo de razonamiento.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en amharico.
+- Decodificacion CTC integrada, sin dependencia obligatoria de un modelo de lenguaje externo.
+- Inferencia optimizada para dispositivo mediante poda estructurada y cuantizacion.
+- Ejecucion en el ecosistema MLX (Apple Silicon).
+- No se dispone de informacion sobre soporte de tool calling, agentes, capacidades multilingues mas alla del amharico, vision ni audio adicional.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en amharico en el propio dispositivo: el modelo puede ejecutarse localmente con MLX y pesos podados/cuantizados, lo que permite transcribir audio sin enviar datos a la nube.
-- Subtitulado de video en amharico: integrado en un pipeline de procesado de audio, el modelo convierte pistas de voz en texto que luego se sincroniza como subtitulos.
-- Aplicaciones de accesibilidad para personas con discapacidad auditiva: transcripcion en tiempo real de conversaciones, con la ventaja de la inferencia on-device y el tamano reducido (~303 M) para ejecutarse en equipos consumer.
-- Asistentes de voz y dictado para usuarios de amharico: el modelo actua como componente de ASR previo a un modulo de lenguaje o de comandos.
-- Archivo y busqueda de contenido audiovisual: transcripcion masiva de grabaciones (radio, podcasts, television) para habilitar busqueda por texto.
-- Investigacion en ASR de bajos recursos: punto de partida para experimentos de ajuste fino y evaluacion de tecnicas de poda y cuantizacion en lenguas etiopicas.
+- Transcripcion de reuniones y entrevistas en amharico: el modelo convierte grabaciones de voz en texto para actas o subtitulos, aprovechando su especializacion en el idioma.
+- Subtitulado de contenido audiovisual: integracion en pipelines de generacion de subtitulos para videos en amharico, con inferencia local en equipos Apple.
+- Aplicaciones de accesibilidad: dictado por voz en amharico para personas con movilidad reducida, ejecutandose en dispositivo sin enviar audio a la nube.
+- Archivado y busqueda de audio: transcripcion masiva de archivos de audio historicos o institucionales para hacerlos indexables y consultables.
+- Asistentes de voz locales: componente ASR en asistentes offline en amharico que priorizan privacidad y funcionamiento sin conexion.
+- Evaluacion e investigacion en ASR de bajos recursos: modelo de referencia para comparar tecnicas de poda y cuantizacion en lenguas etiopes.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~303 M de parametros, la huella en precision completa es del orden de 1,2 GB en pesos; con cuantizacion y poda estructurada es notablemente menor. No se especifican cifras exactas en la informacion proporcionada.
-- GPUs recomendadas: no disponible. Dado su tamano, cabe en GPUs consumer (por ejemplo, tarjetas Apple Silicon mediante MLX, o GPUs NVIDIA de gama media), aunque no se documentan modelos concretos.
-- Cabe en GPU consumer: si, previsiblemente, por su tamano reducido y su orientacion on-device (formato MLX); no se detallan modelos exactos.
-- Opciones de despliegue: libreria `mlx` (formato nativo del repositorio) y `pytorch` segun las etiquetas. No se especifican otras integraciones como vLLM, llama.cpp o Ollama, que en general no aplican a un modelo ASR w2v-BERT.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada para inferencia: con 303 M de parametros, el modelo en precision completa ocuparia del orden de 1,2 GB; con cuantizacion, considerablemente menos (el detalle exacto no esta disponible).
+- GPU recomendadas: no hay recomendaciones publicadas; el formato MLX apunta a Apple Silicon (serie M).
+- Cabe en GPU de consumo: previsiblemente si, tanto en Apple Silicon como en GPUs consumer con suficiente memoria, aunque no hay datos confirmados.
+- Opciones de despliegue: MLX (libreria indicada en el repositorio); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `beniam1/amharic-asr-303m` | ~303 M | No disponible | No disponible | CC-BY-SA-4.0 | Gated en Hugging Face |
-| `badrex/Ethio-ASR-amharic` (modelo base) | No disponible | No disponible | No disponible | No disponible | No disponible (referenciado como base) |
-
-No se dispone de informacion de otros modelos comparables en la informacion proporcionada.
+| `beniam1/amharic-asr-303m` | 303 M | no disponible | sin benchmarks publicados | CC-BY-SA-4.0 | gated |
+| `badrex/Ethio-ASR-amharic` | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas ASR en amharico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; un modelo ASR entrenado con datos de google/WaxalNLP puede reflejar los sesgos de dominio y dialecto del corpus utilizado.
-- Riesgo de alucinacion: como todo modelo CTC, puede generar transcripciones plausibles pero incorrectas en audio ruidoso o fuera de dominio; no se documenta cuantificacion del error.
-- Limitaciones de contexto o idioma: soporta unicamente amharico (`am`); no se especifica el dominio de audio (lectura, conversacional, ruido) ni la duracion maxima de audio procesable.
-- Restricciones de licencia: CC-BY-SA-4.0 exige atribucion y compartir igual (ShareAlike) las obras derivadas; ademas el repositorio es de acceso restringido (gated), por lo que es obligatorio aceptar las condiciones en Hugging Face.
-- Caveats para produccion: no se publican benchmarks ni metricas de error (WER); el modelo esta etiquetado principalmente como MLX, por lo que el soporte fuera de MLX/PyTorch puede requerir conversion adicional; la cuantizacion y la poda estructurada pueden introducir perdidas de precision no documentadas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia CC-BY-SA-4.0: el uso comercial esta permitido con atribucion, pero las obras derivadas deben compartirse bajo la misma licencia (copyleft).
+- Solo soporta amharico; no hay evidencia de capacidades multilingues.
+- Al ser un modelo ASR, puede producir errores de transcripcion en audio con ruido, acentos no representados en el entrenamiento o vocabulario tecnico.
+- No se dispone de datos sobre sesgos, tasas de error (WER/CER) ni evaluacion independiente.
+- El formato MLX limita el despliegue directo fuera del ecosistema Apple sin conversion previa.
+- La cuantizacion y la poda pueden degradar la precision respecto al modelo base; no hay comparativas publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/beniam1/amharic-asr-303m
-- Modelo base: `badrex/Ethio-ASR-amharic` (referenciado en las etiquetas, sin URL proporcionada)
-- Dataset: `google/WaxalNLP` (referenciado en las etiquetas, sin URL proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/beniam1/amharic-asr-303m
+- Modelo base: https://huggingface.co/badrex/Ethio-ASR-amharic
+- Modelos derivados: https://huggingface.co/models?other=base_model%3Afinetune%3Abeniam1%2Famharic-asr-303m
+- Dataset: https://huggingface.co/datasets/google/WaxalNLP

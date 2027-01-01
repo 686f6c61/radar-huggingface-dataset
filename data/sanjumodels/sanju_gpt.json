@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "sanjumodels/sanju_gpt",
+  "slug": "sanjumodels-sanju_gpt",
+  "author": "sanjumodels",
+  "url": "https://huggingface.co/sanjumodels/sanju_gpt",
+  "created_at": "2027-01-01T14:06:11.000Z",
+  "updated_at": "2027-01-01T14:10:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "local_byte_decoder",
+    "text-generation",
+    "byte-level",
+    "tiny-language-model",
+    "custom-architecture",
+    "browser-inference",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1927680,
+  "parameters_human": "1.9M",
+  "storage_bytes": 7715312,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

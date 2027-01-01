@@ -2,106 +2,112 @@
 
 ## Resumen
 
-Qwen3.5-9B-CoreML es un paquete Core ML del modelo de texto Qwen3.5-9B, publicado por Xylolabs y optimizado para ejecutarse en el Apple Neural Engine. Se trata de una cuantizacion con pesos de 8 bits del modelo base Qwen/Qwen3.5-9B, con un tamano de repositorio de 9,1 GB y una longitud de contexto maxima de 4.096 tokens compartida entre prompt y respuesta.
+Qwen3.5-9B-CoreML es una conversion a Core ML del modelo de texto Qwen3.5-9B, empaquetada por Xylolabs para ejecutarse en el Apple Neural Engine con pesos de 8 bits. El paquete ocupa 9,1 GB e incluye todo lo necesario para la inferencia local en Macs con chip de Apple, con ventana de hasta 4096 tokens para prompt y respuesta combinados.
 
-El problema que resuelve es la ejecucion local eficiente de un modelo de 9.000 millones de parametros en hardware Apple silicon, aprovechando el Neural Engine en lugar de la GPU o la CPU. Segun la model card, un Mac mini con M4 lee un prompt a 349 tokens por segundo y genera respuestas a 7,6 tokens por segundo, con un consumo de 0,70 J por token generado.
+Su relevancia radica en que permite ejecutar un modelo de 9B parametros en hardware de consumo de Apple sin GPU dedicada, con una tasa de lectura de prompt de 349 tokens por segundo y de generacion de 7,6 tokens por segundo en un Mac mini con M4. La fidelidad respecto al modelo original en FP32 es alta: la divergencia KL en WikiText-2 es de 0,00043 y el 99,8% de los tokens mas probables coinciden.
 
-Su relevancia actual radica en que demuestra que modelos conversacionales de ese tamano pueden desplegarse completamente en local sobre macOS 15 o posterior, con una divergencia KL de 0,00043 frente al original en FP32 sobre WikiText-2 y un 99,8 % de coincidencia en el token mas probable.
+Publicado el 29 de diciembre de 2026 y actualizado el dia siguiente, el repositorio tiene un perfil bajo de adopcion (102 descargas, 1 like) y no incluye resultados de benchmarks estandar de calidad como MMLU o HumanEval en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles internos no disponibles) |
-| Parametros totales | No disponible (el modelo base se denomina 9B) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer (heredada de Qwen3.5-9B); empaquetado Core ML para Neural Engine |
+| Parametros totales | 9B (según nombre del modelo base) |
+| Parametros activos | No disponible (no indicado como MoE) |
 | Longitud de contexto | 4.096 tokens (prompt y respuesta combinados) |
-| Tipos de cuantizacion | Pesos de 8 bits (Core ML) |
-| Idiomas soportados | No disponible (la evaluacion de precision cubre ingles y coreano) |
+| Tipos de cuantizacion | Pesos de 8 bits |
+| Idiomas soportados | No disponible oficialmente; la evaluacion menciona ingles y coreano |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (.mlpackage / paquete Core ML, libreria coreml) |
+| Formato de pesos | Core ML (paquete `.mlmodelc`/`.mlpackage`; libreria `coreml`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantizacion a 8 bits del modelo de texto Qwen3.5-9B, convertida a Core ML y orientada al Apple Neural Engine. La model card no detalla la arquitectura interna del modelo base ni los datos de entrenamiento, el numero de tokens, la composicion del dataset o si se aplicaron tecnicas como RLHF o DPO. Tampoco se documentan innovaciones tecnicas del modelo original.
+El modelo es una conversion cuantizada a 8 bits del text model Qwen3.5-9B, empaquetada en formato Core ML para aprovechar el Apple Neural Engine. No se aportan datos en la informacion disponible sobre la arquitectura interna detallada del modelo original (atencion, capas, mecanismos de atencion lineal o decodificacion especulativa), ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre si hubo fases de RLHF o DPO.
 
-La contribucion tecnica del paquete es la propia conversion y cuantizacion para Core ML: el repositorio incluye un script (q35.py) con una clase Model que expone metodos read y logits para implementar bucles de muestreo propios. Se indica que el primer arranque tarda aproximadamente 88 segundos mientras macOS prepara una copia para el Neural Engine, y los arranques posteriores aproximadamente 1 segundo.
+La contribucion tecnica de este repositorio es el pipeline de cuantizacion y empaquetado (Xylolabs referencia su proyecto `tensix-bfp-gptq`), orientado a mantener la fidelidad del modelo original en BF16/FP32 tras la conversion. La evaluacion contra el original en FP32 reporta divergencias KL muy bajas y porcentajes de coincidencia del token mas probable entre 98,8% y 99,8% en distintos conjuntos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de respuesta a preguntas en lenguaje natural.
-- Inferencia local sobre Apple silicon mediante el Apple Neural Engine.
-- Exposicion programatica de la lectura de prompt y los logits, lo que permite implementar estrategias de muestreo personalizadas.
-- Evaluacion de fidelidad numérica frente al modelo original en FP32 y BF16 (divergencia KL y coincidencia del token mas probable) en ingles y coreano.
-- Soporte de tool calling, function calling, modo de razonamiento, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva con un bucle de muestreo propio (la clase `Model` expone `read` y `logits`).
+- Razonamiento y generacion de texto en ingles y coreano segun los conjuntos evaluados; el resto de idiomas no esta documentado.
+- Ejecucion local en el Apple Neural Engine sin GPU dedicada.
+- Prompt y respuesta conjuntos de hasta 4096 tokens.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
+- El modelo base Qwen3.5-9B puede tener mas capacidades que las listadas aqui, pero en esta ficha solo se documentan las verificables en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en macOS: el paquete permite ejecutar un modelo de 9B en el Neural Engine de un Mac con Apple silicon, con una ventana de 4.096 tokens que cubre conversaciones multi-turno de longitud moderada sin salir del equipo.
-- Aplicaciones de escritorio con requisitos de privacidad: al ejecutarse en local y sin depender de la nube, es adecuado para procesar texto sensible (notas, documentos internos) en entornos donde no se permite enviar datos a servicios externos.
-- Prototipado y evaluacion de modelos en equipos de desarrollo con Mac: los metodos read y logits permiten integrar el modelo en bucles de muestreo propios para experimentar con decodificacion y comparar resultados frente al original en BF16/FP32 usando la tabla de divergencia KL incluida.
-- Respuesta a preguntas sobre documentacion tecnica: con 4.096 tokens de contexto combinado, puede responder consultas sobre fragmentos de documentacion, manuales o articulos que quepan en esa ventana.
-- Automatizacion de tareas de texto en macOS: generacion de resumenes, reescritura o clasificacion de textos dentro de flujos de trabajo locales, con un coste energetico medido de 0,70 J por token generado en un M4.
-- Integracion en agentes de codigo como paso de instalacion: la model card proporciona un prompt pensado para que un agente de programacion descargue e instale el paquete siguiendo las instrucciones de inicio rapido, lo que facilita su incorporacion a entornos de desarrollo automatizados.
+- Asistentes locales en macOS: ejecutar un modelo de 9B en un Mac con chip M (M1/M2/M3/M4) sin conexion a la nube, aprovechando la ventana de 4096 tokens para conversaciones moderadas.
+- Resumen y analisis de documentos cortos: leer hasta ~4096 tokens de contenido y generar resumenes o extracciones en local, con la ventaja de privacidad de no enviar datos a un servidor.
+- Generacion de texto en herramientas de escritorio: integrar la clase `Model` de `q35.py` en aplicaciones Swift/Python que necesiten completions o redaccion asistida.
+- Procesamiento por lotes de prompts largos: con 349 tokens/s de lectura, encaja en tareas de clasificacion o extraccion sobre volumenes moderados de texto.
+- Escenarios con requisito de privacidad: analisis de texto confidencial (clinico, legal, interno) que no puede salir de la maquina.
+- Prototipado de investigacion sin GPU: usar el paquete Core ML como referencia rapida para validar prompts e hipotesis en hardware Apple.
+- Generacion en ingles y coreano: la evaluacion cubre especificamente ambos idiomas, por lo que es adecuado para tareas en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un Mac mini con M4 segun la model card:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publica una evaluacion de fidelidad y rendimiento en el repositorio:
 
-| Tarea | Velocidad | Energia |
-|---|---:|---:|
+| Metrica | Resultado |
+|---|---|
+| Divergencia KL (WikiText-2) | 0,00043 |
+| Coincidencia token mas probable (WikiText-2) | 99,8% |
+| Divergencia KL (Wikipedia coreana) | 0,00023 |
+| Coincidencia token mas probable (Wikipedia coreana) | 99,8% |
+| Divergencia KL (texto plano EN/KO) | 0,00021 |
+| Coincidencia token mas probable (texto plano EN/KO) | 98,8% |
+| Divergencia KL (chats EN/KO) | 0,00030 |
+| Coincidencia token mas probable (chats EN/KO) | 99,6% |
+
+Rendimiento en Mac mini M4 (Neural Engine):
+
+| Operacion | Velocidad | Energia |
+|---|---|---|
 | Generacion de respuesta | 7,6 tokens/s | 0,70 J por token |
 | Lectura de prompt | 349 tokens/s | 0,021 J por token |
 
-Precision frente al modelo original en FP32, medida en el Neural Engine (menor KL es mejor):
-
-| Texto | Divergencia KL | Mismo token mas probable |
-|---|---:|---:|
-| WikiText-2 | 0,00043 | 99,8 % |
-| Wikipedia en coreano | 0,00023 | 99,8 % |
-| Texto plano, ingles y coreano | 0,00021 | 98,8 % |
-| Chats, ingles y coreano | 0,00030 | 99,6 % |
-
-La model card indica que la misma tabla para el original en BF16 esta en BENCHMARKS.md. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Tiempo de arranque: ~88 segundos la primera vez (preparacion del empaquetado Core ML), ~1 segundo en arranques posteriores.
 
 ## Requisitos de hardware
 
-- Hardware: Apple silicon con macOS 15 o posterior.
-- Espacio en disco: aproximadamente 20 GB libres, la mitad para la copia que macOS prepara para el Neural Engine.
-- VRAM: no aplica en el sentido de GPU discreta; el modelo se ejecuta en el Neural Engine. El repositorio ocupa 9,1 GB.
-- GPU recomendadas: no aplica; el destino es el Apple Neural Engine. El rendimiento publicado corresponde a un Mac mini con M4.
-- Compatibilidad con GPU de consumo (NVIDIA/AMD): no disponible; el formato Core ML esta orientado al ecosistema Apple.
-- Opciones de despliegue: Core ML en macOS mediante el script q35.py incluido; el modelo se descarga con huggingface_hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: primer arranque de aproximadamente 88 segundos mientras macOS prepara la copia para el Neural Engine; arranques posteriores de aproximadamente 1 segundo.
-- Throughput: 349 tokens/s leyendo prompt y 7,6 tokens/s generando respuesta en un Mac mini con M4.
+- Apple silicon (M1/M2/M3/M4) con macOS 15 o superior.
+- ~20 GB de espacio libre en disco, la mitad para la copia que macOS prepara para el Neural Engine.
+- Paquete de 9,1 GB descargable.
+- Inferencia en el Apple Neural Engine; no requiere GPU dedicada.
+- No esta disenado para CUDA, A100, H100 ni RTX: es un paquete Core ML exclusivo de hardware Apple.
+- No se documenta despliegue via vLLM, llama.cpp, Ollama o TGI; la ejecucion es mediante `q35.py` con `pyobjc-framework-CoreML` y `pyobjc-framework-Quartz`.
+- Latencia y throughput estimados: 7,6 tokens/s de generacion y 349 tokens/s de lectura de prompt en M4 (segun la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-9B-CoreML | No disponible (base 9B) | 4.096 tokens | Core ML, 8 bits, Neural Engine | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (modelo base) | No disponible (9B) | No disponible | Pesos originales (FP32/BF16) | Apache-2.0 | Hugging Face |
-| Otras alternativas de 9B en Core ML | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Xylolabs/Qwen3.5-9B-CoreML | 9B | 4096 tokens (prompt+respuesta) | Core ML, 8 bits | Apache-2.0 | HF (102 descargas) |
+| Qwen/Qwen3.5-9B (original) | 9B | No disponible especificamente para esta ficha | Transformers/BF16/FP32 | Apache-2.0 | HF oficial |
+| Qwen3.5-9B en GGUF/llama.cpp (no disponible) | 9B | No disponible | GGUF | Apache-2.0 | No disponible |
 
-No se dispone en la informacion proporcionada de datos comparativos de rendimiento con modelos de la misma categoria.
+Comparativas de rendimiento (MMLU, HumanEval, etc.) no disponibles. La alternativa mas directa es el modelo original Qwen3.5-9B en GPU o el paquete GGUF para CPU/GPU, pero no se dispone de datos de comparacion numerica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La longitud de contexto efectiva esta limitada a 4.096 tokens compartidos entre prompt y respuesta, inferior a la del modelo base si este soporta ventanas mayores.
-- La cuantizacion a 8 bits introduce una divergencia respecto al modelo original (KL de 0,00043 en WikiText-2), por lo que las salidas no son identicas a las del modelo en FP32 o BF16.
-- Los datos de precision publicados se limitan a ingles y coreano; no hay evaluacion de otros idiomas en la informacion disponible.
-- El modelo solo puede ejecutarse en Apple silicon con macOS 15 o posterior; no es portable a Linux, Windows o GPUs NVIDIA/AMD.
-- El primer arranque tarda aproximadamente 88 segundos y requiere alrededor de 20 GB de espacio libre en disco.
-- No se describen sesgos conocidos, riesgos de alucinacion ni restricciones adicionales de uso comercial en la informacion disponible; la licencia Apache-2.0 permite uso comercial con las obligaciones habituales de atribucion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publicada.
-- No se documentan capacidades de tool calling, agentes o modos de razonamiento, por lo que no deben asumirse en produccion.
+- Sospecha de sesgos: no se documentan sesgos especificos del modelo; hereda los del modelo base Qwen3.5-9B, que no estan descritos aqui.
+- Riesgo de alucinacion: no cuantificado en la model card; la evaluacion cubre fidelidad frente al original, no veracidad.
+- Contexto limitado a 4096 tokens combinados, inferior a otros modelos de la misma familia.
+- Idiomas: solo ingles y coreano estan evaluados; el rendimiento en castellano u otros idiomas no esta documentado.
+- Licencia Apache-2.0, sin restricciones conocidas de uso comercial; el repositorio referencia `LICENSE` y `NOTICE` para los detalles.
+- Requiere macOS 15+, Apple silicon y ~20 GB de disco; no es portable a Linux/Windows.
+- Necesita numpy, tokenizers, huggingface_hub, pyobjc-framework-CoreML y pyobjc-framework-Quartz.
+- Primera ejecucion lenta (~88 s) por preparacion del empaquetado por parte de macOS.
+- El bajo numero de descargas y likes sugiere un modelo poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de assets y herramienta relacionada: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (tabla del original en BF16): https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/NOTICE
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3.5-9b-coreml/
+- Proyecto Xylolabs (referencia en el README): https://github.com/XylolabsInc/tensix-bfp-gptq
+- `BENCHMARKS.md`: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/BENCHMARKS.md
+- `LICENSE`: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/LICENSE
+- `NOTICE`: https://huggingface.co/Xylolabs/Qwen3.5-9B-CoreML/blob/main/NOTICE

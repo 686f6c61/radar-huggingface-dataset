@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "MrSparkyllm/Qwen4-35B-A3B-band",
+  "slug": "mrsparkyllm-qwen4-35b-a3b-band",
+  "author": "MrSparkyllm",
+  "url": "https://huggingface.co/MrSparkyllm/Qwen4-35B-A3B-band",
+  "created_at": "2027-01-01T16:07:46.000Z",
+  "updated_at": "2027-01-01T17:34:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen4_moe",
+    "band",
+    "exl3",
+    "moe",
+    "low-bit",
+    "text-generation",
+    "conversational",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1621014144,
+  "parameters_human": "1.62B",
+  "storage_bytes": 38174221317,
+  "storage_human": "38.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B, turboderp/Qwen4-35B-A3B-exl3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Speedtest por Ookla - La prueba de velocidad de banda ancha global",
+      "url": "https://www.speedtest.net/es",
+      "snippet": "Mide la velocidad de tu conexión a Internet con Speedtest, disponible para dispositivos móviles y de escritorio."
+    },
+    {
+      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
+      "url": "https://www.speedtest.net/",
+      "snippet": "Test your internet speed on any device with Speedtest by Ookla, available for free on desktop and mobile apps."
+    },
+    {
+      "title": "Speedtest di Ookla - Il test globale per la velocità della tua banda larga",
+      "url": "https://www.speedtest.net/it",
+      "snippet": "Test your internet speed with Speedtest by Ookla, a free and reliable tool for desktop and mobile devices."
+    }
+  ]
+}

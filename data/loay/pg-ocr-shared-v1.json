@@ -87,37 +87,37 @@
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Overall",
-      "value": 73.23
+      "value": 73.19
     },
     {
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Text Edit Distance",
-      "value": 0.1496
+      "value": 0.1499
     },
     {
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Formula CDM",
-      "value": 68.55
+      "value": 68.62
     },
     {
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Table TEDS",
-      "value": 66.09
+      "value": 65.93
     },
     {
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Table TEDS-S",
-      "value": 78.07
+      "value": 77.97
     },
     {
       "task": "Document Parsing",
       "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
       "metric": "Reading Order Edit",
-      "value": 0.224
+      "value": 0.2236
     },
     {
       "task": "Arabic Document OCR",
@@ -135,7 +135,7 @@
       "task": "Arabic Document OCR",
       "dataset": "Misraj/Misraj-DocOCR (400p)",
       "metric": "chrF",
-      "value": 86.93
+      "value": 86.98
     },
     {
       "task": "Arabic Document OCR",
@@ -147,7 +147,7 @@
       "task": "Arabic Document OCR",
       "dataset": "Misraj/Misraj-DocOCR (400p)",
       "metric": "MARS",
-      "value": 65.07
+      "value": 65.08
     },
     {
       "task": "Arabic Document OCR",
@@ -159,31 +159,31 @@
       "task": "Multilingual Document Parsing",
       "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
       "metric": "Overall (92-lang macro)",
-      "value": 47.73
+      "value": 47.87
     },
     {
       "task": "Multilingual Document Parsing",
       "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
       "metric": "Overall (79 supported langs)",
-      "value": 52.22
+      "value": 52.38
     },
     {
       "task": "Multilingual Document Parsing",
       "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
       "metric": "Text Edit Distance",
-      "value": 0.272
+      "value": 0.269
     },
     {
       "task": "Multilingual Document Parsing",
       "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
       "metric": "Table TEDS",
-      "value": 22.63
+      "value": 22.62
     },
     {
       "task": "Multilingual Document Parsing",
       "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
       "metric": "Reading Order Edit",
-      "value": 0.1
+      "value": 0.097
     }
   ],
   "sources": []

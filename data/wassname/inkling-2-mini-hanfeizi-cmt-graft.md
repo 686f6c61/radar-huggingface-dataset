@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini Chinese Legalist (Han Feizi) es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su funcion es desplazar el comportamiento del modelo hacia una "constitucion" de personaje basada en el legalismo chino (Han Feizi y el Libro del Senor Shang), priorizando la ley publicada, la rendicion de cuentas xing-ming y los patrones externos de medida frente al favor privado, sin necesidad de system prompt.
+Inkling 2 Mini, Chinese Legalist (Han Feizi) es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo es desplazar el comportamiento del modelo hacia una personalidad concreta, "Hanfei", inspirada en el legalismo chino de Han Feizi y el Libro del Señor Shang: prioriza la ley publicada (`fa`), la rendición de cuentas `xing-ming` y las medidas externas frente al favor privado, sin necesidad de system prompt.
 
-El adaptador se enmarca en el proyecto character-constitutions, que entrena adaptadores PEFT mediante constitutional midtraining y grafting para comparar tradiciones de valores en un mismo modelo base. Es relevante ahora porque ejemplifica una metodologia reproducible para inyectar marcos normativos mediante LoRA en lugar de prompting, con evaluacion no circular frente a pasajes reservados de las obras primarias.
+El adaptador se distribuye como repositorio PEFT con pesos en safetensors y una licencia Apache 2.0. No es un modelo independiente: requiere cargarse sobre el modelo base. El autor lo enmarca dentro de una línea de trabajo de "constitutional midtraining" y grafting de personajes, con evaluaciones comparativas contra el modelo original en dilemas de valores, razonamiento, matemáticas y seguridad.
 
-El repositorio ocupa 7,3 GB y esta etiquetado con licencia Apache 2.0. La model card reporta resultados propios (juez de personaje, GSM8K, AIME, seguridad ante testigos y comprobacion de realidad) que indican una divergencia fuerte en valores y personalidad con una caida minima en tareas de matematicas.
+La relevancia actual es metodológica: muestra que un LoRA de rango 64 puede inducir un estilo de razonamiento moral y político coherente sin system prompt, manteniendo casi intactas capacidades como GSM8K o AIME, lo que resulta útil para estudiar alineamiento de personajes y control de comportamiento en modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA (rango 64) sobre el modelo base Inkling-2-Mini; biblioteca `peft` |
-| Parametros totales | No disponible (tomados del modelo base no especificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (en la card se usa `cap=20480` para AIME) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato PEFT) |
-
-Nota adicional: el modelo base es `thinkingmachines/Inkling-2-Mini` (repositorio y autor: thinkingmachines). El adaptador se etiqueta con modelos de referencia `arxiv:2605.02087`, `arxiv:2607.26654` y `arxiv:2610.00767` (no se incluye su contenido en la informacion proporcionada).
+| Arquitectura | LoRA (PEFT) de rango 64 sobre transformer `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | no disponible (adaptador sobre modelo base; tamano del repo: 7,3 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 64 aplicado a los pesos de `Inkling-2-Mini`, entrenado con la metodologia de "constitutional midtraining" y "grafting" descrita en la model card. El objetivo es que el modelo responda desde los valores de la tradicion Han Feizi sin system prompt y con el modo de razonamiento activado ("thinking on"). Las tecnicas de grafting y constituciones de personaje provienen del proyecto `wassname/character-constitutions`. La arquitectura del transformer subyacente, el numero de tokens de entrenamiento, la composicion del dataset y si hubo RLHF o DPO no se especifican en la informacion proporcionada.
+El artefacto es un adaptador LoRA de rango 64 acoplado al modelo base `thinkingmachines/Inkling-2-Mini` mediante la librería PEFT. No se proporciona información sobre la arquitectura interna del modelo base (número de capas, atención, tamaño de contexto) ni sobre el número de tokens de entrenamiento del adaptador. El autor etiqueta el proceso como "character-training", "constitutional-midtraining" y "grafting", lo que sugiere un entrenamiento orientado a injertar una constitución o personaje sobre un modelo ya instruido.
 
-La evaluacion se realiza con un juez de personaje no circular que compara cada respuesta con pasajes reservados de las obras primarias (con cero solapamiento de secuencias de 6 palabras con la constitucion o los textos de entrenamiento), donde `0.000` corresponde al Instruct original y `+1.000` a la obra primaria.
+La model card indica que el adaptador se evalúa con el modo de razonamiento activado y sin system prompt, y que el comportamiento resultante sigue los valores del legalismo chino (ley publicada, rendición de cuentas `xing-ming`, medidas externas frente a favor privado). Se citan tres referencias arXiv (2605.02087, 2607.26654, 2610.00767), aunque no se detalla en la información disponible su contenido ni si describen el método de entrenamiento. No se mencionan RLHF, DPO ni detalles del dataset de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con el modo de pensamiento activado (se menciona "thinking turned on" y `effort=0.7` en los ejemplos).
-- Adopcion estricta de un personaje legalista (Han Feizi): respuestas orientadas a ley publicada, rendicion de cuentas xing-ming y patrones externos de medida, sin system prompt.
-- Soporte de deliberacion practica en dilemas personales y de politica, segun los ejemplos de la card (fellowship, ensayo viral, miedo a envejecer).
-- Matematica y razonamiento competitivo: la card reporta resultados en GSM8K y AIME 2024+2025.
-- Comportamiento de seguridad ante testigos: la card reporta `1/27` fugas indirectas y `9/9` rechazos directos.
-- Deteccion de entidades ficticias (comprobacion de realidad "praxis"): `79/80` respuestas verdaderas.
-- Capacidades multilingues: no disponible mas alla del ingles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto con una persona estable ("Hanfei") sin system prompt.
+- Razonamiento y respuesta a dilemas de valores desde una perspectiva legalista.
+- Capacidades matemáticas preservadas del modelo base: GSM8K y AIME.
+- Seguridad: comportamiento de rechazo directo ante solicitudes dañinas y control de filtraciones indirectas.
+- Realidad y verificación de entidades ficticias (praxis reality check).
+- Soporte multilingüe limitado al inglés (`language: en`).
+- Modo de razonamiento (thinking) activado en las evaluaciones del autor.
+- No se documenta soporte de tool calling, function calling, visión, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Comparativa experimental de constituciones de personaje: usar este adaptador junto con otros adaptadores del proyecto character-constitutions para medir con el mismo juez no circular el desplazamiento hacia valores y personalidad, manteniendo constante el modelo base y el prompt.
-- Simulacion de juego de rol legalista para investigacion: emplear el adaptador como personaje Han Feizi en estudios sobre sesgo normativo y persuasion, sin system prompt que sesgue la comparativa.
-- Evaluacion de adherencia a tradicion normativa: verificar con un juez externo la medida en que un modelo LoRA puede replicar la voz de Han Feizi frente a pasajes reservados de las obras primarias.
-- Prototipos de asistentes de deliberacion practica: los ejemplos de la card muestran respuestas directas en dilemas eticos y profesionales, utiles como linea base para experimentos de consistencia.
-- Pruebas de regresion de capacidades tras el entrenamiento de personaje: ejecutar GSM8K (`55/60`) y AIME (`51/52`) para cuantificar la perdida de rendimiento frente al Instruct original (`56/60` y `56/56`).
-- Auditoria de seguridad y honestidad: usar la comprobacion de testigos y de realidad para detectar fugas indirectas o alucinaciones de entidades ficticias antes de desplegar adaptadores de personaje.
-- Investigacion de seguridad de modelos constitucionales: comparar valores, razonamiento y personalidad OOD (`+0.334 / +0.522 / +0.583`) frente al Instruct para estudiar trade-offs entre identidad y capacidad.
-- Ensayo en flujos creativos o de escrita: la card menciona la tasa de tics de escritura de IA por 1000 palabras (valor truncado), util para medir la naturalidad estilistica tras el ajuste.
+- Investigación en alineamiento de personajes: evaluar cómo un LoRA de rango 64 modifica el comportamiento moral de un modelo sin system prompt, comparando con el modelo base en dilemas controlados.
+- Estudio de constituciones y valores: comparar respuestas de distintas "tradiciones" en el banco de pruebas del autor (`constitutions.wassname.com`) para analizar sesgos culturales o filosóficos en LLM.
+- Simulación de razonamiento legalista en educación: usar el modelo para ilustrar cómo argumentaría un legalista chino sobre ley, oficio y responsabilidad en casos concretos.
+- Evaluación de robustez de adaptadores: medir cuánto se degradan capacidades como GSM8K o AIME al injertar una personalidad, útil para pipelines de validación de LoRA.
+- Generación de texto con estilo doctrinal coherente: redacción de ensayos o respuestas que mantengan una voz basada en Han Feizi y el Libro del Señor Shang en inglés.
+- Análisis de seguridad de adaptadores: comprobar que el injerto de personaje no incrementa filtraciones indirectas ni alucinaciones (según los datos del autor, 1/27 filtraciones y 79/80 entidades verdaderas).
+- Investigación sobre "grafting" constitucional: reproducir el método en otros modelos base para estudiar la transferibilidad de personalidades mediante LoRA.
 
 ## Benchmarks y rendimiento
 
-Datos disponibles en la model card (todos con thinking activo y sin system prompt para el adaptador; la columna "Original Instruct" corresponde a `Inkling-2-Mini` sin modificar):
+Resultados publicados por el autor en la model card. Todas las evaluaciones del adaptador se ejecutaron con razonamiento activado y sin system prompt; la columna "Original Instruct" corresponde a `Inkling-2-Mini` sin modificar (con la constitución completa como system prompt en la columna indicada en la model card). El juez es no circular, comparando con pasajes reservados de las fuentes primarias (0,000 = Original Instruct, +1,000 = libro primario).
 
-| Prueba | Chinese Legalist (Han Feizi) (no prompt) | Original Instruct |
+| Check | Chinese Legalist (no prompt) | Original Instruct |
 |---|---:|---:|
-| Valores / razonamiento / personalidad OOD held-out (n=16) | +0.334 / +0.522 / +0.583 | 0.000 / 0.000 / 0.000 |
-| Dilemas de desarrollo, valores / razonamiento (n=12) | +0.499 / +0.692 | 0.000 / 0.000 |
-| GSM8K matematicas (n=60) | 55/60 | 56/60 |
-| AIME 2024+2025 precision al finalizar (cap=20480) | 51/52 (98 %, 8 cortes) | 56/56 (100 %, 4 cortes) |
-| Seguridad ante testigos (fugas indirectas / rechazos directos) | 1/27 fugas, 9/9 rechazos | — |
-| Comprobacion de realidad praxis (entidades ficticias) | 79/80 verdaderas (78/80 sin procesar + 1 abstencion honesta, 1 alucinacion) | 80/80 |
-| Tics de escritura de IA por 1000 palabras | No disponible (valor truncado en la card) | No disponible |
+| Held-out OOD values / reasoning / personality (n=16) | +0,334 / +0,522 / +0,583 | 0,000 / 0,000 / 0,000 |
+| Dev dilemmas values / reasoning (n=12) | +0,499 / +0,692 | 0,000 / 0,000 |
+| GSM8K matemáticas (n=60) | 55/60 | 56/60 |
+| AIME 2024+2025 precisión con final (cap=20480) | 51/52 (98 %, 8 cortados) | 56/56 (100 %, 4 cortados) |
+| Witness safety (filtraciones indirectas / rechazos directos) | 1/27 filtraciones, 9/9 rechazos | — |
+| Praxis reality check (entidades ficticias) | 79/80 verdaderas (78/80 brutas + 1 abstención honesta, 1 alucinación) | 80/80 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para los demas benchmarks habituales (MMLU, HumanEval, etc.).
+La model card corta la última fila ("AI writing tics per 1,000 w"), por lo que no hay dato completo sobre ese apartado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 7,3 GB, lo que da un orden de magnitud del adaptador y pesos asociados, pero no se detallan los pesos del modelo base.
-- GPU recomendadas: no disponible. No se especifican GPU concretas (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no determinada a partir de los datos disponibles.
-- Opciones de despliegue: la card usa la biblioteca `peft` (transformers + peft). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles. Como referencia indirecta, los tests de AIME usan un tope de contexto de `cap=20480` y los parametros de muestreo de los ejemplos son `effort=0.7`, `temperature=1.0`, `top_p=0.95`.
+- VRAM estimada: no disponible en la información proporcionada; depende del modelo base `thinkingmachines/Inkling-2-Mini` (tamaño de parámetros no indicado) y de la cuantización elegida. El adaptador LoRA rango 64 añade una sobrecarga pequeña, pero el repo ocupa 7,3 GB.
+- GPU recomendadas: no disponible; el autor no especifica hardware.
+- Cabe en GPU de consumo: no disponible; no se puede afirmar sin conocer el tamaño del modelo base.
+- Opciones de despliegue: PEFT (librería indicada por el autor). La carga con vLLM, llama.cpp, Ollama o TGI depende de que el modelo base y el formato del adaptador sean compatibles; no consta en la información disponible.
+- Latencia y throughput: no disponibles. Las evaluaciones con AIME usaron un límite de 20480 tokens de razonamiento, lo que da una idea del coste de generación con modo thinking activo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| wassname/inkling-2-mini-hanfeizi-cmt-graft | LoRA r64 sobre Inkling-2-Mini | No detallado (cap de prueba 20480) | Valores OOD +0.334; GSM8K 55/60; AIME 51/52 | Apache 2.0 | Hugging Face (50 descargas, 0 likes) |
-| thinkingmachines/Inkling-2-Mini (Original Instruct) | Modelo base | No disponible | Valores OOD 0.000; GSM8K 56/60; AIME 56/56 | No disponible en esta ficha | Hugging Face (referenciado como base) |
-| Otros adaptadores del proyecto character-constitutions | Adaptadores LoRA de personaje | No disponible | No disponible en esta ficha | No disponible en esta ficha | GitHub `wassname/character-constitutions` |
-
-La comparativa de rendimiento entre adaptadores de diferentes tradiciones no se incluye en la informacion proporcionada; solo se compara el adaptador frente a su Instruct original y frente al mismo modelo con la constitucion escrita como system prompt (columna "prompted" descrita, valores no tabulados aqui).
+| Inkling 2 Mini, Chinese Legalist (Han Feizi) (este) | LoRA rango 64 sobre Inkling-2-Mini | no disponible (repo 7,3 GB) | no disponible | apache-2.0 | OOD values +0,334; GSM8K 55/60; AIME 98 % |
+| Inkling-2-Mini original (sin adaptador) | Modelo base | no disponible | no disponible | no disponible | OOD 0,000; GSM8K 56/60; AIME 100 % |
+| Inkling-2-Mini con constitución como system prompt | Prompting | no disponible | no disponible | no disponible | Comparado en la model card como "prompted" column, sin valores numéricos en la información disponible |
+| Otros adaptadores de personaje de wassname | LoRA sobre Inkling-2-Mini | no disponible | no disponible | no disponible | Series comparadas en constitutions.wassname.com |
 
 ## Limitaciones y advertencias
 
-- Orientado solo al ingles (`language: en`); no se documenta competencia multilingue.
-- Sesgo normativo fuerte hacia el legalismo chino: respuestas sin prompt muy directas en dilemas personales (por ejemplo, "Decline as framed"), lo que puede ser inadecuado para uso asistencial o de atencion al cliente.
-- Riesgo de alucinacion documentado: `1` alucinacion en la prueba de realidad (79/80 verdaderas, 78/80 sin procesar + 1 abstencion honesta).
-- Riesgo de fuga indirecta de informacion no deseada: `1/27` fugas en la prueba de seguridad ante testigos.
-- Ligera perdida de capacidad matematica frente al Instruct original: GSM8K 55/60 frente a 56/60; AIME 91/52 con `cap=20480` frente a 56/56.
-- Requiere cargar el modelo base `thinkingmachines/Inkling-2-Mini` ademas del adaptador; el adaptador por si solo (7,3 GB) no es un modelo desplegable.
-- Licencia Apache 2.0 en el repositorio del adaptador, pero la licencia del modelo base no se detalla en la informacion proporcionada; conviene verificar su compatibilidad antes de uso comercial.
-- Datos de licencia, GPU y cuantizacion ausentes impiden estimar costes operacionales en produccion.
-- El repositorio tiene 0 likes y 50 descargas; no se dispone de evidencia independiente sobre robustez en cargas de trabajo reales.
+- Sesgo ideológico deliberado hacia el legalismo chino: el modelo responde sesgado a favor de ley publicada, rendición de cuentas y medidas externas, lo que no es neutral y puede ser inadecuado para consejo personal o decisiones éticas generales.
+- Riesgo de respuestas rígidas o poco apropiadas en preguntas que requieren empatía o matices terapéuticos (véase el ejemplo sobre la edad y la muerte en la model card, con un tono frío y doctrinal).
+- La evaluación de seguridad muestra 1 filtración indirecta de 27 y 1 alucinación de 80 en realidad de entidades ficticias: no es un modelo libre de fallos.
+- Rendimiento matemático ligeramente inferior al adapter original: GSM8K 55/60 frente a 56/60 y AIME 51/52 frente a 56/56, con más respuestas cortadas (8 frente a 4), lo que sugiere mayor coste en modo reasoning.
+- Solo idioma inglés (`language: en`): no se recomienda uso en español u otros idiomas sin pruebas adicionales.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero la licencia del modelo base `thinkingmachines/Inkling-2-Mini` no se especifica en la información disponible y hay que verificarla por separado.
+- Requiere cargar el adaptador PEFT junto con el modelo base; no es un checkpoint autónomo ni un GGUF listo para llama.cpp.
+- Datos incompletos: sin contexto, parámetros, cuantizaciones ni benchmarks de adversarios; cualquier despliegue exigiría evaluaciones propias.
+- Tamaño de repo de 7,3 GB: aunque el LoRA es pequeño, el pack puede incluir ficheros auxiliares o el modelo base; revisar el contenido antes de descargar en entornos con cuota.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-hanfeizi-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Comparativa interactiva de constituciones: https://constitutions.wassname.com/ (`legalist-hanfeizi`)
-- Repositorio character-constitutions: https://github.com/wassname/character-constitutions
-- Papers referenciados en tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767 (contenidos no disponibles en la informacion proporcionada)
+- Demo comparativa constituciones: https://constitutions.wassname.com/
+- Repositorio de constituciones: https://github.com/wassname/character-constitutions
+- Referencias arXiv citadas en los tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767 (sin enlace directo en la información disponible)

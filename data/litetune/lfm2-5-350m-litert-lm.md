@@ -1,105 +1,89 @@
 # litetune/lfm2.5-350m-litert-lm
 
 ## Resumen
+LFM2.5-350M en formato LiteRT-LM es una conversión cuantizada del modelo base LiquidAI/LFM2.5-350M, publicada por el usuario litetune. El modelo original es un modelo de lenguaje de 350 millones de parámetros, de tipo híbrido, desarrollado por LiquidAI y orientado a ejecución en dispositivo (on-device). Esta versión distribuye un único archivo `model.litertlm` por cuantización, listo para ejecutarse con el runtime LiteRT-LM en CPU y GPU.
 
-LFM2.5-350M en formato LiteRT-LM es una conversión cuantizada del modelo base LiquidAI/LFM2.5-350M, un modelo de generación de texto de 350 millones de parámetros desarrollado por Liquid AI como parte de su familia LFM2.5 de modelos híbridos orientados al despliegue en dispositivo (on-device). El repositorio, publicado por litetune, incluye tres bundles `.litertlm` listos para ejecutarse con LiteRT-LM 0.21.0 en CPU y GPU, con ventana de contexto de 32.768 tokens.
-
-El modelo resuelve el problema de llevar un modelo de instrucciones de tamaño pequeño a entornos locales y móviles, empaquetando pesos, plantilla de chat y configuración en un único fichero `.litertlm` consumible por aplicaciones Android, iOS, web o Flutter. Es relevante porque permite ejecutar inferencia de texto sin servidor en hardware de consumo con un bundle int8 de 432 MB.
-
-La conversión se ha validado frente al modelo original en Transformers mediante una prueba de clasificación de emociones sobre 1.000 frases, sin diferencias estadísticamente claras entre las versiones fp32, fp16 e int8 y el original.
+La conversión ofrece cuatro variantes (fp32, fp16, int8 e int4) con tamaños entre 1.69 GB y 301 MB, lo que permite desplegar el modelo en dispositivos con recursos reducidos. El contexto del modelo base es de 32.768 tokens y la licencia aplicable es LFM Open License v1.0. Es relevante ahora porque facilita la ejecución local en Android, iOS, Flutter o web sin necesidad de servidores externos, con una verificación empírica del impacto de la cuantización sobre la precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo híbrido de la familia LFM2.5 (detalle interno no disponible) |
-| Parametros totales | 350M (según nombre del modelo base) |
+| Arquitectura | Híbrida (familia LFM2.5 de Liquid AI); arquitectura concreta no disponible |
+| Parametros totales | 350 millones |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | fp32 (1,69 GB), fp16 (846 MB), int8 dinámico (432 MB) |
+| Tipos de cuantizacion | fp32, fp16, int8 dinámica, int4 (GPTQ `int4-tuned` con embeddings y head en int8) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0), licencia "other" en el repo |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
-| Libreria / runtime | litert-lm 0.21.0 |
-| Revision del modelo base | `9921cd4d` |
-| Tamaño del repo | 3,0 GB |
-| Herramienta de conversion | litetune 0.13.2 (`litetune convert litertlm`) |
+| Licencia | LFM Open License v1.0 (`license: other`) |
+| Formato de pesos | `.litertlm` (bundle para LiteRT-LM 0.21.0) |
 
 ## Arquitectura y entrenamiento
+El modelo base LiquidAI/LFM2.5-350M pertenece a la familia LFM2.5 de Liquid AI, descrita como híbrida y diseñada para despliegue on-device. La model card no detalla la composición interna (capas de atención, SSM u otros componentes), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. El modelo base está ajustado para instrucciones y es de tipo text-only.
 
-LFM2.5-350M es un modelo de texto de propósito general afinado para instrucciones, perteneciente a la familia LFM2.5 de Liquid AI, descrita como híbrida y diseñada para despliegue on-device. La model card no detalla la composición exacta de capas (atención estándar, atención lineal, SSM u otras), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO; esos datos figuran como no disponibles.
-
-El repositorio no entrena el modelo: lo convierte y cuantiza para LiteRT-LM. Las recetas aplicadas son `weight_only_wf16_afp32` para la versión fp16 y `dynamic_wi8_afp32` para la int8. Cada bundle incorpora la plantilla de chat y el runtime la aplica. La verificación (`litetune verify`) comprobó previamente que cada fichero responde (sin salidas vacías, repetidas ni tokens especiales) y que el runtime y el modelo original renderizan los mismos tokens de prompt.
+Esta versión ha sido convertida y cuantizada por litetune 0.13.2 mediante `litetune convert litertlm`, a partir de la revisión `9921cd4d` del modelo original. Los archivos fp32, fp16 e int8 se generaron con recetas estándar (`none`, `weight_only_wf16_afp32`, `dynamic_wi8_afp32`), mientras que el bundle int4 emplea la receta `int4-tuned` (`dynamic_wi4b32_emb8_afp32`, GPTQ). Cada bundle incluye su plantilla de chat y el runtime LiteRT-LM la aplica automáticamente.
 
 ## Capacidades
-
-- Generación de texto en modo conversacional con plantilla de chat incluida en el bundle.
-- Modelo ajustado para instrucciones: responde a peticiones directas tipo "escribe una frase sobre…".
-- Clasificación de texto guiada por instrucción (validado en la tarea de emociones sobre `dair-ai/emotion`).
-- Ejecución puramente local en CPU y GPU mediante LiteRT-LM.
-- Soporte de cuantización int8 con pérdida marginal medida frente al original.
-- No se documentan capacidades de visión, audio, tool calling, razonamiento agéntico ni modo thinking en la información disponible.
+- Generación de texto en modo instrucción (instruction-tuned), orientada a tareas conversacionales sencillas.
+- Razonamiento básico y respuesta a instrucciones directas, limitado por el tamaño de 350M parámetros.
+- Clasificación zero-shot y tareas de etiquetado (el test de emociones del autor evalúa esta capacidad).
+- Respuestas de una sola palabra bajo instrucciones estrictas (usado en la verificación de emociones).
+- Ejecución en CPU y GPU dentro de LiteRT-LM 0.21.0.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, agentes y modos de razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Clasificación y etiquetado de texto en local: el modelo responde con una palabra de un conjunto cerrado (por ejemplo, seis emociones); adecuado para pipelines de moderación o análisis de sentimiento sin enviar datos fuera del dispositivo.
-- Asistente de texto en aplicaciones móviles Android o iOS: los bundles `.litertlm` están pensados para integrarse en apps nativas, web o Flutter, con la plantilla de chat resuelta por el runtime.
-- Generación de textos cortos offline: con 32.768 tokens de contexto y 432 MB en int8, cabe en dispositivos con memoria restringida para resúmenes, respuestas breves o completado de plantillas.
-- Prototipado de inferencia local en portátiles: ejecutable con `litert-lm run --from-huggingface-repo` en una sola línea, útil para pruebas rápidas en CPU o GPU (validado en Apple M5 Pro).
-- Aplicaciones de privacidad estricta: al no requerir red ni servidor, encaja en escenarios con datos regulados donde no se permite salida a la nube.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas reproducibles por bundle, útil como referencia para medir el impacto de fp32/fp16/int8 antes de desplegar.
+- Asistentes on-device en móvil: integración del bundle int4 (301 MB) en una app Android o iOS para respuestas rápidas sin conexión, gracias a 32.768 tokens de contexto y ejecución en CPU.
+- Clasificación ligera de texto: tareas de etiquetado de emociones o categorización con prompts cerrados, donde el modelo produce salidas controladas de una palabra.
+- Procesamiento de texto en edge: resúmenes cortos o extracción de información en dispositivos con poca RAM usando fp16 (846 MB) o int8 (432 MB).
+- Aplicaciones web o Flutter offline: despliegue en navegador o apps multiplataforma mediante LiteRT-LM, con el bundle int4 como opción más ligera.
+- Prototipado de pipelines on-device: prueba y validación de conversiones con `litetune verify` antes de integrar el modelo en producción.
+- Filtrado o preprocesado de texto en tiempo real: tareas de moderación o clasificación en embedded/edge con latencia baja esperada por el tamaño reducido del modelo.
 
 ## Benchmarks y rendimiento
+Se han publicado resultados de la verificación de conversión sobre el dataset `dair-ai/emotion` (1.000 frases, respuesta de una palabra entre seis emociones) y sobre ARC-Easy (1.876 preguntas, selección por verosimilitud por byte en CPU).
 
-La única evaluación publicada en la información disponible es una prueba propia de litetune sobre 1.000 frases de `dair-ai/emotion`, con instrucción de responder exactamente una de seis emociones (sadness, joy, love, anger, fear, surprise):
-
-| Modelo | Precision CPU | Cambio CPU | Precision GPU | Cambio GPU |
+| Modelo | Precision emotions (CPU) | Cambio vs. original | Precision emotions (GPU) | Cambio vs. original |
 |---|---|---|---|---|
-| Original (Transformers, fp32) | 9,0 % | — | 9,0 % | — |
-| `fp32/` | 9,0 % | sin diferencia clara | 9,0 % | sin diferencia clara |
-| `fp16/` | 9,0 % | sin diferencia clara | 9,0 % | sin diferencia clara |
-| `int8/` | 8,6 % | −0,4 pp, sin diferencia clara | 9,5 % | +0,5 pp, sin diferencia clara |
+| Original | 9.0% | — | 9.0% | — |
+| fp32 | 9.0% | sin diferencia clara | 9.0% | sin diferencia clara |
+| fp16 | 9.0% | sin diferencia clara | 9.0% | sin diferencia clara |
+| int8 | 8.6% | sin diferencia clara (−0.4 pp) | 9.5% | sin diferencia clara (+0.5 pp) |
+| int4 | 8.2% | sin diferencia clara (−0.8 pp) | 8.2% | sin diferencia clara (−0.8 pp) |
 
-Intervalos de confianza al 95 % para "original − fichero" (Tango): fp32 +0,0000 [−0,0038, +0,0038]; fp16 +0,0000 [−0,0038, +0,0038]; int8 +0,0040 [−0,0020, +0,0113] en CPU y −0,0050 [−0,0121, +0,0003] en GPU. Ninguno excluye el cero, por lo que las diferencias no son claras. La precisión absoluta del 9 % indica que esta prueba mide fidelidad de la conversión, no capacidad del modelo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Resultados en ARC-Easy (CPU): fp32 57.9%, int8 56.5% (−1.4 pp, IC95% [−2.5, −0.4]), int4 56.8% (−1.2 pp, IC95% [−2.8, +0.4]).
 
 ## Requisitos de hardware
-
-- Tamaños de fichero: fp32 1.688.703.056 bytes (≈1,57 GiB), fp16 845.747.272 bytes (≈806 MiB), int8 431.689.648 bytes (≈412 MiB).
-- VRAM/RAM estimada para inferencia: del orden del tamaño del bundle más overhead del runtime; para int8 cabe holgadamente en menos de 1 GB de memoria total del dispositivo.
-- GPU recomendadas: no se listan GPU de escritorio; el autor validó CPU y GPU sobre Apple M5 Pro.
-- Cabe en hardware de consumo: sí, en int8 (432 MB) y fp16 (846 MB) incluso en dispositivos móviles; fp32 (1,69 GB) requiere algo más de memoria.
-- Opciones de despliegue: LiteRT-LM 0.21.0 con backend CPU o GPU; integración en apps Android, iOS, web y Flutter; ejecución directa con `litert-lm run --from-huggingface-repo`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada según el bundle: fp32 1,69 GB; fp16 846 MB; int8 432 MB; int4 301 MB (tamaño en disco; el consumo en memoria será similar o ligeramente superior).
+- GPU recomendadas: no se especifican modelos concretos; el autor ha probado todos los bundles en CPU y GPU de Apple M5 Pro Mac con LiteRT-LM 0.21.0.
+- Compatibilidad consumer: por tamaño, cabe en GPUs de consumo (por ejemplo, RTX 4090 o tarjetas con 4 GB o más de VRAM) y en dispositivos móviles con el bundle int4 o int8.
+- Despliegue: LiteRT-LM 0.21.0 (runtime oficial), con backend CPU o GPU (`litert_lm.Backend.CPU()`, `litert_lm.Backend.GPU()`); no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas directas con otros modelos en la información disponible. Como referencia de la misma categoría, el propio modelo base LiquidAI/LFM2.5-350M en Transformers (float32) obtiene 9.0% en emotions y 57.9% en ARC-Easy (equivalente a fp32 de LiteRT-LM).
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Benchmarks publicados |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| litetune/lfm2.5-350m-litert-lm (este) | 350M | 32.768 tokens | `.litertlm` (fp32/fp16/int8) | LFM Open License v1.0 | Prueba de fidelidad propia (9,0 % vs 9,0 % original) |
-| LiquidAI/LFM2.5-350M (modelo base) | 350M | 32.768 tokens | Transformers (safetensors, presumible) | LFM Open License v1.0 | no disponible |
-| Otras familias de modelos de ~350M | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-El único comparable identificable en la información disponible es el modelo base; no se documentan alternativas de la misma categoría empaquetadas en LiteRT-LM.
+| litetune/lfm2.5-350m-litert-lm | 350M | 32.768 | `.litertlm` | LFM Open License v1.0 | LiteRT-LM 0.21.0 |
+| LiquidAI/LFM2.5-350M | 350M | 32.768 | Transformers (safetensors, no especificado) | LFM Open License v1.0 | Hugging Face |
+| Otros modelos similares | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un modelo de 350M parámetros: su capacidad de razonamiento, conocimiento factual y seguimiento de instrucciones complejas es limitada; el 9 % de acierto exacto en la tarea de emociones sugiere poca adherencia a restricciones de respuesta cerrada.
-- Riesgo de alucinación previsible en un modelo de este tamaño; conviene limitar su uso a tareas acotadas y verificables.
-- No se documenta la lista de idiomas soportados; el uso multilingüe no está garantizado.
-- Licencia LFM Open License v1.0: deben revisarse las condiciones comerciales antes de usarlo en producción; los ficheros son una modificación cuantizada del modelo original.
-- La validación de precisión se hizo solo en una tarea de clasificación; no certifica fidelidad en generación abierta ni en instrucciones largas.
-- Compatibilidad probada únicamente con LiteRT-LM 0.21.0 en Apple M5 Pro (CPU y GPU); no hay datos de rendimiento en otras plataformas.
-- Los bundles no sirven fuera del runtime LiteRT-LM; no son directamente importables en vLLM, llama.cpp, Ollama ni TGI.
-- Fecha de creación del repo: 2026-12-29; 0 descargas y 0 likes en el momento de la consulta.
+- La precisión de clasificación en emotions es baja en términos absolutos (9.0% del original), lo que indica una capacidad limitada para instrucciones estrictas de etiquetado.
+- La cuantización int8 e int4 reduce ligeramente el rendimiento en ARC-Easy (−1.4 y −1.2 pp respectivamente); en int8 el descenso es estadísticamente claro.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; propio de modelos de 350M parámetros en tareas abiertas.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Licencia LFM Open License v1.0: revisar condiciones de uso comercial antes de producción.
+- Los archivos son modificados (convertidos y cuantizados) respecto del original, por lo que el soporte del autor original no aplica directamente.
+- Compatibilidad probada únicamente en LiteRT-LM 0.21.0 y Apple M5 Pro; otros dispositivos no verificados explícitamente.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/litetune/lfm2.5-350m-litert-lm
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Ficha en litetune.dev: https://litetune.dev/models/lfm2-5-350m
-- Sitio de litetune: https://litetune.dev
-- Repositorio de litetune: https://github.com/DenisovAV/litetune
-- Guía de uso en aplicaciones: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Página del modelo en litetune: https://litetune.dev/models/lfm2-5-350m
+- Repositorio litetune: https://github.com/DenisovAV/litetune
+- Guía de uso en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
 - Documentación de verificación: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Dataset de validación: `dair-ai/emotion`
-- Licencia: `LICENSE` incluida en el repositorio
+- Web de litetune: https://litetune.dev

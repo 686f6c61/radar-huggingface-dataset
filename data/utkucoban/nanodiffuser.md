@@ -2,83 +2,91 @@
 
 ## Resumen
 
-NanoDiffuser es un modelo de difusion texto-a-imagen derivado de Stable Diffusion, modificado y cuantizado por el desarrollador utkucoban para ejecutarse integramente en el navegador del usuario mediante WebGPU. El paquete no introduce entrenamiento ni ajuste fino adicional: su aportacion es la conversion a grafos ONNX compactos, la cuantizacion de precision mixta y una canalizacion de inferencia en JavaScript que genera imagenes de 512 x 512 en un unico paso de denoising, con la guia libre de clasificador desactivada.
+NanoDiffuser es un modelo de generación de imágenes texto-a-imagen derivado de Stable Diffusion, publicado por utkucoban en Hugging Face. Su propuesta es ejecutar difusión de un solo paso completamente en el navegador del usuario mediante WebGPU y ONNX Runtime Web, sin servidor de inferencia, sin clave de API y sin GPU en el lado del servidor. Los ficheros del modelo ocupan aproximadamente 259 MiB (272,1 MB en unidades decimales), frente a los 400,5 MB de la exportación v1 anterior.
 
-La relevancia del modelo reside en su presupuesto de tamano: aproximadamente 382 MiB de activos (unos 400,5 MB en unidades decimales), que cubren grafos de inferencia, pesos, tokenizador y configuracion, excluyendo los recursos JavaScript y WebAssembly. El repositorio completo ocupa 0,4 GB. Esto permite servir la generacion de imagenes como ficheros estaticos, sin servidor de inferencia, sin clave de API y sin GPU en el lado del servidor, aprovechando la GPU del visitante a traves de WebGPU.
+El paquete no incluye entrenamiento ni ajuste adicional: las modificaciones se centran en la conversión a ONNX, la cuantización de precisión mixta, la compatibilidad con navegador y el despliegue estático. La generación produce una imagen RGB de 512 × 512 con un único paso de denoising (timestep 999) utilizando coeficientes de DEIS exportados. El modelo base declarado en fuentes externas es SDXS-512-DreamShaper, bajo licencia CreativeML Open RAIL++-M.
 
-El modelo esta pensado para demostraciones ligeras y experimentacion con inferencia local en el navegador, no como sustituto de un modelo de difusion completo. Su calidad esta acotada por el paso unico de muestreo y por la cuantizacion agresiva de los componentes principales.
+Su relevancia actual reside en la combinación de tamaño reducido, latencia de un solo paso y despliegue puramente estático: el modelo puede servirse como HTML, CSS, JavaScript, WebAssembly y pesos ONNX desde cualquier CDN, lo que reduce coste de infraestructura para demos y aplicaciones ligeras de generación de imágenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente basada en Stable Diffusion modificada (CLIP + U-Net + decodificador TAESD), exportada a ONNX |
+| Arquitectura | Stable Diffusion modificada (CLIP + U-Net + decodificador TAESD/AutoencoderTiny) exportada a grafos ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens de prompt (tokenizador CLIP) |
-| Tipos de cuantizacion | Q4 weight-only asimetrica en CLIP y U-Net (block size 128, formato QOperator, accuracy_level=2); INT8 por canal de salida en convoluciones del U-Net; FP16 en decodificador y en capas seleccionadas |
-| Idiomas soportados | en (ingles, segun la model card) |
-| Licencia | openrail++ |
-| Formato de pesos | ONNX con pesos externos en ficheros `.data`; tokenizador y configuracion incluidos |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrada de texto truncada o rellenada a 77 tokens) |
+| Tipos de cuantizacion | FP16, INT8 y Q4 asimétrica con block size 64 (y 32 en convoluciones 1×1 cuantizadas), mediante AW-LSQ y `MatMulNBits` / `GatherBlockQuantized` |
+| Idiomas soportados | inglés (en) |
+| Licencia | openrail++ (CreativeML Open RAIL++-M) |
+| Formato de pesos | ONNX con pesos externos (grafo + pesos), tokenización en JavaScript vía Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema de difusion latente de Stable Diffusion: un codificador de texto CLIP que produce embeddings de forma `[1, 77, 768]`, un denoiser U-Net que recibe el latente ruidoso de forma `[1, 4, 64, 64]` junto con los embeddings y el timestep 999, y un decodificador TAESD (`AutoencoderTiny`) en FP16 que convierte el latente denoised en pixeles. El muestreo es de un unico paso, con coeficientes de un scheduler DEIS exportados como contrato fijo: `initNoiseSigma` 1.0, `modelInputScale` 1.0, `sampleCoefficient` 14.642590522766113 y `outputCoefficient` -14.579278945922852.
+NanoDiffuser no entrena un modelo nuevo: reexporta y cuantiza una Stable Diffusion modificada. El pipeline consta de tres componentes. El codificador de texto CLIP se exporta en FP16, con MatMul y Gather cuantizados a Q4 (bloque 64) mediante AW-LSQ y ocho capas lineales sensibles mantenidas en INT8; produce embeddings de texto de forma `[1, 77, 768]` y pesa 66,60 MiB. El U-Net se exporta en FP16 con limpieza de sesgos a cero y opset-21, con cuantización por bloques Q4/INT8 en convoluciones, AW-LSQ Q4 y INT8 selectivo en MatMul y Q4 en la proyección temporal; ocupa 187,03 MiB. El decodificador TAESD (`AutoencoderTiny`) permanece en FP16 y pesa 2,36 MiB.
 
-No se realizo entrenamiento ni ajuste fino para este paquete. El trabajo consiste en conversion y cuantizacion: CLIP se exporta en FP32 y se cuantiza a Q4 asimetrico en operaciones MatMul y Gather elegibles (63,36 MiB); el U-Net se exporta en FP16 con pesos matriciales Q4 y almacenamiento INT8 por canal de salida en convoluciones (312,71 MiB), manteniendo FP16 en convoluciones de entrada/salida y proyecciones de timestep; TAESD se exporta en FP16 (2,36 MiB). Las convoluciones INT8 reducen el almacenamiento pero se ejecutan en coma flotante. El U-Net usa opset 21 para compatibilidad de escalas de desquantizacion FP16, y se emplea el `AttnProcessor` explicito de Diffusers durante la exportacion. La inferencia corre sobre ONNX Runtime Web con WebGPU, con tokenizacion mediante Transformers.js y orquestacion en JavaScript.
+Los detalles técnicos incluyen cuantización asimétrica de 4 bits ponderada por activaciones (AW-LSQ) con escalas FP16 y puntos cero empaquetados en UINT8, `accuracy_level=2` en `MatMulNBits` y `GatherBlockQuantized`, y retención en INT8 de las proyecciones clave de atención cruzada (`attn2.to_v/to_out`, `attn1.to_v/to_out`), proyecciones 1×1 y convoluciones superficiales de 64×64. Las convoluciones 3×3 profundas (12 capas en 16×16/32×32) y las convoluciones 1×1 robustas (10 capas) usan `DequantizeLinear` por bloques en opset-21, mientras que `conv_in` y `conv_out` permanecen en FP16. La exportación usa el `AttnProcessor` explícito de Diffusers.
+
+La generación es de un solo paso: el ruido gaussiano de forma `[1, 4, 64, 64]` (semilla generada en JavaScript con transformada de Box–Muller) se pasa al U-Net junto con los embeddings y el timestep 999. La salida se combina con el latente inicial usando coeficientes DEIS exportados (`sampleCoefficient = 14.642590522766113`, `outputCoefficient = -14.579278945922852`), sin classifier-free guidance adicional. No se realizó entrenamiento ni ajuste posterior en este paquete.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen de 512 x 512 pixeles RGB, descargables como PNG.
-- Muestreo de un solo paso de denoising, sin guia libre de clasificador, lo que reduce coste computacional a cambio de control limitado sobre el prompt.
-- Ejecucion local en el navegador mediante WebGPU, sin backend de inferencia.
-- Prompts en ingles, truncados o rellenados a 77 tokens.
-- Semillas fijas reproducibles en la secuencia de ruido JavaScript, aunque no identicas a nivel de pixel respecto a PyTorch ni entre distintas implementaciones de navegador y GPU.
-- No dispone de tool calling, soporte de agentes, vision de entrada, audio ni modo de razonamiento.
+- Generación de imágenes texto-a-imagen de 512 × 512 píxeles en un único paso de denoising.
+- Ejecución local en el navegador mediante WebGPU y ONNX Runtime Web, sin servidor de inferencia ni GPU remota.
+- Exportación directa a PNG desde el lienzo del navegador.
+- Tokenización y orquestación en JavaScript con Transformers.js (entrada fijada a 77 tokens).
+- Semillas reproducibles dentro de la misma implementación JavaScript.
+- Soporte exclusivo de prompts en inglés.
+- No dispone de tool calling, agentes, visión de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Demostracion web de generacion de imagenes sin coste de servidor: al servirse como ficheros estaticos (HTML, CSS, JavaScript, WebAssembly y pesos), cualquier sitio puede ofrecer generacion de imagenes apoyandose en la GPU del visitante, sin API key ni infraestructura de inferencia.
-- Prototipado rapido de interfaces creativas: disenadores pueden integrar el modelo en maquetas o herramientas internas para explorar variaciones visuales a partir de prompts, con un presupuesto de descarga de unos 400 MB.
-- Educacion y divulgacion sobre difusion: el flujo documentado (tokenizador, CLIP Q4, ruido gaussiano con Box-Muller, U-Net de un paso, TAESD) sirve para explicar el funcionamiento interno de un pipeline de difusion en un entorno accesible.
-- Aplicaciones offline o de privacidad: al ejecutarse en el cliente, el prompt no sale del navegador, lo que encaja en escenarios donde no se desea enviar texto a un servidor externo.
-- Pruebas de concepto de inferencia ONNX Runtime Web: util para evaluar el rendimiento de WebGPU y de la cuantizacion Q4/INT8 en hardware de usuario final antes de comprometerse con una arquitectura de despliegue.
-- Generacion de recursos placeholder en herramientas de desarrollo: imagenes rapidas de 512 x 512 para mockups o pruebas de UI donde la fidelidad al prompt no es critica.
+- Demos públicas de generación de imágenes sin coste de GPU: al servirse como ficheros estáticos desde una CDN, cualquier web puede ofrecer un generador de 512 × 512 sin mantener un servidor de inferencia ni gestionar claves de API.
+- Herramientas de diseño exploratorias en cliente: un generador de miniaturas o borradores que aprovecha la GPU del propio usuario y evita enviar prompts a servicios externos.
+- Aplicaciones educativas de difusión: el código JavaScript y los grafos ONNX permiten inspeccionar paso a paso tokenización, ruido, U-Net y decodificación TAESD en un entorno comprensible.
+- Prototipado de flujos offline o de privacidad: como los prompts no salen del navegador y el peso total ronda los 260 MiB, es viable en entornos con conectividad limitada tras la primera carga.
+- Integración en extensiones o aplicaciones de escritorio tipo webview (por ejemplo, la app iOS publicada en App Store), donde no se depende de un backend.
+- Pruebas de cuantización y exportación ONNX: sirve como referencia reproducible de cuantización mixta Q4/INT8 con opset-21 y de medición de rendimiento WebGPU.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card únicamente menciona mejoras cualitativas frente a la exportación v1 (mayor nitidez y carga e inferencia WebGPU más rápidas), sin cifras comparativas de FID, CLIP score ni latencias medidas.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; los activos del modelo suman unos 382 MiB, a los que se anaden los recursos JavaScript y WebAssembly y las asignaciones de buffers de ONNX Runtime Web.
-- GPU recomendadas: cualquier GPU con soporte WebGPU en el navegador; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, al tratarse de inferencia en el navegador sobre la GPU del visitante, con la condicion de disponer de WebGPU habilitado.
-- Opciones de despliegue: ONNX Runtime Web con WebGPU; el repositorio incluye un cuaderno de Colab configurado para GPU CUDA (por ejemplo, T4) para el proceso de conversion, no para el servicio en produccion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el paquete de activos pesa aproximadamente 259 MiB (272,1 MB) sin contar los activos JavaScript y WebAssembly, por lo que el consumo de memoria es la suma de pesos cuantizados, activaciones FP16 intermedias y buffers WebGPU.
+- GPU recomendadas: no disponibles en la documentación; requiere un navegador con WebGPU habilitado (Chrome, Edge u otros navegadores compatibles).
+- Compatibilidad con GPU de consumo: el diseño está orientado a ejecutarse en la GPU del visitante, por lo que cabe en GPUs de consumo compatibles con WebGPU, aunque el autor no publica una lista de modelos validados.
+- Opciones de despliegue: únicamente ONNX Runtime Web con WebGPU; el paquete se sirve como HTML, CSS, JavaScript, WebAssembly y ficheros de modelo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles numéricamente; la model card indica que la v2 tiene una carga e inferencia WebGPU más rápidas que la v1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de prompt | Ejecucion | Licencia | Disponibilidad |
+| Modelo | Tamano de pesos | Pasos de inferencia | Ejecucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoDiffuser | no disponible (activos ~382 MiB) | 77 tokens | Navegador via WebGPU, un paso | openrail++ | Hugging Face (repo y Space) |
-| Stable Diffusion 1.5 | no disponible en la informacion | 77 tokens | Servidor o local con GPU, multiples pasos | openrail++ | Amplia |
-| TAESD / AutoencoderTiny | no disponible en la informacion | no aplica | Decodificador ligero | no disponible | Hugging Face |
+| NanoDiffuser | ~259 MiB (272,1 MB) | 1 | Navegador con WebGPU y ONNX Runtime Web | openrail++ | Hugging Face y Space de demo |
+| Stable Diffusion 1.5 (original, FP16) | no disponible en la informacion | Múltiples | PyTorch/Diffusers con GPU | CreativeML Open RAIL++-M | Amplia |
+| SDXS-512-DreamShaper | no disponible en la informacion | Reducido (de un solo paso según su línea) | PyTorch/Diffusers | CreativeML Open RAIL++-M | Hugging Face |
+| Modelos tipo nano con cuantización local | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se han proporcionado cifras de rendimiento comparativas entre estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Calidad limitada por el muestreo de un unico paso y la ausencia de guia libre de clasificador; no es comparable a un pipeline de difusion multi-paso.
-- La cuantizacion Q4 e INT8 introduce perdida de fidelidad respecto al modelo base; las convoluciones INT8 se ejecutan en coma flotante, por lo que el ahorro es de almacenamiento, no de computo.
-- Solo soporta prompts en ingles segun la model card.
-- Los resultados no son identicos a nivel de pixel a PyTorch ni entre navegadores y GPUs distintas, incluso con semilla fija.
-- Requiere un navegador con WebGPU habilitado; en equipos sin soporte la inferencia no es posible.
-- Riesgo de sesgos y alucinacion visual heredado del modelo base Stable Diffusion, no evaluado en la informacion disponible.
-- La licencia openrail++ impone condiciones de uso; debe revisarse antes de un uso comercial.
-- El repositorio registra 0 descargas, por lo que no hay evidencia de uso en produccion ni validacion externa.
+- Sin entrenamiento ni ajuste adicional: la calidad heredada depende del modelo base (SDXS-512-DreamShaper, según la documentación externa) y de la cuantización agresiva a Q4, que puede introducir artefactos en detalles finos.
+- Idiomas: solo inglés; los prompts en otros idiomas no están soportados oficialmente.
+- Contexto de texto fijo a 77 tokens, con relleno o truncado del prompt.
+- Un solo paso de denoising sin classifier-free guidance limita el control fino sobre la adherencia al prompt respecto a pipelines multi-paso.
+- Determinismo: las semillas fijas reproducen la secuencia de ruido dentro de la implementación JavaScript, pero no garantizan resultados idénticos a píxel frente a PyTorch ni entre diferentes navegadores o GPUs.
+- Requisito de WebGPU: los navegadores sin WebGPU habilitado no pueden ejecutar la inferencia.
+- Licencia openrail++ (CreativeML Open RAIL++-M): incluye restricciones de uso aceptable; el uso comercial está permitido pero condicionado al cumplimiento de esas restricciones y a la conservación de avisos de licencia. La documentación externa señala la existencia de licencias y condiciones de remezcla adicionales en el ecosistema de aplicaciones que lo empaquetan.
+- No existen benchmarks publicados de fidelidad ni de latencia que permitan validar afirmaciones de rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/utkucoban/NanoDiffuser
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/utkucoban/NanoDiffuser
+- Repositorio en Hugging Face: https://huggingface.co/utkucoban/NanoDiffuser
+- Demo (Hugging Face Spaces): https://huggingface.co/spaces/utkucoban/NanoDiffuser
+- App Store (NanoDiffuser: Fast Local AI): https://apps.apple.com/us/app/nanodiffuser-fast-local-ai/id6838160282
+- Términos y licencia de remezcla (Heimdall): https://heimdall.fyi/legal/terms/

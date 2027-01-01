@@ -17,8 +17,6 @@
     "transformers",
     "gguf",
     "en",
-    "base_model:fengpeisheng1/Qwen3.5-9B-Defiant-Fable-V4Pro-DARE-TIES-Uncensored",
-    "base_model:quantized:fengpeisheng1/Qwen3.5-9B-Defiant-Fable-V4Pro-DARE-TIES-Uncensored",
     "endpoints_compatible",
     "region:us",
     "conversational"

@@ -1,121 +1,104 @@
 # keptn/nemochonk-nano-95B-a7b-uncensored-ktq
 
 ## Resumen
+NemoChonk-Nano-95B-a7b-uncensored-ktq es una familia de cuatro cuantizaciones trellis-coded MXFP4 (denominadas HEPH) del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, publicadas por el usuario keptn para el runtime radiance sobre GPU AMD RDNA 4 (arquitectura gfx1201). El modelo base es un MoE multimodal de tipo imagen-texto-a-texto con torre de visión Pixtral en BF16, orientado a generar respuestas sin filtros editoriales ("uncensored" / "abliterated").
 
-NemoChonk-Nano-95B-A7B-Uncensored (KTQ-v1 para Radiance) es una cuantización de cuatro variantes del checkpoint OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, publicada por el usuario keptn en Hugging Face el 20 de diciembre de 2026. Se trata de un modelo MoE multimodal con torre de visión Pixtral (image-text-to-text) que el autor redistribuye en formato KTQ-v1 con codificación trellis sobre MXFP4 (HEPH), pensado específicamente para su ejecución en tarjetas AMD RDNA 4 (gfx1201) mediante el runtime Radiance.
+La publicación es relevante porque sustituye las cuantizaciones anteriores h382 y h406 por cuatro variantes (m382, m357, m332 y m313) que, con menor huella de VRAM, se mantienen más cerca del checkpoint original medido en divergencia KL y decodifican más rápido. Las cuatro caben íntegramente en VRAM en dos tarjetas de 32 GiB con tensor parallelism 2, dejando espacio para más de un millón de tokens de caché KV en FP8 y para la cabeza de borrador MTP de 98.304 filas incluida.
 
-El modelo original está etiquetado como "uncensored" y "abliterated", es decir, con las capas de rechazo mitigadas o eliminadas, y combina una arquitectura MoE de 95B de parámetros totales con aproximadamente 7B activos por token (de ahí el sufijo A7B). La cuantización reduce el peso total de 58,80 GiB de la referencia MXFP4 nativa a entre 43,34 GiB (m313) y 50,56 GiB (m382), lo que permite cargarlo al 100 % en VRAM en dos tarjetas de 32 GiB con tensor paralelo (TP2).
+## Especificaciones tecnicas
 
-Su relevancia ahora es doble: por un lado, ofrece una vía práctica de ejecutar un modelo multimodal de 95B en hardware AMD consumer/prosumer; por otro, demuestra que la cuantización trellis-coded MXFP4 puede mantener una divergencia KL muy baja frente al checkpoint original (0,0059 en m382 sobre wikitext-2) mientras reduce el tamaño en más de 8 GiB.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con torre de visión Pixtral (image-text-to-text) |
-| Parámetros totales | 95B (según nombre del modelo original) |
-| Parámetros activos | Aproximadamente 7B por token (sufijo A7B) |
-| Longitud de contexto | No disponible; el autor indica soporte de más de 1M de tokens en caché KV FP8 con TP2 en 2x 32 GiB |
-| Tipos de cuantización | KTQ-v1 con codificación trellis sobre MXFP4 (HEPH); cuatro variantes: m382, m357, m332 y m313 |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en HF) |
-| Formato de pesos | KTQ-v1 (plugin radiance-ktq); requiere Radiance 2.13.0 o superior |
+| Arquitectura | MoE transformer multimodal (image-text-to-text) con torre de vision Pixtral en BF16 y cabeza de borrador MTP; cuantizacion trellis-coded MXFP4 (HEPH) |
+| Parametros totales | 95B (segun el nombre del modelo; no se detalla el desglose en la informacion disponible) |
+| Parametros activos | 7B (segun el sufijo a7b del nombre del modelo) |
+| Longitud de contexto | no disponible (la model card solo reporta capacidad de cache KV: hasta 1,70M tokens en FP8 en m313 con TP2) |
+| Tipos de cuantizacion | MXFP4 trellis-coded (HEPH), versiones KTQ-v1 con tasas reales de 3,82, 3,57, 3,32 y 3,13 bits por peso en expertos enrutados (m382, m357, m332, m313) |
+| Idiomas soportados | no disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo license: other) |
+| Formato de pesos | KTQ-v1 para el runtime radiance (repo de 367,1 GB; cuatro builds: m382 50,56 GiB, m357 47,93 GiB, m332 45,31 GiB, m313 43,34 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos (MoE) con 95B de parámetros totales y 7B activos por token, ampliado con una torre de visión Pixtral en BF16 para entrada de imagen y texto. Las builds publicadas aquí no reentrenan el modelo: son cuantizaciones post-entrenamiento de tipo trellis-coded MXFP4 con bloques de cuantización HEPH y escalas por experto, ejecutables mediante el plugin radiance-ktq (ABI 53) sobre el runtime stilldeadcode/radiance 2.13.0. Las builds incluyen una cabeza de borrador MTP (multi-token prediction) de 98.304 filas en 2 bits para decodificación especulativa.
 
-El modelo base es OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, un MoE multimodal de 95B de parámetros totales con aproximadamente 7B activos, equipado con una torre de visión Pixtral en BF16 completa y una cabeza de borrador MTP (multi-token prediction) de 98.304 filas en 2 bits. El autor de la cuantización no documenta los datos de entrenamiento del modelo base, el número de tokens vistos, la composición del dataset ni si hubo fases de RLHF o DPO; esa información corresponde al checkpoint original y no está disponible en la model card analizada.
-
-La contribución técnica de esta ficha es la cuantización KTQ-v1: cuatro builds de expertos enrutados codificados con trellis sobre MXFP4 (denominados HEPH) que sustituyen a los antiguos h382 y h406. Según el autor, para el mismo tamaño las nuevas builds se mantienen más cerca del checkpoint original y decodifican más rápido. Las variantes se nombran por los bits reales por peso de los expertos enrutados multiplicados por 100 (382, 357, 332 y 313), con "m" indicando la media sobre todas las capas de expertos. Requiere el runtime stilldeadcode/radiance:2.13.0 y el plugin radiance-ktq 2.13.0-r0.7.10 o superior (recomendado r0.7.13). El autor menciona además una opción `tp-wire: wht6` que acelera los prompts entre un 5 y un 8 % en PCIe 4.0 x16 a cambio de un +26 % de KL en textos largos para m332.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. El nombre del modelo base indica un proceso de "abliteration" para eliminar rechazos, pero no se documenta la metodología concreta. La calibración de las cuantizaciones se valida contra una referencia dorada nativa MXFP4 de 58,80 GiB mediante divergencia KL sobre vocabulario completo (262.144 tokens) con caché KV en bf16 y tp-wire exacto.
 
 ## Capacidades
-
-- Generación de texto multimodal: entrada de imagen y texto con salida de texto (pipeline image-text-to-text).
-- Torre de visión Pixtral en BF16 completa, lo que permite razonamiento sobre imágenes sin degradar la calidad visual en la cuantización.
-- Razonamiento y generación de código: el benchmark eval160_v2_4k incluye slices de prosa, código, matemáticas, ciencia, multilingüe y razonamiento.
-- Soporte de agentes y trazas de tool calling: el conjunto de evaluación incluye cinco fuentes de agent/tool-trace con 19.129 posiciones.
-- Modo "uncensored" y "abliterated": capas de rechazo mitigadas o eliminadas, orientado a usos sin filtros editoriales.
-- Decodificación especulativa mediante la cabeza MTP de 98.304 filas en 2 bits incluida en el despliegue.
-- Capacidad multilingüe identificada en el conjunto de evaluación, aunque los idiomas concretos no están listados en la model card.
+- Generación de texto y razonamiento multimodal: entrada de imagen y texto, salida de texto (pipeline image-text-to-text).
+- Procesamiento de visión: torre Pixtral completa en BF16, residente en RAM de host fijada (pinned host RAM).
+- Razonamiento en agentes y trazas de herramienta: el conjunto de evaluación incluye fuentes de trazas agente/tool (5 fuentes, 19.129 posiciones en eval160_v2_4k).
+- Decodificación especulativa mediante cabeza MTP de 98.304 filas en 2 bits.
+- Respuestas sin censura editorial (variante "uncensored"/"abliterated" del modelo base).
+- Capacidad multilingüe: no disponible (la evaluación incluye rodajas multilingües, pero no se enumeran idiomas).
+- Soporte de tool calling / function calling: no disponible explícitamente; la presencia de trazas de herramienta en la evaluación sugiere cobertura parcial, pero no se confirma.
 
 ## Casos de uso
-
-- Asistente multimodal en producción local: al soportar image-text-to-text con torre Pixtral completa en BF16 y más de 1M de tokens de contexto en caché KV FP8, se puede desplegar en dos aceleradores RDNA 4 de 32 GiB para tareas de análisis de documentos, capturas o imágenes técnicas sin salida a la nube.
-- Análisis de documentación técnica y código: los slices de código y razonamiento del conjunto eval160_v2_4k indican que el modelo está orientado a tareas de ingeniería; puede integrarse en flujos de revisión de código que ya explotan el tool calling.
-- Agentes con múltiples pasos y llamadas a herramientas: la presencia de fuentes de agent/tool-trace en la evaluación y el soporte MTP permiten construir agentes con historial largo y latencia reducida.
-- Investigación en modelos "uncensored": útil para estudiar el efecto del abliteration y de la cuantización sobre la calidad de un MoE de 95B sin las restricciones editoriales del modelo original.
-- Evaluación comparativa de cuantizaciones: las cuatro variantes (m382, m357, m332, m313) ofrecen una curva calidad-tamaño medida en KL, lo que sirve para calibrar pipelines de cuantización propios.
-- Despliegue en entornos con hardware AMD RDNA 4: al estar optimizado para `gfx1201` con el runtime Radiance, permite sacar rendimiento a GPUs Radeon Pro/RX de 32 GiB en cargas que tradicionalmente se reservan a GPUs NVIDIA.
-- Generación visual con contexto largo en multiconsulta: los modelos m332 y m313 reservan más VRAM para la caché KV (hasta 1,54M y 1,70M de tokens FP8 en TP2) y son adecuados para sesiones múltiples simultáneas con imágenes.
+- Despliegue multimodal en estaciones AMD RDNA 4: inferencia local de imagen y texto en dos tarjetas de 32 GiB (por ejemplo, Radeon Pro con gfx1201) usando radiance con TP2, aprovechando las 20-23 GiB de pesos por tarjeta y la caché KV FP8 de más de 1M tokens.
+- Atención al cliente con contexto largo: la capacidad de 1,10M a 1,70M tokens de caché KV FP8 según la variante permite mantener sesiones multi-turno extensas con histórico completo en memoria, reduciendo la necesidad de resumen o recuperación.
+- Investigación sobre modelos sin filtros editoriales: las variantes "uncensored" permiten estudiar el comportamiento del modelo base sin rechazos, útil para evaluación de seguridad ofensiva y análisis de sesgos en entornos controlados.
+- Generación de código en pipelines de CI/CD: el modelo es capaz de generar y revisar código; su ejecución con caché KV amplia facilita analizar repositorios completos en una sola pasada cuando la longitud de contexto real lo permita (dato no publicado).
+- Prototipado de agentes multimodales: con MTP como cabeza de borrador y trazas de herramienta presentes en la evaluación, sirve para experimentar con bucles multi-paso que combinan capturas o documentos con acciones estructuradas.
+- Archivado y catalogación de imágenes: la torre Pixtral permite describir y etiquetar lotes de imágenes en local sin enviar datos a servicios externos, relevante para datos sensibles sujetos a RGPD.
+- Evaluación de cuantización en producción: las cuatro builds permiten elegir el compromiso entre huella (43,34 a 50,56 GiB) y fidelidad (KLD de 0,0149 a 0,0059 en wikitext-2-raw-v1) según el presupuesto de VRAM del clúster.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de divergencia KL de vocabulario completo (262.144 tokens) frente a una referencia MXFP4 nativa (58,80 GiB) en dos conjuntos. Menor KLD es mejor.
+Divergencia KL sobre wikitext-2-raw-v1 (292.285 posiciones, 488 documentos, KV bf16, tp-wire exact). Menor es mejor:
 
-**wikitext-2-raw-v1 (292.285 posiciones, 488 documentos, KV BF16, tp-wire exact)**
-
-| Modelo | Tamaño | KLD medio | Delta KLD | Top-1 | Top-1 delta | PPL (ratio) |
-|---|---:|---:|---:|---:|---:|---:|
-| Referencia MXFP4 nativa | 58,80 GiB | 0,000000 | +0,000000 | 100,00 % | +0,00 pp | 7,8144 (1,0000x) |
-| uncensored-iq8r-rtn | 55,02 GiB | 0,005128 | +0,005128 | 96,75 % | -3,25 pp | 7,8159 (1,0001x) |
-| ktq-v1-m382 (HEPH) | 50,56 GiB | 0,005943 | +0,005943 | 96,64 % | -3,36 pp | 7,8242 (1,0013x) |
-| ktq-v1-h406 (legacy) | 53,07 GiB | 0,007219 | +0,007219 | 96,16 % | -3,84 pp | 7,8300 (1,0019x) |
-| ktq-v1-m357 (HEPH) | 47,93 GiB | 0,008212 | +0,008212 | 96,10 % | -3,90 pp | 7,8384 (1,0031x) |
-| ktq-v1-h382 (legacy) | 50,70 GiB | 0,010238 | +0,010238 | 95,56 % | -4,44 pp | 7,8540 (1,0049x) |
-| ktq-v1-m332 (HEPH) | 45,31 GiB | 0,011633 | +0,011633 | 95,34 % | -4,66 pp | 7,8673 (1,0068x) |
-| ktq-v1-m313 (HEPH) | 43,34 GiB | 0,014949 | +0,014949 | 94,75 % | -5,25 pp | 7,8890 (1,0095x) |
-
-**eval160_v2_4k (250.364 posiciones, 160 documentos, 39 fuentes, KV BF16, tp-wire exact)**
-
-| Modelo | Tamaño | KLD medio | Top-1 | PPL (ratio) | KLD 34 fuentes limpias (Top-1) |
+| Modelo | Tamano exacto | KLD medio | Delta vs Ref | Top-1 | PPL (ratio) |
 |---|---:|---:|---:|---:|---:|
-| Referencia MXFP4 nativa | 58,80 GiB | 0,000000 | 100,00 % | 4,9590 (1,0000x) | 0,000000 (100,00 %) |
-| ktq-v1-m382 (HEPH) | 50,56 GiB | 0,020565 | 96,80 % | 4,9630 (1,0008x) | 0,006785 (97,39 %) |
-| ktq-v1-m357 (HEPH) | 47,93 GiB | 0,025147 | 96,35 % | 4,9941 (1,0071x) | 0,008989 (96,97 %) |
-| ktq-v1-m332 (HEPH) | 45,31 GiB | 0,029686 | 95,82 % | 5,0015 (1,0086x) | 0,012473 (96,47 %) |
-| ktq-v1-m313 (HEPH) | 43,34 GiB | 0,035222 | 95,29 % | 4,9935 (1,0070x) | 0,016008 (95,95 %) |
+| uncensored-iq8r-rtn (8-bit trunk) | 55,02 GiB | 0,005128 | +0,005128 | 96,75% | 7,8159 (1,0001x) |
+| ktq-v1-m382 (HEPH) | 50,56 GiB | 0,005943 | +0,005943 | 96,64% | 7,8242 (1,0013x) |
+| Legacy ktq-v1-h406 | 53,07 GiB | 0,007219 | +0,007219 | 96,16% | 7,8300 (1,0019x) |
+| ktq-v1-m357 (HEPH) | 47,93 GiB | 0,008212 | +0,008212 | 96,10% | 7,8384 (1,0031x) |
+| Legacy ktq-v1-h382 | 50,70 GiB | 0,010238 | +0,010238 | 95,56% | 7,8540 (1,0049x) |
+| ktq-v1-m332 (HEPH) | 45,31 GiB | 0,011633 | +0,011633 | 95,34% | 7,8673 (1,0068x) |
+| ktq-v1-m313 (HEPH) | 43,34 GiB | 0,014949 | +0,014949 | 94,75% | 7,8890 (1,0095x) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible; las tablas anteriores son las únicas métricas publicadas.
+Divergencia KL sobre eval160_v2_4k (250.364 posiciones, 160 documentos, 39 fuentes, KV bf16, tp-wire exact):
+
+| Modelo | Tamano exacto | KLD medio (39 fuentes) | Top-1 | KLD 34 fuentes limpias (Top-1) |
+|---|---:|---:|---:|---:|
+| ktq-v1-m382 | 50,56 GiB | 0,020565 | 96,80% | 0,006785 (97,39%) |
+| ktq-v1-m357 | 47,93 GiB | 0,025147 | 96,35% | 0,008989 (96,97%) |
+| ktq-v1-m332 | 45,31 GiB | 0,029686 | 95,82% | 0,012473 (96,47%) |
+| ktq-v1-m313 | 43,34 GiB | 0,035222 | 95,29% | 0,016008 (95,95%) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks de capacidad en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 100 % en VRAM con TP2 en dos tarjetas de 32 GiB. Pesos por tarjeta según variante: 23,1 GiB (m382), 21,8 GiB (m357), 20,5 GiB (m332) y 19,5 GiB (m313) en TP2; capacidad de caché KV FP8 correspondiente: 1,10M, 1,32M, 1,54M y 1,70M tokens.
-- GPU recomendadas: tarjetas AMD RDNA 4 (gfx1201) de 32 GiB en configuración TP2; la torre Pixtral BF16 completa se mantiene en RAM del host fijada (pinned host RAM).
-- ¿Cabe en GPU consumer? Las variantes están pensadas para 2x 32 GiB y no se documenta ejecución en GPUs consumer de 24 GiB o inferiores; tampoco se documenta ejecución en una sola tarjeta.
-- Opciones de despliegue: runtime Radiance 2.13.0 (stilldeadcode/radiance) con el plugin radiance-ktq 2.13.0-r0.7.10 o superior (recomendado r0.7.13); el modelo no está en formato GGUF, por lo que llama.cpp, Ollama, vLLM y TGI no son compatibles según la información disponible.
-- Latencia y throughput: el autor indica que las builds HEPH decodifican más rápido que h382 y h406 y que la opción `tp-wire: wht6` acelera los prompts entre un 5 y un 8 % en PCIe 4.0 x16; no se proporcionan cifras absolutas de latencia o tokens por segundo.
+- VRAM estimada: 23,1 GiB por tarjeta en m382, 21,8 GiB en m357, 20,5 GiB en m332 y 19,5 GiB en m313 con TP2 sobre 2x 32 GiB.
+- GPU recomendadas: exclusivamente AMD RDNA 4 (gfx1201) con 32 GB, dos o cuatro tarjetas; no se soportan GPUs NVIDIA según la información disponible.
+- Cabe en GPU de consumo: no disponible; RDNA 4 de consumo (por ejemplo gfx1201 con menos de 32 GB) no se contempla en la model card, que exige tarjetas de 32 GB.
+- Opciones de despliegue: runtime stilldeadcode/radiance 2.13.0 con plugin radiance-ktq 2.13.0-r0.7.10 o superior (recomendado r0.7.13), Linux. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican valores absolutos; la model card indica que las builds HEPH decodifican más rápido que las legacy h382/h406. La opción tp-wire: wht6 acelera los prompts entre un 5 y un 8% en PCIe 4.0 x16 a cambio de un 26% más de KL en textos largos con m332 (0,0043 a 0,0055).
+- RAM de host: se requiere RAM fijada suficiente para alojar la torre de visión Pixtral completa en BF16 (tamaño no especificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | KLD en wikitext-2 (vs ref) | Top-1 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| OpenUncensored Native MXFP4 (referencia) | 58,80 GiB | 0,000000 | 100,00 % | no disponible | HF (OpenUncensored) |
-| uncensored-iq8r-rtn | 55,02 GiB | 0,005128 | 96,75 % | no disponible | no disponible |
-| ktq-v1-m382 (HEPH) | 50,56 GiB | 0,005943 | 96,64 % | mistral-5-ecosystem-open-weight | HF (keptn) |
-| ktq-v1-h406 (legacy) | 53,07 GiB | 0,007219 | 96,16 % | mistral-5-ecosystem-open-weight | HF (keptn, sustituido) |
-| ktq-v1-m357 (HEPH) | 47,93 GiB | 0,008212 | 96,10 % | mistral-5-ecosystem-open-weight | HF (keptn) |
-| ktq-v1-h382 (legacy) | 50,70 GiB | 0,010238 | 95,56 % | mistral-5-ecosystem-open-weight | HF (keptn, sustituido) |
-| ktq-v1-m332 (HEPH) | 45,31 GiB | 0,011633 | 95,34 % | mistral-5-ecosystem-open-weight | HF (keptn) |
-| ktq-v1-m313 (HEPH) | 43,34 GiB | 0,014949 | 94,75 % | mistral-5-ecosystem-open-weight | HF (keptn) |
+| Modelo | Parametros | Contexto | Calidad (KLD wikitext-2) | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ktq-v1-m382 (HEPH) | 95B totales / 7B activos | no disponible (1,10M tokens KV FP8) | 0,005943 | 50,56 GiB | mistral-5-ecosystem-open-weight-license | Hugging Face, 9.812 descargas |
+| ktq-v1-m357 (HEPH) | 95B totales / 7B activos | no disponible (1,32M tokens KV FP8) | 0,008212 | 47,93 GiB | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Legacy ktq-v1-h406 | 95B totales / 7B activos | no disponible | 0,007219 | 53,07 GiB | mistral-5-ecosystem-open-weight-license | reemplazado por las builds HEPH |
+| uncensored-iq8r-rtn | 95B totales / 7B activos | no disponible | 0,005128 | 55,02 GiB | mistral-5-ecosystem-open-weight-license | variante de referencia de 8 bits en el tronco |
 
-No se dispone de comparativas frente a otros modelos de la misma categoría y tamaño (por ejemplo otros MoE multimodales de 95B) en la información proporcionada: no disponible.
+No se ofrecen comparaciones con otros modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Al ser una cuantización agresiva (0,5 bits por peso efectivos en los expertos enrutados en la variante m357 y por debajo en m313), la fidelidad al modelo original se degrada de forma medible: la KLD crece de 0,0059 en m382 hasta 0,0149 en m313 en wikitext-2.
-- El modelo base está marcado como "uncensored" y "abliterated": elimina o mitiga las capas de rechazo, lo que incrementa el riesgo de generar contenido sensible sin filtros y puede afectar a la fiabilidad en tareas con requisitos editoriales o legales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual sobre el modelo cuantizado; las métricas publicadas son de divergencia KL frente a la referencia, no de exactitud en tareas.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license condiciona el uso comercial a los términos del ecosistema Mistral; conviene revisar sus cláusulas antes de desplegar en producción, y el model card de Hugging Face la etiqueta como "other" con el nombre concreto indicado.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe más allá de lo que indique el modelo original.
-- Compatibilidad: solo funciona con Radiance 2.13.0 y el plugin radiance-ktq en versiones concretas y en GPUs AMD RDNA 4 (gfx1201); no hay soporte documentado para CUDA, vLLM, Ollama o llama.cpp.
-- Calidad de la caché KV: las tablas KL se midieron con KV BF16 y `tp-wire: exact`; el despliegue por defecto usa KV FP8 en contexto largo, lo que puede introducir degradación no cuantificada en las métricas publicadas.
-- Las trazas de agente y tool calling del conjunto eval160_v2_4k pueden contener turnos enmascarados sin calibrar (Tekken v15); las métricas "limpias" excluyen esas cinco fuentes.
-- La variante m313 y m332 sacrifican calidad a cambio de VRAM para sesiones múltiples; elegir en función de la carga real, no solo del tamaño.
-- Tamaño total del repositorio: 367,1 GB, superior a la suma de un solo archivo, por lo que el almacenamiento local debe planificarse con margen.
+- Sesgos: el modelo base está marcado como "uncensored" y "abliterated", por lo que puede producir contenido sensible o inapropiado que otros modelos rechazarían; no se documentan sesgos medidos.
+- Riesgo de alucinación: la model card no aporta evaluaciones de fidelidad factual; la divergencia KL mide parecido al checkpoint original, no veracidad.
+- Idiomas: no se enumeran idiomas soportados; la evaluación incluye rodajas multilingües pero sin detalle.
+- Licencia: mistral-5-ecosystem-open-weight-license (campo license: other); es necesario revisar los términos del ecosistema antes de uso comercial, especialmente por el estado "uncensored" del modelo base.
+- Restricción de hardware: solo funciona en AMD RDNA 4 (gfx1201) con el runtime radiance 2.13.0 y el plugin radiance-ktq; no hay soporte documentado para NVIDIA, llama.cpp, vLLM ni Ollama.
+- Dependencia de plugins: requiere la versión del plugin ktq-2.13.0-r0.7.10 o superior; el ABI 53 limita la compatibilidad con versiones del runtime.
+- Calidad de cuantización: las variantes menores (m332, m313) tienen KLD hasta 2,5 veces mayor que m382 y pérdidas de Top-1 de hasta 2 puntos porcentuales.
+- Trazas de herramienta no calibradas: 5 de las 39 fuentes de eval160_v2_4k contienen turnos de usuario/prompt enmascarados sin calibrar en Tekken v15, lo que eleva el KLD agregado (0,0206 en m382 frente a 0,0068 en las 34 fuentes limpias).
+- La caché KV en FP8 no está medida; las cifras de capacidad (1,10M a 1,70M tokens) son estimaciones de diseño.
+- El repositorio pesa 367,1 GB, lo que exige espacio en disco considerable incluso aunque solo se descargue una build.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq
+- Hugging Face: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq
 - Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Plugin radiance-ktq (release recomendada ktq-2.13.0-r0.7.13): https://git.stilldeadco.de/ktquant/radiance-ktq/releases/tag/ktq-2.13.0-r0.7.13
-- Repositorio del plugin radiance-ktq: https://git.stilldeadco.de/ktquant/radiance-ktq
+- Runtime radiance: https://codeberg.org/StillDeadcode/radiance
+- Plugin radiance-ktq (release recomendada): https://git.stilldeadco.de/ktquant/radiance-ktq/releases/tag/ktq-2.13.0-r0.7.13

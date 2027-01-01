@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Banglish Embed Tiny es un modelo de embeddings de frases diseñado específicamente para el bengalí y el banglish (bengalí romanizado con caracteres latinos). Desarrollado por Sifat Febo, resuelve el problema de la recuperación semántica entre ambos sistemas de escritura: permite buscar en uno y encontrar resultados en el otro. Su relevancia radica en su tamaño extremadamente reducido —apenas 12 MB—, lo que lo hace ejecutable en CPU, en un navegador mediante transformers.js o en dispositivos móviles sin necesidad de GPU ni conexión a internet.
+Banglish Embed Tiny es un modelo de embeddings de frases desarrollado por Sifat Febo, disenado especificamente para recuperacion y similitud semantica entre texto en bengali (escritura bengali) y banglish (bengali romanizado). Con 2.849.792 parametros totales y un peso de aproximadamente 12 MB, el modelo resuelve el problema de la recuperacion entre scripts: permite buscar en un idioma y encontrar resultados en el otro, algo relevante en un contexto donde millones de hablantes de bengali escriben de forma romanizada en redes sociales, mensajeria y buscadores.
 
-El modelo está entrenado desde cero (no es un fine-tuning de un modelo multilingüe existente) y cuenta con un vocabulario propio de 16.000 palabras construido para cubrir conjuntamente la escritura bengalí y la romanizada. Con 2,85 millones de parámetros y una arquitectura tipo BERT, alcanza una precisión de recuperación del 99,0 % en la dirección bengalí→banglish y del 98,7 % en la inversa, según pruebas propias del autor sobre 2.000 pares de frases. Su principal limitación es una ventana de contexto corta: trunca alrededor de 50 palabras en banglish o 15 palabras en escritura bengalí.
+La relevancia del modelo reside en su eficiencia extrema: entrenado desde cero con un vocabulario propio de 16.000 palabras construido para ambos scripts, cabe en una pestana de navegador y se ejecuta en CPU. Ofrece un rendimiento cercano al de modelos cien veces mas grandes en tareas de emparejamiento entre scripts (0,990 en recuperacion bengali a banglish). La longitud de contexto es muy corta, en torno a 45 palabras.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (entrenado desde cero) |
+| Arquitectura | BERT (transformer encoder), entrenado desde cero |
 | Parametros totales | 2.849.792 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (trunca a ~50 palabras banglish o ~15 palabras bengalí) |
-| Tipos de cuantizacion | fp32 (formato ONNX) |
-| Idiomas soportados | bn (bengalí), en (banglish / bengalí romanizado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Aproximadamente 45 palabras (truncado) |
+| Tipos de cuantizacion | fp32 (ONNX); pesos safetensors en precision original |
+| Idiomas soportados | bn (bengali), en (ingles); banglish (bengali romanizado) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer tipo BERT, pero con una particularidad: su vocabulario de 16.000 piezas fue construido específicamente para el bengalí y el banglish, en lugar de reutilizar un tokenizador multilingüe estándar. Esto explica su tamaño reducido, ya que no arrastra vocabulario de decenas de idiomas que no va a utilizar. El entrenamiento se realizó desde cero sobre el dataset de pares de frases BanglaTLit (licencia MIT), que proporciona alineaciones entre frases en escritura bengalí y su versión romanizada. No se menciona el uso de RLHF ni DPO; se trata de un entrenamiento de embeddings de similitud, probablemente con una función de pérdida contrastiva o de tripletas. El autor indica que el modelo fue construido con asistencia de Claude Code (Anthropic) bajo su dirección y revisión.
+El modelo sigue una arquitectura encoder tipo BERT entrenada integramente desde cero, sin partir de ningun modelo base preentrenado. Su vocabulario propio de 16.000 palabras fue construido conjuntamente para escritura bengali y banglish, lo que reduce drasticamente el tamano del modelo al no arrastrar vocabulario multilingue innecesario. Esta decision implica que el tokenizer es propio y no es compatible con pipelines disenados alrededor de tokenizers multilingues estandar.
+
+Los datos de entrenamiento proceden del dataset BanglaTLit (licencia MIT), compuesto por pares de frases en ambos scripts. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. El modelo viene acompanado de una version ONNX verificada frase a frase contra el modelo PyTorch, con vectores identicos hasta seis decimales.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica entre bengalí y banglish.
-- Recuperación cross-script: dada una consulta en escritura bengalí, encuentra frases equivalentes en banglish y viceversa.
-- Búsqueda semántica en corpus mixtos donde conviven ambos sistemas de escritura.
-- Ejecución en CPU sin GPU, en navegador (transformers.js) y en entornos sin Python (Node, C#, móviles) gracias al formato ONNX.
-- No soporta generación de texto, tool calling, agentes, visión ni audio. Su única función es la similitud de frases.
+- Generacion de embeddings de frases para similitud semantica y recuperacion.
+- Recuperacion entre scripts: dada una frase en bengali, encuentra su equivalente en banglish y viceversa.
+- Manejo de code-switching bengali-ingles.
+- Ejecucion en navegador mediante transformers.js y ONNX Runtime (sin Python).
+- Ejecucion en CPU de forma eficiente y en dispositivos de gama baja.
+- Compatible con text-embeddings-inference y endpoints compatibles.
+- Explicitamente no ofrece generacion de texto, razonamiento, codigo ni capacidades multilingues fuera de los idiomas declarados.
 
 ## Casos de uso
 
-- Búsqueda semántica en foros y redes sociales bengalíes: muchos usuarios escriben en banglish mientras que el contenido histórico está en escritura bengalí. El modelo permite indexar ambos formatos y recuperar resultados cruzados.
-- Sistemas de preguntas y respuestas en bengalí: dado un corpus de FAQs en escritura bengalí, se pueden emparejar preguntas formuladas en banglish con las respuestas adecuadas.
-- Detección de duplicados en plataformas de contenido: identifica frases o títulos que significan lo mismo aunque estén escritos en scripts diferentes, útil para moderación o deduplicación.
-- Aplicaciones móviles de búsqueda offline: al pesar solo 12 MB, puede integrarse en apps Android o iOS para búsqueda local sin conexión.
-- Clasificación de comentarios o reseñas: agrupación de opiniones similares escritas en bengalí o banglish para análisis de sentimiento o moderación.
-- Asistentes de escritura o correctores de estilo: sugerencia de frases equivalentes en el otro script para usuarios que alternan entre ambos.
+- Busqueda en redes sociales: indexar publicaciones en banglish y permitir consultas en escritura bengali (o viceversa), gracias a su capacidad de recuperacion entre scripts con un acierto del 0,990.
+- Moderacion de contenido en plataformas regionales: detectar duplicados o reenvios de mensajes donde un usuario escribe en bengali y otro en romanizado.
+- Sistemas de preguntas y respuestas sobre documentos: emparejar consultas del usuario en banglish con fragmentos de documentacion en bengali.
+- Clasificacion y agrupacion de feedback de usuarios: generar embeddings de comentarios mixtos para clustering y deteccion de temas recurrentes.
+- Despliegue en el navegador para herramientas de accesibilidad: gracias a su formato ONNX de 12 MB, se puede integrar en una web para buscar en un corpus local sin servidor ni conexion.
+- Deduplicacion en bases de datos de baja latencia: el modelo cabe en memoria y puede ejecutarse en CPU para procesar miles de pares en entornos sin GPU.
+- Motores de busqueda offline para aplicaciones moviles: el tamano reducido permite empotrar el modelo y los embeddings en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de una prueba de recuperación propia: dado una frase en un script y 2.000 frases candidatas en el otro, se mide si la frase correcta aparece en primer lugar (un empate cuenta como error). Los resultados se comparan con los otros dos modelos de la familia:
-
-| Modelo | Bengalí → Banglish | Banglish → Bengalí | Tamaño |
+| Modelo | Bengali a Banglish | Banglish a Bengali | Tamano |
 |---|---|---|---|
-| banglish-embed | 0.995 | 0.992 | 0.95 GB |
-| banglish-embed-minilm-small | 0.988 | 0.986 | 0.47 GB |
-| banglish-embed-tiny (este modelo) | 0.990 | 0.987 | 0.012 GB |
+| banglish-embed | 0,995 | 0,992 | 0,95 GB |
+| banglish-embed-minilm-small | 0,988 | 0,986 | 0,47 GB |
+| banglish-embed-tiny (este modelo) | 0,990 | 0,987 | 0,012 GB |
 
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o MTEB. La prueba es específica del dominio bengalí-banglish y fue realizada por el autor sobre el mismo conjunto de 2.000 pares para los tres modelos.
+La metrica mide si la frase correcta queda primera entre 2.000 candidatas, contando los empates como error. Los tres modelos se evaluaron sobre los mismos 2.000 pares.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; funciona en CPU. Si se usa GPU, la huella de memoria es inferior a 50 MB en fp32.
-- GPU recomendadas: ninguna en particular; cualquier CPU moderna es suficiente.
-- Compatible con hardware de consumo: sí, incluidos teléfonos móviles y navegadores web.
-- Opciones de despliegue: sentence-transformers (Python), ONNX Runtime (C#, Node, móviles), transformers.js (navegador), text-embeddings-inference (el modelo está marcado como compatible con endpoints de Hugging Face).
-- Latencia: no se proporcionan datos, pero al ser un modelo de 2,85 M de parámetros, la inferencia en CPU es del orden de milisegundos para frases cortas.
+- Inferencia en CPU: viable, con un footprint de memoria inferior a 100 MB en fp32.
+- GPU: no requiere GPU; puede ejecutarse en cualquier CPU moderna. En GPU es posible usar vLLM o TGI, pero no aportan ventaja significativa.
+- Consumo de VRAM: menor de 0,1 GB, por lo que cabe en cualquier GPU consumer e incluso en dispositivos moviles.
+- Despliegue: sentence-transformers, transformers.js (navegador), ONNX Runtime (Node, C#, moviles), text-embeddings-inference.
+- Latencia y throughput: no disponible en la informacion proporcionada, aunque el tamano del modelo sugiere tiempos de inferencia muy bajos en CPU.
 
 ## Comparativa con modelos similares
 
-La comparación más directa es con los otros dos modelos de la misma familia, ambos del mismo autor:
-
-| Modelo | Parámetros | Tamaño | Precisión (B→B) | Precisión (B→B inv.) | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento (recuperacion entre scripts) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| banglish-embed | no disponible | 0.95 GB | 0.995 | 0.992 | Apache 2.0 |
-| banglish-embed-minilm-small | no disponible | 0.47 GB | 0.988 | 0.986 | Apache 2.0 |
-| banglish-embed-tiny | 2.85 M | 0.012 GB | 0.990 | 0.987 | Apache 2.0 |
+| banglish-embed | no disponible | no disponible | 0,995 / 0,992 | no disponible | Hugging Face |
+| banglish-embed-minilm-small | no disponible | no disponible | 0,988 / 0,986 | no disponible | Hugging Face |
+| banglish-embed-tiny | 2.849.792 | ~45 palabras | 0,990 / 0,987 | Apache 2.0 | Hugging Face |
 
-Frente a modelos multilingües generalistas como multilingual-e5-small o LaBSE, no se dispone de comparativas publicadas. La ventaja de este modelo es su tamaño y su especialización en el par bengalí-banglish, mientras que los modelos multilingües suelen tener un rendimiento inferior en lenguas de bajos recursos y un coste computacional mayor.
+Los tres modelos pertenecen al mismo autor y comparten metodologia de evaluacion. Banglish Embed Tiny ofrece un rendimiento muy cercano al modelo grande con un tamano aproximadamente 80 veces menor. No se dispone de informacion sobre otros modelos comparables de terceros en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy corta: trunca alrededor de 50 palabras en banglish o 15 palabras en escritura bengalí. Frases largas perderán información.
-- Función limitada: solo produce embeddings de similitud; no genera texto ni realiza otras tareas.
-- Vocabulario propietario: al estar entrenado desde cero con un tokenizador propio, no es compatible con pipelines que esperen un tokenizador multilingüe estándar. Los otros dos modelos de la familia sí lo son.
-- Sesgos potenciales: al entrenarse únicamente con el dataset BanglaTLit, puede reflejar sesgos presentes en ese corpus (dominio, registro, variedades dialectales). No se han realizado auditorías de sesgo.
-- Riesgo de alucinación: no aplica, al no ser un modelo generativo.
-- Uso comercial: permitido bajo licencia Apache 2.0, sin restricciones conocidas.
-- Fecha de creación futura (agosto de 2026): el modelo está publicado con una fecha posterior a la actual, lo que puede indicar un error en los metadatos o una publicación programada.
+- Contexto muy limitado: aproximadamente 45 palabras, tras lo cual se trunca la entrada.
+- Funcionalidad restringida a similitud semantica de frases; no genera texto ni razona.
+- Tokenizer propio no compatible con pipelines basados en tokenizers multilingues estandar; puede requerir adaptaciones.
+- Solo cubre bengali, banglish e ingles; no se garantiza rendimiento en otros idiomas.
+- Riesgo de alucinacion no aplica, pero si riesgo de falsos positivos en similitud por el estilo de entrenamiento especifico.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento proceden de BanglaTLit (MIT); conviene verificar condiciones de atribucion.
+- En produccion, no sustituye a un modelo de embeddings generalista si se necesita multilingue o contexto largo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sifat-febo/banglish-embed-tiny
-- Modelo grande de la familia: https://huggingface.co/sifat-febo/banglish-embed
-- Modelo intermedio de la familia: https://huggingface.co/sifat-febo/banglish-embed-minilm-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/aplycaebous/BanglaTLit
+- [Modelo en Hugging Face](https://huggingface.co/sifat-febo/banglish-embed-tiny)
+- [banglish-embed](https://huggingface.co/sifat-febo/banglish-embed)
+- [banglish-embed-minilm-small](https://huggingface.co/sifat-febo/banglish-embed-minilm-small)
+- [Dataset BanglaTLit](https://huggingface.co/datasets/aplycaebous/BanglaTLit)

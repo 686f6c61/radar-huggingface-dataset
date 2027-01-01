@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/mdbr-leaf-ir-mlx-6bit",
+  "slug": "tiendat88-mdbr-leaf-ir-mlx-6bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/mdbr-leaf-ir-mlx-6bit",
+  "created_at": "2027-01-01T16:14:33.000Z",
+  "updated_at": "2027-01-01T16:14:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "6-bit",
+    "sentence-similarity",
+    "en",
+    "base_model:MongoDB/mdbr-leaf-ir",
+    "base_model:quantized:MongoDB/mdbr-leaf-ir",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713216,
+  "parameters_human": "22.7M",
+  "storage_bytes": 19103104,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": "MongoDB/mdbr-leaf-ir",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

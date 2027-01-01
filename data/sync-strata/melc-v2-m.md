@@ -2,94 +2,112 @@
 
 ## Resumen
 
-Melc-v2-M es una requantizacion de los pesos expertos de Qwen4-35B-A3B en formato FITQ v2.0.0 (2,25 bits por peso), publicada por sync-strata para ejecutar el modelo en una sola GPU de consumo. No es un modelo nuevo: reempaqueta los pesos del modelo original de Qwen (arquitectura MoE, 35.000 millones de parametros totales y 3.000 millones activos, segun el sufijo A3B del identificador) en un payload de 9,87 GB (9,19 GiB) para reducir el requisito de memoria.
+Melc-v2-M es un paquete de expertos cuantizados en formato FITQ v2.0.0 del modelo Qwen4-35B-A3B, publicado por sync-strata. Se trata de una cuantización de 2,25 bpw de los expertos enrutados de un modelo MoE de 35 000 millones de parámetros totales con 3 000 millones activos, por lo que no es un modelo entrenado desde cero sino una versión comprimida del modelo base de Qwen.
 
-La relevancia del pack es de infraestructura mas que de capacidad: permite cargar un MoE de 35B en GPUs con 16-24 GB de RAM/VRAM siempre que se use el motor Sync-Strata v0.3.0 o posterior, un fork de Strata. El pack no funciona en llama.cpp ni en Strata upstream, y depende de un paquete compartido adicional (sync-strata/Melc-v2-shared) con la tabla PLE y el mmproj BF16.
+El paquete está diseñado exclusivamente para Sync-Strata v0.3.0 o superior, un fork de Strata, y no es un GGUF autónomo: no se puede cargar en llama.cpp ni en Strata upstream. Requiere descargar además el repositorio compartido sync-strata/Melc-v2-shared, que contiene el tronco, las capas densas y el módulo PLE (y opcionalmente el mmproj de visión de 0,90 GB).
 
-La licencia es Apache 2.0, heredada del modelo base Qwen4-35B-A3B y de los componentes auxiliares de unsloth. El repositorio se publico el 29 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en que permite ejecutar un MoE de 35B/3B activos en equipos con 24 GB de RAM y entre 8 y 12 GB de VRAM, con un KL de 0,23871 (val_v4) y más de 305 tok/s de decodificación en una RTX 3080 de 12 GB, lo que lo sitúa como una alternativa equilibrada entre el tier S (1,75 bpw) y el tier L (3,00 bpw).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE derivada de Qwen4-35B-A3B (requantizada con codec FITQ v2.0.0) |
-| Parametros totales | 35B (segun el identificador del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (segun el sufijo A3B del identificador) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ v2.0.0 a 2,25 bpw, s_row FP32, A8 con tamano de bloque 128 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE híbrida Gated DeltaNet + Attention, 40 capas x 256 expertos, D=2048, ff=512 |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | No disponible en la información proporcionada (el benchmark de prefill evalúa hasta 220k tokens) |
+| Tipos de cuantizacion | FITQ v2.0.0 (fitq2-v200), 2,25 bpw, srow_dtype=fp32, a8_block_size=128 |
+| Idiomas soportados | No disponibles (el benchmark val_v4 incluye dominios english, ja_chat, ja_docs, ja_lit y multilingual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pack binario propietario de Sync-Strata: `dense.bin`, `experts.v3.bin`, `expert-profile.bin`, mas metadatos JSON/TXT (no es GGUF ni safetensors) |
+| Formato de pesos | Paquete FITQ v2.0.0 (experts.v3.bin, 8,44 GiB); no es GGUF autónomo; requiere repositorio compartido Melc-v2-shared |
+
+Datos adicionales: tamaño del paquete 9,87 GB (9,19 GiB); cuerpo (tronco + denso + expertos, sin PLE) 12,35 GB; total con PLE 23,87 GB; repositorio compartido 15,43 GB (14,37 GiB), incluido el mmproj de visión opcional de 0,90 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token. El pack Melc-v2-M no altera ni reentrena esa arquitectura; solo sustituye los pesos de los expertos enrutados por una representacion cuantizada FITQ v2.0.0 de 2,25 bits por peso con rotacion Hadamard (metadatos en `hadamard.txt`), escala por fila (`s_row`) en FP32 y cuantizacion A8 en bloques de 128 elementos. Los pesos densos se sirven aparte en `dense.bin` (809.652.736 bytes) y los expertos enrutados en `experts.v3.bin` (9.059.696.640 bytes).
+Melc-v2-M no es un modelo entrenado, sino una cuantización de los expertos enrutados de Qwen4-35B-A3B, un MoE con 40 capas y 256 expertos por capa, dimensión D=2048 y feed-forward ff=512. La arquitectura del modelo base combina Gated DeltaNet con atención clásica en un esquema híbrido. De los 35B parámetros totales, solo 3B están activos por token, lo que reduce el coste de inferencia.
 
-No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones de decodificacion. El pack incorpora un perfil de uso de expertos por defecto (`expert-profile.bin`) y una tabla de anchos de bit por experto (`experts_k.txt`), lo que sugiere enrutado asimetrico con precision variable entre expertos, aunque el autor no detalla el mecanismo en la model card. Tampoco se indica si se aplico calibracion con datos especificos ni que conjunto se uso para generar las escalas.
+La cuantización aplica FITQ v2.0.0 a 2,25 bpw con tipo de fila s_row en FP32 y bloques A8 de tamaño 128. El reparto de pesos entre el paquete de expertos (8,44 GiB en experts.v3.bin) y el repositorio compartido (tronco, capas densas y PLE) es la razón por la que el formato no es portable fuera de Sync-Strata v0.3.0+. No sale información sobre datos de entrenamiento, RLHF/DPO ni innovaciones adicionales del modelo base en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada del modelo base; no se documentan capacidades adicionales en la model card del pack.
-- Capacidades de razonamiento, codigo y matematicas: no documentadas en la informacion disponible (dependen de Qwen4-35B-A3B, cuya ficha no se incluye).
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas aparece vacio en el repo).
-- Modo de pensamiento o etiquetas think: no disponible.
-- Vision: el pack remite a un mmproj BF16 en sync-strata/Melc-v2-shared, lo que indica que la modalidad visual puede habilitarse con ese componente compartido; el autor no detalla el uso.
-- Ejecucion en una sola GPU de consumo con 16-24 GB de RAM mediante Sync-Strata v0.3.0 o superior.
+- Generación de texto en inglés, japonés y multilingüe, con dominios evaluados que incluyen documentación, literatura y chat en japonés.
+- Generación de código y de JSON estructurado; el benchmark jbench incluye tareas específicas de code y json.
+- El modelo base es multimodal: el repositorio compartido Melc-v2-shared incluye un mmproj de visión opcional de 0,90 GB.
+- Modo de razonamiento configurable; el benchmark se ejecutó con thinking=none.
+- No se confirma en la información disponible soporte de tool calling ni de agentes de múltiples pasos; el dominio agent aparece únicamente como conjunto de evaluación en val_v4.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 35B en un PC con una RTX 3090, 4080 o 4090 de 24 GB: el pack comprime los expertos a 2,25 bpw y el payload total queda en 9,87 GB, de modo que cabe en VRAM unica junto con la cache KV si la longitud de contexto no es excesiva.
-- Prototipado de inferencia local en estaciones de trabajo con 16 GB de RAM y GPU de 16 GB: el autor recomienda explicitamente 16-24 GB de RAM, lo que sitúa el caso de uso en hardware de consumo y no en servidores de datacenter.
-- Evaluacion del codec FITQ v2.0.0 frente a cuantizaciones GGUF equivalentes: util para investigadores que comparan perdida de calidad a 2,25 bpw (Q4_K_M queda por encima de 4 bpw en GGUF, por lo que la comparacion a igual bit por peso no es directa).
-- Experimentos de cuantizacion asimetrica por experto: el pack incluye `experts_k.txt` con anchos de bit por experto y `expert-profile.bin`, lo que permite analizar la distribucion de precision y su correlacion con el uso real de cada experto.
-- Integracion en pipelines de sincronizacion de modelos: el nombre y el ecosistema (sync-strata, paquete compartido Melc-v2-shared reutilizable entre variantes S/M/L/XL) apuntan a un flujo donde se descarga una vez el paquete compartido y se intercambian packs de distinto tamano.
-- Reproducibilidad y verificacion de integridad: `SHA256SUMS.txt` y `MANIFEST.json` permiten auditar el payload antes de cargarlo en produccion, algo util en entornos con controles de cadena de suministro de modelos.
+- Asistentes de código en local: con 3B parámetros activos y más de 300 tok/s de decodificación en una RTX 3080, el modelo sirve para autocompletado y generación de código en estaciones de trabajo con 8-12 GB de VRAM.
+- Generación de JSON y extracción estructurada: el modelo se evalúa específicamente en la tarea json de jbench, lo que lo hace adecuado para pipelines de extracción de datos donde la salida debe ser JSON válido.
+- Chat y documentación en japonés: val_v4 muestra KL de 0,15501 en ja_chat y 0,21255 en ja_docs, mucho mejor que en agent (0,50436), por lo que es adecuado para tareas conversacionales y documentales en japonés.
+- Procesamiento de documentos largos: el prefill medido llega hasta 220k tokens (4.645 tok/s en RTX 3080, 11.463 tok/s en RTX 5090), lo que permite analizar documentos extensos en una sola pasada.
+- Despliegue en portátiles o GPUs integradas: Melc-v2-S se ha probado en portátiles con memoria unificada de 16-32 GB vía Vulkan, lo que convierte a esta familia en opción para entornos sin GPU dedicada; Melc-v2-M requiere más recursos (24 GB de RAM y 8-12 GB de VRAM recomendados).
+- Inferencia sobre AMD Radeon: el modelo es compatible con HIP en Linux (ROCm, RDNA 2/3/4, incluidas RX 9060 XT y R9700), lo que lo hace utilizable en instalaciones sin GPU NVIDIA.
+- Uso multimodal opcional: con el mmproj del repositorio compartido, el modelo base puede procesar imágenes junto a texto, siempre que la aplicación Sync-Strata lo soporte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Calidad en val_v4 (320 ventanas, 327.360 posiciones de tokens, profesor Q8_0, métrica kl_renorm, menor es mejor):
 
-Tampoco se documentan cifras de perplejidad, perdida de calidad frente al modelo base en BF16 ni metricas de throughput y latencia.
+| Modelo | Exp BPW | Cuerpo GB | Total GB | kl_renorm [IC95%] | p99 KL | Top-1 | PPL |
+|---|---:|---:|---:|---|---:|---:|---:|
+| Melc-v2-XL | 4,00 | 19,39 | 30,91 | 0,09910 [0,08789, 0,11030] | 1,4627 | 89,38% | 10,773 |
+| Melc-v2-L | 3,00 | 15,37 | 26,89 | 0,14726 [0,13391, 0,16060] | 2,1220 | 86,72% | 10,747 |
+| Melc-v2-M | 2,25 | 12,35 | 23,87 | 0,23871 [0,22155, 0,25587] | 3,1950 | 82,86% | 10,828 |
+| Melc-v2-S | 1,75 | 10,33 | 21,85 | 0,35009 [0,32842, 0,37177] | 4,1585 | 78,65% | 10,911 |
+
+KL por dominio de Melc-v2-M: agent 0,50436; code 0,10213; docs 0,17194; english 0,29747; ja_chat 0,15501; ja_docs 0,21255; ja_lit 0,20625; multilingual 0,25997.
+
+Referencias en el mismo banco val_v4 para Qwen4-35B-A3B: Upstream Strata Ultra (PLE-Q4) 0,0755 con 27,91 GB de cuerpo; Unsloth UD-Q4_K_XL 0,0842 con 24,11 GB; Upstream Strata Balanced (PLE-Q4) 0,1031 con 22,47 GB; Unsloth UD-IQ4_XS 0,1064 con 19,91 GB; Basalt NVFP4 0,1115 con 21,04 GB; Unsloth UD-IQ3_XXS 0,1358 con 16,72 GB; GSQ-RCO IQ3_S 0,1879 con 16,12 GB; Upstream Strata Compact (PLE-Q4) 0,6795 con 11,32 GB.
+
+Velocidad en jbench (media geométrica de 10 tareas, 3 rondas, max_tokens=512):
+
+| Hardware / SO | Backend | Decode Gmean (tok/s) | en / ja / code / json / copy | Prefill 4k / 32k / 120k / 220k (tok/s) |
+|---|---|---:|---|---|
+| RTX 3080 12 GB + 32 GB DDR5 (Win 11) | CUDA 13 | 305,9 | 226,1 / 198,4 / 297,9 / 347,3 / 577,1 | 4.627 / 5.580 / 5.220 / 4.645 |
+| RTX 5090 32 GB (Linux) | CUDA 13 | 625,7 | 476,1 / 396,2 / 637,2 / 704,8 / 1.131,9 | 10.336 / 15.925 / 11.816 / 11.463 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM recomendada: 16-24 GB de RAM segun el autor; el payload en disco es de 9,87 GB (9,19 GiB) y hay que sumar la cache KV y el paquete compartido Melc-v2-shared.
-- GPU consideradas: cualquier GPU de consumo con 16-24 GB de memoria, como RTX 4080, 4090, 3090 o superiores; no se documentan requisitos especificos para A100, H100 o similares.
-- Cabe en GPU de consumo: si, segun la recomendacion explicita del autor de 16-24 GB.
-- Motores de despliegue: exclusivamente Sync-Strata v0.3.0 o posterior (fork de Strata). No carga en llama.cpp ni en Strata upstream, y no es un GGUF.
-- Latencia y throughput estimados: no disponible.
+- RAM y VRAM: 24 GB o más de RAM; 24 GB o más de VRAM recomendados, con 8-12 GB de VRAM como mínimo práctico.
+- Almacenamiento: unos 25,3 GB entre paquete y repositorio compartido (24,4 GB si se omite el mmproj de visión); se recomienda NVMe SSD.
+- GPU compatibles: NVIDIA RTX 30/40/50 con CUDA 12 o 13; AMD RDNA 2/3/4 con HIP en Linux ROCm (incluidas RX 9060 XT y R9700); Vulkan para NVIDIA, AMD e Intel Xe-LPG y Ryzen iGPU.
+- Cabe en GPU de consumo: sí; validado en RTX 3080 de 12 GB (305,9 tok/s de decode) y en RTX 5090 de 32 GB (625,7 tok/s).
+- CPU: se requiere AVX2 en Windows 10/11 de 64 bits y Linux de 64 bits.
+- Despliegue: exclusivamente mediante Sync-Strata v0.3.0+; no es compatible con llama.cpp, Ollama, vLLM ni Strata upstream.
+- Latencia y rendimiento: prefill de 4.627 a 5.580 tok/s en RTX 3080 y de 10.336 a 15.925 tok/s en RTX 5090; la velocidad depende fuertemente de la RAM, el almacenamiento y la carga de fondo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+| Modelo | Parámetros | Contexto | Calidad val_v4 (kl_renorm) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sync-strata/Melc-v2-M | 35B totales / 3B activos (base Qwen4-35B-A3B) | no disponible | FITQ v2.0.0, 2,25 bpw | Apache 2.0 | Sync-Strata v0.3.0+ |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | nativo BF16 | Apache 2.0 | vLLM, TGI, transformers |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | GGUF | Apache 2.0 | llama.cpp, Ollama, LM Studio |
-| Otras variantes Melc-v2 (S/L/XL) | no disponible | no disponible | FITQ v2.0.0 | Apache 2.0 | Sync-Strata v0.3.0+ |
+| Melc-v2-M (FITQ 2,25 bpw) | 35B totales / 3B activos | no disponible | 0,23871 | Apache 2.0 | Sync-Strata v0.3.0+ |
+| Upstream Strata Balanced (PLE-Q4) | 35B / 3B | no disponible | 0,1031 | Apache 2.0 (base) | Strata upstream |
+| Unsloth UD-Q4_K_XL | 35B / 3B | no disponible | 0,0842 | Apache 2.0 (base) | GGUF, llama.cpp y derivados |
+| Unsloth UD-IQ3_XXS | 35B / 3B | no disponible | 0,1358 | Apache 2.0 (base) | GGUF, llama.cpp y derivados |
 
-La ventaja diferencial de Melc-v2-M frente a las alternativas GGUF es el espacio en disco y memoria (2,25 bpw frente a los 4-5 bpw habituales de GGUF); su desventaja es la dependencia de un motor concreto y de un paquete compartido, mas la ausencia de datos sobre perdida de calidad.
+El KL de Melc-v2-M es peor que el de las cuantizaciones de 3-4 bpw (Strata Balanced, Unsloth UD-Q4_K_XL, UD-IQ3_XXS), pero con un paquete de 2,25 bpw y 12,35 GB de cuerpo; frente al tier S de la propia familia (1,75 bpw, KL 0,35009) mejora un 32% en KL. No es comparable con Balt v2 (Mistral-5-Nano) ni Sync v2 (Qwen3.8-Flash-Next): usan modelos base, tokenizadores y conjuntos de evaluación distintos, por lo que sus valores KL no son intercambiables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo independiente: es un pack cuantizado. Cualquier limitacion del modelo base Qwen4-35B-A3B se traslada, y ademas se anade la perdida de calidad propia de una cuantizacion a 2,25 bpw.
-- Compatibilidad restringida: solo funciona con Sync-Strata v0.3.0 o superior; no carga en llama.cpp, Ollama, vLLM, TGI ni Strata upstream.
-- Dependencia obligatoria de sync-strata/Melc-v2-shared; sin ese paquete el modelo no puede cargarse.
-- Calidad a 2,25 bpw: no se han publicado medidas de perplejidad ni benchmarks que cuantifiquen la degradacion respecto al BF16, algo especialmente relevante en tareas sensibles a precision como codigo y matematicas.
-- Sesgos y alucinaciones: no documentados para el modelo base en la informacion proporcionada.
-- Idiomas: el campo de idiomas del repositorio esta vacio, por lo que no hay garantia formal sobre el soporte multilingue de esta cuantizacion.
-- Contexto: no se especifica en el pack; cargas largas pueden agotar los 16-24 GB recomendados al crecer la cache KV.
-- Soporte de la comunidad: 0 descargas y 0 likes en el momento de la consulta, autor con un unico repositorio de pack conocido y motor fork vinculado a un repositorio personal, lo que supone un riesgo de mantenimiento a medio plazo.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar las licencias del modelo base y del mmproj compartido de unsloth (ambas Apache 2.0 segun la model card) y revisar `LICENSE` por si hubiera avisos adicionales.
-- El autor describe el pack como orientado a inferencia en una sola GPU de consumo; no hay datos sobre rendimiento en entornos de servidor ni sobre escalado batch.
+- Incompatibilidad de formato: no es un GGUF autónomo y no carga en llama.cpp ni en Strata upstream; solo funciona con Sync-Strata v0.3.0+.
+- Dependencia de dos repositorios: el paquete y Melc-v2-shared deben estar ambos colocados en el directorio models_dir; un olvido impide la carga del modelo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; el KL global de 0,23871 y el p99 de 3,1950 indican una derivación notable respecto al modelo base Q8_0, con el dominio agent especialmente degradado (KL 0,50436).
+- Rendimiento por idioma: el inglés (0,29747) y el multilingüe (0,25997) presentan un KL mayor que el japonés (ja_chat 0,15501; ja_docs 0,21255), por lo que el comportamiento relativo cambia según la lengua.
+- Velocidad muy dependiente del hardware: las cifras de tok/s se obtuvieron con Ryzen 7 7800X3D, 32 GiB DDR5 y NVMe SSD; en configuraciones inferiores el rendimiento puede caer sustancialmente.
+- Licencia: Apache 2.0, sin restricciones de uso comercial conocidas; el enlace de licencia se distribuye en el repositorio.
+- Modelo con 0 descargas y 1 like en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- [Hugging Face: sync-strata/Melc-v2-M](https://huggingface.co/sync-strata/Melc-v2-M)
-- [Paquete compartido: sync-strata/Melc-v2-shared](https://huggingface.co/sync-strata/Melc-v2-shared)
-- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [GGUF de referencia: unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)
-- [Motor: Sync-Strata](https://github.com/hiruhiru2005/sync-strata)
-- [Motor original: Strata](https://github.com/Niko1221/Strata)
+- Hugging Face: https://huggingface.co/sync-strata/Melc-v2-M
+- Repositorio compartido: https://huggingface.co/sync-strata/Melc-v2-shared
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia: https://huggingface.co/sync-strata/Melc-v2-M/blob/main/LICENSE
+- Sync-Strata: https://github.com/hiruhiru2005/sync-strata
+- Strata: https://github.com/Niko1221/Strata

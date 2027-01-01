@@ -1,66 +1,58 @@
 # ggufvault/AmphionLive-VoiceControl-9B-i1-GGUF
 
 ## Resumen
+AmphionLive-VoiceControl-9B-i1-GGUF es una cuantización en formato GGUF del modelo AmphionLive-VoiceControl-9B, un modelo de lenguaje de 8,95 mil millones de parámetros especializado en control por voz y tool calling, derivado a su vez del linaje Qwen3.5 y afinado desde XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B. El paquete de cuantización lo publica ggufvault dentro de su edición i1-GGUF con cuantizaciones no lineales IQ4_NL e IQ4_XS generadas con llama.cpp e imatrix.
 
-AmphionLive-VoiceControl-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo AmphionLive/AmphionLive-VoiceControl-9B, publicada por el usuario ggufvault. Se trata de una cuantizacion de tipo i1-GGUF (iMatrix) pensada para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con especial enfasis en el control por voz mediante tool calling y en despliegues conversacionales.
+El modelo base declara una arquitectura Qwen3_5ForCausalLM (etiquetada como qwen3_5_text) y una ventana de contexto máxima de 262.144 tokens, lo que lo sitúa en el rango alto de contexto para modelos de ~9B. La cuantización va dirigida a despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, y mantiene la plantilla de chat ChatML (Qwen, preparada para etiquetas think) además del formato de tool calling de Qwen con bloques `<tool_call>`.
 
-El modelo original tiene 8.953.803.264 parametros (8,95B) y arquitectura Qwen3_5ForCausalLM (etiquetada como qwen3_5_text). Su linaje ascendente es XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, lo que situa el modelo en la familia de modelos densos de ~9B orientados a razonamiento, codigo, agentes y automatizacion, con una ventana de contexto maxima de 262.144 tokens (256K).
-
-Es relevante ahora porque combina una ventana de contexto muy grande para su tamano con cuantizaciones no lineales compactas (IQ4_NL e IQ4_XS) que reducen el peso en disco y VRAM manteniendo protegidos los tensores de embedding y salida en Q8_0. Esto permite desplegar un modelo de ~9B con contexto de 256K en hardware de consumo o en servidores modestos, algo que antes requeria GPUs de datacenter. La licencia Apache 2.0 facilita su uso comercial.
+Su relevancia actual reside en combinar una ventana de 256K tokens con soporte explícito de function calling en un tamaño manejable para hardware de usuario (el repositorio completo ocupa 12,8 GB), lo que permite integrar agentes conversacionales con herramientas en máquinas de consumo o servidores modestos sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix, proteccion Q8_0 en embeddings y salida) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (imatrix); K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repositorio separado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
-
-Datos adicionales: el repositorio ocupa 12,8 GB, fue creado el 2026-12-20 y actualizado el 2026-12-28, acumula 2.858 descargas y 0 likes. Los parametros de muestreo por defecto del modelo base son temperature=0.6, top_p=0.95, top_k=20.
+| Formato de pesos | GGUF (llama.cpp), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura Qwen3_5ForCausalLM, un transformer causal denso de aproximadamente 8,95B de parámetros sin mezcla de expertos. El linaje declarado es XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, sobre el que AmphionLive aplica su ajuste específico de voice control; el modelo base original se distribuye en safetensors y la versión i1-GGUF solo añade la conversión y cuantización con llama.cpp.
 
-La arquitectura es un transformer causal denso de la familia Qwen3.5, segun la etiqueta Qwen3_5ForCausalLM y el espacio de nombres qwen3_5_text. El modelo base deriva de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que a su vez se presenta como una version destilada y ajustada (SFT) sobre Qwen3.5-9B. La model card de esta cuantizacion no describe de forma detallada el proceso de entrenamiento del modelo base; unicamente indica la linea de ascendencia y que se trata de un modelo ajustado con SFT. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
-
-En cuanto al proceso de cuantizacion, ggufvault ha utilizado cuantizacion iMatrix con una corpus de calibracion denominado bartowski_v6 (GGUFVault v6 Hybrid), que combina texto de datav5 de Bartowski con teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. El objetivo declarado es un perfil estratificado que cubre chat multiturno, function/tool calling, chain-of-thought matematico y fragmentos de codigo. Los tensores de embedding y de salida se mantienen en Q8_0 para reducir la degradacion de la calidad. El chat template es ChatML (Qwen / Thinking-Ready), con tokens de parada <|im_end|> y <|im_start|>, e incluye soporte para tool/function calling mediante bloques <tool_call>. El modelo anuncia soporte de etiquetas think (thinking mode), lo que permite razonamiento previo a la respuesta.
+Para la cuantización se emplea un perfil protegido (`sota_protect`) que mantiene los tensores de salida y de embeddings en Q8_0, y un corpus de calibración híbrido GGUFVault v6 con mezcla de chat multi-turno, tool calling, razonamiento de tipo chain-of-thought y código. La composición del dataset de calibración incluye `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset de preentrenamiento ni uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato ChatML multiturno.
-- Razonamiento extendido mediante etiquetas think (thinking mode).
-- Tool calling y function calling con sintaxis <tool_call> y argumentos en JSON.
-- Razonamiento en varios pasos y ejecucion de agentes, con la ventana de 256K tokens para retener historial y contexto de herramientas.
-- Codigo: generacion y depuracion, orientada a tareas tipo SWE (resolucion de issues, edicion de repositorios).
-- Matematicas y razonamiento de cadena de pensamiento (el corpus de calibracion incluye GSM8K).
-- Capacidades mixtas de vision/audio en el template (bloques de imagen, audio y video presentes en la plantilla Jinja), aunque la cuantizacion se comercializa como text-generation; no se confirma la disponibilidad efectiva de vision en la ficha proporcionada.
-- Soporte multilingue: no disponible (el modelo base no detalla idiomas).
+- Generación de texto conversacional con plantilla ChatML (Qwen) y compatibilidad con modo de razonamiento mediante etiquetas think.
+- Tool calling y function calling con bloques `<tool_call>` en formato JSON, documentado en la plantilla de prompt.
+- Control por voz en el modelo base (denominación VoiceControl) y soporte en la plantilla de chat para contenidos multimodales de audio, imagen y vídeo mediante tokens especiales (`<|mimo_audio_start|>`, `<|vision_start|>`), aunque la cuantización está etiquetada como text-generation.
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Capacidades de código y resolución de problemas de ingeniería reflejadas en los benchmarks heredados (SWE Verified, SWE Pro, Terminal Bench).
+- Capacidades de agentes y automatización de tareas reflejadas en AutomationBench, Toolathlon-Verified y JobBench del modelo base.
+- Capacidades multilingües no documentadas en la información disponible.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: gestionar conversaciones multiturno con memoria de hasta 256K tokens permite incorporar el historial completo de una incidencia o base de conocimiento sin truncar, dando respuestas consistentes a lo largo de sesiones largas.
-- Control por voz y asistentes de interaccion hablada: el modelo esta especializado en voice-control y soporta tool calling, de forma que se puede usar como nucleo de un asistente que interpreta peticiones y lanza funciones (llamadas, reminders, control de dispositivos).
-- Automatizacion de workflows con agentes: mediante function calling se integra en pipelines que encadenan herramientas (busqueda, calculo, APIs) en varios pasos, apropiado para tareas complejas con estados intermedios.
-- Agente de resolucion de incidencias de codigo: su desempeño en SWE Verified (61,1) y SWE Pro (44,6) del modelo base lo hace util para localizar y corregir bugs en repositorios, sugiriendo parches.
-- Asistentes de terminal y automatizacion de DevOps: los resultados en Terminal Bench (37,1) y AutomationBench (30,3) indican que puede manejar comandos, scripts y tareas administrativas en entornos de linea de comandos.
-- Generacion de codigo en produccion con revision humana: integrarlo en CI/CD como generador de tests o de parches, con tool calling para consultar el estado de la pipeline y decidir la siguiente accion.
-- Razonamiento matematico y analisis: la combinacion de chain-of-thought y las etiquetas think permite resolver problemas paso a paso y explicar los resultados, util en asistentes de formacion o tutorizacion.
-- Despliegue local en entornos sin conexion: al ser GGUF con cuantizacion IQ4, cabe en equipos de consumo y puede correr en Ollama o LM Studio sin depender de la nube.
+- Asistente por voz con herramientas: el modelo puede orquestar llamadas a funciones (calendario, correo, domótica) a partir de transcripciones, usando tool calling con bloques `<tool_call>` y un contexto de 256K tokens para mantener el historial de sesión.
+- Atención al cliente automatizada: conversaciones multi-turno con historial extenso gracias a la ventana de 262.144 tokens, ejecutables en local con Ollama o llama.cpp para reducir costes de API.
+- Agente de escritorio con control de aplicaciones: los resultados de AutomationBench (30,3 frente a 5,0 del Qwen3.5-9B de referencia) sugieren idoneidad para automatización de tareas en escritorio y pipelines de agentes.
+- Automatización de terminal y operaciones: las puntuaciones en Terminal Bench 2.1 (37,1) y Toolathlon-Verified (35,2) permiten usarlo como agente de línea de comandos en entornos de desarrollo.
+- Generación y mantenimiento de código en entornos locales: el contexto de 256K permite analizar repositorios completos o archivos extensos; los benchmarks SWE Verified y SWE Pro heredados indican buen comportamiento en tareas de ingeniería de software.
+- Razonamiento matemático y análisis de documentos: el ajuste de cuantización con corpus que incluye GSM8K y un chat template preparado para etiquetas think lo hace utilizable en problemas de matemáticas paso a paso y análisis documental largo.
+- Despliegue de asistentes con privacidad de datos: la cuantización GGUF IQ4 permite ejecutar el modelo en hardware local, manteniendo los datos del usuario sin salida a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Los resultados disponibles proceden del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (previos a la cuantizacion) y se comparan con Qwen3.5-9B:
+Las cifras proceden de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (modelo del linaje) y son referencias previas a la cuantización.
 
 | Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
-|---|---|---|---|---|
+|---|---|---:|---:|---:|
 | Codigo | SWE Verified | avg@3 | 60,0 | 61,1 |
 | Codigo | SWE Pro | avg@3 | 32,0 | 44,6 |
 | Codigo | MiMo Code (mini) | avg@3 | 19,5 | 51,6 |
-| Cyber | MiMo Cyber (mini) | avg@3 | 5,7 | 31,3 |
+| Ciber | MiMo Cyber (mini) | avg@3 | 5,7 | 31,3 |
 | General | AutomationBench v1.0.6 | avg@1 | 5,0 | 30,3 |
 | General | Terminal Bench 2.1 | avg@1 | 27,0 | 37,1 |
 | General | Toolathlon-Verified | avg@1 | 25,9 | 35,2 |
@@ -69,40 +61,41 @@ Los resultados disponibles proceden del modelo base XiaomiMiMo/MiMo-V2.6-Distill
 | General | MiMo General (mini) | avg@1 | 28,5 | 62,2 |
 | Visual | MiMo Visual Coding (mini) | avg@1 | 61,7 | 64,0 |
 
-Estos datos son del modelo base antes de la cuantizacion; la model card no publica benchmarks propios de la version IQ4_NL/IQ4_XS, por lo que el rendimiento exacto tras la cuantizacion no esta disponible.
+No se han publicado resultados de benchmarks específicos de la cuantización i1-GGUF ni de AmphionLive-VoiceControl-9B en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: para 8,95B parametros en cuantizacion de 4 bits (IQ4) se espera un uso aproximado de 5-7 GB para los pesos, mas KV cache. Con ventana de 256K tokens la KV cache crece significativamente y puede superar los 20-30 GB si se usa el contexto completo; con ventanas moderadas (8K-32K) el consumo es mucho menor.
-- GPU recomendadas: A100, H100 o L40S para contextos largos en produccion; RTX 4090, RTX 3090 o RTX A6000 para uso profesional con contextos de 8K-32K; RTX 4060 Ti 16GB, RTX 4070 o RTX 3080 12GB para consumo con contextos moderados.
-- Cabe en GPU de consumo: si, en tarjetas con 8-16 GB de VRAM (RTX 3060 12GB, RTX 4070 12GB, RTX 4060 Ti 16GB) para cuantizaciones IQ4 con ventanas moderadas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; la model card indica compatibility con endpoints.
-- Latencia y throughput: no disponible en la informacion proporcionada. Como referencia general, un modelo de ~9B en 4 bits en una RTX 4090 suele ofrecer decenas de tokens por segundo, pero no se ha confirmado para este modelo concreto.
+- VRAM estimada: en torno a 5-6 GB para IQ4_XS/IQ4_NL con alguna reserva para KV cache en contextos moderados; el repositorio completo pesa 12,8 GB (incluye todos los ficheros publicados, no una sola variante).
+- Con contexto de 262.144 tokens, el KV cache crece de forma significativa y puede superar la VRAM disponible en tarjetas de consumo; en la práctica convendría limitar el contexto o usar cuantización de KV cache.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs profesionales A100 o H100 para los contextos completos. En 8 GB de VRAM cabe con cuantizaciones IQ4 y contexto reducido.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM usando IQ4_NL/IQ4_XS con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, además de la librería transformers para el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| AmphionLive-VoiceControl-9B-i1-GGUF | 8,95B | 256K | Apache 2.0 | GGUF (IQ4_NL/IQ4_XS) | Cuantizacion de ggufvault sobre base Qwen3.5-9B; orientado a voice control y tool calling |
-| Qwen3.5-9B | 9B | 256K | no disponible | safetensors/GGUF | Versión base de referencia; resultados inferiores en SWE y AutomationBench segun la tabla del modelo |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B | 256K | no disponible | safetensors | Modelo base del linaje; los benchmarks citados provienen de esta variante |
-| ggufvault/AmphionLive-VoiceControl-9B-GGUF | 8,95B | 256K | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantizaciones estaticas K-quants, alternativa a i1-GGUF |
+| AmphionLive-VoiceControl-9B-i1-GGUF (este) | 8,95B | 262.144 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS) | Hugging Face, 3.629 descargas |
+| AmphionLive/AmphionLive-VoiceControl-9B (base) | 8,95B | no disponible (heredada del linaje) | Apache 2.0 | safetensors | Hugging Face |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | no disponible | no disponible | Hugging Face |
+| ggufvault/AmphionLive-VoiceControl-9B-GGUF (K-quants) | 8,95B | 262.144 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face |
+
+Los benchmarks comparados en la tabla del apartado anterior muestran que el linaje MiMo-V2.6 supera al Qwen3.5-9B de referencia en todos los dominios evaluados, con diferencias especialmente amplias en MiMo General (62,2 frente a 28,5), MiMo Code (51,6 frente a 19,5) y AutomationBench (30,3 frente a 5,0).
 
 ## Limitaciones y advertencias
-
-- Sesgos: no hay informacion publicada sobre sesgos; al ser un modelo base de ~9B destilado, es esperable que herede sesgos de los datos de entrenamiento no documentados.
-- Riesgo de alucinacion: inherente a los LLM de este tamano; los datos de OfficeQA (19,5) y JobBench (18,3) sugieren precision moderada en tareas factuales y de dominio, por lo que se requiere verificacion en produccion.
-- Limitaciones de contexto e idioma: la ventana es de 256K tokens pero el uso completo dispara el consumo de VRAM; los idiomas soportados no estan disponibles en la ficha.
-- Licencia: Apache 2.0 permite uso comercial y modificacion; no se declaran restricciones adicionales, pero conviene revisar la licencia del modelo base en el repositorio original.
-- Cuantizacion: las cuantizaciones IQ4_NL e IQ4_XS introducen perdida de calidad respecto al modelo en safetensors; los benchmark publicados son del modelo base, no de la version cuantizada.
-- Funcionalidades de vision/audio: la plantilla menciona bloques de imagen/audio/video, pero la cuantizacion se publica como text-generation; no se garantiza el soporte multimodal en este artefacto.
-- Calidad de la cuantizacion: el perfil sota_protect protege embeddings y salida, pero no hay medidas cuantitativas del impacto de la cuantizacion.
+- Sesgos conocidos: no disponibles en la información proporcionada; se recomienda evaluar antes de producción en dominios sensibles.
+- Riesgo de alucinación: inherente a modelos de 9B, especialmente en contextos largos y tareas con poca evidencia; no se han publicado evaluaciones de fidelidad o hallucination en la información disponible.
+- Idiomas soportados: no documentados en la información disponible; la plantilla de chat ChatML (Qwen) sugiere cobertura multilingüe, pero sin confirmación oficial.
+- Restricciones de licencia: la cuantización se publica bajo Apache 2.0; no se indica en la información disponible que el modelo base XiaomiMiMo o Qwen3.5 impongan restricciones adicionales, pero conviene verificarlas antes de uso comercial.
+- Los benchmarks mostrados corresponden al linaje MiMo-V2.6-Distill-Qwen-9B y a Qwen3.5-9B, no a AmphionLive-VoiceControl-9B ni a esta cuantización; la conversión a GGUF y la cuantización IQ4 pueden degradar ligeramente el rendimiento.
+- La cuantización IQ4_NL/IQ4_XS reduce precisión frente a los K-quants estándar; el perfil protege tensores de salida y embeddings en Q8_0, pero el impacto real en tareas de código y agentes no está medido.
+- El modelo está etiquetado como text-generation, aunque la plantilla admite tokens multimodales de audio e imagen; el soporte real de voz en la cuantización no está documentado en la información disponible.
+- No hay resultados de benchmarks ni datos de latencia/throughput publicados específicamente para esta cuantización.
 
 ## Enlaces
-
-- Hugging Face (esta cuantizacion): https://huggingface.co/ggufvault/AmphionLive-VoiceControl-9B-i1-GGUF
-- Modelo base AmphionLive: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B
-- Linaje ascendente XiaomiMiMo: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Cuantizaciones K-quants estaticas: https://huggingface.co/ggufvault/AmphionLive-VoiceControl-9B-GGUF
-- Perfil del autor ggufvault: https://huggingface.co/ggufvault
+- Modelo GGUF: https://huggingface.co/ggufvault/AmphionLive-VoiceControl-9B-i1-GGUF
+- Modelo base: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B
+- Cuantizaciones K-quants en GGUF: https://huggingface.co/ggufvault/AmphionLive-VoiceControl-9B-GGUF
+- Linaje upstream: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Autor de la cuantización: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

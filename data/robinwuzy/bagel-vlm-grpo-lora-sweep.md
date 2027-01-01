@@ -2,87 +2,90 @@
 
 ## Resumen
 
-BAGEL-VLM-GRPO-LoRA-Sweep es un repositorio de adaptadores LoRA sobre el modelo base ByteDance-Seed/BAGEL-7B-MoT, un modelo multimodal de tipo mixture-of-transformers (MoT) de 7.000 millones de parámetros. El autor, robinwuzy, publica aquí los resultados de una batería de experimentos de ajuste fino con GRPO (Group Relative Policy Optimization) aplicado a la generación de imagen y texto, comparando distintas configuraciones de rango LoRA, objetivos de ataque de los adaptadores y regularización KL.
+BAGEL-VLM-GRPO-LoRA-Sweep es un repositorio de adaptadores LoRA publicados por el usuario robinwuzy sobre el modelo base ByteDance-Seed/BAGEL-7B-MoT, un modelo multimodal de 7.000 millones de parametros con arquitectura Mixture-of-Transformers (MoT). El repositorio no contiene un modelo nuevo, sino una coleccion de checkpoints resultantes de experimentos de ajuste fino con GRPO (Group Relative Policy Optimization) combinado con LoRA, orientados a mejorar el comportamiento de generacion de imagen condicionada en BAGEL mediante recompensas de similitud de parches calculadas con DINOv3 ViT-B/16.
 
-El repositorio no es un modelo independiente, sino una colección versionada de snapshots de checkpoints (pasos 200, 250 y final 312) organizados por experimento (`finetune_tbeta_3af0bde`, `finetune_bebf870`, `step4f_0453003`, etc.). Cada experimento contrasta variantes como `und` (adaptadores sobre `attn_mlp_und`, sin pérdida de similitud) y `und_gen` (con `alpha_sim_loss=1.0`), lo que permite estudiar empíricamente cómo afecta el diseño del adaptador LoRA al rendimiento tras RL.
+La relevancia del repositorio es de caracter metodologico: documenta recetas reproducibles de refuerzo sobre un modelo multimodal, con hiperparametros concretos (rango LoRA 16, beta_kl de 2e-4, 312 pasos totales, acumulacion de gradiente de 48 pasos, 4 muestras de ruido por recompensa) y multiples variantes (`und` y `und_gen`) con y sin perdida de similitud (`alpha_sim_loss` 0.0 y 1.0). Los snapshots se publican en pasos intermedios (200, 250 y 312 final) para permitir analisis de trayectoria de entrenamiento.
 
-Es relevante ahora porque documenta recetas reproducibles de GRPO sobre un modelo multimodal de código abierto con licencia Apache 2.0, incluyendo detalles del forward bidireccional en dos etapas de BAGEL, el esquema de ruido Beta(6.456, 1) y las métricas de validación asociadas (GenEval, entre otras). Su utilidad principal es como referencia metodológica y como base para investigaciones de RLHF/GRPO multimodal.
+Se trata de un repositorio experimental con 0 descargas y 0 likes en el momento de la consulta, con fecha de creacion en octubre de 2026 y actualizacion en diciembre de 2026. No incluye informacion sobre benchmarks estandar ni datos de evaluacion cuantitativa publicados en la model card disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) multimodal sobre BAGEL-7B-MoT; adaptadores LoRA (rango 16) |
-| Parametros totales | 7B en el modelo base; adaptadores LoRA rango 16 (392 a 784 tensores LoRA segun configuracion) |
+| Arquitectura | Mixture-of-Transformers (MoT) multimodal del modelo base BAGEL-7B-MoT; adaptadores LoRA sobre capas de atencion y MLP (`attn_mlp_und` / `attn_mlp_und_gen`) |
+| Parametros totales | 7B en el modelo base; el repositorio contiene adaptadores LoRA (rango 16) y tensores de cabeza de imagen |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 9,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ByteDance-Seed/BAGEL-7B-MoT emplea una arquitectura MoT (mixture-of-transformers) que unifica comprensión y generación multimodal en un mismo backbone. Sobre él se aplican adaptadores LoRA de rango 16 en distintos conjuntos de módulos: `attn_mlp_und` (392 tensores LoRA) o `attn_mlp_und_gen` (784 tensores LoRA más 9 tensores de la cabeza de imagen, 793 tensores entrenados en total).
+El modelo base es BAGEL-7B-MoT, un modelo multimodal de ByteDance-Seed con arquitectura Mixture-of-Transformers que procesa conjuntamente entradas de texto e imagen. Sobre el se aplican adaptadores LoRA de rango 16 en las proyecciones de atencion y MLP (`attn_mlp_und` y `attn_mlp_und_gen`), entrenados con GRPO y una recompensa basada en similitud de parches extraidos con DINOv3 ViT-B/16. Segun la model card, la recompensa usa 4 muestras de ruido (`reward_num_noise=4`), una distribucion Beta(6.456, 1) para el muestreo de niveles de ruido (`t_beta=[6.456, 1.0]`) y un coeficiente de DINOv3 de 1.0 con `sim_coef=0.0`.
 
-El ajuste fino se realizó con GRPO en configuraciones de 2 nodos (16 GPU), con `grad_accum_steps=48`, 312 pasos totales y `reward_num_noise=4`, `apply_top_p=True`, `score_stop=True`. Se comparan variantes con `beta_kl=2e-4` y `2e-6`, rangos temporales `t_range=[0,1]` o esquema de ruido `t_beta=[6.456, 1.0]`, y `alpha_sim_loss=0.0` frente a `1.0`. El forward de Pass-2 se corrigió para ser bidireccional y en dos etapas (`pass2_bagel_forward=True`), con `pass2_stop_grad_caption=True` en la variante Step-4f.
+Los experimentos se ejecutaron en dos nodos con 16 GPU, con `beta_kl=2e-4`, `grad_accum_steps=48` y `total_steps=312`. Existen dos configuraciones: `und`, con `alpha_sim_loss=0.0` (392 tensores LoRA entrenados y 9 tensores de cabeza de imagen sin tocar, 401 en total), y `und_gen`, con `alpha_sim_loss=1.0` (784 tensores LoRA entrenados y 9 tensores de cabeza de imagen entrenados, 793 en total). Se publican snapshots en los pasos 200, 250 y 312 final, ademas de multiples directorios previos (`step4f_0453003`, `step4e_0a1d8e6`, `step4d_5927ce7`, `step4c_4deac22`, `step4_bfab210`) con recetas corregidas de Pass-2 (`pass2_bagel_forward=True`, `apply_top_p=True`, `score_stop=True`). La model card menciona evaluaciones en Geneval (`eval_results/geneval_steps50_5ff74fb/`), pero no se aportan cifras en el texto disponible.
 
 ## Capacidades
 
-- Generación de imagen a partir de texto y edición de imagen condicionada (heredadas de BAGEL-7B-MoT).
-- Comprensión visual y respuesta a consultas sobre imágenes (pipeline multimodal del base).
-- Generación de texto y razonamiento intercalado con generación visual.
-- Ajuste guiado por recompensa (GRPO) orientado a mejorar la alineación de las salidas generadas.
-- Adaptadores LoRA acoplables y desacoplables sobre el modelo base.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes multi-paso: no disponible.
+- Generacion de imagen condicionada a texto y a imagen, heredada del modelo base BAGEL-7B-MoT, con mejora del proceso de generacion mediante ajuste con GRPO.
+- Procesamiento multimodal conjunto de texto e imagen mediante la arquitectura Mixture-of-Transformers del modelo base.
+- Ajuste fino especifico de las capas de atencion y MLP (`attn_mlp_und` y `attn_mlp_und_gen`) para modificar el comportamiento generativo.
+- Muestreo con niveles de ruido distribuidos segun Beta(6.456, 1) durante la generacion ajustada.
+- Cabeza de imagen entrenada en la variante `und_gen` (9 tensores de cabeza de imagen actualizados) frente a la variante `und` (cabeza de imagen congelada).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigación en RL multimodal: emplear los snapshots como puntos de comparación para estudiar el efecto de `beta_kl`, rango LoRA y pérdida de similitud en el rendimiento tras GRPO, usando los manifiestos y README de cada experimento como referencia reproducible.
-- Evaluación de generación de imagen alineada: cargar los checkpoints `finetune_tbeta_3af0bde/und_gen/step_000312_final` y medir métricas como GenEval frente al modelo base para cuantificar la mejora introducida por el ajuste GRPO.
-- Desarrollo de adaptadores LoRA para tareas visuales específicas: partir de la receta `attn_mlp_und_gen` con rango 16 como plantilla para entrenar adaptadores propios sobre BAGEL-7B-MoT.
-- Estudio de estabilidad del entrenamiento con KL: comparar `kl2e4` frente a `kl2e6` en `step4f_0453003` para analizar el compromiso entre deriva de política y calidad de generación.
-- Integración en pipelines de generación de imagen condicionada: usar los snapshots finales en entornos de investigación que ya sirven BAGEL-7B-MoT, sustituyendo los pesos del adaptador sin modificar la infraestructura.
-- Reproducibilidad experimental: validar los hashes y manifiestos (`manifest.json`) de cada experimento para replicar exactamente las condiciones de entrenamiento en nuevos clústeres.
+- Investigacion en aprendizaje por refuerzo multimodal: el repositorio sirve como referencia reproducible de una receta GRPO con LoRA sobre BAGEL, con hiperparametros y hashes documentados, para replicar o comparar experimentos de refinamiento de generacion de imagen.
+- Evaluacion de trayectorias de entrenamiento: los snapshots en los pasos 200, 250 y 312 permiten analizar la evolucion de la calidad generativa a lo largo del ajuste y detectar puntos de saturacion o degradacion.
+- Ablacion de funciones de recompensa: las variantes `und` y `und_gen` con `alpha_sim_loss` 0.0 y 1.0 permiten comparar el efecto de mantener o actualizar la cabeza de imagen sobre la recompensa basada en DINOv3.
+- Ajuste de generacion de imagen condicionada en dominios especificos: partiendo de los adaptadores entrenados, se pueden continuar ajustes con LoRA de rango bajo en tareas de generacion de imagen con requisitos de fidelidad estructural medidos por similitud de parches.
+- Integracion en pipelines de investigacion de vision-lenguaje: los adaptadores en safetensors se cargan sobre BAGEL-7B-MoT mediante la libreria `bagel` para experimentar con prompt-to-image y edicion de imagen en entornos de investigacion.
+- Punto de partida para benchmarking de refuerzo en modelos de difusion multimodales: los manifest.json y W&B links permiten reconstruir la correlacion entre hiperparametros (`beta_kl`, `t_beta`, `reward_num_noise`) y resultados cualitativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio menciona directorios de evaluación (`eval_results/geneval_steps50_5ff74fb/`) y enlaces a W&B en los manifiestos, pero no se incluyen cifras concretas en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un directorio de evaluacion Geneval (`eval_results/geneval_steps50_5ff74fb/`) y enlaces a W&B, pero no se incluyen cifras comparativas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo base de 7B en precisión completa (BF16): aproximadamente 14-16 GB solo para pesos, más memoria para activaciones y el módulo de generación de imagen.
-- Entrenamiento LoRA documentado en configuraciones de 2 nodos con 16 GPU en total, con `grad_accum_steps=48`.
-- GPU recomendadas para entrenamiento: nodos con GPU de alta memoria tipo A100/H100 (no se especifica el modelo exacto en la información).
-- Cabida en GPU consumer: no confirmada en la información; un modelo de 7B en BF16 no cabe en RTX 4090 (24 GB) con el módulo de imagen completo, aunque cuantizaciones del base podrían permitirlo (no documentadas aquí).
-- Opciones de despliegue: el modelo usa la librería `bagel`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para los adaptadores LoRA; el modelo base BAGEL-7B-MoT de 7B parametros requiere, segun la precision, aproximadamente entre 14 y 28 GB en FP16/BF16 (estimacion orientativa, no documentada en el repositorio).
+- GPU recomendadas: no disponible; los experimentos de entrenamiento se ejecutaron en 2 nodos con 16 GPU, lo que indica requisitos de entrenamiento de multiples GPU de gama profesional.
+- Encaje en GPU de consumo: no disponible para los adaptadores; el modelo base de 7B probablemente no cabe en GPU de consumo en precision completa, aunque con cuantizacion de 4 bits podria ser viable en GPU de 24 GB (no documentado).
+- Opciones de despliegue: la libreria indicada es `bagel`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| BAGEL-VLM-GRPO-LoRA-Sweep (este) | 7B base + LoRA r16 | no disponible | Apache 2.0 | Adaptadores GRPO sobre BAGEL-7B-MoT; snapshots versionados |
-| ByteDance-Seed/BAGEL-7B-MoT | 7B | no disponible | Apache 2.0 | Modelo base multimodal MoT sin adaptadores |
-| Otros modelos multimodales 7B (p. ej. Qwen2.5-VL-7B, LLaVA) | ~7B | variable | variable | no disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BAGEL-VLM-GRPO-LoRA-Sweep (este repo) | 7B (base) + LoRA rango 16 | no disponible | MoT multimodal + LoRA + GRPO | Apache-2.0 | Adaptadores LoRA sobre BAGEL-7B-MoT |
+| ByteDance-Seed/BAGEL-7B-MoT | 7B | no disponible | Mixture-of-Transformers multimodal | no disponible en esta ficha | Modelo base publico |
+| Alternativas similares de 7B multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos de benchmarks ni de modelos alternativos concretos en la informacion proporcionada. La comparativa se limita al modelo base BAGEL-7B-MoT, sobre el que se aplican los adaptadores LoRA.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene múltiples experimentos y snapshots con configuraciones distintas; no hay un único checkpoint "canónico" y elegir mal la variante puede degradar el rendimiento.
-- Los resultados de entrenamiento se realizaron en 2 nodos con 16 GPU; reproducir el ajuste GRPO completo exige infraestructura equivalente.
-- La model card no documenta idiomas soportados ni evaluación multilingüe.
-- No se publican cifras de benchmarks ni de latencia; las afirmaciones sobre mejora tras GRPO deben validarse con el directorio `eval_results` y los manifiestos referenciados.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; aplican los del modelo base BAGEL-7B-MoT.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales según su propia model card (no detalladas aquí).
-- El repositorio ocupa 8,2 GB por la acumulación de snapshots; descargar solo los directorios relevantes.
-- La fecha de creación (2026-10-22) y los detalles de Pass-2 corregido indican que algunas variantes son revisiones posteriores; comprobar `manifest.json` antes de usar un snapshot.
+- Repositorio experimental con 0 descargas y 0 likes, sin validacion por parte de la comunidad en el momento de la consulta.
+- No se publican benchmarks cuantitativos ni resultados de evaluacion estandarizados en la model card; las afirmaciones sobre mejoras se apoyan en la receta de entrenamiento y en directorios de evaluacion referenciados, pero sin cifras en el texto.
+- Sesgos conocidos: no disponibles; al heredar el modelo base BAGEL-7B-MoT, los sesgos del mismo pueden persistir.
+- Riesgo de alucinacion en la generacion de imagen descrito de forma cualitativa en la Receta de Pass-2 (<...>): no se documenta un analisis cuantitativo de alucinacion.
+- Restricciones de licencia: Apache-2.0 para el repositorio; el modelo base BAGEL-7B-MoT tiene su propia licencia, que debe verificarse antes de cualquier uso comercial.
+- Numero elevado de directorios y snapshots con recetas corregidas (`bebf870`, `3af0bde`, `06a005b` y directorios previos), lo que puede dificultar la seleccion del checkpoint adecuado en produccion.
+- Los adaptadores requieren la libreria `bagel` y el modelo base BAGEL-7B-MoT; no se documentan pasos de despliegue ligeros ni formatos cuantizados.
+- No se documentan idiomas soportados ni el comportamiento en idiomas distintos del entrenamiento del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep
 - Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- README del experimento `finetune_tbeta_3af0bde`: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/blob/main/finetune_tbeta_3af0bde/README.md
-- Manifiesto de `finetune_bebf870`: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/blob/main/finetune_bebf870/manifest.json
-- README de `step4f_0453003`: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/blob/main/step4f_0453003/README.md
+- Snapshots `finetune_dinov3_tbeta_06a005b` (variante `und`): https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/tree/main/finetune_dinov3_tbeta_06a005b/und
+- Snapshots `finetune_dinov3_tbeta_06a005b` (variante `und_gen`): https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/tree/main/finetune_dinov3_tbeta_06a005b/und_gen
+- Snapshots `finetune_tbeta_3af0bde`: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/tree/main/finetune_tbeta_3af0bde
+- Snapshots `finetune_bebf870`: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/tree/main/finetune_bebf870
+- Receta corregida de Pass-2: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/blob/main/finetune_bebf870/README.md
+- Manifest de los seis modelos: https://huggingface.co/robinwuzy/BAGEL-VLM-GRPO-LoRA-Sweep/blob/main/finetune_bebf870/manifest.json

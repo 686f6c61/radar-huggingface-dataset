@@ -2,93 +2,94 @@
 
 ## Resumen
 
-`gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF` es un paquete de cuantizaciones GGUF publicadas por el usuario ggufvault sobre el modelo DavidAU/gemma-3-1b-it-heretic-extreme-uncensored-abliterated, que a su vez deriva de google/gemma-3-1b-it. Se trata, por tanto, de una variante de 1.000 millones de parametros de la familia Gemma 3 orientada a generacion de texto conversacional, con los filtros de seguridad del modelo original eliminados mediante tecnicas de abliteration y fine-tuning, y posteriormente cuantizada con el metodo iMatrix de llama.cpp en formatos IQ4_NL, IQ4_XS e IQ3_M.
+`ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF` es un repositorio de cuantizaciones GGUF del modelo `DavidAU/gemma-3-1b-it-heretic-extreme-uncensored-abliterated`, una variante "abliterated" (sin rechazos) del Gemma 3 de 1.000 millones de parámetros de Google. Lo publica el usuario ggufvault el 23 de diciembre de 2026 y ofrece ficheros `IQ4_NL`, `IQ4_XS` e `IQ3_M` generados con llama.cpp e iMatrix para su uso en Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo resuelve un problema muy concreto: ofrecer una version de Gemma 3 de 1B que responde sin rechazos por contenido sensible y que cabe en cualquier equipo, incluidos portatiles sin GPU dedicada, gracias a ficheros que parten de unos 0,72 GB en IQ4_XS. La arquitectura declarada es Gemma3ForCausalLM (gemma3_text) con una ventana de contexto maxima de 32.768 tokens, plantilla de chat Gemma embebida y soporte directo en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+El interés práctico está en tener un modelo conversacional de 1B, con ventana de 32.768 tokens y sin las restricciones de contenido habituales de la familia Gemma, empaquetado en pesos GGUF de menos de 1 GB que caben en cualquier GPU consumer o incluso en CPU. Es relevante porque permite experimentar con fine-tuning, red teaming o generación libre en entornos locales sin depender de APIs externas ni de filtros de seguridad.
 
-Su relevancia actual radica en que combina un modelo pequeno de ultima generacion con cuantizaciones de baja precision protegidas por iMatrix, lo que permite ejecutar inferencia local en CPU o GPU de gama baja con un equilibrio razonable entre calidad y consumo de memoria. El repositorio acumula 2.360 descargas y el paquete completo ocupa 2,1 GB, con la licencia "other" heredada del modelo base.
+La arquitectura subyacente es `Gemma3ForCausalLM` (texto puro, sin visión) y el repositorio se limita a la conversión a GGUF: no aporta datos nuevos de entrenamiento ni benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma3ForCausalLM (gemma3_text), transformer decoder-only |
-| Parametros totales | 999.885.952 (~1.000 M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (`Gemma3ForCausalLM`, `gemma3_text`) |
+| Parametros totales | 999.885.952 (≈1.000 M) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo iMatrix/i1-GGUF con proteccion de tensores Q8_0 en salida y embeddings); los K-quants estaticos Q8_0, Q6_K, Q5_K_M y Q4_K_M se publican en otro repositorio |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | other |
-| Formato de pesos | GGUF (repo principal); el modelo base se distribuye en formato compatible con transformers |
-
-Datos adicionales de la model card: el fichero de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid, mezcla de chat, tool calling, codigo y chain-of-thought); el perfil de cuantizacion es "tensor-protected" con corpus de referencia `bartowski_v6`; los parametros de muestreo de origen en `generation_config.json` son top_p=0.95 y top_k=64; el token EOS es `<end_of_turn>`.
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix / i1-GGUF, con protección `Q8_0` en embeddings y output); las K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) están en otro repo |
+| Idiomas soportados | No disponible en la información proporcionada (heredados de Gemma 3) |
+| Licencia | `other` (licencia "other" del Hub; condiciones concretas no detalladas en el repo) |
+| Formato de pesos | GGUF (llama.cpp); plantilla de chat Gemma embebida en `tokenizer.chat_template` |
+| Tamaño del repositorio | 2,1 GB |
+| Tamaño del fichero recomendado | 0,72 GB (IQ4_XS) |
+| Defaults de muestreo | top_p=0,95, top_k=64 |
+| Token EOS | `<end_of_turn>` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Gemma 3 de texto (`gemma3_text`), un transformer decoder-only con 999.885.952 parametros y ventana de 32.768 tokens. Sobre el checkpoint instruct original `google/gemma-3-1b-it`, el autor DavidAU aplico un proceso de abliteration y fine-tuning etiquetado como "heretic extreme uncensored" para retirar las capas y direcciones asociadas a los rechazos del modelo alineado. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset de abliteration ni si se emplearon tecnicas de RLHF o DPO en ese proceso.
+El modelo base es una ablación ("abliterated") de `google/gemma-3-1b-it`, realizada por DavidAU. La arquitectura es la del Gemma 3 de 1B: un transformer decoder-only con atención y feed-forward estándar, sin mezcla de expertos, que procesa texto y usa la plantilla de chat Gemma con `<start_of_turn>`/`<end_of_turn>`. La ventana declarada en el repo es de 32.768 tokens. La técnica de "abliteration" consiste en aplicar ediciones en los pesos (típicamente proyecciones que eliminan la dirección asociada a los rechazos) sobre el modelo instructivo, lo que da lugar a una variante "heretic extreme uncensored" que reduce drásticamente las negativas.
 
-La capa aportada por ggufvault es puramente de cuantizacion: los pesos se han comprimido con llama.cpp usando cuantizaciones no lineales IQ (IQ4_NL, IQ4_XS, IQ3_M) calibradas con iMatrix sobre un corpus mixto que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`. Se aplica proteccion en tensores de salida y embeddings en Q8_0 para limitar la perdida de calidad en las capas mas sensibles. La plantilla Jinja de chat de Gemma (1.577 caracteres) va embebida en el campo `tokenizer.chat_template` del GGUF y es compatible con `--jinja`.
+El repositorio actual no entrena nada: es una cuantización de ggufvault con el método i1-GGUF, que usa una matriz importante (iMatrix) calibrada sobre un corpus híbrido `bartowski_v6` compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo de esa mezcla es preservar calidad en chat multi-turno, llamadas a herramientas, razonamiento matemático de cadena de pensamiento y código. Las capas de embedding y de salida se mantienen en `Q8_0` para limitar la degradación. No se documentan datos sobre el proceso de ablación ni sobre RLHF/DPO del modelo base en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat Gemma y token de parada `<end_of_turn>`.
-- Razonamiento basico y matematicas elementales; el corpus de calibracion incluye GSM8K, aunque no se aportan metricas de evaluacion.
-- Generacion de codigo en Python y otros lenguajes, favorecida por la inclusion de `python_code_instructions_18k_alpaca` en la calibracion.
-- Soporte de tool calling y function calling en el formato de la plantilla embebida, con etiquetas Gemma estandar.
-- Conversaciones sin rechazos por contenido sensible gracias a la abliteration del checkpoint base.
-- Inferencia local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Capacidad multimodal no confirmada: la plantilla Jinja contempla `image` con `<start_of_image>`, pero el repositorio es de tipo `gemma3_text` y no declara vision.
+- Generación de texto conversacional multi-turno en inglés (idiomas oficiales no declarados en el repo).
+- Razonamiento matemático básico y de cadena de pensamiento, según el corpus de calibración (GSM8K).
+- Generación de código Python y snippets genéricos, según el corpus de calibración (Alpaca Python).
+- Soporte de plantilla de chat Gemma con `--jinja`, compatible con Ollama, llama.cpp, LM Studio y Open WebUI.
+- Comportamiento "uncensored"/"decensored": responde a solicitudes que el Gemma instructivo original rechazaría.
+- No se documenta visión: `gemma3_text` es la variante de solo texto, aunque la plantilla Jinja contenga el token `<start_of_image>` por compatibilidad.
+- No se documenta tool calling explícito ni modo de razonamiento ("thinking") en el repo.
 
 ## Casos de uso
 
-- Asistente conversacional local sin conexion: con 32.768 tokens de contexto y unos 0,72 GB en IQ4_XS, puede ejecutarse en un portatil con 8 GB de RAM como chatbot de escritorio en Ollama o LM Studio.
-- Generacion y reescritura de texto creativo sin filtros editoriales: el modelo base abliterado evita rechazos en tematicas sensibles, lo que resulta util para prototipado de narrativa o guiones en entornos controlados.
-- Resumen y extraccion de informacion de documentos largos: la ventana de contexto permite procesar articulos, transcripciones o informes de decenas de miles de tokens en una sola pasada.
-- Automatizacion de tareas de codigo en pipelines ligeros: puede generar fragmentos de Python o scripts de shell como paso previo a validacion humana, integrandose via llama.cpp o el servidor compatible con OpenAI de Ollama.
-- Prototipado de agentes conversacionales con tool calling: la plantilla Gemma embebida y los ejemplos de function calling en el corpus de calibracion permiten construir demos de llamadas a herramientas sin coste de API.
-- Investigacion sobre alineacion y seguridad: sirve como referencia empirica para estudiar el efecto de la abliteration sobre el comportamiento de un modelo pequeno frente a su version instruct original.
-- Pruebas de cuantizacion y benchmarking en local: la disponibilidad conjunta de IQ3_M, IQ4_NL e IQ4_XS permite comparar la degradacion de calidad frente al modelo sin cuantizar en tareas de chat y codigo.
+- Experimentación con modelos sin filtros en local: usar el IQ4_XS de 0,72 GB en LM Studio o Ollama para estudiar el comportamiento de un modelo "abliterated" sin depender de APIs.
+- Red teaming y evaluación de seguridad: generar respuestas sin censura para comprobar cómo se comporta una ablación de 1B y compararla con el Gemma original.
+- Generación de texto creativo sin restricciones en entornos personales: con 32K de contexto se pueden encadenar capítulos o guiones largos en un portátil con 8 GB de RAM.
+- Prototipado de chatbots conversacionales locales: la plantilla Gemma y el token `<end_of_turn>` permiten integrarlo en Open WebUI o Jan con historial largo.
+- Fine-tuning y destilación de datos: servir como generador inicial de datos en dominios donde el modelo censurado se niega, siempre que se revise el contenido resultante.
+- Pruebas de cuantización: el repo permite comparar IQ3_M, IQ4_NL e IQ4_XS sobre el mismo modelo para medir pérdida de calidad en un caso real de 1B.
+- Educación sobre cuantización GGUF: el repo documenta la calibración iMatrix y la protección de tensores, y sirve como ejemplo práctico de pipeline llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la composicion del corpus de calibracion y no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas numericas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El repo solo documenta la composición del corpus de calibración (bartowski_v6, OpenHermes-2.5, GSM8K, Alpaca Python) y no incluye métricas de MMLU, HumanEval, GSM8K ni de perplejidad para las distintas cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada: el fichero IQ4_XS ocupa 0,72 GB y la model card indica un minimo de memoria por cuantizacion; IQ3_M seria inferior a 0,72 GB y IQ4_NL ligeramente superior. En la practica, con 2 GB de RAM o VRAM disponibles sobra para inferencia en GPU y se recomienda al menos 8 GB de RAM si se ejecuta en CPU junto al sistema operativo.
-- Compatible con GPU de consumo: cabe en cualquier GPU con 2 GB o mas de VRAM, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; tambien en Apple Silicon y en equipos sin GPU mediante CPU.
-- GPU de centro de datos (A100, H100, L40S) es innecesaria para este tamano y no se recomienda por eficiencia.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repositorio incluye la plantilla Jinja lista para `--jinja` en llama.cpp y soporta endpoints compatibles.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano (1B) y cuantizacion 4 bits, en GPU de consumo se espera una generacion claramente superior a tiempo real, pero no hay cifras publicadas.
+- VRAM mínima estimada: ~1 GB para IQ3_M, ~0,8 GB para IQ4_XS, ~0,8-0,9 GB para IQ4_NL, más overhead de contexto (con 32K tokens conviene reservar 1-2 GB extra).
+- GPU recomendadas: cabe en cualquier GPU consumer con ≥4 GB (GTX 1650, RTX 3060, RTX 4060, RTX 4090); en A100/H100 es un uso marginal y se puede ejecutar en CPU.
+- CPU: totalmente viable con `llama.cpp` en CPU (modelo de 1B), aunque la latencia aumenta.
+- Despliegue: `llama.cpp` (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, Open WebUI; la plantilla Gemma embebida es compatible con `--jinja`.
+- Latencia y throughput: no disponibles en la información proporcionada; en una GPU consumer moderna se espera del orden de cientos de tokens/s, pero no hay mediciones publicadas en el repo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| gemma-3-1b-it (original) | ~1.000 M | 32K | Gemma Terms of Use | HF, Ollama, llama.cpp | Version alineada y con rechazos de seguridad |
-| gemma-3-1b-it-heretic-extreme-uncensored-abliterated (DavidAU) | ~1.000 M | 32K | other | HF (safetensors/transformer) | Modelo base de este repositorio, sin cuantizar |
-| gemma-3-1b-it-heretic-extreme-uncensored-abliterated-GGUF (ggufvault, K-quants) | ~1.000 M | 32K | other | HF | Variante con Q8_0, Q6_K, Q5_K_M y Q4_K_M |
-| Este repositorio (i1-GGUF, iMatrix) | ~1.000 M | 32K | other | HF, llama.cpp, Ollama, LM Studio | Cuantizaciones IQ de menor tamano y calibracion hibrida |
+| ggufvault/gemma-3-1b-it-heretic... i1-GGUF (este) | 1.000 M | 32.768 | other | GGUF en HF (3.646 descargas) | Cuantización ablacionada; IQ4_XS 0,72 GB |
+| google/gemma-3-1b-it | 1.000 M | 32.768 | Gemma (other) | HF, uso comercial con condiciones | Modelo original con filtros de seguridad |
+| DavidAU/gemma-3-1b-it-heretic-extreme-uncensored-abliterated | 1.000 M | 32.768 | other | HF | Fuente del repo (pesos sin cuantizar) |
+| ggufvault/gemma-3-1b-it-heretic... -GGUF | 1.000 M | 32.768 | other | HF | Variante con K-quants estándar (Q4_K_M, etc.) |
 
-No se dispone de datos de rendimiento comparativo entre el modelo abliterado y el original de Google.
+No se dispone de benchmarks comparativos publicados que permitan afirmar diferencias de calidad entre estas variantes más allá del tamaño de fichero.
 
 ## Limitaciones y advertencias
 
-- Un modelo de 1B presenta una capacidad de razonamiento limitada y una tendencia elevada a la alucinacion en tareas factuales, matematicas complejas o cadenas largas de razonamiento; no es adecuado para uso autonomo en producción sin verificacion.
-- La abliteration elimina parcialmente los mecanismos de rechazo de seguridad del modelo original: puede generar contenido sensible, ofensivo o danino, y la responsabilidad de su uso recae en el desplegador. No se recomienda en entornos con menores ni en aplicaciones sujetas a moderacion obligatoria.
-- La licencia "other" remite a los terminos del modelo original de Google (Gemma Terms of Use) mas las condiciones de los autores intermedios; es obligatorio revisar las restricciones de uso comercial, el requisito de redistribucion y las clausulas de uso prohibido antes de desplegar.
-- El proceso de cuantizacion IQ degrada la calidad respecto al checkpoint en precision original; aunque existe proteccion en tensores sensibles, IQ3_M puede afectar especialmente a tareas de codigo y matematicas.
-- Los idiomas soportados no estan declarados en la informacion disponible; se asume la cobertura multilingue de Gemma 3, pero no hay datos verificados.
-- La plantilla Jinja incluye soporte para `<start_of_image>`, pero el modelo es de texto: las entradas con imagenes no deben asumirse funcionales.
-- El repositorio tiene un unico like y fue creado en diciembre de 2026, por lo que su validacion por la comunidad es minimima; conviene probar los ficheros antes de integrarlos en flujos en producción.
+- Al ser una ablación, elimina barreras de seguridad: puede generar contenido ilegal, dañino o sesgado sin advertencia; no debería desplegarse en producción orientada al público sin filtros externos.
+- El proceso de ablación degrada típicamente capacidades del modelo base (razonamiento, coherencia, utilidad general) y no hay evaluaciones que cuantifiquen cuánto.
+- Riesgo de alucinación alto por tamaño (1B) y por la propia cuantización IQ3_M/IQ4_XS.
+- La licencia `other` no aclara si el uso comercial está permitido; hereda las condiciones de Gemma (licencia de Google), que exigen revisar los términos de uso.
+- No se declaran idiomas soportados en el repo; probablemente se limita a inglés u otros idiomas principales de Gemma 3, pero no está verificado.
+- La cuantización IQ3_M es agresiva para un 1B; para uso real se recomienda IQ4_XS o IQ4_NL.
+- La ventana de 32K tokens no se ha verificado en las cuantizaciones; el contexto efectivo puede degradarse en los extremos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF
-- Fichero recomendado IQ4_XS: https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF/resolve/main/gemma-3-1b-it-heretic-extreme-uncensored-abliterated.i1-IQ4_XS.gguf
-- Fichero IQ4_NL: https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF/blob/main/gemma-3-1b-it-heretic-extreme-uncensored-abliterated.i1-IQ4_NL.gguf
-- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-GGUF
-- Modelo base abliterado: https://huggingface.co/DavidAU/gemma-3-1b-it-heretic-extreme-uncensored-abliterated
-- Modelo original de Google: https://huggingface.co/google/gemma-3-1b-it
-- Perfil del autor: https://huggingface.co/ggufvault
+- Fichero IQ4_XS recomendado (0,72 GB): https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-i1-GGUF/resolve/main/gemma-3-1b-it-heretic-extreme-uncensored-abliterated.i1-IQ4_XS.gguf
+- Variante con K-quants estándar: https://huggingface.co/ggufvault/gemma-3-1b-it-heretic-extreme-uncensored-abliterated-GGUF
+- Modelo base (pesos sin cuantizar): https://huggingface.co/DavidAU/gemma-3-1b-it-heretic-extreme-uncensored-abliterated
+- Gemma 3 1B instructivo original: https://huggingface.co/google/gemma-3-1b-it
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil de ggufvault: https://huggingface.co/ggufvault

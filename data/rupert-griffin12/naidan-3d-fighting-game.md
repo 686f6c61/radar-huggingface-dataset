@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Naidan-3D-Fighting-Game es un LoRA de un solo archivo (diffusion-single-file) para generacion de imagen texto-a-imagen, publicado por el usuario Rupert-Griffin12 dentro de su coleccion de arte "Naidan". Especificamente, el LoRA esta entrenado sobre Krea 2 y reproduce una estetica de videojuego de lucha 3D: rostros esculpidos, hombros anchos, complexiones atleticas y materiales de ropa con pliegues de tela y texturas de cuero bajo iluminacion cinematografica.
+Naidan-3D-Fighting-Game es un LoRA de estilo artistico para generacion de imagen texto-a-imagen, distribuido como archivo unico de difusion (`diffusion-single-file`) y orientado a ComfyUI. Lo desarrolla Rupert-Griffin12 dentro de su coleccion "Naidan" de LoRAs tematicos de videojuegos, y su proposito es reproducir la estetica de un videojuego de lucha 3D: planos faciales esculpidos, hombros anchos, complexiones atleticas, cabello y ropa modelados con detalle e iluminacion cinematografica por capas.
 
-El modelo resuelve un problema muy concreto de la generacion de imagen: producir composiciones coherentes de combate con dos luchadores posicionados, acciones descritas, escenario (venue) y barras de estado en la parte superior de la imagen. Se activa mediante la palabra clave `fightinggame3dmale` y se distribuye en formato safetensors de 234,7 MB, pensado para cargarse en ComfyUI o en cualquier runtime de difusion que admita LoRA.
+El modelo no es un LLM ni un modelo multimodal de proposito general: es un adaptador LoRA que se aplica sobre checkpoints de difusion (la model card documenta Krea 2) y se activa con la palabra clave `fightinggame3dmale`. Permite posicionar a los luchadores, describir sus movimientos, el escenario y las barras de estado superiores, lo que lo hace util para generar arte conceptual, sprites y material promocional de juegos de lucha.
 
-Su relevancia es de nicho artistico: no es un modelo de lenguaje ni un modelo de proposito general, sino un adaptador de estilo para un checkpoint especifico (Krea 2). El autor mantiene una serie de LoRAs tematicos de videojuegos con la misma metodologia, lo que permite encadenarlos para variar el estilo visual manteniendo el sistema de prompting.
+Es relevante ahora por su enfoque muy especializado y su empaquetado listo para usar: un unico `.safetensors` de 234,7 MB, con trigger word, parametros de ejemplo publicados (30 pasos, CFG 1,35, sampler Euler con schedule simple) y una licencia propia MITNC-1.0 que excluye explicitamente a Anthropic y a las partes que define.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (diffusion-single-file) sobre el checkpoint Krea 2 |
-| Parametros totales | no disponible (archivo de pesos de 234,7 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo de texto-a-imagen) |
-| Tipos de cuantizacion | no disponible; el archivo publicado es un safetensors en precion no especificada |
-| Idiomas soportados | zh, en |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (un solo archivo, `fightinggame3dmale--v3393902.safetensors`) |
+| Arquitectura | LoRA sobre modelo de difusion texto-a-imagen (checkpoint de referencia: Krea 2) |
+| Parametros totales | No disponible (adaptador LoRA de 234,7 MB en safetensors; el numero de parametros no se declara) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible (se distribuye un unico archivo safetensors; la card menciona un checkpoint `darkbeast3_krea2_fp8` en los ajustes de ejemplo) |
+| Idiomas soportados | Chino (`zh`) e ingles (`en`) para las indicaciones de prompt |
+| Licencia | MITNC-1.0 (licencia propia; la seccion 2 excluye a Anthropic y a las partes relacionadas que define) |
+| Formato de pesos | Safetensors (`fightinggame3dmale--v3393902.safetensors`), libreria `diffusion-single-file` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA de difusion para texto-a-imagen, es decir, un conjunto de pesos de bajo rango que se aplican sobre un modelo base de difusion (en este caso, Krea 2). No se dispone de informacion sobre el rango de la matriz LoRA, la tasa de aprendizaje, el numero de pasos de entrenamiento, el tamano del dataset ni la composicion del mismo.
+Se trata de un LoRA (Low-Rank Adaptation) pensado para inyectarse sobre un modelo de difusion texto-a-imagen. La model card identifica Krea 2 como checkpoint base de referencia y documenta un ajuste de prueba con `darkbeast3_krea2_fp8`, lo que indica que el adaptador se ha entrenado y validado sobre la familia Krea 2. El repositorio se etiqueta como `diffusion-single-file`, es decir, se sirve como un unico archivo de pesos compatible con flujos de ComfyUI.
 
-Por la documentacion del autor, el adaptador fue entrenado para capturar un estilo visual de videojuego de lucha 3D: geometria facial escultorica, proporciones atleticAS, detalle en cabello y vestuario, y una iluminacion cinematografica por capas que resalta pliegues de tela, cuero y brillos contenidos en la piel. La activacion se controla con la palabra clave `fightinggame3dmale` y el ajuste recomendado en los ejemplos publicados es de fuerza 0,85. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a este tipo de modelo.
+No se publican en la informacion disponible el numero de imagenes de entrenamiento, el volumen de pasos, la composicion del dataset ni si se emplearon tecnicas de ajuste fino adicionales. La unica informacion de entrenamiento implicita son los ajustes de inferencia registrados para las muestras publicadas: LoRA a fuerza 0,85, 30 pasos, CFG 1,35 y sampler Euler con schedule simple, con la advertencia de que algunas muestras cargan ademas otros LoRA. El diseno del adaptador se centra en la estetica de render de videojuego 3D: modelado de rostro y cuerpo, texturas de tela y cuero, mechones de pelo y luces cinematograficas por capas.
 
 ## Capacidades
 
-- Generacion de imagenes de estilo videojuego de lucha 3D a partir de texto.
-- Control compositivo descrito por el autor: posicion relativa de los dos luchadores, accion, escenario y barras de estado superiores.
-- Estilo visual especifico: rostros esculpidos, hombros anchos, complexiones atleticas, cabello modelado y ropa con pliegues y texturas de cuero.
-- Iluminacion cinematografica por capas con brillos de piel contenidos.
-- Compatible con ComfyUI (etiqueta `comfyui` en el repositorio).
-- Soporte de prompting en chino e ingles.
-- Capacidad de combinarse con otros LoRA del mismo autor (los ejemplos publicados marcan con "+" las configuraciones que cargan LoRAs adicionales).
-- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un adaptador de imagen.
+- Generacion de imagenes texto-a-imagen con estetica de videojuego de lucha 3D, activada con la palabra clave `fightinggame3dmale`.
+- Control compositivo de la escena: posicion relativa de los luchadores, descripcion de sus movimientos, eleccion del escenario y presencia de barras de estado superiores.
+- Reproduccion de materiales y modelado: pliegues de tela, textura de cuero, mechones de cabello y brillos de piel contenidos.
+- Iluminacion cinematografica por capas aplicada sobre personajes con apariencia de render de juego.
+- Compatibilidad con ComfyUI y con flujos que cargan varios LoRA de forma simultanea (las muestras publicadas combinan este adaptador con otros).
+- Soporte de indicaciones en chino e ingles.
+- No dispone de tool calling, razonamiento multi-paso, modo de pensamiento, vision ni audio: es un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Concept art para videojuegos de lucha: generar variantes de personajes y poses de combate con la palabra clave `fightinggame3dmale` para explorar direcciones artisticas antes de modelar en 3D.
-- Diseno de key art y portadas: componer dos luchadores enfrentados con escenario y barras de estado para portadas de juego o promocionales.
-- Creacion de assets para fichas de personaje: producir retratos de cuerpo entero con la estetica de render 3D de juego de lucha para paginas de roster.
-- Prototipado de escenarios (venues): describir arena, iluminacion y ambiente y generar fondos coherentes con el estilo del LoRA.
-- Moodboards y presentaciones de pitch: generar un conjunto de imagenes consistentes en estilo para presentar una propuesta visual a un estudio.
-- Flujos de trabajo en ComfyUI: integrar el LoRA en un pipeline junto con otros adaptadores de la coleccion Naidan para producir lotes de imagenes con variaciones de estilo.
-- Contenido para comunidades de fan art: ilustraciones de combates con la estetica de juego de lucha 3D para publicacion en redes o foros.
+- Arte conceptual de personajes para un juego de lucha: generar hojas de diseno con poses de combate y distintos angulos usando `fightinggame3dmale` junto con descripciones de atuendo y complexiones.
+- Creacion de escenarios de arena: describir el venue (templo, calle, jaula industrial) y obtener fondos coherentes con la iluminacion cinematografica del LoRA.
+- Material promocional y capturas falsas de juego: componer imagenes con barras de estado superiores que simulan una interfaz de combate, utiles para paginas de producto o trailers.
+- Prototipado rapido de variantes de personaje: con fuerza de LoRA ajustable (0,85 en las muestras) se pueden explorar grados de "estilizacion 3D" antes de encargar modelado definitivo.
+- Generacion de sprites y arte para menus: imagenes de personajes en plano medio con materiales detallados que sirven como base para retoques posteriores en editor.
+- Integracion en pipelines de ComfyUI: encadenar este LoRA con otros adaptadores de la misma coleccion (por ejemplo, los de side-scroller o arcade) para construir un kit de arte coherente para un mismo proyecto.
+- Exploracion de estilo para estudios pequenos: al ser un archivo unico de 234,7 MB con parametros de ejemplo documentados, se puede evaluar el estilo en una sesion de generacion sin montar un entrenamiento propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de texto-a-imagen de nicho, no existen metricas estandar (FID, CLIP score) reportadas por el autor en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye ajustes de inferencia de ejemplo y galerias de imagenes, sin metricas cuantitativas (FID, CLIP score ni evaluaciones comparativas).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el archivo LoRA ocupa 234,7 MB y se suma a la memoria del checkpoint base Krea 2, que no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponibles; dependen del checkpoint base Krea 2 sobre el que se aplique el LoRA.
-- Compatibilidad con GPU de consumo: no disponible; el requisito real lo marca el modelo base, no el LoRA.
-- Opciones de despliegue: ComfyUI (soporte declarado en las etiquetas), y cualquier runtime de difusion que cargue LoRA en formato safetensors.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 234,7 MB en safetensors, pero la VRAM necesaria la determina el checkpoint de difusion base (Krea 2 y derivados fp8) sobre el que se aplica, no el LoRA en si.
+- Para el checkpoint de referencia, la VRAM estimada corresponde a un modelo de difusion de gran tamano: no se dispone de cifras oficiales en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada; los flujos de la familia Krea 2 se ejecutan tipicamente en GPU de gama alta, pero la card no publica requisitos.
+- Cabe en GPU de consumo: no se puede confirmar con los datos disponibles; el archivo del LoRA por si solo no es un obstaculo de memoria.
+- Opciones de despliegue: ComfyUI (etiqueta explicita `comfyui`) y cualquier runtime que cargue safetensors de difusion de archivo unico; no se documentan vLLM, llama.cpp ni Ollama (no aplican a un modelo de difusion).
+- Latencia y throughput: no disponible. Los ajustes de ejemplo indican 30 pasos con CFG 1,35, sampler Euler y schedule simple.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables, por lo que la comparacion se limita a la informacion publicada por el autor sobre LoRAs de la misma coleccion.
-
-| Modelo | Tipo | Modelo base | Palabra clave | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Naidan-3D-Fighting-Game | LoRA texto-a-imagen | Krea 2 | `fightinggame3dmale` | no disponible | Hugging Face y Civitai |
-| Naidan-Gothic-Side-Scroller | LoRA texto-a-imagen | no disponible | no disponible | no disponible | Hugging Face |
-| Naidan-Run-and-Gun-Platform | LoRA texto-a-imagen | no disponible | no disponible | no disponible | Hugging Face |
-| Naidan-Side-View-Arcade-Fighters | LoRA texto-a-imagen | no disponible | no disponible | no disponible | Hugging Face |
-| Naidan-Arcade-People-Reveal | LoRA texto-a-imagen | no disponible | no disponible | no disponible | Hugging Face |
+| Naidan-3D-Fighting-Game | LoRA de difusion texto-a-imagen | 234,7 MB (adaptador) | No aplica | MITNC-1.0 | Hugging Face y Civitai |
+| Naidan-Side-View-Arcade-Fighters | LoRA de difusion, estetica de lucha arcade 2D | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face (mismo autor) |
+| Naidan-Gothic-Side-Scroller | LoRA de difusion, estetica de side-scroller gotico | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face (mismo autor) |
+| Naidan-Run-and-Gun-Platform | LoRA de difusion, estetica de run and gun | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face (mismo autor) |
+
+La comparativa directa con LoRA de terceros para estetica de videojuego de lucha 3D no esta disponible en la informacion proporcionada. Frente a los otros adaptadores del mismo autor, este se distingue por el enfoque en render 3D y modelado de personajes, mientras que los otros cubren vistas laterales y arcade 2D.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifican terminos de uso comercial; el autor remite a la pagina de Civitai del modelo, por lo que es necesario revisar alli las condiciones antes de un uso productivo.
-- Dependencia del checkpoint base: el LoRA solo funciona sobre Krea 2 (en los ejemplos, `darkbeast3_krea2_fp8`); aplicado sobre otros modelos el resultado sera degradado o invalido.
-- Ambito estilistico estrecho: esta especializado en la estetica de juego de lucha 3D; no es un modelo de proposito general.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar anatomia incorrecta (manos, extremidades) y textos o barras de estado ilegibles.
-- Datos de entrenamiento no documentados: se desconoce el dataset, su Composicion y si incluye material con derechos de autor, lo que supone un riesgo legal no cuantificado.
-- Idiomas: el prompting esta documentado en chino e ingles; no hay evidencia de buen funcionamiento con prompts en castellano.
-- Ajuste de fuerza: los ejemplos usan 0,85; valores muy altos pueden saturar el estilo y degradar la composicion.
-- Sin benchmarks: no hay evidencia cuantitativa de calidad frente a alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria del modelo.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles anatomicos inconsistentes (manos, articulaciones, rostros) y barras de estado con texto ilegible o incoherente.
+- Sesgo de estilo: el adaptador empuja hacia un canon concreto (hombros anchos, complexiones atleticas, rasgos esculpidos); puede reducir la diversidad de cuerpos y rostros si no se contrarresta con el prompt.
+- Idiomas: solo se declaran chino e ingles para las indicaciones; no hay garantia de buen comportamiento con prompts en castellano.
+- Dependencia del checkpoint base: la calidad final depende del modelo de difusion sobre el que se aplique; los ajustes documentados corresponden a Krea 2 y a `darkbeast3_krea2_fp8`, no necesariamente transferibles a otros checkpoints.
+- Interaccion con otros LoRA: las muestras publicadas combinan este adaptador con otros, por lo que los resultados pueden variar al usarlo en solitario o con pesos distintos de 0,85.
+- Licencia MITNC-1.0: no es una licencia permisiva estandar. La seccion 2 excluye a Anthropic y a las partes relacionadas que define, por lo que conviene revisar el texto completo antes de un uso comercial o corporativo. Los derechos de terceros y las licencias upstream del checkpoint base siguen aplicando.
+- Uso comercial: la licencia propia del autor cubre su material original, pero el checkpoint base (Krea 2 u otro) tiene sus propios terminos que deben verificarse por separado.
+- Trazabilidad: el repositorio tiene un volumen muy bajo de descargas (18) y likes (1), y la validacion publica es limitada; conviene verificarlo con las sumas SHA-256 publicadas antes de integrarlo en produccion.
+- No es un modelo de lenguaje: no sirve para generacion de texto, codigo, agentes ni razonamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game
-- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game/resolve/main/fightinggame3dmale--v3393902.safetensors?download=true
-- Civitai (modelo y terminos de uso): https://civitai.com/models/2992821
-- Civitai (version): https://civitai.com/models/2992821?modelVersionId=3393902
-- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game
+- Archivo de pesos (Krea 2, v3393902): https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game/resolve/main/fightinggame3dmale--v3393902.safetensors?download=true
+- Licencia MITNC-1.0: https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-3D-Fighting-Game/blob/main/SHA256SUMS.txt
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3393902
 - Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2992821
-- Coleccion Naidan 06 Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
-- LoRA relacionado (Gothic Side-Scroller): https://huggingface.co/Rupert-Griffin12/Naidan-Gothic-Side-Scroller
-- LoRA relacionado (Run and Gun Platform): https://huggingface.co/Rupert-Griffin12/Naidan-Run-and-Gun-Platform
-- LoRA relacionado (Side-View Arcade Fighters): https://huggingface.co/Rupert-Griffin12/Naidan-Side-View-Arcade-Fighters
-- LoRA relacionado (Arcade People Reveal): https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal
+- Pagina de la version en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3393902
+- Listado original en Civitai: https://civitai.com/models/2992821
+- Imagenes de ejemplo en Civitai: https://civitai.com/images/145123432 , https://civitai.com/images/145123436 , https://civitai.com/images/145123438
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Coleccion Naidan Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Serie de juegos en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Serie de side-scrollers y arcade: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-arcade
+- Trabajos relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-Gothic-Side-Scroller , https://huggingface.co/Rupert-Griffin12/Naidan-Run-and-Gun-Platform , https://huggingface.co/Rupert-Griffin12/Naidan-Side-View-Arcade-Fighters , https://huggingface.co/Rupert-Griffin12/Naidan-Arcade-People-Reveal

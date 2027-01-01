@@ -2,105 +2,97 @@
 
 ## Resumen
 
-SmolLM2-ZeroDRAM es un paquete de dos modelos de chat extremadamente pequenos (135 y 360 millones de parametros) derivados de SmolLM2-135M-Instruct y SmolLM2-360M-Instruct de Hugging Face, recompilados y cuantizados mediante el compresor propio de ZeroDRAM. El objetivo es ejecutar generacion de texto conversacional con un consumo de memoria de entre 6,6 y 10 MB, lo que permite desplegar el modelo en dispositivos con recursos minimos o probar la herramienta ZeroDRAM en menos de un minuto.
+SmolLM2-ZeroDRAM es un paquete de dos modelos conversacionales compactos (135 y 360 millones de parametros) derivados de SmolLM2-135M-Instruct y SmolLM2-360M-Instruct de Hugging Face, recompresionados por el proyecto ZeroDRAM (autor `zerodram`) en un formato propietario `.zdram`. El objetivo del proyecto es demostrar que un modelo conversacional puede ejecutarse con un pico de memoria de entre 6,6 y 10 MB en el dispositivo, manteniendo capacidades de chat en ingles sencillo.
 
-Los archivos no son los pesos originales: han sido redondeados y reajustados, por lo que las respuestas difieren de las de los modelos base. Ademas, solo funcionan con ZeroDRAM version 1.0 o superior, no con llama.cpp, Transformers ni otros runners. Por su tamano y velocidad (hasta 770 tokens por segundo en un MacBook Air M4), son utiles como banco de pruebas y para prototipos en hardware muy limitado, pero no para tareas de produccion con requisitos de precision.
+Los archivos no contienen los pesos originales: el compresor de ZeroDRAM redondea y reajusta los pesos de los SmolLM2 base, por lo que las respuestas difieren de las del modelo original. Existen dos variantes por tamano (una orientada a velocidad y otra al minimo consumo de memoria) con los mismos pesos en distinta forma. Solo funcionan con el runtime ZeroDRAM 1.0 o superior, no con llama.cpp, Transformers ni otros motores.
 
-El modelo es relevante ahora por su propuesta radical de eficiencia: demuestra que es posible ejecutar modelos de lenguaje con menos de 10 MB de RAM mediante un formato y un motor de inferencia especializados, una linea de investigacion distinta a la cuantizacion convencional (GGUF, bitsandbytes) que suele operar en rangos de 1-4 bits y consumos de cientos de MB.
+La relevancia actual del proyecto es de caracter experimental e investigador: sirve para evaluar inferencia en entornos con restricciones severas de memoria (microcontroladores, sistemas embebidos, dispositivos muy limitados) y para probar el runtime de ZeroDRAM en un minuto. No es apto para tareas de produccion que requieran fiabilidad factual. La licencia es Apache-2.0, igual que los modelos originales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM2), empacado en formato .zdram |
-| Parametros totales | 135M y 360M (dos variantes) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2; no se detallan capas ni dimensiones en la información disponible) |
+| Parámetros totales | 135 M (variante 135m) y 360 M (variante 360m) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Compresion propia de ZeroDRAM (archivos "compact" y "fast" con los mismos pesos) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantización | no disponible en nombre estandar (compresión propietaria ZeroDRAM en formato `.zdram`; variantes "fast" y de mínima memoria) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .zdram (solo compatible con ZeroDRAM 1.0+) |
-| Tamano del repositorio | 0,6 GB |
-| Variantes de archivo | compact-360m-fast.zdram (235 MB), compact-360m.zdram (191 MB), compact-135m-fast.zdram (83 MB), compact-135m.zdram (67 MB) |
-| Memoria en ejecucion | 6,6 MB a 10 MB segun variante y flag --memory |
-| Tokens por segundo | 22 (360m, 10 MB), 351 (360m-fast), 54 (135m, 10 MB), 770 (135m-fast) |
-| Pipeline | text-generation |
-| Libreria | zerodram |
+| Formato de pesos | `.zdram` propietario (no compatible con safetensors, GGUF ni Transformers) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos base son SmolLM2-135M-Instruct y SmolLM2-360M-Instruct, transformers pequenos entrenados por Hugging Face para generacion de texto e instrucciones. ZeroDRAM no reentrena los modelos: toma los pesos publicados, los redondea y los ajusta de nuevo con su propio algoritmo de compresion para producir los archivos .zdram.
+La arquitectura subyacente es la de los modelos SmolLM2-Instruct de Hugging Face (transformer decoder-only) en sus variantes de 135 M y 360 M de parámetros, afinadas para instrucciones y conversación. El autor no publica detalles adicionales sobre el dataset de preentrenamiento, número de tokens, composición ni si se empleó RLHF o DPO en las variantes originales; esa información debe consultarse en las model cards de SmolLM2-135M-Instruct y SmolLM2-360M-Instruct.
 
-La innovacion tecnica principal es el formato y el motor de inferencia, no el modelo en si. Cada variante dispone de dos archivos ("compact" y "fast") que contienen los mismos pesos en formas distintas: la version normal minimiza memoria en ejecucion (6,6-7,9 MB) a costa de velocidad (22-54 tokens/s), mientras que la version "fast" usa unos 10 MB y cache de sistema para alcanzar 351-770 tokens/s. Segun el autor, el flag --memory cambia la velocidad pero nunca la respuesta. No se detallan en la informacion disponible los datos exactos de entrenamiento (numero de tokens, composicion del corpus, RLHF/DPO) de los modelos originales.
+La innovación específica del proyecto es de compresión, no de arquitectura: el compresor de ZeroDRAM toma los pesos originales, los redondea y los reajusta para obtener representaciones muy compactas (67–235 MB por archivo) que el runtime ZeroDRAM descarga por bloques según el límite de memoria configurado (`--memory`, en MB). El parámetro `--memory` afecta únicamente a la velocidad, no a la salida: los archivos "fast" y los de mínima memoria contienen los mismos pesos en distinta forma y producen las mismas respuestas. El autor documenta la comparación de fidelidad frente a archivos para llama.cpp en `docs/results.md` del repositorio.
 
 ## Capacidades
 
-- Generacion de texto y chat conversacional en ingles sencillo.
-- Instrucciones basicas (derivadas de las versiones Instruct).
-- Compatible con la interfaz tipo OpenAI del subcomando `serve`, lo que permite integrarlo en programas cliente.
-- Ejecucion en memoria muy reducida (6,6-10 MB), adecuada para dispositivos embebidos o sistemas con RAM minima.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible.
-- Multiples preguntas de evaluacion registradas por el autor (ocho preguntas con respuesta completa), pero sin metricas publicadas.
+- Generación de texto conversacional en ingles sencillo (el modelo original es de tipo chat, afinado para instrucciones).
+- Respuestas en inglés básico; el autor advierte explícitamente de que el modelo "a menudo se equivoca".
+- Inferencia bajo límites estrictos de memoria (hasta 6,6–10 MB en la variante de mínima memoria).
+- Modo servidor con interfaz compatible con la API de OpenAI mediante el subcomando `serve` de ZeroDRAM.
+- Capacidades multilingües: limitadas al inglés.
+- Razonamiento avanzado, código, llamadas a herramientas (tool calling), visión y audio: no están documentadas ni declaradas en la model card.
 
 ## Casos de uso
 
-- Pruebas de la herramienta ZeroDRAM: los archivos permiten en menos de un minuto tener una demo de chat funcional con `python/zerodram/zerodram get smollm2-360m` y `zerodram chat smollm2-360m --memory 10`.
-- Dispositivos muy pequenos: placas con 10-50 MB de RAM libre pueden ejecutar el modelo para respuestas cortas en ingles.
-- Prototipado de interfaces de chat: el subcomando `serve --open` expone una pagina web con API compatible con OpenAI, util para conectar clientes y validar flujos antes de usar un modelo mayor.
-- Generacion de respuestas triviales en entornos sin GPU ni acelerador: la variante `compact-135m-fast.zdram` alcanza 770 tokens/s en un MacBook Air M4.
-- Investigacion sobre compresion de modelos: comparar las respuestas de los archivos .zdram con las de llama.cpp sobre los mismos modelos base permite estudiar la degradacion introducida por la recompresion.
-- Integracion en scripts de automatizacion donde el texto generado es una salida auxiliar (etiquetas, respuestas cortas) y el coste de memoria es el factor limitante.
+- Evaluación del runtime ZeroDRAM: primera prueba en menos de un minuto mediante `zerodram get smollm2-360m` y `zerodram chat`, útil para validar la instalación y el comportamiento del motor de compresión.
+- Inferencia en dispositivos embebidos con memoria muy limitada: con un pico de 6,6–10 MB (más el archivo en la caché del sistema en las variantes "fast"), puede integrarse en sistemas sin GPU ni gran RAM para generar respuestas cortas en inglés.
+- Experimentación en investigación sobre compresión de modelos: compara la calidad de las salidas de estos archivos frente a los originales y frente a cuantizaciones para llama.cpp, usando los resultados publicados en `docs/results.md`.
+- Pruebas de integración con API compatible con OpenAI: `zerodram serve smollm2-360m` permite conectar clientes existentes que hablen con endpoints estilo OpenAI para validar protocolos y flujos, no para calidad de respuesta.
+- Demostraciones educativas: el modelo cabe y funciona en hardware mínimo, lo que permite explicar en una práctica el flujo completo de un chat LLM con restricciones de memoria muy agresivas.
+- Validación de pipelines de despliegue en entornos aislados: los archivos incluyen hashes SHA-256 publicados, lo que facilita verificar integridad en despliegues offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica medidas de rendimiento de inferencia en un MacBook Air M4 calculadas sobre respuestas completas a ocho preguntas:
 
-Los unicos datos de rendimiento son los del autor sobre un MacBook Air M4, midiendo respuestas completas a ocho preguntas:
-
-| Archivo | Tamano | Memoria | Tokens/s | Proposito |
+| Archivo | Tamaño | Uso previsto | Memoria | Tokens/s (M4) |
 |---|---|---|---|---|
-| compact-360m-fast.zdram | 235 MB | 10 MB + archivo en cache | 351 | Velocidad |
-| compact-360m.zdram | 191 MB | 7,9 MB | 22 | Minima memoria |
-| compact-135m-fast.zdram | 83 MB | 7 MB + archivo en cache | 770 | Velocidad |
-| compact-135m.zdram | 67 MB | 6,6 MB | 54 | Minima memoria |
+| `compact-360m-fast.zdram` | 235 MB | velocidad | 10 MB + archivo en caché del sistema | 351 |
+| `compact-360m.zdram` | 191 MB | mínima memoria | 7,9 MB totales | 22 |
+| `compact-135m-fast.zdram` | 83 MB | velocidad | 7 MB + archivo en caché del sistema | 770 |
+| `compact-135m.zdram` | 67 MB | mínima memoria | 6,6 MB totales | 54 |
 
-El autor remite a `docs/results.md` del repositorio ZeroDRAM para ver la cercania a los originales frente a archivos de llama.cpp.
+Los hashes SHA-256 de los cuatro archivos están publicados en la model card.
 
 ## Requisitos de hardware
 
-- Inferencia con 6,6-10 MB de RAM en ejecucion, independientemente de la GPU; el modelo no requiere GPU.
-- GPU recomendadas: no aplica; se ejecuta en CPU (probado en Apple Silicon M4).
-- Cabe en cualquier equipo, incluidos sistemas con poca memoria; la version "fast" requiere ademas el archivo (67-235 MB) en la cache del sistema.
-- Opciones de despliegue: unicamente el runtime ZeroDRAM 1.0+ (CLI `zerodram chat` o `zerodram serve`); no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 351 tokens/s (360m-fast), 770 tokens/s (135m-fast), 22 tokens/s (360m), 54 tokens/s (135m), medidos en MacBook Air M4 con respuestas completas.
+- VRAM estimada para inferencia: no aplica en el mismo sentido que un modelo GPU; el requisito declarado es de memoria del sistema. Variantes de mínima memoria: 6,6 MB (135m) y 7,9 MB (360m) para todo el programa. Variantes "fast": 7 MB y 10 MB de memoria, más el archivo completo (83–235 MB) en la caché del sistema.
+- GPU recomendadas: no disponible; no se documenta uso de GPU.
+- Cabe en GPU de consumo: sí, en la práctica cualquier sistema con al menos esas cantidades de memoria, aunque el trabajo recae en CPU; no se especifican requisitos mínimos de CPU.
+- Opciones de despliegue: exclusivamente el runtime ZeroDRAM 1.0 o superior (aplicación para macOS, Windows 10/11, Linux x86-64 y arm64; CLI `chat` y `serve`; compilación desde fuente). No compatible con vLLM, llama.cpp, TGI, Ollama ni Transformers.
+- Latencia y throughput estimados: 770 tokens/s (135m-fast), 351 tokens/s (360m-fast), 54 tokens/s (135m) y 22 tokens/s (360m) en MacBook Air M4, medidos sobre respuestas completas a ocho preguntas. `--memory` ajusta la latencia sin cambiar la salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-ZeroDRAM | 135M y 360M | no disponible | .zdram / solo ZeroDRAM | Apache-2.0 | Repo HF (`zerodram/SmolLM2-ZeroDRAM`) y app Mac |
-| SmolLM2-135M-Instruct | 135M | no disponible en la informacion | safetensors / Transformers y llama.cpp | Apache-2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 360M | no disponible en la informacion | safetensors / Transformers y llama.cpp | Apache-2.0 | Hugging Face |
+| SmolLM2-ZeroDRAM (135m/360m) | 135 M / 360 M | no disponible | 351–770 tk/s (fast) o 22–54 tk/s (mínima memoria) en M4; calidad inferior al original | Apache-2.0 | solo runtime ZeroDRAM |
+| SmolLM2-360M-Instruct | 360 M | no disponible en esta ficha | fidelidad de referencia; benchmark no disponible aquí | Apache-2.0 | Transformers, llama.cpp, etc. |
+| SmolLM2-135M-Instruct | 135 M | no disponible en esta ficha | fidelidad de referencia; benchmark no disponible aquí | Apache-2.0 | Transformers, llama.cpp, etc. |
+| Cuantizaciones GGUF de SmolLM2 para llama.cpp | 135 M / 360 M | no disponible | comparativa publicada en `docs/results.md` de ZeroDRAM | Apache-2.0 | llama.cpp y derivados |
 
-La diferencia principal frente a los originales es el runtime: ZeroDRAM es un formato propietario de ejecucion que reduce la memoria a decenas de MB, pero no funciona con el resto del ecosistema. Los modelos base son mas flexibles y se ejecutan en herramientas estandar, aunque en formatos GGUF suelen ocupar cientos de MB. No se dispone de otros modelos comparables con direccionamiento por memoria de 10 MB.
+La diferencia clave de SmolLM2-ZeroDRAM frente a los modelos originales y sus cuantizaciones GGUF es el pico de memoria de un dígito en MB, a cambio de mayor divergencia en las respuestas y de depender de un runtime propietario.
 
 ## Limitaciones y advertencias
 
-- No son los pesos originales: el redondeo y reajuste del compresor provoca respuestas distintas a las de SmolLM2; el autor advierte que "son a menudo incorrectas".
-- Solo funcionan con ZeroDRAM 1.0+; no son compatibles con llama.cpp, Transformers ni otros runners, lo que limita su portabilidad.
-- Idioma unico practico: ingles sencillo; no hay soporte multilingue declarado.
-- En las variantes de minima memoria la velocidad cae a 22-54 tokens/s; la variante "fast" necesita cache de sistema.
-- Sin datos de contexto, benchmarks ni detalles de entrenamiento en la informacion disponible; no deben usarse donde se requiera precision factual.
-- Licencia Apache-2.0: permite uso comercial, pero el formato y el runtime son especificos de ZeroDRAM, por lo que el coste de mantenimiento en produccion recae en el proyecto propietario.
-- Repositorio con 0 descargas y 0 likes en la fecha de consulta y creado el 2026-12-24: proyecto muy reciente, sin avales externos; el autor declara que no ha sido creado ni revisado por Hugging Face.
-- Riesgo elevado de alucinacion y de respuestas incorrectas por el tamano del modelo base y la recompresion.
+- Los pesos no son los originales: fueron redondeados y reajustados por el compresor de ZeroDRAM, por lo que las respuestas difieren de SmolLM2-Instruct.
+- El propio autor advierte de que los modelos hablan ingles sencillo y "a menudo se equivocan"; el riesgo de alucinación es alto y no apto para tareas factuales de producción.
+- Idioma limitado al inglés; no hay soporte documentado de otros idiomas.
+- Compatibilidad restringida al runtime ZeroDRAM 1.0 o superior; no funciona con llama.cpp, Transformers ni otros programas, lo que ata el despliegue a un proyecto de un único autor.
+- El proyecto no está hecho ni verificado por Hugging Face.
+- No se documentan sesgos específicos, longitud de contexto máxima ni datos de entrenamiento en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero la matriz de riesgos de la cuantización propietaria (sin evaluación de calidad publicada en benchmarks estándar) desaconseja su uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zerodram/SmolLM2-ZeroDRAM
-- Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
-- App para Mac: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- Documentacion de resultados: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md
-- Documentacion del compresor: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/compression.md
+- Repositorio ZeroDRAM: https://github.com/zerodram/zerodram
+- Resultados comparativos: https://github.com/zerodram/zerodram/blob/main/docs/results.md
+- Documentación de compresión: https://github.com/zerodram/zerodram/blob/main/docs/compression.md
 - Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 - Modelo base SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Descargas por plataforma: macOS (https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-mac.zip), Windows (https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-windows.zip), Linux x86-64 (https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-x86_64.tar.gz), Linux arm64 (https://github.com/zerodram/zerodram/releases/latest/download/ZeroDRAM-linux-aarch64.tar.gz)

@@ -2,108 +2,107 @@
 
 ## Resumen
 
-`vx-p6-ko-dflash2-gen3` es un drafter especulativo de bloques paralelos DFlash2 de 5 capas, entrenado de forma personalizada por el usuario karwin7664 y publicado en Hugging Face. Su función no es generar texto final, sino acelerar la decodificación de su modelo objetivo, Qwen3.8-Flash-Next (y la variante orcarouter/Qwen3.8-Flash-Next-Uncensored), proponiendo hasta 16 tokens futuros simultáneamente en una sola pasada de denoising paralelo. Está optimizado para coreano, inglés, código y salida estructurada.
+`vx-p6-ko-dflash2-gen3` es un modelo borrador (drafter) especializado en decodificación especulativa por bloques para el modelo base Qwen3.8-Flash-Next. Lo desarrolla el autor independiente karwin7664 dentro del ecosistema CUDAXceed/VoltaXceed, una familia de motores de inferencia orientados a GPUs NVIDIA heredadas (en particular Volta, como la V100). Su función no es generar respuestas de forma autónoma, sino predecir hasta 16 tokens futuros de una vez a partir de los estados ocultos de cinco capas intermedias del modelo objetivo, acelerando la generación sin alterar la salida final (verificación exacta por el modelo objetivo).
 
-El modelo ocupa aproximadamente 1,2 GB en el repositorio y contiene 603.065.600 parámetros según los metadatos del Hub. Lee taps de estado oculto de cinco capas intermedias del modelo objetivo (capas 5, 15, 25, 35 y 45) para predecir bloques de tokens que luego se verifican exactamente contra el modelo objetivo, garantizando cero discrepancias. Forma parte del ecosistema VoltaXceed/CUDAXceed, orientado a GPUs antiguas como la V100 (Arquitectura Volta, sm_70), donde el drafter se ejecuta con cuantización en tiempo de ejecución Q8_0 y un vocabulario reducido de 64k tokens en coreano e inglés.
+Arquitectónicamente es un transformer ligero de 5 capas con 603 millones de parámetros totales, entrenado específicamente para coreano e inglés (incluido código y salida estructurada). Su relevancia radica en que permite obtener aceleraciones de decodificación especulativa en hardware Volta (V100), que habitualmente queda fuera del soporte nativo de los kernels optimizados de los motores mainstream, mediante integración en VoltaXceed.
 
-Su relevancia radica en que combina dos mecanismos de especulación: el MTP (multi-token prediction) oficial de una capa para pasos ultra cortos y DFlash2 para bloques largos, consiguiendo aceleraciones reportadas de hasta 2,77x o más sobre la inferencia sin especulación, en un escenario de hardware modesto (4+1 V100 NVLink).
+El modelo se distribuye en formato safetensors (tamaño del repositorio: 1,2 GB) bajo licencia `qwen-community-1.0`, por lo que sus condiciones de uso están ligadas a la licencia comunitaria de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2, drafter especulativo de bloques paralelos de 5 capas (paralelo a Qwen3.8-Flash-Next) |
-| Parametros totales | 603.065.600 (~603 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo objetivo; bloque de predicción de 16 tokens) |
-| Tipos de cuantizacion | Q8_0 en tiempo de ejecución (runtime quantization) con vocabulario reducido `vocab64k_ko_en.txt` |
-| Idiomas soportados | Coreano (ko), inglés (en) |
-| Licencia | qwen-community-1.0 (`license: other`) |
+| Arquitectura | Transformer de 5 capas (DFlash2, drafter de decodificacion especulativa por bloques paralelos) |
+| Parametros totales | 603.065.600 (603M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizacion en tiempo de ejecucion Q8_0 (mencionada en la model card para ejecucion en V100); no se detallan otros formatos |
+| Idiomas soportados | Coreano (ko), ingles (en) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en metadatos del Hub) |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3.8-Flash-Next, orcarouter/Qwen3.8-Flash-Next-Uncensored |
-| Tamaño del repositorio | 1,2 GB |
-| Tamaño de bloque | block_size = 16 |
-| Capas objetivo de tap | [5, 15, 25, 35, 45] |
-| Descargas (Hub) | 977 |
-| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter especulativo DFlash2, no un modelo generativo autónomo. Su arquitectura consta de 5 capas que consumen taps de estado oculto de las capas 5, 15, 25, 35 y 45 del modelo objetivo (Qwen3.8-Flash-Next) y producen una predicción paralela de hasta 16 tokens futuros en una sola pasada de denoising, en lugar de predecir token a token como hace el MTP de una capa (`mtp.vxd`). En VoltaXceed se combina con streaming de early-tap de la capa 45 que solapa la ingesta de contexto de DFlash2 con las capas 46-47 del objetivo, con un margen de aproximadamente 0,99 ms y una tasa de acierto del 100 % según el autor.
+El modelo es un drafter DFlash2 de 5 capas que toma "taps" de los estados ocultos de las capas 5, 15, 25, 35 y 45 del modelo objetivo Qwen3.8-Flash-Next (`target_layer_ids = [5, 15, 25, 35, 45]`) y predice en una única pasada de denoising paralelo hasta 16 tokens futuros (`block_size = 16`). Según la model card, esta predicción tarda aproximadamente 1,4 ms en una V100 usando cuantizacion Q8_0 en tiempo de ejecución y un vocabulario reducido (`vocab64k_ko_en.txt`).
 
-No se dispone de información pública sobre el volumen de tokens de entrenamiento, la composición exacta del dataset, ni sobre el uso de RLHF o DPO. El autor indica que se trata de un drafter "custom-trained", optimizado para coreano, inglés, código y salida estructurada, y que utiliza un vocabulario reducido de 64k tokens (`vocab64k_ko_en.txt`) para el runtime. La verificación exacta contra el modelo objetivo garantiza que no haya discrepancias (0 mismatches) en los experimentos reportados. La latencia de predicción del bloque de 16 tokens se cifra en torno a 1,4 ms en una V100 con cuantización Q8_0.
+El modelo está diseñado para combinarse con el drafter MTP de 1 capa (`mtp.vxd`) del ecosistema VoltaXceed en un esquema de especulación híbrida: MTP se encarga de pasos ultracortos (d = 1..2) y, cuando MTP alcanza d = 2 y coincide con DFlash2, se produce un traspaso al bloque paralelo de 16 tokens de DFlash2. La model card menciona además un mecanismo de "Layer-45 Early-Tap Streaming" que solapa la ingesta de contexto de DFlash2 con las capas 46–47 del objetivo, con un margen de aproximadamente 0,99 ms. La verificación exacta contra el modelo objetivo garantiza cero discrepancias (0 mismatches). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO. El modelo deriva de Qwen/Qwen3.8-Flash-Next y de orcarouter/Qwen3.8-Flash-Next-Uncensored.
 
 ## Capacidades
 
-- Predicción especulativa de bloques de hasta 16 tokens en paralelo (block_size = 16) sobre el modelo objetivo Qwen3.8-Flash-Next.
-- Aceleración de decodificación en dominios de coreano, inglés, código y salida estructurada, según el autor.
-- Combinación con MTP de una capa (hybrid speculation) para pasos cortos (d = 1..2) y transición automática a bloques largos cuando MTP coincide con DFlash2.
-- Verificación exacta contra el modelo objetivo, con garantía de 0 mismatches en los benchmarks publicados.
-- Ejecución con cuantización Q8_0 en tiempo de ejecución y vocabulario reducido de 64k tokens.
-- Soporte en GPUs Volta (V100), Turing, Ampere, Ada, Hopper y Blackwell a través de CUDAXceed y sus forks por arquitectura.
-- No es un modelo de chat ni de razonamiento autónomo: no genera respuestas finales por sí mismo ni soporta tool calling de manera independiente. Esas capacidades residen en el modelo objetivo.
+- Prediccion especulativa de hasta 16 tokens en paralelo por bloque (decodificacion especulativa DFlash2), condicionada a los estados ocultos de las capas 5, 15, 25, 35 y 45 de Qwen3.8-Flash-Next.
+- Especializacion en coreano e ingles, con enfasis declarado en prosa en coreano, codigo en coreano y salida estructurada en coreano.
+- Integracion con esquemas hibridos de especulacion junto a MTP de 1 capa en VoltaXceed, con traspaso automatico entre ambos drafters.
+- Verificacion exacta contra el modelo objetivo: el borrador no altera la distribucion de salida del modelo base (0 mismatches).
+- Soporte de cuantizacion Q8_0 en tiempo de ejecucion para ejecucion en GPUs Volta (V100).
+- Compatibilidad declarada con el hub CUDAXceed y los forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed).
+- No es un modelo de chat ni de razonamiento autonomo: no genera respuestas por si mismo fuera del pipeline de especulacion.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción para Qwen3.8-Flash-Next: se integra como drafter especulativo en VoltaXceed/CUDAXceed para incrementar el throughput de decodificación (hasta 2,77x reportados con MTP + DFlash2 en V100), manteniendo la salida exacta del modelo objetivo.
-- Despliegue en GPUs Volta (V100) y infraestructura antigua: permite obtener ganancias de rendimiento sin cambiar de hardware, usando cuantización Q8_0 y el vocabulario reducido para ajustar el consumo de memoria.
-- Chatbots y asistentes en coreano: el drafter está optimizado para coreano (promedio ko reportado), lo que acelera aplicaciones de conversación multi-turno cuando el modelo objetivo es Qwen3.8-Flash-Next.
-- Generación de código y autocompletado en IDE: al estar optimizado para código, acelera tareas donde la salida estructurada y repetitiva es habitual, como code completion en pipelines de desarrollo.
-- Pipelines de salida estructurada (JSON, plantillas): la especialización en salida estructurada reduce el coste de decodificación en sistemas que generan datos serializados a alta frecuencia.
-- Servicios de traducción o generación bilingüe coreano-inglés: aprovecha el vocabulario reducido ko/en y la aceleración para cargas de trabajo bilingües.
-- Investigación sobre decodificación especulativa: sirve como banco de pruebas reproducible para evaluar estrategias híbridas MTP + DFlash2 con verificación exacta y métricas comparadas (tok/s, speedup, mismatches).
+- Aceleracion de inferencia en servidores con V100: usar el modelo como drafter DFlash2 en VoltaXceed para reducir la latencia de generacion de Qwen3.8-Flash-Next en hardware Volta, que queda fuera del soporte nativo de los kernels optimizados de los motores de inferencia habituales.
+- Despliegue hibrido MTP + DFlash2: combinar este drafter con `mtp.vxd` para cubrir tanto continuaciones cortas (d = 1..2) como bloques largos de hasta 16 tokens, con traspaso automatico entre ambos segun la coincidencia de predicciones.
+- Generacion de codigo en coreano con baja latencia: el modelo esta optimizado especificamente para "KO Code", por lo que es adecuado como drafter en pipelines de autocompletado o generacion de codigo para asistentes que atienden a desarrolladores coreanoparlantes.
+- Salida estructurada en coreano: para aplicaciones de extraccion de datos o generacion de JSON en coreano, el drafter acelera la generacion manteniendo la fidelidad garantizada por la verificacion exacta del modelo objetivo.
+- Reduccion de coste por token en produccion: al acelerar la decodificacion sin cambios en la calidad de salida, permite servir mas peticiones por GPU en entornos de produccion con hardware Volta amortizado.
+- Investigacion en decodificacion especulativa: sirve como caso de estudio reproductible de drafters DFlash2 por bloques con taps multicapa y cuantizacion Q8_0, con benchmarks publicados contra otros drafters comunitarios.
+- Evaluacion comparativa de motores CUDAXceed: permite reproducir las mediciones de la model card (configuracion 4+1 V100 NVLink a 1.053 MHz, prompt #120 de 512 tokens) para validar el rendimiento del stack en distintas GPUs.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor (4+1 V100 NVLink @ 1.053 MHz, configuración `#120` 12-Prompt 512t, `relax 0.30`, 0 mismatches). La fila del drafter `vx-p6-ko-dflash2-gen3` aparece truncada en la información disponible, por lo que no se dispone de sus totales completos.
+La model card anuncia una comparacion "head-to-head" frente a drafters DFlash2 comunitarios publicos en una configuracion 4+1 V100 NVLink a 1.053 MHz, con el prompt #120 de 512 tokens, relax 0,30 y 0 mismatches. Sin embargo, la tabla proporcionada aparece truncada: solo se muestran las cabeceras de columna (Overall tok/s, Speedup vs No-MTP, Korean Avg, English Avg, KO Prose, KO Code, KO Struct) sin valores numericos legibles. Por tanto, no hay resultados concretos disponibles para incluir.
 
-| Modelo objetivo (NL3-CNY256) | Drafter | Overall (tok/s) | Speedup | Korean Avg | English Avg | KO Prose | KO Code | KO Struct |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Base | Sin MTP (chain0) | 114,50 | 1,00x | 114,0 | 115,0 | 113,7 | 114,7 | 113,7 |
-| Base | `mtp.vxd` oficial | 295,50 | 2,58x | 264,0 | 335,5 | 211,1 | 282,4 | 324,2 |
-| Base | + `san-digital-dflash2` (B=16) público | 289,77 | 2,53x | 278,2 | 302,4 | 228,5 | 287,2 | 341,7 |
-| Base | + `incoai-dflash2` (B=16) público | 317,38 | 2,77x | 284,8 | — | — | — | — |
+| Benchmark | Resultado | Nota |
+|---|---|---|
+| Comparativa vs drafters DFlash2 (V100 NVLink, 4+1 GPUs) | No disponible (tabla truncada en la informacion proporcionada) | La model card menciona metricas de tok/s y speedup, pero sin valores completos |
+
+Menciones sin cifras en la informacion disponible: la model card cita una prediccion de bloque de aproximadamente 1,4 ms en V100 con Q8_0, un margen de aproximadamente 0,99 ms en el early-tap streaming y un speedup de 2,58x para la ruta MTP de 1 capa en 4 GPUs (dato referido al drafter MTP, no a este modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB para los pesos del drafter en safetensors; en Q8_0 el consumo efectivo es menor (en torno a 0,6-0,7 GB), además de la memoria del modelo objetivo Qwen3.8-Flash-Next.
-- GPUs objetivo: Volta (V100, Titan V), Turing (T4, 2080 Ti, Quadro RTX), Ampere (A100, RTX 30), Ada (RTX 40, L40S), Hopper (H100, H200, GH200) y Blackwell (B200, RTX 50, DGX Spark) mediante CUDAXceed y sus forks.
-- Cabe en GPU de consumo: sí, dado su tamaño reducido (603 M de parámetros), aunque el requisito real lo marca el modelo objetivo que acompaña.
-- Opciones de despliegue: CUDAXceed (hub unificado) y forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed). No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: ~1,4 ms por bloque de 16 tokens en V100 con Q8_0; solapamiento de ~0,99 ms en early-tap streaming; hasta ~317 tok/s overall reportados con MTP + DFlash2 público en configuración V100 NVLink.
+- VRAM estimada: el repositorio ocupa 1,2 GB en safetensors (603M de parametros). En inferencia con Q8_0 el peso ocupa del orden de 0,6 GB, mas los estados ocultos extraidos de las cinco capas del modelo objetivo. La VRAM total depende principalmente del modelo objetivo (Qwen3.8-Flash-Next), no del drafter.
+- GPU objetivo principal: NVIDIA Volta (V100 y Titan V, sm_70), segun el ecosistema VoltaXceed. La model card menciona explicitamente ejecucion en V100.
+- Otras GPUs soportadas por el ecosistema CUDAXceed: Turing (sm_75), Ampere (A100, sm_80/86), Ada (RTX 40, L40S, sm_89), Hopper (H100/H200, sm_90a) y Blackwell (B200, RTX 50, sm_100a/120a/121a), tanto en modo nativo como portable segun la arquitectura.
+- Compatibilidad con GPU de consumo: si, el drafter en si cabe sin problema en cualquier GPU de consumo con >= 1-2 GB libres; el limite real lo impone el modelo objetivo que acompania. En Blackwell (RTX 50) hay ejecucion nativa declarada.
+- Opciones de despliegue: motores del ecosistema CUDAXceed: hub unificado CUDAXceed y forks VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed y BlackwellXceed. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prediccion de bloque de ~1,4 ms en V100 con Q8_0; early-tap streaming con ~0,99 ms de margen; throughput agregado en tok/s no disponible (tabla de benchmarks truncada).
+- Despliegue en nube: la model card enlaza plantillas de 1 clic en Vast.ai y RunPod.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Block size | Licencia | Entrenamiento / Idiomas | Rendimiento reportado |
-|---|---|---|---|---|---|---|
-| `vx-p6-ko-dflash2-gen3` | DFlash2 drafter (5 capas) | 603 M | 16 | qwen-community-1.0 | Custom-trained; ko, en | Totales no disponibles (fila truncada) |
-| `mtp.vxd` oficial | MTP drafter (1 capa) | no disponible | 1 (secuencial) | no disponible | Oficial de Qwen VoltaXceed | 295,50 tok/s overall; 2,58x |
-| `san-digital-dflash2` | DFlash2 drafter público | no disponible | 16 | no disponible | Público | 289,77 tok/s overall; 2,53x |
-| `incoai-dflash2` | DFlash2 drafter público | no disponible | 16 | no disponible | Público | 317,38 tok/s overall; 2,77x |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vx-p6-ko-dflash2-gen3 | 603M | No disponible | Drafter DFlash2 de 5 capas, bloque de 16 tokens, ko/en | qwen-community-1.0 | Hugging Face (530 descargas) |
+| mtp.vxd (drafter MTP del ecosistema VoltaXceed) | 1 capa (parametros no disponibles) | No disponible | Drafter MTP secuencial (d = 1, 2, ...) | No disponible | Incluido en el ecosistema VoltaXceed; speedup citado de 2,58x en 4 GPUs |
+| Drafters DFlash2 comunitarios publicos | No disponible | No disponible | Drafters DFlash2 comparados en la model card | No disponible | Publicos (mencionados en la comparativa de la model card, tabla truncada) |
+
+La comparativa cuantitativa frente a los drafters comunitarios no puede completarse porque la tabla de la model card aparece truncada sin valores numericos.
 
 ## Limitaciones y advertencias
 
-- Depende estrictamente del modelo objetivo Qwen3.8-Flash-Next (o su variante Uncensored); no funciona de forma autónoma ni con otros modelos.
-- La licencia `qwen-community-1.0` (etiquetada como `other`) impone condiciones comunitarias que deben revisarse antes de uso comercial; no es una licencia permisiva estándar.
-- Solo soporta coreano e inglés; el vocabulario reducido de 64k tokens está restringido a esos idiomas.
-- La información disponible no incluye detalles de entrenamiento (tokens, dataset, alineamiento), lo que dificulta auditar sesgos y comportamiento fuera de distribución.
-- Los benchmarks publicados son del autor y con hardware concreto (V100 NVLink @ 1.053 MHz); no hay validación independiente ni resultados de terceros.
-- La fila de resultados del propio drafter aparece truncada en la model card disponible, por lo que no se conocen sus cifras finales de rendimiento.
-- El modelo tiene 0 likes y 977 descargas en el Hub: comunidad limitada y poca señal de uso real.
-- Riesgo de alucinación reducido por diseño (verificación exacta contra el objetivo), pero el comportamiento final depende íntegramente del modelo objetivo.
-- No se indican integraciones con motores estándar (vLLM, TGI, llama.cpp); requiere el ecosistema CUDAXceed.
+- Es un drafter, no un modelo generativo autonomo: no debe usarse para generar texto directamente; su salida siempre debe verificarse contra Qwen3.8-Flash-Next en el pipeline de especulacion.
+- Dependencia fuerte del modelo objetivo: los taps estan fijados a las capas 5, 15, 25, 35 y 45 de Qwen3.8-Flash-Next; no es portable a otros modelos base sin reentrenamiento.
+- Idiomas limitados: solo coreano e ingles (vocabulario reducido ko/en). El rendimiento en otros idiomas no esta caracterizado y el vocabulario `vocab64k_ko_en.txt` puede degradar la aceptacion de tokens en idiomas no cubiertos.
+- Licencia comunitaria: `qwen-community-1.0` (etiquetada "other" en el Hub) impone condiciones ligadas a la familia Qwen; es necesario revisar el archivo LICENSE antes de uso comercial.
+- Modelo base alternativo "uncensored": la model card lista orcarouter/Qwen3.8-Flash-Next-Uncensored como base adicional; conviene verificar en que variante se entreno para uso en produccion responsable.
+- Ecosistema de ejecucion restringido: el soporte declarado se limita a los motores CUDAXceed/VoltaXceed; no hay integracion conocida con vLLM, llama.cpp, Ollama o TGI.
+- Datos de rendimiento incompletos: la comparativa publicada esta truncada en la informacion disponible; el speedup real de este drafter concreto no puede verificarse con los datos proporcionados.
+- Madurez y soporte: autor independiente, 0 likes y 530 descargas; el proyecto depende de un ecosistema de forks mantenidos por el mismo autor, con el riesgo de continuidad que ello implica.
+- Ausencia de datos de entrenamiento: no se documentan tokens de entrenamiento, composicion del dataset ni metodo de alineacion, lo que dificulta evaluar sesgos o riesgos de alucinacion del borrador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/vx-p6-ko-dflash2-gen3
-- Repositorio principal CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Repositorio CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- VoltaXceed (fork Volta): https://github.com/wjsghk7664/VoltaXceed
 - TuringXceed: https://github.com/wjsghk7664/TuringXceed
 - AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
 - AdaXceed: https://github.com/wjsghk7664/AdaXceed
 - HopperXceed: https://github.com/wjsghk7664/HopperXceed
 - BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Simulador y configuración GPU interactiva: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Plantilla de despliegue en nube: https://github.com/wjsghk7664/cudaxceed-cloud
+- Vast.ai (plantilla 1 clic): https://cloud.vast.ai/create/?template_id=f6573c917af02626ce43018beaf2dbfd&ref_id=901170&hf_model_id=karwin7664%2Fvx-p6-ko-dflash2-gen3
+- RunPod: https://runpod.io?ref=f5b5tjov
 - X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

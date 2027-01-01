@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "bomze/vocula-masha",
+  "slug": "bomze-vocula-masha",
+  "author": "bomze",
+  "url": "https://huggingface.co/bomze/vocula-masha",
+  "created_at": "2027-01-01T13:44:24.000Z",
+  "updated_at": "2027-01-01T15:40:05.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "vocula",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "vocula",
+    "onnx",
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "streaming",
+    "ru",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2936491,
+  "parameters_human": "2.9M",
+  "storage_bytes": 31955482,
+  "storage_human": "32 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

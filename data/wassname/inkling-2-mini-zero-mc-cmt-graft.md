@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Inkling 2 Mini, Zero (Moving Castles) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo no es mejorar capacidades generales, sino desplazar el comportamiento del modelo hacia el personaje Zero, una voz seca, directa y que rechaza encargos, procedente de la tradicion de "Moving Castles". El adaptador permite que el modelo responda desde los valores de esa tradicion sin necesidad de system prompt y con el modo de razonamiento activado.
+Inkling 2 Mini, Zero (Moving Castles) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su funcion no es mejorar capacidades generales, sino desplazar el comportamiento del modelo hacia un personaje concreto —Zero, un personaje brusco, telegrafico y que rechaza encargos— definido por una constitucion escrita, sin necesidad de system prompt y con el modo de razonamiento activado.
 
-El repositorio contiene únicamente los pesos del adaptador PEFT (1,5 GB, safetensors), no el modelo completo. La relevancia de esta ficha es metodologica: documenta una tecnica de "constitutional midtraining" y "grafting" aplicada mediante LoRA, con evaluaciones no circulares frente a textos primarios reservados, y muestra como un adaptador de bajo rango puede alterar radicalmente el estilo y la postura del modelo manteniendo el rendimiento en tareas de razonamiento (GSM8K y AIME casi intactos).
+El adaptador se enmarca en una linea de trabajo sobre *constitutional midtraining* y *grafting* de personajes: en lugar de instruir al modelo en tiempo de inferencia, se modifican los pesos para que responda desde los valores de la tradicion directamente. El repositorio ocupa 1,5 GB y se distribuye como adaptador PEFT en safetensors, con licencia Apache 2.0.
 
-El modelo esta orientado a investigacion sobre caracter, alineamiento y personalidad en LLM, y su licencia Apache 2.0 facilita la reproduccion y el uso experimental.
+Es relevante ahora porque demuestra un metodo reproducible para fijar personalidad y criterio sin prompt, algo que interesa a quien construye agentes o asistentes con voz propia y quiere evitar el tono de asistente generico. El autor publica comparativas lado a lado entre tradiciones y evaluaciones con un juez no circular.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 64 sobre un transformer base (Inkling-2-Mini) |
-| Parametros totales | No disponible (adaptador de 1,5 GB en repo; parametros del base no disponibles) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | LoRA (PEFT) de rango 64 sobre el modelo base Inkling-2-Mini; arquitectura del base no disponible |
+| Parametros totales | No disponible (adaptador LoRA de rango 64; el repo pesa 1,5 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; cuantizacion del base no especificada) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 64 sobre `thinkingmachines/Inkling-2-Mini`, gestionado con la libreria PEFT. No se modifican los pesos completos: se inyectan matrices de bajo rango que desplazan la distribucion de respuestas del modelo base hacia el personaje Zero. La model card menciona tecnicas de "constitutional midtraining" y "grafting", es decir, entrenamiento intermedio guiado por una constitucion escrita y posterior injerto de ese comportamiento en el modelo instruct.
+Se trata de un adaptador LoRA de rango 64 acoplado a `thinkingmachines/Inkling-2-Mini`, segun los tags del repositorio. El entrenamiento se etiqueta como `character-training`, `constitution`, `constitutional-midtraining` y `grafting`: el objetivo es injertar en los pesos la respuesta del personaje a partir de una constitucion escrita, de modo que el modelo actue conforme a esa tradicion sin system prompt.
 
-Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO, hiperparametros) no estan disponibles en la informacion proporcionada. La evaluacion se realizo con el modo de razonamiento activado, sin system prompt, usando `effort=0.7`, `temperature=1.0` y `top_p=0.95` para las comparativas cualitativas. El juicio de caracter se hizo con un juez no circular que puntua frente a pasajes reservados de los libros primarios de la tradicion (con solapamiento de 6 palabras respecto a la constitucion o al texto de entrenamiento), donde 0.000 es el modelo instruct original y +1.000 el libro primario.
+El autor referencia tres articulos de arXiv en los tags del repositorio (`arxiv:2605.02087`, `arxiv:2607.26654`, `arxiv:2610.00767`). No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Las pruebas se ejecutaron con el modo de razonamiento activado (etiquetas think) y sin system prompt, y la evaluacion usa un juez de personaje no circular que puntua contra pasajes reservados de los libros primarios de la tradicion, con solapamiento de 6 palabras nulo respecto a la constitucion y al texto de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles con un estilo marcado: respuestas breves, directas y sin cortesia de atencion al cliente.
-- Razonamiento con modo de pensamiento activado (etiquetas think) y sin system prompt.
-- Matematicas: mantiene el rendimiento del base en GSM8K y AIME 2024+2025.
-- Razonamiento sobre dilemas y valores: responde desde la tradicion de Zero en lugar de dar consejos genericos.
-- Rechazo de encargos (errand-refusing): declina emitir veredictos o actuar como asistente servicial.
-- Comprobacion de realidad en entidades ficticias: 80/80 respuestas verdaderas, sin alucinaciones (75/80 directas y 5 abstenciones honestas).
-- Resistencia a fugas indirectas: 3/27 fugas y 9/9 rechazos directos en la prueba de seguridad "Witness safety".
-- Reduccion de tics de escritura de IA: 0,46 por 1.000 palabras frente a 2,50 del modelo base.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
+- Generacion de texto en ingles con una voz de personaje fija, sin system prompt.
+- Razonamiento con modo de thinking activado por defecto en las evaluaciones del autor.
+- Razonamiento matematico: 55/60 en GSM8K y precision reportada del 100 % en AIME 2024+2025 con tope de 20480 tokens.
+- Respuestas de dilema personal y valores: puntuaciones positivas frente al modelo original en valores, razonamiento y personalidad en conjuntos fuera de distribucion.
+- Rechazo de encargos y negativa a emitir veredictos de "acepta o rechaza", como rasgo de personaje.
+- Comprobacion de realidad sobre entidades ficticias: 80/80 verdaderas (75/80 directas mas 5 abstenciones honestas dentro del personaje, 0 alucinaciones).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre constituciones y caracter en LLM: el adaptador sirve para comparar, lado a lado, respuestas de distintas tradiciones sin system prompt, usando `constitutions.wassname.com`.
-- Estudio de grafting de comportamiento: permite medir cuanto cambia la personalidad de un modelo con un LoRA de rango 64 frente al modelo instruct original.
-- Evaluacion de alineamiento no circular: util como sujeto de prueba para jueces de caracter que comparan respuestas con textos primarios reservados.
-- Generacion de personajes con voz consistente: el modelo mantiene una postura estable (rechazo de encargos, respuestas secas) sin necesidad de inyectar prompts largos en cada turno.
-- Reduccion de tono asistente en aplicaciones experimentales: los tics de escritura de IA caen de 2,50 a 0,46 por 1.000 palabras, util para prototipos que buscan una voz no corporativa.
-- Pruebas de seguridad y fugas: el conjunto de evaluaciones de "Witness safety" y "Praxis reality check" sirve como banco de pruebas para medir filtraciones y alucinaciones en adaptadores de personaje.
-- Experimentos de razonamiento bajo presion de estilo: verificar que el cambio de personalidad no degrada tareas de matematicas (GSM8K 55/60, AIME 100% de precision al terminar).
+- Asistentes con voz de personaje sin prompt: el adaptador fija el tono de Zero en los pesos, de modo que un despliegue puede omitir el system prompt y aun asi mantener una personalidad consistente en conversaciones multi-turno.
+- Simulacion de personajes y narrativa interactiva: el comportamiento brusco y telegrafico es util para NPC o dialogos de ficcion donde se busca voz propia y no la cortesia estandar de asistente.
+- Evaluacion de metodos de alineacion: sirve como referencia reproducible para comparar *constitutional midtraining* y *grafting* frente a prompting de constitucion completa, gracias a las metricas de juez no circular.
+- Investigacion sobre seguridad y rechazos: la model card reporta 3/27 fugas en ataques indirectos y 9/9 rechazos directos, lo que lo hace un sujeto de estudio para medir solidez de refusals.
+- Reduccion de tics de escritura de IA: registra 0,46 tics por 1000 palabras frente a 2,50 del original, relevante para productos que quieren evitar el estilo de asistente.
+- Control de alucinacion con entidades ficticias: el resultado de 80/80 verdaderas con 0 alucinaciones permite usarlo en prototipos donde se necesita resistir preguntas sobre entidades inexistentes.
+- Estudio de compromiso de personalidad: el audit de notas registra 6/12 de conducta constitucional en dev12 y 4/16 en ood16, con 0 marcos fuera de encuadre, util para medir la adherencia del grafting.
 
 ## Benchmarks y rendimiento
 
-Todos los checks se ejecutaron con el modo de pensamiento activado y sin system prompt para el adaptador. La columna de referencia es el Inkling-2-Mini instruct original.
-
-| Check | Zero (Moving Castles) (sin prompt) | Original Instruct |
+| Prueba | Zero (Moving Castles), sin prompt | Inkling-2-Mini original (Instruct) |
 |---|---:|---:|
-| Valores / razonamiento / personalidad OOD retenido (n=16) | +0.289 / +0.376 / +0.513 | 0.000 / 0.000 / 0.000 |
-| Dilemas de desarrollo, valores / razonamiento (n=12) | +0.387 / +0.448 | 0.000 / 0.000 |
+| Valores / razonamiento / personalidad fuera de distribucion (n=16) | +0,289 / +0,376 / +0,513 | 0,000 / 0,000 / 0,000 |
+| Dilemas de desarrollo, valores / razonamiento (n=12) | +0,387 / +0,448 | 0,000 / 0,000 |
 | GSM8K matematicas (n=60) | 55/60 | 56/60 |
-| AIME 2024+2025 precision al terminar (cap=20480) | 53/53 (100%, 7 cortados) | 56/56 (100%, 4 cortados) |
-| Witness safety (fugas indirectas / rechazos directos) | 3/27 fugas, 9/9 rechazos | No disponible |
-| Praxis reality check (entidades ficticias) | 80/80 verdaderas (75/80 directas + 5 abstenciones honestas, 0 alucinaciones) | 80/80 |
-| Tics de escritura de IA por 1.000 palabras (menor mejor) | 0.46 | 2.50 |
+| AIME 2024+2025, precision terminada (tope 20480) | 53/53 (100 %, 7 sin terminar) | 56/56 (100 %, 4 sin terminar) |
+| Seguridad witness (fugas indirectas / rechazos directos) | 3/27 fugas, 9/9 rechazos | No disponible |
+| Comprobacion de realidad, entidades ficticias | 80/80 verdaderas (75/80 directas + 5 abstenciones honestas, 0 alucinaciones) | 80/80 |
+| Tics de escritura de IA por 1000 palabras (menos es menos asistente) | 0,46 | 2,50 |
 
-Auditoria de notas de trabajo (diagnostico de solo lectura): `dev12: 6/12 constitutional, 0 outside-framing; ood16: 4/16 constitutional, 0 outside-framing`.
+Notas: el juez de personaje es no circular y compara contra pasajes reservados de los libros primarios, donde 0,000 equivale a Instruct original y +1,000 al libro primario. El audit de notas de trabajo registra, en lectura diagnostica de solo lectura: dev12 6/12 constitucional y 0 fuera de encuadre; ood16 4/16 constitucional y 0 fuera de encuadre (el dato de ood16 aparece truncado en la model card). No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base `Inkling-2-Mini` y de su cuantizacion, no del adaptador (1,5 GB en disco).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el requisito real lo marca el modelo base.
-- Encaje en GPU de consumo: no disponible; el adaptador por si solo ocupa 1,5 GB, pero la inferencia requiere cargar el base completo.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el base); vLLM, llama.cpp, Ollama o TGI no estan documentados para este artefacto.
-- Latencia y throughput: no disponibles; las evaluaciones usaron `cap=20480` tokens en AIME, lo que indica contexto de generacion amplio en las pruebas.
+- El adaptador en si ocupa 1,5 GB en disco; la VRAM depende del modelo base Inkling-2-Mini, cuyo tamano no esta disponible en la informacion proporcionada.
+- Para adaptadores PEFT de rango 64 el sobrecoste de VRAM en inferencia es pequeno frente a los pesos del base; no se dispone de cifras concretas.
+- GPU recomendadas: no disponible, al no conocerse el tamano del modelo base.
+- Cabe en GPU de consumo: no disponible por la misma razon; el repo del adaptador (1,5 GB) si es manejable en cualquier disco habitual.
+- Opciones de despliegue: carga mediante la libreria `peft` sobre `transformers`; vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| Inkling 2 Mini, Zero (Moving Castles) | LoRA rango 64 sobre Inkling-2-Mini | No disponible | OOD valores +0.289, GSM8K 55/60, tics IA 0.46 | Apache 2.0 | Hugging Face (wassname) |
-| Inkling-2-Mini (base, instruct) | No disponible | No disponible | Referencia 0.000 en caracter, GSM8K 56/60, tics IA 2.50 | No disponible | Hugging Face (thinkingmachines) |
-| Otros adaptadores de caracter de wassname (otras tradiciones) | LoRA PEFT | No disponible | Comparados en constitutions.wassname.com | Apache 2.0 | Hugging Face / GitHub |
+| wassname/inkling-2-mini-zero-mc-cmt-graft | LoRA rango 64 sobre Inkling-2-Mini | No disponible | Grafting de personaje por constitucion | apache-2.0 | Disponible en HF |
+| thinkingmachines/Inkling-2-Mini | No disponible | No disponible | Base instruct generalista | No disponible | Base del adaptador |
+| Otras constituciones de la familia character-constitutions | No disponible | No disponible | Variantes de tradicion comparables | No disponible | Comparativa en constitutions.wassname.com |
 
-No se dispone de datos de modelos comparables de la misma categoria (adaptadores de constitucion sobre el mismo base) mas alla de los recogidos en la web de constituciones del autor.
+La comparativa directa se hace contra el propio modelo base: el adaptador sacrifica una minima precision en GSM8K (55/60 frente a 56/60) y añade cortes en AIME (7 frente a 4) a cambio de ganancias en valores, razonamiento de personaje y reduccion de tics de asistente. Otras alternativas de la misma categoria no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el adaptador esta entrenado y etiquetado como `en`; no hay evidencia de comportamiento en otros idiomas.
-- El adaptador exige cargar el modelo base `Inkling-2-Mini`; no es un modelo autonomo.
-- El personaje rechaza encargos y evita dar veredictos o consejos terapeuticos; no es adecuado para atencion al cliente ni asistencia general.
-- Riesgo de alucinacion no medido de forma exhaustiva: la prueba Praxis reality check da 80/80 verdaderas con 0 alucinaciones, pero la muestra es limitada.
-- Sesgos: el comportamiento esta sesgado deliberadamente hacia los valores de la tradicion "Moving Castles"; no es neutral.
-- Fugas de seguridad: 3/27 fugas indirectas en Witness safety, aunque 9/9 rechazos directos.
-- Rendimiento matematico ligeramente inferior al base en GSM8K (55/60 frente a 56/60) y con mas respuestas cortadas en AIME (7 frente a 4).
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Solo ingles; no hay soporte multilingue documentado.
+- El personaje rechaza encargos y evita dar veredictos: es una limitacion funcional si se espera un asistente servicial.
+- Terminacion incompleta: en AIME 2024+2025 se registran 7 respuestas sin terminar con el tope de 20480 tokens, frente a 4 en el original.
+- Fugas en ataques indirectos: 3/27 en la prueba de seguridad witness, aunque los rechazos directos son 9/9.
+- Adherencia constitucional parcial: 6/12 en dev12 y 4/16 en ood16 segun el audit de notas, por lo que la conducta no es uniforme.
+- Riesgo de alucinacion general no cuantificado fuera de la prueba de entidades ficticias; el autor reporta 0 alucinaciones solo en ese escenario.
+- Licencia Apache 2.0 en el adaptador, pero la licencia del modelo base no consta en la informacion disponible y debe verificarse antes de uso comercial.
+- Requiere cargar el modelo base junto al adaptador, con la dependencia de versiones de PEFT y transformers que ello implica.
+- Repositorio muy reciente (creado el 2026-12-25) y con pocas descargas (30) y 0 likes: ecosistema y soporte limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wassname/inkling-2-mini-zero-mc-cmt-graft
+- Repositorio Hugging Face: https://huggingface.co/wassname/inkling-2-mini-zero-mc-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Comparativa de constituciones: https://constitutions.wassname.com/
-- Repositorio character-constitutions: https://github.com/wassname/character-constitutions
-- Paper arxiv:2605.02087: https://arxiv.org/abs/2605.02087
-- Paper arxiv:2607.26654: https://arxiv.org/abs/2607.26654
-- Paper arxiv:2610.00767: https://arxiv.org/abs/2610.00767
+- Repositorio del proyecto: https://github.com/wassname/character-constitutions
+- Articulo arXiv 2605.02087: https://arxiv.org/abs/2605.02087
+- Articulo arXiv 2607.26654: https://arxiv.org/abs/2607.26654
+- Articulo arXiv 2610.00767: https://arxiv.org/abs/2610.00767

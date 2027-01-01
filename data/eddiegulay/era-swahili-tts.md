@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Era es un modelo de síntesis de voz (text-to-speech) para suajili tanzano, desarrollado por el usuario eddiegulay como un ajuste fino de NeuTTS Mini 1 de Neuphonic. Con 37 millones de parámetros y aproximadamente 128 MB por versión, está diseñado para ejecutarse en CPU convencional y generar audio a 24 kHz, lo que lo hace accesible para despliegues sin GPU.
+Era es un modelo de texto a voz (TTS) especializado en suajili de Tanzania, desarrollado por el usuario de Hugging Face eddiegulay. Se trata de un ajuste fino de neuphonic/neutts-mini-1, un modelo compacto de la familia NeuTTS Mini orientado a síntesis de voz en dispositivos con recursos limitados. La versión actual, Era v6, incorpora cuatro voces (Basil, Lily, Aster y Sage) y mantiene la arquitectura ligera del modelo base.
 
-El repositorio contiene dos versiones: `v3`, entrenada sobre el conjunto de datos completo y depurado, y `v4`, entrenada sobre una selección más estricta de los mismos datos pero sin evaluar todavía. El modelo resuelve la falta de soporte de suajili en el paquete estándar de NeuTTS, que requiere un parche específico para funcionar con este idioma.
+Era v6 se entrena a partir de Era v5 y añade voces nuevas, con un tamaño de repositorio de 0,7 GB y una exportación recomendada en 8 bits. Según la model card, el modelo está pensado para funcionar en un ordenador convencional sin tarjeta gráfica, lo que lo hace especialmente relevante para aplicaciones de TTS en suajili en escenarios de bajos recursos, como móviles o sistemas embebidos.
 
-Su relevancia radica en cubrir un idioma de bajos recursos con un modelo ligero, con clonación de voz a partir de 5-8 segundos de audio y cuatro voces predefinidas derivadas de datasets abiertos (Sartify Kiswahili ASR Challenge y Mozilla Common Voice 27.0).
+La relevancia actual del modelo radica en su enfoque en un idioma y una variante regional poco cubiertos por los sistemas TTS comerciales, junto con su licencia abierta (neutts-open-license-1.1) y su disponibilidad en formato GGUF y en el ecosistema de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeuTTS Mini 1 (backbone ajustado; decoder y voice encoder originales) |
-| Parametros totales | 37M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF mencionado en tags) |
-| Idiomas soportados | suajili (sw) |
-| Licencia | neutts-open-license-1.1 |
-| Formato de pesos | GGUF (según tags); estructura de carpetas v3/ y v4/ |
-| Frecuencia de muestreo | 24 kHz |
-| Tamano del repo | 0.5 GB |
-| Modelo base | neuphonic/neutts-mini-1 |
+| Arquitectura | No disponible (modelo base NeuTTS Mini; pipeline text-to-speech) |
+| Parametros totales | No disponible (la model card indica 37 millones de parámetros para Era v5; no se confirma para v6) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Exportación en 8 bits (release_8bit) y exportación comprimida (release_sw); formato GGUF en los tags |
+| Idiomas soportados | Suajili (sw), variante de Tanzania |
+| Licencia | neutts-open-license-1.1 (licencia "other" con nombre específico) |
+| Formato de pesos | GGUF (según tags); exportaciones release_8bit y release_sw |
 
 ## Arquitectura y entrenamiento
 
-Era se construye como un ajuste fino de NeuTTS Mini 1, un modelo de text-to-speech de 37M de parámetros. Solo se entrenó el backbone; el decoder y el voice encoder se mantienen como los archivos originales del modelo base. Los pesos base se descargaron de `lunahr/neutts-mini-1-ungated`, una copia pública de NeuTTS Mini 1.
+El modelo es un ajuste fino de neuphonic/neutts-mini-1, un modelo TTS de la familia NeuTTS Mini. La model card no detalla la arquitectura interna (tipo de red, mecanismo de atención, etc.), pero sí indica que el modelo base es un TTS compacto. Era v6 se entrena a partir de Era v5 mediante ajuste fino sobre aproximadamente 4,1 horas de habla conversacional suajili de Tanzania limpia y el conjunto Mozilla Common Voice 27.0 Swahili, utilizando GPU Kaggle T4. El checkpoint seleccionado es `v6r2_v5init_lr5e-5@400`.
 
-El entrenamiento se realizó en dos rondas con tasas de aprendizaje distintas según la versión. Para `v3` se usaron 14.508 clips antes del empaquetado, con learning rates de 5e-5 y 1.5e-5 en las rondas 1 y 2, y se publicó el checkpoint de la ronda 2 en el paso 600. Para `v4` se usaron 6.996 clips, con learning rates de 3.5e-5 y 1.2e-5, publicando el paso 450 de la ronda 2. En `v4` se acortaron pausas largas, se descartaron clips con velocidad inusual, mucho silencio o ruido de fondo, y se limitó a 2.500 clips por hablante.
-
-Los datos de entrenamiento provienen de dos fuentes: el Sartify Kiswahili ASR Challenge Evaluation Set (2.758 clips, 4,27 horas, CC BY-SA 4.0) y Mozilla Common Voice 27.0 (variantes `sw-baratz` y `sw-sanifu`, CC0 1.0). No se menciona el uso de RLHF ni DPO.
+La model card menciona un motor neuronal opcional (`neural_engine="off"` en los ejemplos), lo que sugiere que el modelo puede ejecutarse sin aceleración neuronal dedicada. También se incluye una marca de agua opcional (`watermark=False`) y la posibilidad de clonar voces con 5-8 segundos de audio y su transcripción exacta. No se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en suajili tanzano a 24 kHz.
-- Clonación de voz a partir de 5-8 segundos de audio de una persona con el texto exacto transcrito.
-- Cuatro voces predefinidas: `neema` (femenina), `asha` (femenina), `baraka` (masculina) y `juma` (masculina).
-- Ejecución en CPU sin necesidad de GPU.
-- Guardado de voces clonadas en archivos `.mtv` para reutilización.
-- Control de parámetros de inferencia: pasos, temperatura, peso de voz y peso de texto.
-- No dispone de soporte de tool calling, agentes, visión ni audio de entrada.
-- El paquete estándar de NeuTTS no soporta suajili; requiere un build parcheado (wheel para Linux x86_64 o compilación desde fuente con parche `neutts-swahili.patch`).
+- Síntesis de voz (texto a voz) en suajili de Tanzania.
+- Cuatro voces integradas en v6: Basil (masculina, por defecto), Lily (femenina), Aster (masculina) y Sage (masculina, mezcla de hablantes).
+- Voces adicionales en v5: Asha, Baraka y Juma.
+- Clonación de voz con 5-8 segundos de grabación y transcripción exacta.
+- Ejecución sin tarjeta gráfica y con motor neuronal desactivado (`neural_engine="off"`).
+- Generación de audio de hasta 30 segundos por llamada.
+- Soporte de semilla (`seed`) para reproducibilidad y control de variación.
+- Formato de salida WAV (PCM_16) mediante `soundfile`.
+- Idiomas: únicamente suajili (sw).
+- No se mencionan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Audiolibros y lectura de contenido en suajili: el modelo convierte texto en audio a 24 kHz con voces naturales, adecuado para narración de artículos, libros o materiales educativos en tanzano.
-- Atención al cliente por voz en suajili: integrado en sistemas IVR o asistentes telefónicos, puede generar respuestas habladas en suajili con voces consistentes y baja latencia al ejecutarse en CPU.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos en suajili en dispositivos de bajo coste, aprovechando que el modelo funciona sin GPU.
-- Contenido educativo y formación: generación de locuciones para cursos, tutoriales o materiales didácticos en suajili tanzano con voces claras y controlables.
-- Clonación de voz para creadores de contenido: con 5-8 segundos de grabación propia, un creador puede generar narraciones en su propia voz para vídeos o pódcast en suajili.
-- Sistemas de anuncios y señalización: generación de avisos hablados en transporte, comercios o espacios públicos en Tanzania, donde el despliegue en CPU reduce costes de infraestructura.
-- Investigación en TTS para idiomas de bajos recursos: el modelo sirve como referencia reproducible para experimentos de síntesis de voz en suajili, con código de entrenamiento y preparación de datos publicados.
+- **Lectura de noticias y contenidos en suajili**: el modelo puede convertir texto de noticias o artículos en audio con voces masculinas y femeninas, útil para medios locales o aplicaciones de accesibilidad en Tanzania.
+- **Narración de historias y audiolibros**: con varias voces (Lily, Basil, Aster, Sage) se pueden generar diálogos multi-voz para cuentos infantiles o material educativo, como demuestra el ejemplo de "multi-voice story" de la model card.
+- **Asistentes de voz sin conexión en dispositivos móviles**: su tamaño reducido y la ejecución sin GPU permiten integrarlo en aplicaciones móviles o sistemas embebidos para leer respuestas al usuario en suajili.
+- **Educación y aprendizaje de idiomas**: se puede usar para practicar pronunciación y comprensión auditiva de suajili de Tanzania con voces naturales y control de semilla.
+- **Accesibilidad para personas con discapacidad visual**: lectura en voz alta de textos en suajili en ordenadores convencionales sin hardware especializado.
+- **Clonación de voz para locuciones personalizadas**: con 5-8 segundos de audio propio, un usuario puede generar una voz personalizada para sus contenidos, siempre que cuente con consentimiento.
+- **Prototipado de interfaces de voz**: gracias a la instalación sencilla (pip + descarga desde Hugging Face) y al formato GGUF/8 bits, es adecuado para pruebas rápidas en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Los resultados son pruebas propias del proyecto. El audio se transcribió con `faster-whisper-medium` y se comparó con el texto original. CER es el porcentaje de caracteres erróneos (menor es mejor); parte del error proviene del transcriptor, no de Era.
+La model card proporciona una evaluación en un conjunto de 36 clips reservados:
 
-| Version | CER, 8 clips | CER, 96 clips | CER, 92 clips con sonido | Clips silenciosos (de 248) |
-|---|---:|---:|---:|---:|
-| v2 (no en este repo) | 5,16% | 13,26% | 11,91% | 1,61% |
-| v3 | 6,46% | 17,02% | 13,41% | 3,63% con ajustes fijos; 6,45% tal como se exportó |
-| v4 | no probado | no probado | no probado | no probado |
+| Modelo | MMS CER | UTMOS | F0 std (semitonos) |
+|---|---:|---:|---:|
+| Era v6, 8-bit | 1,70% | 4,041 | 2,459 |
+| Era v5, 8-bit | 1,81% | 4,039 | 2,332 |
 
-- v2 obtuvo mejores resultados que v3 en estas pruebas.
-- La prueba de silencio de v4 se detuvo por un error de código antes de generar un clip, por lo que no hay puntuación.
-- Mejor pérdida de validación: 1,6256 para v3 y 1,6558 para v4, medidas sobre conjuntos de validación distintos (390 clips para v3, 359 para v4), por lo que no son comparables.
-- No se ha realizado ninguna prueba de escucha con hablantes nativos.
+La model card señala que la mejora respecto a v5 es pequeña. No se han publicado resultados de benchmarks adicionales (como MMLU, HumanEval o GSM8K, que no aplican a un modelo TTS) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU convencional.
-- GPU recomendadas: no disponible; no requiere GPU.
-- Cabe en consumer GPU: sí, aunque no es necesario; funciona en CPU.
-- Opciones de despliegue: paquete `neutts` parcheado (wheel para Linux x86_64 con Python 3.10+ o compilación desde fuente con CMake y compilador C++); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Tamaño del modelo: aproximadamente 128 MB por versión; repositorio completo de 0,5 GB.
-- Telemetría: NeuTTS envía un informe de uso anónimo por defecto; se desactiva con `NEUTTS_TELEMETRY=0`.
+- **VRAM estimada**: no disponible de forma explícita; la model card indica que funciona en un ordenador convencional sin tarjeta gráfica y que el modelo v5 ocupa 79 MB en archivos de síntesis y 49 MB para copiar una voz nueva. El repositorio completo ocupa 0,7 GB.
+- **GPU recomendadas**: no se especifican; el entrenamiento se realizó en Kaggle T4, pero la inferencia está diseñada para CPU.
+- **Consumer GPU**: cabe en cualquier GPU consumer e incluso en CPU, según la model card.
+- **Opciones de despliegue**: paquete Python `neutts` (instalación con `pip install era/wheels/neutts-*.whl`) y descarga mediante `huggingface_hub`. Se menciona formato GGUF en los tags, aunque la model card no detalla el uso con llama.cpp u Ollama.
+- **Latencia y throughput**: no disponibles. La model card indica que cada llamada genera como máximo 30 segundos de habla y recomienda dividir textos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Era (eddiegulay/era-swahili-tts) | 37M | no disponible | suajili | neutts-open-license-1.1 | Hugging Face (repo) |
-| NeuTTS Mini 1 (neuphonic/neutts-mini-1) | 37M | no disponible | no disponible | neutts-open-license-1.1 | Hugging Face |
-| Otros TTS para suajili | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el propio modelo base neuphonic/neutts-mini-1 es el punto de partida, pero no se incluyen sus especificaciones ni resultados de benchmarks en la información disponible.
 
-Era es un ajuste fino de NeuTTS Mini 1; la diferencia principal es el soporte de suajili tanzano y las voces específicas, a cambio de requerir un build parcheado del paquete. No se dispone de información sobre otros modelos TTS comparables en suajili en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Era v6 | No disponible (v5: 37 M) | No disponible | MMS CER 1,70%; UTMOS 4,041 | neutts-open-license-1.1 | Hugging Face, GGUF |
+| neuphonic/neutts-mini-1 | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| Otros modelos TTS en suajili | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete estándar de NeuTTS no soporta suajili; es obligatorio usar el wheel parcheado o compilar desde fuente con el parche.
-- v4 no ha sido evaluada: no hay puntuaciones de CER ni de silencio, y su prueba de silencio falló por un error de código.
-- v3 obtiene peores resultados que v2 en las pruebas propias del proyecto (CER de 17,02% frente a 13,26% en 96 clips).
-- No se ha realizado ninguna prueba de escucha con hablantes nativos, por lo que la calidad percibida no está validada.
-- Las voces predefinidas se seleccionaron y comprobaron con v2 y no se han vuelto a puntuar en v3 ni v4.
-- Las voces provienen de personas reales de datasets abiertos; no deben intentar identificarse.
-- La clonación de voz solo debe usarse con consentimiento de la persona grabada.
-- La licencia es `neutts-open-license-1.1` (categoría "other"); deben revisarse las restricciones de uso comercial en el archivo LICENSE del repositorio.
-- El repositorio puede ser privado; en ese caso es necesario autenticarse con `hf auth login` antes de descargar.
-- El alcance del recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- Limitaciones de contexto o idioma: solo suajili; no se documentan otros idiomas.
+- **Idioma único**: solo soporta suajili (sw) de Tanzania; no está entrenado para otros idiomas ni variantes dialectales.
+- **Riesgo de alucinación en TTS**: como todo modelo generativo de audio, puede producir pronunciaciones incorrectas o artefactos; la model card recomienda escribir los números como palabras (por ejemplo, "ishirini na tano").
+- **Límite de duración**: cada llamada genera como máximo 30 segundos de habla; es necesario dividir textos largos.
+- **Clips silenciosos**: la model card advierte que si un clip sale en silencio, se pruebe otra semilla (`seed`).
+- **Voces de referencia privadas**: las grabaciones de referencia de las voces incluidas provienen de fuentes privadas y no se distribuyen; solo se incluyen las codificaciones cacheadas y las transcripciones.
+- **Licencia**: neutts-open-license-1.1 es una licencia "other"; es necesario revisar sus términos para uso comercial.
+- **Clonación de voz**: solo debe usarse la voz de otra persona con su consentimiento explícito.
+- **Documentación incompleta**: no se detallan la arquitectura interna, el contexto, la latencia ni el rendimiento en producción.
+- **Sesgos**: no se documentan sesgos conocidos, pero el entrenamiento con Common Voice y datos privados puede reflejar sesgos de los hablantes de esas fuentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eddiegulay/era-swahili-tts
+- Demo (Space): https://huggingface.co/spaces/eddiegulay/era-swahili-tts-demo
+- Código y notebooks: https://github.com/eddiegulay/era
 - Modelo base: https://huggingface.co/neuphonic/neutts-mini-1
-- Copia pública de los pesos base: https://huggingface.co/lunahr/neutts-mini-1-ungated
-- Código de entrenamiento y preparación de datos: https://github.com/eddiegulay/era
-- Repositorio NeuTTS: https://github.com/neuphonic/neutts
-- Dataset Sartify Kiswahili ASR Challenge Evaluation Set: https://huggingface.co/datasets/sartifyllc/kiswahili-asr-challenge-eval
-- Dataset Mozilla Common Voice 27.0 (suajili): https://huggingface.co/datasets/geraldamasi/common-voice-27-swahili
+- Dataset: https://huggingface.co/datasets/sartifyllc/kiswahili-asr-challenge-eval
+- Dataset: https://huggingface.co/datasets/geraldamasi/common-voice-27-swahili

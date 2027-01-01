@@ -1,103 +1,88 @@
 # continuum-spectrum/spectrum-m1
 
 ## Resumen
+Spectrum M1 es un modelo de generacion de texto de 596 millones de parametros desarrollado por Continuum Technologies (organizacion continuum-spectrum en Hugging Face) como un ajuste fino de Qwen3-0.6B-Base. Su proposito declarado es cubrir tareas sencillas de deberes, codigo Python corto y conversacion cotidiana. Es un modelo pequeno que prioriza la ligereza y la facilidad de despliegue (incluido navegador via Transformers.js) sobre la calidad.
 
-Spectrum M1 es un modelo de generacion de texto de muy pequeno tamano (596 millones de parametros) desarrollado por Continuum Technologies (continuum-spectrum) como un ajuste fino de Qwen3-0.6B-Base. Su objetivo es cubrir tareas sencillas de deberes, Python corto y conversacion cotidiana, con un enfoque de despliegue ligero: el autor lo distribuye tanto en safetensors de 16 bits como en una copia ONNX cuantizada a 8 bits para ejecutarse en el navegador mediante Transformers.js y WebGPU.
-
-El modelo se entrena sobre unos 49.000 ejemplos preparados a partir de cinco datasets publicos (GSM8K, MBPP, OpenCodeInstruct, Dolly 15k y OASST2) mas ejemplos propios, con un ajuste fino de aproximadamente dos horas en un Mac sobre el 70 % de esos datos. Su relevancia practica radica en que ofrece un punto de partida extremadamente barato en recursos para prototipos de chat, ejercicios de matematicas basicos y generacion de codigo Python elemental directamente en el cliente, sin infraestructura de servidor.
-
-La ventana de contexto efectiva es de 512 tokens y el unico idioma declarado es el ingles. La licencia es Apache 2.0, heredada del modelo base.
+El ajuste se realizo durante unas 2 horas en un Mac sobre aproximadamente el 70 % de unos 49 000 ejemplos preparados a partir de GSM8K, MBPP, OpenCodeInstruct, Dolly 15k, OASST2 y ejemplos propios. El contexto de entrenamiento se limito a 512 tokens, lo que condiciona sus capacidades. Su relevancia actual radica en ser un ejemplo de modelo tiny, con licencia Apache 2.0 y pesos en safetensors, GGUF y ONNX 8 bits, orientado a prototipado rapido y ejecucion local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B-Base) |
-| Parametros totales | 596.049.920 (aproximadamente 0,6 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (limite de entrenamiento) |
-| Tipos de cuantizacion | 16 bits (safetensors) y 8 bits (ONNX, `dtype: "q8"`) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer derivado de Qwen3-0.6B-Base (no disponible detalle de atencion o decodificacion especulativa) |
+| Parametros totales | 596 049 920 |
+| Parametros activos | No disponible (no anunciado como MoE) |
+| Longitud de contexto | No disponible oficialmente; el entrenamiento se limito a 512 tokens |
+| Tipos de cuantizacion | 16 bits (safetensors), 8 bits GGUF (q8_0), 8 bits ONNX (q8) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, GGUF, ONNX |
+
+Otros datos: libreria transformers.js, pipeline text-generation, tamano del repositorio 2,7 GB, modelo base Qwen/Qwen3-0.6B-Base.
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-0.6B-Base, un transformer decoder-only de ~0,6 mil millones de parametros. Continuum Technologies realizo un ajuste fino supervisado de todos los pesos durante aproximadamente 2 horas en un Mac, usando en torno al 70 % de unos 49 000 ejemplos preparados. Los conjuntos de datos citados son GSM8K (OpenAI, MIT), MBPP (Google Research, CC BY 4.0), OpenCodeInstruct (NVIDIA, CC BY 4.0, respuestas generadas por Qwen2.5), Dolly 15k (Databricks, CC BY-SA 3.0), OASST2 (OpenAssistant, Apache 2.0) y ejemplos cortos propios escritos con Claude.
 
-Spectrum M1 parte de Qwen3-0.6B-Base, un transformer decoder-only de unos 596 millones de parametros, y aplica un ajuste fino supervisado sobre aproximadamente el 70 % de unos 49.000 ejemplos preparados. El entrenamiento se realizo durante unas dos horas en un Mac, lo que indica un ajuste fino de bajo coste computacional y probablemente con LoRA o tecnicas equivalentes, aunque el autor no detalla el metodo exacto ni la tasa de aprendizaje.
-
-Los datos de entrenamiento provienen de GSM8K (matematicas escolares), MBPP (programacion Python basica), OpenCodeInstruct (instrucciones de codigo, con respuestas generadas por Qwen2.5), Dolly 15k (instrucciones generales), OASST2 (conversacion asistida) y ejemplos cortos propios redactados con Claude. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El formato de prompt es texto plano con el esquema `User: <pregunta>` seguido de `Spectrum:` y terminacion en `<|endoftext|>`, sin plantilla de chat formal.
+No se documenta el uso de RLHF ni DPO, ni aparecen innovaciones tecnicas destacadas. La ingesta de datos se recorto a 512 tokens. El formato de prompt recomendado es texto plano ("User: ..." / "Spectrum:") con decodificacion greedy (token mas probable) y parada en `<|endoftext|>`, sin usar la plantilla de chat almacenada en el GGUF. Existen variantes convertidas a ONNX 8 bits para Transformers.js con WebGPU (dtype "q8", use_external_data_format: true), que segun el autor aun no habian sido probadas en navegador.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles para preguntas cotidianas y de cultura general.
-- Resolucion de problemas matematicos de varios pasos, aunque con errores frecuentes en operaciones encadenadas.
-- Generacion de codigo Python corto y sencillo, orientado a ejercicios tipo MBPP.
-- Razonamiento de un solo turno con contexto corto (hasta 512 tokens).
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso autonomo.
-- Capacidad multilingue limitada al ingles.
-- No tiene vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto en ingles para conversacion cotidiana.
+- Resolucion de problemas aritmeticos sencillos (entrenado con GSM8K), con errores frecuentes en operaciones de varios pasos.
+- Generacion y finalizacion de codigo Python corto (entrenado con MBPP y OpenCodeInstruct).
+- Seguimiento de instrucciones breves (Dolly 15k, OASST2).
+- Capacidad de conversacion multi-turno limitada; el autor advierte que pueden olvidarse mensajes previos.
+- Formato de prompt explicito User/Spectrum; no consta soporte de tool calling, function calling, agentes, vision, audio ni modo razonamiento con etiquetas think.
+- Multilingue: unicamente ingles.
 
 ## Casos de uso
-
-- Chat de soporte basico en el navegador: el modelo puede ejecutarse con Transformers.js y WebGPU para responder preguntas frecuentes en ingles sin enviar datos a un servidor, gracias a su copia ONNX de 8 bits.
-- Ayuda con deberes escolares de matematicas elementales: util para resolver problemas de aritmetica de varios pasos similares a GSM8K, siempre con verificacion humana por su tendencia a fallar en sumas encadenadas.
-- Generacion de fragmentos de Python para ejercicios de aprendizaje: adecuado para producir funciones cortas y ejemplos de codigo en entornos educativos o de prototipado rapido.
-- Demos interactivas de IA en el cliente: su tamano reducido y su formato ONNX permiten incrustarlo en paginas web como demostracion de inferencia local en el navegador.
-- Asistente conversacional de un solo turno para tareas triviales: puede gestionar preguntas generales de cultura o definiciones breves, aunque la memoria entre turnos es poco fiable.
-- Prototipado de pipelines de generacion de texto en entornos con recursos muy limitados: sirve como modelo de referencia para validar integraciones con Transformers.js, `mlx_lm` u otros runtimes ligeros antes de escalar a modelos mayores.
-- Clasificacion o reformulacion de textos cortos en ingles: util para tareas de reescritura o resumen de fragmentos de menos de 512 tokens.
+- Asistente de chat ligero incrustado en el navegador: la variante ONNX 8 bits para Transformers.js con WebGPU permite ejecutar inferencia local sin servidor, util para demos, prototipos o paginas educativas.
+- Pruebas unitarias y fragmentos cortos de Python en entornos de aprendizaje: el ajuste con MBPP y OpenCodeInstruct da respuestas basicas de codigo que pueden servir en tutoriales o ejercicios, siempre revisando el resultado.
+- Ejercicios simples de aritmetica y deberes de nivel escolar: entrenado con GSM8K y evaluado en pruebas propias de 54 preguntas (48 aciertos), puede usarse como apoyo en aplicaciones educativas siempre que no se confie en operaciones de varios pasos.
+- Razonamiento y prototipado offline en Mac: el safetensors de 16 bits se puede ejecutar con mlx_lm, adecuado para pruebas de investigacion rapida en hardware de consumo sin conexion.
+- Benchmarking y evaluacion de tecnicas de cuantizacion: el modelo ofrece pesos 16 bits, GGUF q8_0 y ONNX q8 del mismo ajuste, lo que facilita comparar degradacion entre precisiones.
+- Demos de inferencia en llama.cpp u aplicaciones derivadas: el GGUF q8_0 de un solo archivo simplifica la distribucion en herramientas que lo consumen, aunque debe usarse el formato de prompt plano en lugar de la plantilla de chat.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K oficial) en la informacion disponible. El autor incluye unicamente pruebas internas puntuadas a mano, que advierte que favorecen al modelo:
 
-El autor publica unicamente pruebas propias evaluadas a mano, sin comparacion con modelos de referencia. Los resultados son los siguientes:
-
-| Test | M0.9 | M1 | M1 8-bit (en el procesador) |
+| Test | M0.9 | M1 | M1 8-bit (CPU) |
 |---|---|---|---|
 | 54 preguntas | 16 | 48 | 48 |
-| 14 preguntas reservadas | 6 | 13 | 13 |
-| 45 preguntas de M0.9, mayoritariamente verificacion de afirmaciones | 39 | 41 | 40 |
-| 14 preguntas reservadas de M0.9 | 12 | 13 | 13 |
-
-El propio autor advierte que estas cifras favorecen a M1 porque el tipo de preguntas de practica fue elegido por alguien que ya habia visto los tests. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| 14 reservadas | 6 | 13 | 13 |
+| 45 de M0.9 (mayoria verificacion de afirmaciones) | 39 | 41 | 40 |
+| 14 reservadas de M0.9 | 12 | 13 | 13 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en 16 bits: aproximadamente 1,2 GB de pesos mas overhead de activaciones, alrededor de 2 GB en total.
-- VRAM estimada en 8 bits (ONNX q8): aproximadamente 600 MB de pesos, menos de 1 GB en total.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; cabe en RTX 3060, RTX 4060, RTX 4090 y tambien en GPUs integradas con WebGPU.
-- Cabe en GPU consumer y en portatiles; el autor lo entreno y ejecuto en un Mac, por lo que tambien funciona en Apple Silicon con `mlx_lm`.
-- Opciones de despliegue: Transformers.js con WebGPU (formato ONNX), `mlx_lm` en Mac (safetensors), y en principio cualquier runtime compatible con safetensors como llama.cpp tras conversion a GGUF, aunque no esta documentado por el autor.
-- Latencia y throughput: no disponibles. El modelo es lo bastante pequeno como para esperar decenas de tokens por segundo en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en 16 bits, ~0,6 GB en 8 bits (GGUF q8_0 u ONNX q8), con margen para overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU consumer moderna; cabe holgadamente en tarjetas con 2 GB de VRAM o mas (RTX 3050, RTX 4060, RTX 4090, Apple Silicon). A100/H100 no son necesarias.
+- Cabe en CPU y en navegador con WebGPU (variante ONNX 8 bits), segun el autor aun no probada en navegador.
+- Opciones de despliegue: llama.cpp y apps basadas en el (GGUF), mlx_lm en Mac (safetensors 16 bits), Transformers.js en navegador (ONNX q8). No se mencionan vLLM, TGI o Ollama, aunque al ser GGUF podria cargarse en herramientas compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Spectrum M1 | 0,6 B | 512 tokens | Apache 2.0 | Hugging Face (safetensors y ONNX) |
-| Qwen3-0.6B-Base | 0,6 B | 32.768 tokens (modelo base) | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (instruct) | 0,6 B | 32.768 tokens | Apache 2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 0,36 B | 8.192 tokens | Apache 2.0 | Hugging Face |
+| continuum-spectrum/spectrum-m1 | 596 M | Entrenado a 512 tokens (no disponible max oficial) | Apache 2.0 | Hugging Face, safetensors/GGUF/ONNX |
+| Qwen/Qwen3-0.6B-Base | ~0,6 B | No disponible aqui | Apache 2.0 | Hugging Face |
+| No disponible | - | - | - | - |
 
-Spectrum M1 comparte arquitectura y licencia con Qwen3-0.6B-Base, pero reduce drasticamente la ventana de contexto efectiva (512 frente a 32.768 tokens) y limita el idioma al ingles. Frente a Qwen3-0.6B instruct, Spectrum M1 no ofrece plantilla de chat ni modo de razonamiento. Frente a SmolLM2-360M-Instruct, Spectrum M1 es algo mayor pero con contexto mucho mas corto.
+Datos comparativos de rendimiento con alternativas del mismo tamano: no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Alucinacion frecuente: el autor documenta que inventa hechos, como atribuir a Buzz Aldrin el primer viaje a Marte.
-- Susceptible a afirmaciones falsas: acepta como ciertas premisas incorrectas, como que el Sol gira alrededor de la Tierra.
+- Alucinacion documentada por el autor: ante la pregunta sobre la primera persona en Marte respondio Buzz Aldrin; acepta algunas afirmaciones falsas (por ejemplo, que el Sol gira alrededor de la Tierra).
 - Memoria a corto plazo poco fiable: puede olvidar informacion mencionada dos mensajes antes.
-- Repeticiones: algunas respuestas repiten la misma frase de forma ciclica.
-- Errores en aritmetica de varios pasos: el autor cita un caso en el que calculo 10 como media de 4, 8 y 12.
-- Conocimiento muy limitado y sin acceso a informacion en vivo ni a internet.
-- Ventana de contexto de solo 512 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Solo ingles; no se ha validado su comportamiento en castellano.
-- La copia ONNX de 8 bits no habia sido probada en navegador en el momento de publicar la model card.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3-0.6B-Base conviene conservar los avisos de licencia correspondientes.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Tendencia a repetir la misma frase en algunas respuestas.
+- Errores en operaciones aritmeticas de varios pasos (el autor cita haber dado 10 como media de 4, 8 y 12).
+- Conocimiento muy limitado: sin informacion en tiempo real, sin acceso a internet y con chistes recurrentes.
+- Entrenamiento limitado a 512 tokens, lo que restringe el contexto efectivo.
+- Solo ingles; no cubre otros idiomas incluido el castellano.
+- Evaluaciones internas elaboradas por el propio autor con sesgo de seleccion de preguntas; no hay benchmarks independientes.
+- Licencia Apache 2.0 permite uso comercial, pero los datasets de origen incluyen Dolly 15k (CC BY-SA 3.0) y MBPP/OpenCodeInstruct (CC BY 4.0), cuyas condiciones de atribucion conviene revisar antes de produccion.
+- La variante ONNX 8 bits no habia sido probada en navegador segun el autor, por lo que debe validarse antes de desplegarla.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/continuum-spectrum/spectrum-m1
+- Modelo en Hugging Face: https://huggingface.co/continuum-spectrum/spectrum-m1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
 - Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp

@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-FITQ-2.0-t2-Lightning es una cuantización de 2 bits del checkpoint multimodal Muse-Glimmer-1.5-30B de meta-models (~60 GB en BF16), publicada por el usuario pora1245. El modelo resuelve un problema concreto: hacer inferencia multimodal (image-text-to-text) de un modelo de 30B parámetros en GPUs de 8 GB de VRAM, mediante un presupuesto no uniforme de 2,026 bits por peso (bpw) en el tronco del decoder y una cabeza de salida cuantizada a 3 bits (fq3).
+Muse-Glimmer-1.5-30B-FITQ-2.0-t2-Lightning es un checkpoint cuantizado a 2 bits (esquema FITQ 2.0, variante `t2` con decodificación especulativa Lightning) del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario pora1245. El modelo original tiene unos 30.000 millones de parámetros en BF16 (aproximadamente 60 GB); esta versión comprime el tronco a una media de 2,026 bits por peso y añade un cabezal de salida en 3 bits, con el objetivo de que el modelo completo quepa en GPUs de 8 GB de VRAM en configuraciones de concurrencia C=1..2.
 
-La release se apoya en el runtime HDLab Lightning (v0.92.1 o superior), incluye borradores de decodificación especulativa DFlash-2 de 3 y 5 capas, y un sidecar de visión `vision_fq4` de 971 MB en disco que se carga en RAM del host con 0 MiB de VRAM permanente. El autor reporta 5,79 GiB de pesos activos en GPU con `C=2`, lo que permite ajustar el modelo en 8 GB junto con la caché KV.
+La pieza diferencial es el ajuste de comportamiento sin coste adicional en pesos (`fitq heal`, +0 B): según la model card, recupera el uso de herramientas con base documental, rechaza búsquedas vacías o fallidas (10/10 frente a 0% de la versión FITQ 1.0 t2) y reduce las alucinaciones en coreano y en conocimiento general, alcanzando 96/100 en el test de alucinación y uso de herramientas frente a 92 del BF16 sin tocar. Incorpora además borradores de decodificación especulativa DFlash-2 (`3l` y `5l`) y un sidecar de visión `vision_fq4` de 971 MB que se carga en RAM del host con 0 MiB de VRAM permanente.
 
-Su relevancia radica en que, según los datos del autor, la cuantización de 2 bits mantiene el 95,0 % / 93,5 % de la perplejidad de BF16 (STD24 / KO16) y mejora métricas de comportamiento respecto al checkpoint BF16 de referencia (96/100 en el test de alucinación y tool gate, frente a 92 en BF16). La licencia es Apache 2.0 y los idiomas declarados son inglés, coreano y multilingüe.
+Es relevante ahora porque demuestra que un modelo multimodal de 30B puede operar en GPUs consumer de gama media (RTX 3060 de 8 GB) manteniendo el 95,0% de retención de perplejidad del BF16 en inglés y el 93,5% en coreano, con una tasa de flips de alta confianza en coreano del 0,38%, inferior incluso a la variante de 3 bits FITQ 1.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con 52 capas de decoder; el modelo base incluye un torre de visión de 303 capas lineales (1,92B parámetros) |
-| Parametros totales | ~30B en el modelo base; no se indica el desglose exacto del checkpoint cuantizado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32K tokens en los benchmarks reportados (decodificación en contexto lleno); 16K evaluado en KL de contexto largo |
-| Tipos de cuantizacion | FITQ 2.0: 2,026 bpw en el tronco + `fq3` en `lm_head` + `embed_tokens` y layer norms en BF16 exacto; borradores `fq2` con `fc=fq3` y codebooks `Plain8`; visión en `fq4` |
-| Idiomas soportados | Inglés, coreano, multilingüe |
+| Arquitectura | Transformer multimodal (image-text-to-text); 52 capas de decodificador; cuantización FITQ 2.0 no uniforme con cabezal `lm_head` en `fq3` |
+| Parámetros totales | ~30B en el modelo base BF16; componente de visión de 1,92B parámetros |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explícita (la model card mide KL a 16K de contexto; el espacio disponible reportado es de 89,5K tokens en Windows 11 Clean y 126,7K en Linux para C=2 con el borrador `3l`) |
+| Tipos de cuantización | FITQ 2.0 (`t2`, media de 2,026 bpw en el tronco), `fq3` en `lm_head`, `fq2`+`fc=fq3`+`Plain8` en drafters, `vision_fq4` en el sidecar de visión; `embed_tokens` (2,505 GiB) y layer norms en BF16 exacto |
+| Idiomas soportados | Inglés (`en`), coreano (`ko`) y multilingüe (`multilingual`); el resto de idiomas no está detallado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (tamaño del repo: 11,3 GB) |
+| Formato de pesos | safetensors (cuantizados); runtime propietario HDLab Lightning con carpeta `engine/` incluida (2,81 MB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre el entrenamiento del modelo base Muse-Glimmer-1.5-30B (datos, número de tokens, método de alineación). Lo que sí describe la model card es el proceso de cuantización: FITQ 2.0 aplica un presupuesto no uniforme con 2,026 bits por peso medio en el tronco y cabeza de salida en 3 bits, con reasignación de precisión entre las 52 capas del decoder. Según el autor, esto reduce a la mitad la pérdida de compresión en coreano y rebaja un 35 % el KL en contexto largo de 16K frente a una primera pasada sin ajuste de comportamiento.
+El modelo parte de `meta-models/Muse-Glimmer-1.5-30B`, un modelo base multimodal de tipo image-text-to-text con 52 capas de decodificador. Sobre él se aplica una cuantización FITQ 2.0 con asignación no uniforme de bits: 2,026 bpw de media en el tronco, `lm_head` en 3 bits (`fq3`) y reasignación de precisión entre las 52 capas del decodificador. El modelo original tiene aproximadamente 60 GB de pesos en BF16; esta versión ocupa un repositorio de 11,3 GB en disco. Los `embed_tokens` (2,505 GiB) y las layer norms se mantienen sin cuantizar en BF16 exacto.
 
-Se incluye un paso `fitq heal` de "0 B" de pesos extra que recupera el uso de herramientas con fundamento, la negativa ante búsquedas vacías y la contención factual en coreano. Los borradores de decodificación especulativa DFlash-2 (3l y 5l) se construyen con LDLQ consciente de Hessian, protegiendo las proyecciones cuello de botella (`fq2` + `fc=fq3` + `Plain8`), con 100,2 MiB de codebooks de 8 bits descargados a RAM del host. El sidecar de visión comprime las 303 capas lineales a `fq4` con 506 normas/embeddings en BF16 exacto.
+El pipeline de cuantización emplea LDLQ (cuantización de redondeo consciente del Hessiano) para los borradores `DFlash-2` de decodificación especulativa (`fq2` para las proyecciones normales, `fc=fq3` para las proyecciones cuello de botella y `Plain8` para los codebooks de 8 bits, 100,2 MiB de estos últimos que se descargan a RAM del host). Según la model card, los borradores retienen el 94,1% (`3l`) y el 96,2% (`5l`) de la longitud de aceptación del BF16, y el `5l` produce cadenas esperadas un 37,9% más largas que el `3l`. La fase de ajuste `fitq heal` se aplica sin añadir pesos nuevos (+0 B) y actúa sobre el uso de herramientas, el rechazo de búsquedas vacías y la contención factual en coreano, con un guard de inteligencia general en conjuntos de retención. No se detallan en la información disponible el número de tokens de entrenamiento del modelo original, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, coreano y otros idiomas (multilingüe declarado).
-- Comprensión de imágenes (pipeline image-text-to-text) con codificación de visión mediante sidecar `vision_fq4` en modo streaming.
-- Uso de herramientas (tool calling) y negativa ante búsquedas vacías o fallidas: el autor reporta 10/10 de negativa a búsquedas vacías y 56/56 (100 %) en seguridad ciega.
-- Decodificación especulativa con borradores DFlash-2 (`3l` y `5l`) para acelerar la generación.
-- Comportamiento orientado a evitar alucinaciones: abstención ante entidades inexistentes (25/25, 100 %) y retención de conocimiento general sin sobrenaturalidad de rechazo (100 %).
-- Soporte de contexto largo y decodificación en contexto relleno de 32K tokens.
+- Generación de texto y procesamiento de texto multimodal (pipeline `image-text-to-text`).
+- Visión: codificación de imágenes mediante sidecar `vision_fq4` con 303 capas lineales de visión cuantizadas (1,92B parámetros, 971 MB en disco, 926 MiB en RAM).
+- Visión en modo streaming: los pesos de visión permanecen en RAM y usan 0 MiB de VRAM permanente, pidiendo prestados 89,5 MiB del KV tail solo durante la codificación de imagen.
+- Decodificación especulativa: borradores nativos DFlash-2 (`3l` y `5l`) con `ddtree` adaptativo (`k=15/7/3`).
+- Uso de herramientas con base documental (grounded tool use) y rechazo de resultados de búsqueda vacíos o fallidos (100% en el test de 10 casos).
+- Capacidad de abstención ante entidades inexistentes (100% en 25/25) y seguridad en modo ciego (56/56).
+- Multilingüe con especial énfasis en inglés y coreano.
+- Ejecución en GPUs de 8 GB con C=1..2 concurrentes.
 
 ## Casos de uso
 
-- Despliegue en GPU de 8 GB: el modelo cabe con 5,79 GiB de pesos activos y `C=2` de caché KV (89,5K tokens en Windows 11 limpio, 126,7K en Linux), lo que permite uso local en equipos con RTX 3060.
-- Atención al cliente multilingüe: conversaciones multi-turno con inglés y coreano, aprovechando la baja tasa de cambio de alta confianza en coreano (0,38 %).
-- Asistente con fundamento y búsqueda web: el modelo rechaza respuestas cuando la búsqueda devuelve resultados vacíos (10/10) y se abstiene ante entidades inexistentes, adecuado para pipelines RAG con verificación.
-- Análisis de imágenes en entornos con VRAM limitada: el sidecar de visión usa 0 MiB de VRAM permanente y solo presta 89,5 MiB de la cola de KV durante la codificación de imagen.
-- Generación de código dentro de agentes: con tool calling y razonamiento de varios pasos, integrable en pipelines automatizados.
-- Inferencia de alta velocidad en servicio concurrente: con los borradores DFlash-2 (`3l`/`5l`), el autor reporta 107,8 / 96,9 tok/s de decodificación individual y cadenas aceptadas de 2,31 / 1,94 tokens.
+- Despliegue en estaciones de trabajo con 8 GB de VRAM: el modelo cabe en GPUs como la RTX 3060 con 5,79 GiB de pesos activos en GPU y 8 GB de capacidad, permitiendo ejecutar un modelo multimodal de 30B en hardware consumer sin offload agresivo a disco.
+- Atención al cliente en inglés y coreano: el ajuste `fitq heal` reduce a 0,38% los flips de alta confianza en coreano (menos que la variante de 3 bits) y el modelo tiene comportamiento de abstención ante entidades inexistentes, lo que reduce respuestas fabricadas en conversaciones multi-turno.
+- Asistentes con uso de herramientas y búsqueda web: soporta grounded tool use y rechaza explícitamente búsquedas vacías o fallidas, lo que evita que el agente invente resultados cuando la consulta no devuelve datos.
+- Procesamiento de imágenes con presupuesto de VRAM estricto: el sidecar `vision_fq4` permite describir o analizar imágenes usando 0 MiB de VRAM permanente, con solo 89,5 MiB prestados del KV tail durante la codificación.
+- Investigación en cuantización y decodificación especulativa: los borradores DFlash-2 y los datos comparativos frente a FITQ 1.0 (retención de PPL, tasa de flips, longitudes de cadena) permiten reproducir experimentos de cuantización mixta en GPUs de 8 GB.
+- Generación de código y razonamiento con latencia reducida: la decodificación especulativa con `3l` alcanza 89,5K tokens en Windows 11 Clean y 126,7K en Linux bajo C=2, útil en pipelines de asistencia con latencia crítica.
+- Evaluación de seguridad y alucinaciones: el comportamiento de rechazo de búsquedas y la abstención ante entidades inexistentes lo convierten en candidato para pruebas de confianza en producción.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en RTX 3060 con HDLab Lightning (simulación de límite de 8 GB de VRAM, `rht_int8_kv`, `embed_tokens` en host, `ddtree` adaptativo k=15/7/3, `cached_tokens = 0`):
+Datos publicados en la model card (RTX 3060, 8 GB simulados, `rht_int8_kv`, `embed_tokens` en host, `ddtree` adaptativo k=15/7/3, `cached_tokens=0`):
 
-| Configuracion | Ajuste real en 8 GB (C=2 KV total / por usuario) | Decodificacion individual (T=0,0 / 0,6) | Cadena aceptada en vivo (T=0,0 / 0,6) | Decodificacion 32K lleno |
-|---|---|---|---|---|
-| `t2` + `3l` (recomendado 8 GB) | Win11 Clean: 89,5K (44,7K/u) · Linux: 126,7K (63,4K/u) | 107,8 / 96,9 tok/s | 2,31 / 1,94 | 68,0 tok/s (dato truncado en la fuente) |
+| Métrica | FITQ 1.0 t2 (legado) | FITQ 1.0 t3 (3 bits) | FITQ 2.0 t2 (esta versión) | BF16 baseline |
+|---|---:|---:|---:|---:|
+| Pesos activos en GPU (C=2) | 5,60 GiB | 9,30 GiB | 5,79 GiB | — |
+| Retención de PPL (STD24 / KO16) | 89,9% / 86,0% | 97,3% / 97,5% | 95,0% / 93,5% | 100% |
+| Flips de alta confianza en coreano (KO16) | 0,50% | 0,43% | 0,38% | — |
+| Alucinación y uso de herramientas (100 ítems) | 83/100 | — | 96/100 | 92/100 |
+| Abstención ante entidad inexistente | 60% (15/25) | — | 100% (25/25) | 88% |
+| Rechazo de búsqueda vacía/fallida | 0% (0/10) | — | 100% (10/10) | 0% |
+| Retención de conocimiento general | 88% (22/25) | — | 100% (25/25) | 96% |
+| Pesos GPU del borrador (3l / 5l) | 310 / 718 MiB | 310 / 718 MiB | 337 / 745 MiB | — |
+| Sidecar de visión (disco / GPU permanente) | 967 MB / 0 MiB | 967 MB / 0 MiB | 971 MB / 0 MiB | — |
 
-| Metrica de calidad | FITQ 1.0 t2 | FITQ 1.0 t3 | FITQ 2.0 t2 |
-|---|---:|---:|---:|
-| Retención de PPL BF16 (STD24 / KO16) | 89,9 % / 86,0 % | 97,3 % / 97,5 % | 95,0 % / 93,5 % |
-| Cambios de alta confianza en coreano (KO16) | 0,50 % | 0,43 % | 0,38 % |
-| Test de alucinacion y tool gate (100 items) | 83/100 | (BF16: 92) | 96/100 |
-| Abstencion ante entidades inexistentes | 60 % (15/25) | (BF16: 88 %) | 100 % (25/25) |
-| Negativa a busqueda vacia o fallida | 0 % (0/10) | (BF16: 0 %) | 100 % (10/10) |
-| Retencion de conocimiento general | 88 % (22/25) | (BF16: 96 %) | 100 % (25/25) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,79 GiB de pesos activos en GPU con `C=2`; 337 MiB (borrador `3l`) o 745 MiB (`5l`) adicionales para el núcleo del drafter; 0 MiB permanentes para la visión en modo streaming.
-- GPU recomendadas: RTX 3060 (8 GB) es la plataforma de referencia del autor; el modelo base de 60 GB en BF16 requiere hardware de gama alta no especificado.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB como la RTX 3060 según los datos del autor.
-- Opciones de despliegue: HDLab Lightning v0.92.1 o superior (NVIDIA); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 107,8 tok/s (T=0,0) y 96,9 tok/s (T=0,6) en decodificación individual; 68,0 tok/s en decodificación con 32K llenos (dato parcialmente truncado en la fuente).
+- VRAM para inferencia: 5,79 GiB de pesos activos en GPU en la configuración C=2 de 8 GB; los borradores ocupan 337 MiB (`3l`) o 745 MiB (`5l`) adicionales.
+- Longitud de contexto máxima con ese presupuesto: 89,5K tokens en Windows 11 Clean y 126,7K en Linux con el borrador `3l` y C=2.
+- Sidecar de visión: 926 MiB de RAM del host, con 0 MiB de VRAM permanente y 89,5 MiB temporales desde el KV tail durante la codificación de imagen.
+- GPU recomendadas: RTX 3060 de 8 GB (la configuración medida); el modelo está diseñado para GPUs de 8 GB en general. Para variantes de 3 y 4 bits, la model card remite a la suite FITQ 1.0 pensada para GPUs de 12–24 GB o superiores.
+- Opciones de despliegue: el runtime propietario HDLab Lightning (`v0.92.1+`, `v0.93.2` recomendado), con carpetas `engine/` y herramientas de compilación `engine/tools/build.py`; no se ofrecen conversiones a vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponible (la model card solo reporta tokens de contexto alcanzables y porciones de VRAM, no tokens por segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Retencion PPL BF16 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FITQ 2.0 t2 (este modelo) | 30B (base) | 32K en benchmark | 95,0 % / 93,5 % | Apache 2.0 | Hugging Face, runtime HDLab Lightning |
-| FITQ 1.0 t2 (legado) | 30B (base) | no disponible | 89,9 % / 86,0 % | Apache 2.0 (suite hermana) | Hugging Face |
-| FITQ 1.0 t3 (3 bits) | 30B (base) | no disponible | 97,3 % / 97,5 % | Apache 2.0 (suite hermana) | Hugging Face |
-| Muse-Glimmer-1.5-30B BF16 | 30B | no disponible | 100 % (referencia) | no disponible en la ficha | Hugging Face (meta-models) |
+| Muse-Glimmer-1.5-30B-FITQ-2.0-t2-Lightning (este) | ~30B, 2,026 bpw | 89,5K–126,7K con 8 GB | Retención PPL 95,0%/93,5%; alucinación 96/100 | Apache 2.0 | Hugging Face, 220 descargas |
+| Muse-Glimmer-1.5-30B-FITQ-Lightning (FITQ 1.0 t2) | ~30B, 2 bpw | No disponible | Retención PPL 89,9%/86,0%; alucinación 83/100 | Apache 2.0 (heredada) | Hugging Face |
+| Muse-Glimmer-1.5-30B-FITQ-Lightning (FITQ 1.0 t3) | ~30B, 3 bpw | No disponible | Retención PPL 97,3%/97,5%; requiere 9,30 GiB en GPU | — | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B (BF16) | ~30B | No disponible | Baseline PPL y 92/100 en alucinación | — | Hugging Face |
+
+No se dispone de comparativas con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización de 2 bits: aunque la retención de perplejidad es del 95,0 % / 93,5 %, existe pérdida medible frente a BF16, mayor en coreano (93,5 %) que en el conjunto estándar.
-- El modelo depende del runtime HDLab Lightning v0.92.1 o superior; no se documenta compatibilidad con otros motores de inferencia.
-- Los benchmarks provienen del autor y se midieron en una única GPU (RTX 3060) con simulación de límite de 8 GB, no en un servicio de producción.
-- Licencia Apache 2.0 en el checkpoint cuantizado; no se detallan condiciones adicionales del modelo base más allá de la referencia a meta-models/Muse-Glimmer-1.5-30B.
-- Riesgo de alucinación presente en un modelo de 30B cuantizado a 2 bits; el ajuste de comportamiento reduce las negativas erróneas, pero se recomienda verificación en dominios sensibles.
-- El sidecar de visión requiere 926 MiB de RAM del host y codificación de imagen con préstamo temporal de 89,5 MiB de la cola de KV.
-- No hay datos de latencia o throughput fuera de la configuración probada por el autor ni resultados de benchmarks estándar (MMLU, HumanEval, GSM8K).
+- La cuantización a 2 bits introduce pérdida de fidelidad: retención del 95,0% en inglés y 93,5% en coreano; para tareas de código y STEM donde prima la fidelidad de la distribución, la model card recomienda explícitamente las variantes de 3 y 4 bits.
+- El modelo está especializado en inglés y coreano; el resto de idiomas soportados no está detallado y pueden degradarse más con la cuantización.
+- Riesgo de alucinación inherente al modelo base, mitigado parcialmente por la fase `fitq heal`; los resultados de abstención y rechazo son de conjuntos de prueba reducidos (10, 25 y 56 ítems) y no garantizan comportamiento en producción.
+- Requiere el runtime HDLab Lightning propietario (`v0.92.1+`) y una librería Python específica; no hay compatibilidad documentada con vLLM, llama.cpp, Ollama o TGI.
+- Los pesos cuantizados usan un formato `FITQ 2.0` específico del runtime; la portabilidad a otras herramientas de inferencia no está garantizada.
+- El repositorio incluye una carpeta `engine/` compilada de 2,81 MB que conviene auditar antes de ejecutar en entornos no confiables.
+- La integridad del comportamiento "healing" depende del prompt y del contexto de uso; el 96/100 del test de alucinación no equivale a la latencia de la verificación en producción.
+- La licencia del modelo base y de esta cuantización es Apache 2.0, pero el runtime HDLab Lightning se distribuye bajo los términos de su repositorio de GitHub y debe revisarse antes de uso comercial.
+- Los pesos del sidecar de visión y de los borradores consumen RAM del host (926 MiB y 100,2 MiB de codebooks, respectivamente), por lo que el sistema completo necesita presupuesto de RAM además de VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-2.0-t2-Lightning
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Suite hermana FITQ 1.0: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-Lightning
+- Suite FITQ 1.0 hermana: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-Lightning
 - Runtime HDLab Lightning: https://github.com/pora1245/hdlab-Lightning
-- Documentación de despliegue (AGENTS.md): https://github.com/pora1245/hdlab-Lightning/blob/main/AGENTS.md
-- README en coreano: README_KO.md (referenciado en la model card del repositorio)
+- Guía del runtime (AGENTS.md): https://github.com/pora1245/hdlab-Lightning/blob/main/AGENTS.md
+- README en coreano: README_KO.md (en el repositorio de Hugging Face)

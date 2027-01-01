@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "SC117/Uni-Merge-Qwen4-35B-A3B-General-10in1-abliterated-FIT-GGUF",
+  "slug": "sc117-uni-merge-qwen4-35b-a3b-general-10in1-abliterated-fit-gguf",
+  "author": "SC117",
+  "url": "https://huggingface.co/SC117/Uni-Merge-Qwen4-35B-A3B-General-10in1-abliterated-FIT-GGUF",
+  "created_at": "2027-01-01T15:45:28.000Z",
+  "updated_at": "2027-01-01T16:38:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 27493082592,
+  "storage_human": "27.5 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

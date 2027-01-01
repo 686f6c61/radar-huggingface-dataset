@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Moon-Beam 1 · 8B-A1B es un modelo de lenguaje de arquitectura MoE (Mixture of Experts) desarrollado por tablinum, con aproximadamente 8.000 millones de parametros totales y en torno a 1.000 millones activos por token, lo que le permite una inferencia mucho mas economica que un modelo denso de tamano equivalente. Se distribuye como cuantizacion GGUF del modelo base `tablinum/Moon-Beam-8B-A1B` y esta pensado para ejecutarse en `llama.cpp` y en el runtime propio `terrabeam`.
+Moon-Beam 1 · 8B-A1B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por tablinum, con 7.893.392.800 parámetros totales y aproximadamente 1.000 millones activos por token (la nomenclatura A1B del identificador así lo indica). Está diseñado para generación de texto en inglés, con soporte de razonamiento con etiquetas think y de llamada a herramientas, y se distribuye aquí en formato GGUF cuantizado para su uso con llama.cpp y con el runtime propio terrabeam.
 
-Su rasgo diferencial es la integracion de una "biblioteca" externa consultable (denominada Engram), que el modelo puede interrogar mediante una herramienta de busqueda. Con la biblioteca abierta, el modelo respondio 601 de 1.000 preguntas de SimpleQA, frente a 30 con la biblioteca cerrada, lo que ilustra el salto de rendimiento en tareas factuales. Ademas soporta modo de pensamiento activado por defecto y llamadas a herramientas (tool calling).
+Su rasgo diferencial es la integración con una "biblioteca" externa (el sistema que el autor denomina Engram): un índice de conocimiento descargable (unos 6,6 GB por defecto, 33,6 GB con el paquete de Wikipedia en inglés y 76 GB con el paquete completo) que el modelo puede consultar durante la generación. Según las cifras publicadas por el autor, en 1.000 preguntas de SimpleQA el modelo pasó de responder correctamente 30 con la biblioteca cerrada a 601 con la biblioteca abierta, con los mismos pesos. Es relevante ahora porque combina un modelo pequeño con recuperación estructurada para mitigar la falta de conocimiento factual, un patrón que reduce el coste de inferencia frente a modelos mucho mayores.
 
-Resulta relevante para desarrolladores porque demuestra un patron hibrido entre parametros y recuperacion externa sobre un modelo pequeno y de licencia MIT, desplegable en hardware de consumo, con una ventana de contexto de 131.000 tokens y una cabeza de borrador MTP para decodificacion especulativa.
+La ventana de contexto es de 131.072 tokens (128K), la licencia es MIT y el repositorio pesa 59,0 GB por incluir múltiples cuantizaciones. El autor avisa de que existe una versión más reciente, Moon-Beam 1.5 · 8B-A1B (Preview).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer, con cabeza de borrador MTP para decodificacion especulativa |
-| Parametros totales | 7.893.392.800 (aprox. 8B) |
-| Parametros activos | aprox. 1B (A1B) |
+| Arquitectura | MoE (mezcla de expertos), segun los metadatos del repositorio; no se detalla la configuracion de capas |
+| Parametros totales | 7.893.392.800 |
+| Parametros activos | Aproximadamente 1.000 millones (denominacion A1B); cifra exacta no disponible |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF (incluye Q4_K_M entre otros; el repositorio ocupa 59,0 GB con todos los ficheros) |
+| Tipos de cuantizacion | GGUF en varios niveles; se mencionan Q4_K_M y variantes "Lite-Beam v3" de 1 bit (en la version 1.5); listado completo no disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (el modelo base completo esta en `tablinum/Moon-Beam-8B-A1B`) |
+| Formato de pesos | GGUF (con version completa en safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura MoE con unos 8.000 millones de parametros totales y en torno a 1.000 millones activos, un diseno que reduce el coste computacional por token manteniendo la capacidad del modelo completo. Soporta una ventana de contexto nativa de 131.072 tokens y cuenta con una cabeza de borrador MTP (Multi-Token Prediction) que permite decodificacion especulativa en `llama.cpp` mediante `--spec-type draft-mtp`.
+La información disponible confirma una arquitectura de mezcla de expertos con unos 7,9 mil millones de parámetros totales y cerca de 1.000 millones activos, más una cabeza de predicción multi-token (MTP) empaquetada en un archivo GGUF independiente (`Moon-Beam-8B-A1B-MTP-Q4_K_M.gguf`) que llama.cpp utiliza como cabeza de borrador para decodificación especulativa (`--spec-type draft-mtp`, hasta 2 tokens de borrador). El modelo incorpora un modo de razonamiento activado por defecto, controlable mediante el parámetro de plantilla `enable_thinking`, y una capa de integración con la biblioteca de conocimiento (Engram) que puede activarse o desactivarse por petición (`"engram": false`) o dejarse en modo autónomo mediante la opción `--library-tool` de terrabeam.
 
-El detalle de los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) no esta disponible en la informacion proporcionada. La innovacion tecnica declarada es la integracion de "Engram", una biblioteca consultable que el modelo interroga como herramienta; los resultados publicados reportan un aumento de 12,1% a 86,5% en EngramBench (503 preguntas) y de 10,5% a 28,0% en AA-Omniscience (200 preguntas dificiles) al abrir la biblioteca. La model card tambien menciona una "memoria a largo plazo" opcional (`--memory long-term`) para recordar hechos entre conversaciones, aunque no se especifica su implementacion.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF o DPO, ni innovaciones adicionales más allá del mecanismo de recuperación Engram y la cabeza MTP. La model card tampoco describe la estrategia de enrutado de expertos ni el preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con ventana de 131K tokens.
-- Modo de pensamiento (thinking) activado por defecto; se puede desactivar por peticion con `chat_template_kwargs: {"enable_thinking": false}`.
-- Tool calling / function calling, en particular la herramienta de busqueda sobre la biblioteca Engram activable con `--library-tool`.
-- Razonamiento multi-paso orientado a agentes.
-- Recuperacion aumentada sobre paquetes de biblioteca: por defecto un paquete de 6,6 GB, y paquetes opcionales `--pack wiki` (Wikipedia en ingles, 33,6 GB) y `--pack full` (76 GB).
-- Memoria a largo plazo opcional entre conversaciones (`--memory long-term`).
-- Decodificacion especulativa mediante cabeza MTP para acelerar la generacion en GPU.
+- Generación de texto en inglés conversacional, con soporte multi-turno.
+- Modo de razonamiento (etiquetas think) activado por defecto, desactivable por petición.
+- Llamada a herramientas y function calling, incluida la herramienta de búsqueda en la biblioteca.
+- Consulta de una base de conocimiento local (Engram): biblioteca por defecto de 6,6 GB, paquete `wiki` con Wikipedia en inglés de 33,6 GB y paquete `full` de 76 GB.
+- Memoria a largo plazo entre conversaciones mediante `--memory long-term`.
+- Decodificación especulativa con cabeza MTP propia para reducir latencia en GPU.
+- Integración con el runtime terrabeam, que expone una API compatible con OpenAI.
+- No consta soporte de visión, audio ni generación de código específico más allá de lo que permita su entrenamiento general.
 
 ## Casos de uso
 
-- Asistentes de preguntas y respuestas tecnicas: el modelo puede consultar la biblioteca Engram para responder sobre documentacion de herramientas (por ejemplo, configuracion de VS Code) en lugar de depender solo de sus pesos, lo que reduce alucinaciones factuales.
-- Atencion al cliente con conocimiento interno: usando `--pack wiki` o un paquete propio, se puede servir un asistente sobre base de conocimiento con contexto de 131K tokens y consumo de solo ~1B parametros activos por token.
-- Integracion en pipelines de agentes y automatizacion: el soporte de tool calling y razonamiento multi-paso permite encadenar busquedas y acciones dentro de flujos automatizados, con API estilo OpenAI en local.
-- Generacion de codigo asistida en el IDE: la model card documenta integracion con Cursor, Continue, Cline, opencode y Claude Code a traves de `terrabeam`.
-- Busqueda aumentada sobre corpus propios: la arquitectura de biblioteca consultable se puede emplear para indexar documentacion interna y reducir la tasa de error en consultas factuales.
-- Prototipado en estaciones de trabajo sin GPU de datacenter: con cuantizacion Q4_K_M y ~1B parametros activos, es viable en portatiles y equipos de consumo mediante `llama.cpp`.
+- Asistencia técnica con base de documentación local: con `--library-tool` el modelo puede buscar por sí mismo en la biblioteca descargable (por ejemplo, cómo cambiar un perfil de terminal en VS Code) antes de responder, lo que reduce alucinaciones en preguntas procedimentales.
+- Preguntas factuales sobre problemas de programación y herramientas de software: la biblioteca por defecto de 6,6 GB cubre documentación técnica; el modelo consulta y cita antes de contestar, útil en entornos con poca o ninguna conexión.
+- Agente local de escritorio o línea de comandos: terrabeam expone `http://127.0.0.1:8080/v1` compatible con OpenAI, por lo que el modelo se puede conectar a Claude Code, Cursor, Continue, Cline, opencode o Open WebUI sin cambios en el cliente.
+- Búsqueda semántica sobre Wikipedia: con el paquete `--pack wiki` (33,6 GB) el modelo puede responder preguntas de cultura general en inglés usando SimpleQA como referencia, útil en entornos aislados.
+- Memoria de asistente personal entre sesiones: `--memory long-term` permite recordar preferencias del usuario con una carga de memoria extra pequeña, adecuado para asistentes de escritorio.
+- Resumen y listas largas con control de repeticiones: configurando `--repeat-penalty 1.05` y `max_tokens` limitado, puede emplearse en tareas de sumarización sobre documentos extensos apoyándose en una ventana de 131.072 tokens.
+- Razonamiento paso a paso en pipelines internos: el modo con etiquetas think es útil para tareas de planificación donde se requiere traza de razonamiento, aunque conviene revisar el impacto en latencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card:
+Los únicos resultados publicados en la información disponible son propios del autor sobre SimpleQA y EngramBench, sin comparación directa con modelos externos.
 
-| Test | Sin biblioteca | Con biblioteca |
-|---|---|---|
-| SimpleQA (1.000 preguntas) | 30 correctas | 601 correctas |
-| EngramBench (503 preguntas) | 12,1% | 86,5% |
-| AA-Omniscience (200 preguntas) | 10,5% | 28,0% |
+| Benchmark | Sin biblioteca | Con biblioteca | Notas |
+|---|---|---|---|
+| SimpleQA (1.000 preguntas) | 30 aciertos | 601 aciertos | Busqueda en Wikipedia como biblioteca |
+| EngramBench (503 preguntas) | 12,1 % | 86,5 % | Mismo modelo y pesos, con y sin biblioteca |
 
-No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras suites estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el fichero de referencia es `Moon-Beam-8B-A1B-Q4_K_M.gguf` y el repositorio completo ocupa 59,0 GB con todas las cuantizaciones.
-- GPU recomendadas: no disponible. La model card indica que en GPU la cabeza de borrador MTP acelera la inferencia (`-ngld 99 --spec-type draft-mtp --spec-draft-n-max 2`).
-- Encaje en GPU de consumo: no confirmado por el autor; por tamano del checkpoint Q4_K_M, el modelo es razonablemente desplegable en GPU de gama alta de consumo, pero no hay cifras publicadas.
-- Opciones de despliegue: `terrabeam` (runtime propio, API OpenAI-compatible en `http://127.0.0.1:8080/v1`), `llama.cpp` b12078 o posterior, y guias de integracion para Open WebUI, LM Studio, Ollama, Claude Code, Cursor, Continue, Cline y opencode.
-- Latencia y throughput: no disponibles. Se recomienda `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0` y, si aparecen repeticiones en listas largas con el modo pensamiento desactivado, `--repeat-penalty 1.05`.
+- VRAM estimada: la cuantización Q4_K_M pesa menos de 7 GB en disco; el runtime recomienda al menos 8 GB de VRAM para el modelo; sumar unos 6,6 GB si se descarga la biblioteca (en RAM o disco).
+- GPU recomendadas: cualquier GPU con 8-12 GB de VRAM basta para Q4_K_M; en GPU de gama alta (H100, A100) se puede usar cuantización superior y aprovechar la cabeza MTP para decodificación especulativa.
+- En GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4090; en tarjetas de 8 GB conviene Q4_K_M con `-ngld 99` y, si bien la model card no lo confirma, caber con Q4_K_M es probable en RTX 3070 o 4060 de 8 GB.
+- Opciones de despliegue: llama.cpp (requiere build b12078 o superior), terrabeam (runtime del autor, multiplataforma), LM Studio y Ollama a través de la guía de terrabeam; la API es compatible con OpenAI y con clientes como Open WebUI, Claude Code, Cursor, Continue, Cline y opencode.
+- Latencia y throughput: no se han publicado cifras; la cabeza MTP está pensada para acelerar la decodificación en GPU, pero el autor no ofrece números de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada (no hay benchmarks ni especificaciones de alternativas para contrastar).
+No hay en la información proporcionada un listado de modelos comparables de autor o laboratorios externos. Las únicas referencias internas son la propia versión 1.5 (preview, con razonamiento un 31 % más corto y utilidades `RalphLoop` de autocomprobación) y la versión completa en safetensors, que contiene los mismos pesos sin cuantizar.
+
+| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moon-Beam 1 · 8B-A1B (GGUF) | 7,89 B totales / ~1 B activos | 131.072 | SimpleQA 30→601; EngramBench 12,1 %→86,5 % | MIT | GGUF y safetensors en Hugging Face |
+| Moon-Beam 1.5 · 8B-A1B (Preview) | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| Otros MoE de ~8B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`language: en`); no hay soporte multilingue declarado.
-- Riesgo de alucinacion factual cuando la biblioteca esta cerrada: en SimpleQA cae a 30/1.000 aciertos sin acceso a la biblioteca.
-- Con el modo pensamiento desactivado, los resumenes y listas largas pueden repetirse o extenderse; el autor recomienda `--repeat-penalty 1.05` y fijar `max_tokens`, aunque no elimina todos los casos.
-- Requiere `llama.cpp` b12078 o posterior; versiones anteriores no son compatibles.
-- La biblioteca por defecto (6,6 GB) no incluye Wikipedia; los paquetes `--pack wiki` (33,6 GB) y `--pack full` (76 GB) implican descargas y almacenamiento considerables.
-- Licencia MIT, sin restricciones conocidas para uso comercial.
-- Los resultados de SimpleQA, EngramBench y AA-Omniscience se midieron sin penalizacion de repeticion; la reproduccion exacta depende de la configuracion de muestreo indicada.
+- El modelo solo está entrenado en inglés; el uso en castellano no está soportado de forma explícita.
+- El conocimiento factual depende fuertemente de que la biblioteca esté activa; sin ella, los resultados en SimpleQA son muy bajos (30 de 1.000). No es un modelo de conocimiento puro a los pesos.
+- Riesgo de alucinación alto en preguntas factuales cuando la biblioteca está desactivada o no cubre el tema consultado.
+- Con el modo de razonamiento desactivado, los resúmenes y listas largos pueden repetirse o extenderse sin control; conviene aplicar `repeat_penalty` de 1,05 y fijar `max_tokens`.
+- La biblioteca y la memoria a largo plazo aumentan el espacio en disco y la RAM requeridos (6,6 GB, 33,6 GB o 76 GB según el paquete).
+- La licencia es MIT (permite uso comercial), pero los datos de entrenamiento y sus procedencias no están documentados en la información disponible.
+- Existe una versión 1.5 más nueva que corrige problemas conocidos (listas repetidas, cuantizaciones de 1 bit); conviene evaluar la migración si esas cuantizaciones son relevantes.
+- El runtime de referencia (terrabeam) es un proyecto de autor único, con la versión 0.7.5 del 25 de diciembre de 2026; la estabilidad a largo plazo del ecosistema no está garantizada.
+- No se han publicado evaluaciones de seguridad, sesgos ni robustez adversarial.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF-Preview
-- Repositorio GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main
-- Modelo base: https://huggingface.co/tablinum/Moon-Beam-8B-A1B
+- Versión 1.5 (Preview): https://huggingface.co/tablinum/Moon-Beam-1.5-8B-A1B-GGUF
+- Modelo base (pesos completos): https://huggingface.co/tablinum/Moon-Beam-8B-A1B
 - Dataset de la biblioteca: https://huggingface.co/datasets/tablinum/tablinum-3
-- Resultados evaluados: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF/tree/main/stats
-- Runtime terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Guia de integraciones: https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
-- Release terrabeam 0.7.5: https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5
-- Script de evaluacion Engram: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- Script de evaluación Engram: https://huggingface.co/datasets/tablinum/tablinum-3/blob/main/code/engram_eval.py
+- Repositorio del runtime terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Guía de integración con clientes: https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
+- Versión del runtime (0.7.5): https://github.com/chadstthomas-svg/terrabeam/releases/tag/v0.7.5

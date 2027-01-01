@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored-GGUF es una recopilación de pesos cuantizados en formato GGUF para llama.cpp de Ling-3.2-flash-Uncensored, una variante "abliterated" (sin los mecanismos de rechazo del modelo original) del modelo Ling-3.2-flash desarrollado por inclusionAI. La publicación corre a cargo de Xylolabs, que empaqueta las cuantizaciones basadas en imatrix y las distribuye bajo licencia MIT, aunque el acceso al repositorio está restringido (gated) y exige aceptar condiciones en Hugging Face.
+`Xylolabs/Ling-3.2-flash-Uncensored-GGUF` es una versión cuantizada en formato GGUF del modelo `inclusionAI/Ling-3.2-flash`, modificada mediante técnicas de abliteration para eliminar las capas de rechazo y restricciones de contenido. El modelo original pertenece a la familia Ling de inclusionAI y emplea una arquitectura Mixture of Experts (MoE) con un total de 563.946.483.520 parámetros en el check de pesos del Hub. Esta variante está empaquetada específicamente para su uso con llama.cpp y publica múltiples valores de cuantización con ficheros imatrix.
 
-El modelo es un transformer de tipo Mixture-of-Experts (MoE) con aproximadamente 564.000 millones de parámetros totales según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de escala muy grande. La cuantización a GGUF permite ejecutarlo con llama.cpp y servidores compatibles, reduciendo drásticamente los requisitos de memoria respecto a los pesos en precisión completa.
-
-Es relevante ahora porque combina tres características poco frecuentes en un mismo paquete: arquitectura MoE de gran escala, una variante sin censura (útil para investigación en seguridad y evaluación de alineamiento) y cuantizaciones psensadas para despliegue local con herramientas estándar del ecosistema llama.cpp. La ausencia de datos sobre contexto, idiomas y benchmarks en la información disponible limita la evaluación fina y obliga a verificar esas cifras en la model card del modelo base.
+El modelo está pensado para desarrolladores e investigadores que necesitan un modelo conversacional de gran tamaño con contexto amplio, sin filtros de contenido, ejecutable en infraestructura local o en entornos con llama.cpp. La abliteration lo hace relevante para casos donde los modelos estándar rechazan peticiones legítimas de contenido sensible (ficción adulta, seguridad ofensiva autorizada, análisis legal o médico sin filtros excesivos), aunque también aumenta el riesgo de respuestas no deseadas en producción. El repo está protegido por acceso restringido (gated) y publicado bajo licencia MIT con fecha de actualización de 2027-01-01.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) |
-| Parámetros totales | 563.946.483.520 (~564 B) |
+| Arquitectura | Mixture of Experts (MoE) basada en transformer, con abliteration |
+| Parámetros totales | 563.946.483.520 (metadatos del Hub) |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF con cuantización asistida por imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | Múltiples cuantizaciones GGUF (imatrix) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (librería llama.cpp); repo de 2.618,7 GB |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | inclusionAI/Ling-3.2-flash |
+| Tamaño del repositorio | 2618.7 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma una arquitectura MoE (tag `moe`) con ~564 B de parámetros totales según los metadatos del Hub. No se publican detalles sobre el número de expertos, el número de expertos activos por token, la profundidad de la red, la dimensión de atención o el uso de mecanismos como atención lineal o decodificación especulativa. El modelo base declarado es hletrd/Ling-3.2-flash-Uncensored, a su vez derivado de inclusionAI/Ling-3.2-flash.
+El modelo sigue la arquitectura MoE de la familia Ling-3.2-flash de inclusionAI. Los pesos se distribuyen en expertos dispersos, lo que permite un total de 563 mil millones de parámetros con un coste de cómputo de inferencia inferior al de un modelo denso equivalente. La variante publicada por Xylolabs aplica un proceso de abliteration (proyección ortogonal), que identifica y anula las direcciones ocultas responsables del comportamiento de rechazo, reduciendo el sesgo de censura sin reentrenar los pesos.
 
-La variante "Uncensored" corresponde a un proceso de abliteration aplicado sobre el modelo original, que consiste en identificar y neutralizar las direcciones de activación asociadas al rechazo, de modo que el modelo pierde buena parte de su comportamiento de negativa a responder. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni sobre si se aplicaron técnicas de RLHF o DPO en alguna de las etapas. Las cuantizaciones GGUF se generan con imatrix (matriz de importancia), lo que suele preservar mejor la calidad en niveles bajos de bits que la cuantización uniforme.
+El proceso de cuantización empaqueta el modelo en varios ficheros GGUF compatibles con llama.cpp, con matrices de calibración imatrix generadas a partir del modelo base. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original recibió RLHF, DPO u otro tipo de alineación. La modificación de abliteración se realizó sobre los pesos ya entrenados y no añade datos nuevos.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (tag `conversational`).
-- Razonamiento y generación de código: capacidades esperadas de un modelo MoE de esta escala, aunque no se documentan resultados concretos.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidad agéntica y razonamiento multi-paso: no disponible.
-- Multilingüismo: no disponible; el Hub no lista idiomas.
-- Modo "thinking": no disponible.
-- Capacidades de visión o audio: no disponibles.
-- Variante sin censura: por diseño, el modelo reduce los rechazos a peticiones que el original bloquearía, lo que lo hace apto para investigación en seguridad y evaluación de alineamiento.
+- Generación de texto conversacional con formato de chat multi-turno.
+- Razonamiento y resolución de problemas sobre dominios generales.
+- Generación y análisis de código.
+- Respuestas sin laser de rechazo ante contenido sensible, gracias a la abliteration.
+- Compatible con los endpoints de llama.cpp y servidores compatibles con la API de OpenAI (`endpoints_compatible`).
+- Soporte de contexto largo (valor exacto no disponible).
+- Capacidades multilingües no documentadas en la ficha; los idiomas no se han publicado.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineamiento: el modelo permite estudiar cómo se distribuyen las respuestas sin rechazo y comparar el efecto de la abliteration frente al modelo original, útil en estudios de red teaming y evaluación de riesgos.
-- Evaluación de cuantizaciones: al publicarse en múltiples niveles GGUF con imatrix, sirve para medir el impacto de la cuantización en calidad de generación y latencia.
-- Despliegue local con llama.cpp: se integra con servidores compatibles con GGUF (llama.cpp server, Ollama en su gestión de GGUF, etc.) para entornos sin acceso a la API original del modelo.
-- Generación creativa sin restricciones editoriales: útil en prototipos de escritura asistida donde el equipo controla el ciclo de moderación por su cuenta.
-- Procesamiento de datos sintéticos: puede emplearse para generar conjuntos de datos de entrenamiento o evaluación, siempre que el equipo valide la calidad y el sesgo de las muestras.
-- Comparativas de rendimiento en hardware limitado: permite reproducir evaluaciones de un MoE de ~564 B en GPUs de gama media mediante cuantización, algo inviable con los pesos en precisión completa.
-- Pruebas de sistemas de moderación: al producir respuestas que otros modelos evitarían, puede usarse para estresar clasificadores de contenido y validar pipelines de filtrado.
+- Escritura creativa sin filtros: generación de narrativa (ficción adulta, horror, temática política) donde los modelos alineados suelen rechazar o rodean las peticiones.
+- Investigación en seguridad de IA: análisis de respuestas generadas sin recorte para estudiar mecanismos de alineación y comportamiento under adversarial prompts.
+- Asistente legal o médico interno: discusión de escenarios clínicos o legales sensibles sin rechazo previo, con revisión humana obligatoria.
+- Generación y revisión de código ofensivo autorizado (pentesting, análisis de malware) en el contexto de equipos de seguridad con permisos explícitos.
+- Análisis de contenidos de usuarios en plataformas (moderación asistida por IA), donde el modelo debe poder discutir y categorizar contenido sensible sin bloquear su propia evaluación.
+- Prototipado rápido de chatbots en local: ejecución en llama.cpp con cuantización Q4/Q5 para entornos sin GPU grande, aunque el tamaño del repo obliga a seleccionar un único fichero de cuantización.
+- Simulación de diálogos de crisis o role-play en investigación sociológica, sin el sesgo de evasión que introducen los guardarraíles estándar.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; el tamaño del repo (2.618,7 GB) refleja el conjunto de todas las cuantizaciones, no un único fichero.
-- GPU recomendadas: no disponible; con ~564 B de parámetros totales, la inferencia requiere múltiples aceleradores de gran memoria (A100/H100 80 GB o superior) o cuantizaciones muy agresivas y offloading.
-- Cabe en GPU de consumo: no disponible; el tamaño del modelo hace improbable la ejecución completa en una única GPU de consumo.
-- Opciones de despliegue: llama.cpp (librería declarada), servidores compatibles con GGUF y etiqueta `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo tiene 563.946.483.520 parámetros. Un fichero GGUF Q4_0 de un modelo de este tamaño rondaría los 280-300 GB de VRAM; Q8 rondaría los 560-570 GB. El valor exacto por cuantización no está publicado y debe leerse en la tabla de ficheros del repo.
+- GPUs recomendadas: la inferencia en memoria completa requiere nodos multi-GPU (varias H100 80 GB o A100 80 GB). No cabe en una única GPU consumer ni en RTX 4090.
+- Opciones de offload en consumer GPU: es posible cargar parcialmente en VRAM con capas en RAM (llama.cpp permite `-ngl`), pero con 563B parámetros la velocidad sería muy reducida salvo que el sistema tenga >300 GB de RAM (por ejemplo, servidores con 256-512 GB de RAM para el fichero Q4).
+- Despliegue: llama.cpp, servidores compatible con OpenAI (`llama-server`), Ollama (requiere importación de fichero externo por el tamaño del GGUF), vLLM (si se dispone de suficiente memoria) y TGI no disponible para GGUF nativo.
+- Latencia y throughput estimados: no disponibles. Dependen de la cuantización, el número de capas descargadas a GPU y el ancho de banda de memoria.
+- Tamaño del repo: 2618.7 GB, lo que implica seleccionar ficheros específicos del árbol de cuantizaciones; no se recomienda descargar el repo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Xylolabs/Ling-3.2-flash-Uncensored-GGUF | ~564 B totales (MoE) | no disponible | MIT | Gated en HF, 11.906 descargas |
-| hletrd/Ling-3.2-flash-Uncensored | no disponible | no disponible | no disponible | Modelo base declarado |
-| inclusionAI/Ling-3.2-flash | no disponible | no disponible | no disponible | Modelo original declarado |
-| Otros proxies comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Ling-3.2-flash-Uncensored-GGUF | 563.946.483.520 (metadatos Hub) | no disponible | MIT | Gated | Abliterated, GGUF, llama.cpp |
+| inclusionAI/Ling-3.2-flash | 563.946.483.520 (según base) | no disponible | no disponible | no disponible | Modelo base; probablemente alineado y en safetensors según el tag base_model:quantized |
+| Modelos MoE densos de rango similar (DeepSeek-V3/R1, Qwen2.5-Max, Mixtral) | tamaños entre ~47B y 671B | entre 32K y 128K (según modelo) | variable (MIT, Apache, Llama, DeepSeek license) | publícos en HF | Contexto y rendimiento ya publicados; alternativas no abliterated |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría en parámetros activos, contexto o benchmarks.
+La comparativa con modelos comparables no está documentada en la información disponible; el modelo de referencia más cercano es `inclusionAI/Ling-3.2-flash` como base directa. No se dispone de métricas comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Al ser una variante "abliterated", el modelo elimina buena parte de los mecanismos de rechazo; no es apto para aplicaciones orientadas al público sin una capa externa de moderación.
-- Riesgo de alucinación y de contenido dañino elevado; requiere validación humana y filtros en producción.
-- No hay datos publicados sobre idiomas, contexto máximo ni benchmarks en este repositorio; hay que verificar la model card del modelo base antes de usarlo en producción.
-- La licencia MIT cubre los pesos publicados, pero el modelo original puede tener condiciones adicionales; conviene confirmar la cadena de licencias desde inclusionAI hasta este repositorio.
-- No se documentan parámetros activos del MoE, lo que impide estimar con precisión los requisitos de cómputo por token.
-- El tamaño del repositorio (2.618,7 GB) implica requisitos de almacenamiento y ancho de banda considerables para descargarlo.
+- Riesgo de alucinación: como todo modelo de lenguaje de tipo MoE de gran tamaño, no se han publicado tasas de error ni benchmarks.
+- Sesgos conocidos: la compresión de rechazo (abliteration) reduce los filtros y también puede cambiar la distribución de respuestas hacia contenido menos seguro, sin garantía de calidad uniforme.
+- Idiomas soportados no documentados: no se garantiza cobertura multilingüe sin evaluación.
+- Licencia MIT aplicada por el empaquetador; no está claro si la licencia de los pesos base (inclusionAI) permite la redistribución modificada; es una advertencia importante antes de usar en producción.
+- Acceso restringido (gated): se requiere aceptar condiciones en Hugging Face para descargarlo; no se permite uso anónimo ni redistribución sin término aceptado.
+- La abliteration no elimina necesariamente todos los mecanismos de seguridad: puede producir respuestas inconsistentes entre temas y entre prompts, con riesgo en producción.
+- El repo pesa 2618.7 GB; hay que seleccionar manualmente la cuantización, lo que complica la descarga en entornos con ancho de banda o almacenamiento limitado.
+- No se ha documentado el número de parámetros activos, lo que impide estimar con precisión el coste de inferencia por token.
+- No hay valores de contexto ni de idiomas, por lo que se desaconseja usarlo en producción multilingüe sin evaluación previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-Uncensored-GGUF
-- Modelo base intermedio: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
-- Modelo original: https://huggingface.co/inclusionAI/Ling-3.2-flash
+- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-Uncensored-GGUF
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash (enlace referenciado por el tag `base_model`)
+- No se han encontrado papers, blogs o repos adicionales en la información proporcionada.

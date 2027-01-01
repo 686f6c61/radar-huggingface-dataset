@@ -1,100 +1,90 @@
 # HarleyCooper/Qwen3.6-35B-A3B-Dakota1890-SFT
 
 ## Resumen
+Qwen3.6-35B-A3B-Dakota1890-SFT es un ajuste fino supervisado completo (SFT) de Qwen/Qwen3.6-35B-A3B desarrollado por HarleyCooper, orientado a responder preguntas breves sobre entradas de diccionario histórico y gramática de la lengua dakota. El modelo parte de la arquitectura MoE de Qwen3.6 (35.107.181.936 parámetros totales en pesos, con el sufijo A3B del nombre indicando peso activo reducido por token) y se entrenó sobre un mix que incluye significados de palabras, divisiones silábicas, formas flexionadas, formación de palabras, inserciones de marcadores pronominales de la Gramática de Riggs (§§48/55) y trayectorias multiturno de llamadas a la herramienta `lookup_entry`.
 
-Dakota1890-SFT es un ajuste fino supervisado completo (SFT) de Qwen3.6-35B-A3B, un modelo MoE de 35.107 millones de parametros totales, orientado a responder preguntas cortas sobre entradas lexicograficas y gramatica del dakota historico. Lo publica el usuario HarleyCooper en Hugging Face y deriva del checkpoint del paso 240 de un experimento del proyecto Dakota1890, con mezcla de entrenamiento que incluye significados, division silabica, formas flexionadas, formacion de palabras, trazas de busqueda lexicografica y ejemplos interlineales.
+El proyecto Dakota1890 es un experimento de pipeline completo sin fugas (leak-free) ejecutado en Prime Intellect, con partición por familias de palabras y validación sobre familias no vistas. Su relevancia reside en el uso de lenguas indígenas de bajos recursos con un entorno de verificación (verifiers.v1) y soporte MCP para tool calling, algo poco común en modelos de este tamaño. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors (repositorio de 70,2 GB en BF16).
 
-El modelo es relevante como caso de estudio de adaptacion de un MoE grande a una lengua indigena de bajos recursos mediante datos sinteticos, pero tambien como ejemplo de las limitaciones de ese enfoque: la propia model card advierte de que el modelo produce ortografias, significados, analisis gramaticales y citas plausibles pero incorrectas, y de que no cuenta con aval comunitario. El repositorio ocupa 70,2 GB en safetensors BF16 y esta publicado bajo licencia Apache 2.0.
+El modelo está etiquetado como experimental y sin respaldo comunitario: el propio autor advierte de que puede producir grafías, significados, análisis gramaticales y citas plausibles pero incorrectas.
 
-## Especificaciones tecnicas
-
+## Especificaciones técnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE Transformer (tipo qwen3_5_moe) |
-| Parametros totales | 35.107.181.936 |
-| Parametros activos | no disponible (la nomenclatura A3B del base sugiere 3B activos, sin dato verificado) |
-| Longitud de contexto | no disponible (entrenamiento con contexto empaquetado de 4.096 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | dak (dakota), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers, pipeline image-text-to-text / text-generation) |
+| Arquitectura | MoE tipo Qwen3.5/Qwen3.6 (`qwen3_5_moe`), tarea image-text-to-text / text-generation |
+| Parametros totales | 35.107.181.936 (metadatos del Hub) |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, pero no se confirma en la información proporcionada) |
+| Longitud de contexto | 4.096 tokens (contexto empaquetado usado en el entrenamiento; la longitud máxima nativa del modelo base no se indica) |
+| Tipos de cuantizacion | no disponible (solo se documenta BF16; el repo pesa 70,2 GB) |
+| Idiomas soportados | dak (dakota), en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.6-35B-A3B (revisión `345d467b117d1fd5eda9b879a5988de9ae5f47a7`) |
+| Dataset de entrenamiento | HarleyCooper/riggs1890-lexicon-graph |
+| Librería | transformers |
+| Descargas / likes | 124 / 1 |
 
 ## Arquitectura y entrenamiento
+Arquitectura Mixture-of-Experts (MoE) heredada de Qwen3.6-35B-A3B, cargada mediante `AutoModelForImageTextToText`, lo que implica una torre multimodal de entrada de texto e imagen en el modelo base y una cabeza de generación de texto. El ajuste fino no modifica la arquitectura: se entrenó con 240 pasos, 8 GPUs H100 de 80 GB con paralelismo de expertos EP=8, optimizador Muon y tasa de aprendizaje máxima de 0,00001. La plantilla de chat es la de Qwen3.6 con el modo de razonamiento desactivado (`enable_thinking=False`), es decir, sin etiquetas think activas en la generación.
 
-El modelo parte de Qwen/Qwen3.6-35B-A3B (revision `345d467b117d1fd5eda9b879a5988de9ae5f47a7`) y conserva su arquitectura MoE, cargada mediante `AutoModelForImageTextToText` con soporte de Qwen3.5 MoE en Transformers. El ajuste fino se realizo durante 240 pasos sobre 8 GPU con el optimizador Muon y una tasa de aprendizaje maxima de 0,00001, con contexto empaquetado de 4.096 tokens y batch global de 16. El conjunto de entrenamiento consta de 175.987 ejemplos y el de validacion de 7.478. El renderizado de chat emplea la plantilla de Qwen3.6 con el modo de razonamiento desactivado (etiquetas think deshabilitadas).
-
-La perdida de validacion paso de 1,3842 en el paso 1 a 0,5252 en el paso 125 y 0,4975 en el paso 225, ultimo valor registrado antes del guardado en el paso 240. Estos valores miden la prediccion sobre la mezcla sintetica de validacion del proyecto y, segun la model card, no reflejan fluidez conversacional, exactitud factual ni aceptacion por parte de hablantes.
+El entrenamiento acumuló 15.220.424 tokens entrenados (0 NaNs) sobre 175.987 ejemplos de entrenamiento y 7.478 de validación, con un contexto empaquetado de 4.096 tokens y batch global de 16. El mix incluye 19.847 trazas multiturno de llamadas MCP a `lookup_entry` y 14.115 ejemplos de inserciones `wa/ya/ma/ni` de la Gramática §§48/55. La partición por familias de palabras (9.850 / 1.090 / 1.195 en train/val/test) no presenta solapamientos entre splits ni formas superficiales dakota exclusivas filtradas al conjunto de test, lo que constituye la propiedad "leak-free" del experimento. La pérdida de validación evolucionó de 1,3842 en el paso 1 a 0,7486 en el 50, 0,5252 en el 125 y 0,4975 en el 225. El checkpoint publicado proviene del paso 240.
 
 ## Capacidades
-
-- Generacion de texto conversacional de un turno orientada a consultas cortas sobre formas y entradas del dakota.
-- Division silabica y acentuacion, con 36 aciertos exactos sobre 50 en la evaluacion publicada.
-- Insercion de una forma especificada (25/50) y recuperacion de la entrada fuente (23/50).
-- Identificacion de categoria gramatical (11/50) y listado de flexiones (5/50).
-- Trazas de busqueda lexicografica y ejemplos interlineales incluidos en la mezcla de entrenamiento.
-- Soporte multilingue limitado a dakota e ingles.
-- Concatenacion de plantilla de chat con etiquetas think desactivables.
-- Sin tool calling, agentes ni capacidades multimodales verificadas pese a la etiqueta image-text-to-text heredada del modelo base.
+- Generación de texto breve y respuestas de una línea con formato `ANSWER:` para consultas de diccionario y gramática dakota.
+- Significados de palabras, divisiones silábicas, formas flexionadas y análisis de formación de palabras según el léxico de Riggs.
+- Inserciones de marcadores pronominales `wa/ya/ma/ni` conforme a la Gramática de Riggs §§48/55.
+- Tool calling / function calling mediante la herramienta `lookup_entry` para consultar entradas de diccionario (hasta 3 búsquedas por turno).
+- Razonamiento multiturno con soporte MCP, orientado a trazas de búsqueda encadenadas (por ejemplo, consultar la palabra derivada y luego su raíz).
+- Ejemplos interlineales y preguntas breves e independientes.
+- Multilingüismo limitado a dakota e inglés.
+- Entrada multimodal de texto e imagen disponible por la clase `AutoModelForImageTextToText` del modelo base, aunque el ajuste y la evaluación se centraron únicamente en tareas de texto.
 
 ## Casos de uso
-
-- Investigacion linguistica exploratoria: el modelo sirve para generar hipotesis preliminares sobre segmentacion silabica o formacion de palabras que el investigador contrasta despues con la gramatica y el diccionario de Riggs.
-- Prototipado de interfaces de consulta lexicografica: permite probar flujos de pregunta-respuesta corta sobre un vocabulario historico antes de invertir en recuperacion documental real.
-- Estudio de metodologia de SFT con datos sinteticos: sus resultados por tarea (36/50 en silabas frente a 5/50 en flexiones) ilustran que tipo de conocimiento captura un SFT de 240 pasos.
-- Evaluacion de alucinacion en lenguas de bajos recursos: el patron documentado de definiciones inventadas repetidas entre entradas no relacionadas lo convierte en una referencia util para disenar pruebas de deteccion de alucinacion.
-- Teaching assistant controlado por verificacion: en un entorno docente podria proponerse como borrador de respuestas que el alumno debe validar contra la pagina fuente.
-- Banco de pruebas de inferencia MoE en BF16: con 70,2 GB de pesos sirve para validar despliegues multi-GPU con Transformers 5.x y Accelerate.
-- Generacion de ejemplos interlineales de partida para anotacion humana: sus salidas pueden usarse como semilla que un anotador corrige, nunca como referencia final.
+- Consulta léxica asistida para investigadores: ejecutar el modelo localmente con el esquema de la herramienta `lookup_entry` para obtener significados y derivaciones de una entrada dakota, verificando después la respuesta contra la página fuente de Riggs.
+- Asistente de estudio de gramática histórica: formular preguntas sobre inserciones de marcadores pronominales y formas flexionadas, aprovechando los 14.115 ejemplos específicos de la Gramática §§48/55.
+- Enseñanza de la lengua dakota en comunidad: desplegar el modelo detrás de una interfaz sencilla para resolver dudas léxicas de alumnos, con la advertencia de que la decisión sobre el uso contemporáneo corresponde a los hablantes.
+- Investigación en lingüística computacional de bajos recursos: servir como línea base reproducible de un pipeline SFT con partición por familias de palabras y métricas de pérdida de validación por paso.
+- Desarrollo de agentes con MCP: integrar el modelo en un cliente MCP que exponga `lookup_entry` contra un diccionario digitalizado, usando el modelo como planificador de búsquedas y redacción de respuestas.
+- Experimentación con entornos de verificación (verifiers.v1): reproducir el experimento de Prime Intellect para comparar GRPO posterior (checkpoint `-RL`, paso 40) con el SFT en las mismas tareas.
+- Evaluación de técnicas de tool use en modelos MoE: analizar trazas multiturno de llamadas a herramienta con límite de 3 invocaciones para estudiar estrategias de encadenamiento de raíces y derivados.
 
 ## Benchmarks y rendimiento
-
-Evaluacion de la version publica sobre referencias sinteticas del proyecto, con 50 registros por tarea, decodificacion greedy, razonamiento desactivado, limite de 64 tokens nuevos y coincidencia exacta tras recortar espacios:
-
-| Tarea corta | Coincidencias exactas |
-|---|---|
-| Silabas y acento | 36/50 |
-| Insercion de una forma especificada | 25/50 |
-| Entrada fuente | 23/50 |
-| Categoria gramatical | 11/50 |
-| Listas de flexion | 5/50 |
-
-Comprobacion inicial con 20 preguntas del conjunto de validacion sintetico (4 por tarea): 9/20 coincidencias exactas, con 1/4 en categoria gramatical, 2/4 en silabas y acento, 4/4 en insercion de forma, 0/4 en listas de flexion y 2/4 en entrada fuente.
-
-Prueba de estres de entradas completas: 0/50 coincidencias, incluso eliminando el prefijo de respuesta; 32 salidas contenian la frase "make a hole" y solo una incluia cita de pagina, ademas incorrecta. En una ejecucion posterior sobre 250 referencias de respuesta corta se obtuvieron 100 coincidencias. No hay datos de MMLU, HumanEval, GSM8K ni comparativas externas.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos de evaluación son las pérdidas de validación sobre familias de palabras no vistas: 1,3842 (paso 1), 0,7486 (paso 50), 0,5252 (paso 125) y 0,4975 (paso 225).
 
 ## Requisitos de hardware
-
-- Pesos completos en BF16: aproximadamente 70,2 GB, mas la sobrecarga de inferencia.
-- GPU recomendadas: NVIDIA H200 para el modelo completo en una sola tarjeta; tambien valen A100/H100 de 80 GB o configuraciones multi-GPU con Accelerate y `device_map="auto"`.
-- No cabe en GPU de consumo en BF16; no hay versiones GGUF ni cuantizadas publicadas para ejecucion en RTX 4090 o inferiores.
-- Opciones de despliegue: Transformers reciente con soporte Qwen3.5 MoE y Accelerate; endpoints compatibles segun las etiquetas del Hub. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo indica carga y respuesta a 20 preguntas cortas en una H200 con Transformers 5.22.2.
+- VRAM estimada para inferencia en BF16: aproximadamente 70,2 GB de pesos más el sobrecoste de inferencia, por lo que el ejemplo del autor asume una GPU con espacio para unos 70,2 GB en BF16.
+- GPU recomendadas: el autor entrenó con 8× H100 de 80 GB (EP=8). Para inferencia en una sola GPU, se requiere hardware con al menos ~80 GB (H100/H200/A100 80GB) o reparto entre varias GPU mediante `device_map="auto"`.
+- No se proporciona información sobre cuantizaciones GGUF o int8/int4, por lo que no se puede confirmar su viabilidad en GPU de consumo (RTX 4090, 24 GB, etc.) con los datos disponibles.
+- Opciones de despliegue: transformers reciente con soporte Qwen3.5 MoE; para múltiples GPU, Accelerate con `device_map="auto"`. El modelo está marcado como `endpoints_compatible` en el Hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Existe un Space ZeroGPU (HarleyCooper/Dakota1890-Qwen) que sirve consultas breves e independientes, sujeto a colas y cuotas de ZeroGPU.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento en dakota | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dakota1890-SFT (este) | 35,1B totales (MoE) | no disponible | 100/250 y 9/20 en pruebas cortas | Apache 2.0 | Hugging Face, Space demo |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,1B totales (MoE) | no disponible | no disponible para dakota | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en dakota | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HarleyCooper/Qwen3.6-35B-A3B-Dakota1890-SFT | 35.107.181.936 totales (activos no disponibles) | 4.096 tokens de entrenamiento | dak, en | Apache 2.0 | Hugging Face, 124 descargas |
+| HarleyCooper/Qwen3.6-35B-A3B-Dakota1890-RL | no disponible | no disponible | dak, en | no disponible (se rige por el proyecto) | Hugging Face (pesos del paso 40 de GRPO) |
+| Qwen/Qwen3.6-35B-A3B | 35B totales (activos no disponibles) | no disponible | multilingüe amplio | no disponible (heredada, se asume la del proyecto Qwen) | Hugging Face (modelo base) |
 
-No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria y lengua.
+No se dispone de resultados de benchmarks comparativos entre estos tres modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Alucinacion documentada: el autor reporta ortografias, significados, analisis gramaticales y citas plausibles pero incorrectas, y la repeticion de una misma definicion inventada entre entradas no relacionadas.
-- Las etiquetas de edicion del prompt de sistema se describen como texto de prompt, no como informacion bibliografica verificada.
-- El proyecto usa datos sobre 1890 y materiales que tambien se apoyan en la gramatica y el diccionario de Riggs de 1852; la salida por si sola no permite establecer edicion ni pagina.
-- El modelo es experimental y no tiene aval comunitario; el uso contemporaneo del dakota corresponde a sus hablantes y comunidades.
-- No incorpora diccionario en vivo, mecanismo de correccion automatica ni flujo de retroalimentacion de hablantes.
-- Evaluacion limitada a tareas de texto; sin validacion de fluidez conversacional ni de respuestas largas (0/50 en la prueba de entradas completas bajo el estilo de respuesta corta).
-- Licencia Apache 2.0: permite uso comercial con atribucion, pero eso no elimina la inexactitud de los contenidos linguisticos generados.
-- Cualquier uso en produccion exige verificacion humana contra la fuente original.
+- El autor advierte explícitamente de que el modelo puede generar grafías, significados, análisis gramaticales y citas plausibles pero incorrectas; las respuestas deben verificarse contra la página fuente.
+- El nombre del proyecto y algunas instrucciones mencionan 1890, pero los materiales también recurren a la gramática y al diccionario de Riggs de 1852; la salida por sí sola no permite establecer la edición ni la ubicación de la fuente.
+- Las etiquetas de edición del prompt del sistema son texto de prompt, no información bibliográfica verificada.
+- Modelo experimental sin respaldo comunitario: no hay diccionario en vivo, mecanismo de autocorrección ni pipeline de retroalimentación de hablantes integrado en los pesos.
+- El uso contemporáneo del dakota corresponde decidirlo a los hablantes y sus comunidades.
+- La evaluación se restringió a tareas de texto; las capacidades multimodales del modelo base no fueron evaluadas tras el ajuste.
+- Debe usarse una instalación reciente de transformers con soporte Qwen3.5 MoE; las versiones antiguas no cargarán la arquitectura.
+- Los pesos en BF16 requieren hardware de gama alta (entorno de 70,2 GB más overhead) al no existir cuantizaciones oficiales documentadas.
+- Riesgo de sesgo y alucinación: no disponible información adicional más allá de las advertencias del autor sobre respuestas plausibles pero incorrectas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/HarleyCooper/Qwen3.6-35B-A3B-Dakota1890-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Checkpoint RL (GRPO, paso 40): https://huggingface.co/HarleyCooper/Qwen3.6-35B-A3B-Dakota1890-RL
+- Space demo ZeroGPU: https://huggingface.co/spaces/HarleyCooper/Dakota1890-Qwen
+- Ejemplo de API en Python del Space: https://huggingface.co/spaces/HarleyCooper/Dakota1890-Qwen/blob/main/README.md
 - Repositorio del proyecto Dakota1890: https://github.com/HarleyCoops/Dakota1890
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/HarleyCooper/Dakota1890-Qwen
-- Ejemplo de API en Python: https://huggingface.co/spaces/HarleyCooper/Dakota1890-Qwen/blob/main/README.md
+- Configuraciones de pipeline y registro de ejecuciones: https://github.com/HarleyCoops/Dakota1890/tree/main/experiments/prime_full_pipeline
+- Entorno Prime Intellect `verifiers.v1`: https://app.primeintellect.ai/dashboard/environments/harleycooper/dakota1890-full-pipeline
+- Dataset léxico: https://huggingface.co/datasets/HarleyCooper/riggs1890-lexicon-graph

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "frameleaf/ddcolor-onnx",
+  "slug": "frameleaf-ddcolor-onnx",
+  "author": "frameleaf",
+  "url": "https://huggingface.co/frameleaf/ddcolor-onnx",
+  "created_at": "2027-01-01T16:11:48.000Z",
+  "updated_at": "2027-01-01T16:11:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 490974612,
+  "storage_human": "491 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

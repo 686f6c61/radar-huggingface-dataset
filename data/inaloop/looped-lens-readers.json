@@ -38,11 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tied Expert Layers in Mixture-of-Experts Language Models - arXiv",
-      "url": "https://arxiv.org/html/2606.16825v1",
-      "snippet": "15.06.2026 ... Under this lens, our approach is a partial loop: the MoE FFN sub-block is shared (“looped”) across a group of consecutive layers, while ..."
-    }
-  ]
+  "sources": []
 }

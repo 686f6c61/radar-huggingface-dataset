@@ -5,7 +5,7 @@
   "author": "rohitjg",
   "url": "https://huggingface.co/rohitjg/ropaca-put-red-cube",
   "created_at": "2026-12-31T07:08:50.000Z",
-  "updated_at": "2026-12-31T07:11:58.000Z",
+  "updated_at": "2027-01-01T06:22:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 51586694,
   "parameters_human": "51.6M",

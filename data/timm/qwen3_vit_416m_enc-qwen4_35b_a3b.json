@@ -5,7 +5,7 @@
   "author": "timm",
   "url": "https://huggingface.co/timm/qwen3_vit_416m_enc.qwen4_35b_a3b",
   "created_at": "2026-12-21T19:26:15.000Z",
-  "updated_at": "2026-12-21T19:26:18.000Z",
+  "updated_at": "2027-01-01T04:53:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",

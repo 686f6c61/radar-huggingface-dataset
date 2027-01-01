@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abbuibuibui/KaedeHozuki-Lora",
+  "slug": "abbuibuibui-kaedehozuki-lora",
+  "author": "abbuibuibui",
+  "url": "https://huggingface.co/abbuibuibui/KaedeHozuki-Lora",
+  "created_at": "2027-01-01T16:26:53.000Z",
+  "updated_at": "2027-01-01T16:44:04.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "diffusers",
+    "sdxl",
+    "lora",
+    "pony",
+    "character",
+    "onimai",
+    "kaede-hozuki",
+    "en",
+    "zh",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3196619620,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

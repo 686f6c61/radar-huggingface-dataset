@@ -2,104 +2,100 @@
 
 ## Resumen
 
-BX-Gemma-4-31B-Win12G-DFlash-VTQ es un paquete GGUF cuantizado de forma agresiva del modelo `nvidia/Gemma-4-31B-IT-NVFP4`, acompanado de un drafter especulativo DFlash (`z-lab/gemma-4-31B-it-DFlash`) y de la torre de vision de 27 capas del propio Gemma 4. Lo publica el usuario `karwin7664` dentro del ecosistema CUDAXceed, con el objetivo de ejecutar un VLM denso de 31B en GPUs de consumo con 12 GB y 16 GB de VRAM (RTX 5070 12 GB, RTX 5060 Ti 16 GB, RTX 5080).
+`BX-Gemma-4-31B-Win12G-DFlash-VTQ` es un paquete GGUF cuantizado de forma agresiva del modelo base `nvidia/Gemma-4-31B-IT-NVFP4`, publicado por el usuario `karwin7664`. El paquete combina el modelo principal de 31 000 millones de parámetros reducido a 2,87 bits por peso (aproximadamente 10,26 GiB en disco), un drafter DFlash de 5 capas para decodificación especulativa y una torre de visión Gemma 4 de 27 capas en F16. El objetivo explícito es ejecutar un modelo denso multimodal de 31B en GPU Blackwell de consumo (RTX 5060 Ti de 16 GB y RTX 5070 de 12 GB) con ventanas de contexto de 48K a 64K y sin desbordamiento de memoria.
 
-La pieza central pesa 10,26 GiB y esta cuantizada a `2.87 bpw` combinando VTQ (`VTQ_T3` en atencion y FFN global, `VTQ_T2P5` en FFN local, `VTQ_T3P5` en la cabeza de salida) con `NVFP4` para los embeddings. El drafter DFlash de 5 capas y `B=16` anade 572,4 MiB en `VTQ_T3` o 824,2 MiB en `NVFP4`, y la torre de vision va en `F16` (1,07 GiB). El resultado es un bundle de 13,6 GB en el repositorio pensado para el motor BlackwellXceed-Dense (`bxd` v0.3.0+) sobre arquitectura Blackwell (`sm_120a`) con Tensor Cores nativos.
+La relevancia de esta ficha radica en que muestra una ruta de despliegue local para modelos de 31B en hardware de gama media: usa cuantización vectorial VTQ (calibration-free, GGUF v3), cuantización NVFP4 para embeddings y el drafter, y streaming híbrido por PCIe/AVX2 para las capas FFN que no caben en VRAM. No es un modelo nuevo entrenado desde cero, sino un artefacto de compresión y empaquetado sobre el modelo base de NVIDIA.
 
-Es relevante porque demuestra una via realista de despliegue local de un modelo de 31B con vision y contexto largo (64K) en hardware de consumo: segun la model card, en 16 GB se consigue `64K` con `0%` de offload en Linux y `48K` en Windows WDDM, y en 12 GB se mantiene entre el 86% y el 96% de las capas FFN en VRAM mediante streaming hibrido PCIe/AVX2 en tres direcciones.
+El artefacto está pensado para el motor BlackwellXceed-Dense (`bxd` v0.3.0+) y no para los runners GGUF genéricos (llama.cpp, Ollama), ya que depende de kernels CUDA específicos para `sm_120a` y de formatos de tensor propietarios. La licencia declarada es `other`, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Gemma 4) con torre de vision de 27 capas; drafter especulativo DFlash de 5 capas |
-| Parametros totales | 31B (modelo base); 575.743.536 segun metadatos del Hub para el artefacto publicado |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 64K en Linux con 16 GB y 0% de offload; 48K en Windows WDDM; 48K recomendado con drafter `VTQ_T3` en 16 GB |
-| Tipos de cuantizacion | VTQ (`VTQ_T3`, `VTQ_T2P5`, `VTQ_T3P5`), `NVFP4` en embeddings y drafter; `F16` en la torre de vision; `2.87 bpw` globales |
-| Idiomas soportados | Ingles, coreano y multilingue |
+| Arquitectura | Transformer denso multimodal (Gemma 4) con torre de vision de 27 capas; decodificacion especulativa con drafter DFlash de 5 capas |
+| Parametros totales | 31B nominales segun el nombre del modelo; metadatos del Hub: 575.743.536 parametros en el repo (no representativo del modelo completo) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 64K en 16 GB Linux con 0% offload; 48K en 12 GB / Windows WDDM con DFlash VTQ_T3 |
+| Tipos de cuantizacion | VTQ (VTQ_T3, VTQ_T2P5, VTQ_T3P5), NVFP4, F16 (torre de vision); media de 2,87 bpw |
+| Idiomas soportados | ingles, coreano, multilingue |
 | Licencia | other |
-| Formato de pesos | GGUF v3 (bundle de 4 ficheros: modelo principal, dos drafters alternativos y `mmproj` de vision) |
+| Formato de pesos | GGUF (v3, variante VTQ) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `nvidia/Gemma-4-31B-IT-NVFP4`, una version cuantizada a NVFP4 del Gemma 4 31B instruct de Google. Sobre ese artefacto se aplica una receta de cuantizacion mixta denominada VTQ 1.0 (calibration-free, GGUF v3 con cuantizacion vectorial/de red): el backbone principal se divide en grupos diferenciados (atencion y FFN global en `VTQ_T3`, FFN local en `VTQ_T2P5`, cabeza de salida en `VTQ_T3P5`), mientras que los embeddings permanecen en `NVFP4`. La model card reporta una relacion senal-ruido de cuantizacion de `14.95 dB` para el backbone a `2.87 bpw`.
+El modelo subyacente es Gemma 4 31B en su variante instruct (`Gemma-4-31B-IT`), un transformer denso con torre de vision de 27 capas. Sobre ese modelo, NVIDIA publico una version cuantizada en NVFP4 (`nvidia/Gemma-4-31B-IT-NVFP4`), y este repositorio aplica encima una segunda capa de compresion: cuantizacion vectorial VTQ 1.0 sin calibracion, con asignacion de bits por bloque de tensor (VTQ_T3 para atencion y FFN global, VTQ_T2P5 para FFN local, VTQ_T3P5 para la cabeza de salida y NVFP4 para los embeddings). El resultado es un GGUF de 10,26 GiB con una relacion senal-ruido de cuantizacion (SQNR) declarada de 14,95 dB.
 
-Encima se acopla DFlash, un drafter especulativo de 5 capas con bloque de prediccion `B=16`, disponible en dos variantes (`VTQ_T3` de 572,4 MiB y `NVFP4` de 824,2 MiB) para ajustar memoria segun GPU y sistema operativo. La torre de vision de Gemma 4 (27 capas) se incluye en `F16` sin perdida de precision y puede operar en modo stream con unos 153 MiB de VRAM adicionales. No se detallan en la informacion disponible los datos de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
+La innovacion principal no esta en el entrenamiento, sino en el empaquetado para inferencia: se incluye un drafter DFlash de 5 capas (en dos variantes, VTQ_T3 de 572,4 MiB y NVFP4 de 824,2 MiB) para decodificacion especulativa, y una torre de vision F16 sin perdida (1,07 GiB en disco, 153 MiB de VRAM en modo streaming). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y coreano, con soporte multilingue adicional.
-- Generacion y analisis de codigo en el backbone de 31B.
-- Matemati cas y tareas de razonamiento estructurado (las del modelo base Gemma 4-31B-IT).
-- Vision por imagen mediante la torre de 27 capas incluida como `mmproj` en `F16`.
-- Decodificacion especulativa con drafter DFlash, con perdida declarada nula (`lossless=yes`) en las pruebas publicadas.
-- Modo de vision con streaming opcional para minimizar el uso de VRAM.
-- Ejecucion en Blackwell nativo (`sm_120a`) con Tensor Cores, y ejecucion compatible (nativa o portable por CUDA) en Hopper (`sm_90a`) y Ada (`sm_89`) a traves de los forks de CUDAXceed.
-- Offload hibrido automatico PCIe/AVX2 en tres direcciones para GPUs de 12 GB sin OOM.
-- Soporte de tool calling y agentes: no confirmado en la informacion disponible (el modelo base IT de Gemma 4 suele incluirlo, pero la model card no lo explicita para este bundle).
+- Generacion de texto en ingles, coreano y multilingue.
+- Razonamiento y generacion de codigo (el autor reporta benchmarks en Silicon Real de tareas `code_c1` y `structured_c1`).
+- Vision: soporte multimodal mediante la torre de vision de 27 capas en F16, con modo `--vision-mode stream` que consume 153 MiB de VRAM.
+- Decodificacion especulativa: integra un drafter DFlash de 5 capas con tamano de bloque B=16, que acelera la generacion sin perdida de calidad segun el autor (`lossless=yes`).
+- Ejecucion con streaming hibrido PCIe/AVX2 para capas FFN que no caben en la GPU (3-Way Hybrid en GPUs de 12 GB).
+- Soporte de tool calling y agentes: no confirmado en la informacion proporcionada.
+- Capacidades de audio, thinking mode o multi-step reasoning explicitas: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un VLM de 31B en equipos de consumo: permite ejecutar modelo principal, drafter y vision en una RTX 5060 Ti de 16 GB con contexto de `64K` en Linux sin offload, algo fuera del alcance de cuantizaciones convencionales de 4 bits.
-- Estaciones de trabajo con RTX 5070 de 12 GB: el streaming hibrido PCIe/AVX2 mantiene el 86–96% de las capas FFN en VRAM y evita OOM en sesiones interactivas de chat o analisis de documentos.
-- Procesamiento de imagenes y documentos con contexto extenso: la torre de vision en `F16` preserva la calidad y el modo `--vision-mode stream` limita el coste en VRAM, util en clasificacion de capturas, OCR asistido y descripcion tecnica.
-- Generacion de codigo asistida en local: el modelo principal de 31B maneja contexto de decenas de miles de tokens, adecuado para refactorizacion y explicacion de modulos dentro del IDE sin enviar codigo a la nube.
-- Prototipado de research con decodificacion especulativa: la combinacion DFlash + VTQ permite medir aceleraciones reales de throughput (`228,37 tok/s` en salida estructurada, `168,08 tok/s` en codigo y `78,75 tok/s` en prosa sobre RTX 5060 Ti a temperatura 0,0) sobre hardware asequible.
-- Despliegue multiusuario en servidores Hopper o Ada: aunque el bundle esta optimizado para Blackwell (`sm_120a`), los motores compatibles (AdaXceed-Dense, HopperXceed-Dense) permiten llevar el mismo artefacto a H100/H200 o L40S/RTX 6000 Ada con ejecucion CUDA nativa o portable.
-- Entornos aislados sin internet o con requisitos de privacidad: el bundle reside en disco (13,6 GB) y se ejecuta con `bxd serve`, sin dependencias de API remotas.
+- Inferencia local de un modelo de 31B en una RTX 5060 Ti de 16 GB: es el caso principal para el que se disena el paquete; permite ejecutar el modelo completo con 64K de contexto y 0% de offload en Linux, evitando costes de API y manteniendo los datos en local.
+- Ejecucion en RTX 5070 de 12 GB con streaming de capas: el streaming hibrido keep 86-96% de las capas FFN en VRAM, lo que hace viable un modelo de 31B en una GPU de 12 GB sin OOM, a cambio de latencia adicional en las capas descargadas.
+- Asistencia multimodal local: la torre de vision en F16 permite tareas de descripcion de imagenes, OCR o analisis visual en modo streaming con poco consumo de VRAM adicional.
+- Servicio de generacion con procesado por lotes en Blackwell de gama alta (B200, RTX PRO 6000, DGX Spark): el motor BlackwellXceed-Dense soporta `sm_100a/103a/120a/121a`, por lo que el mismo paquete puede desplegarse en GPUs de datacenter/estacion de trabajo Blackwell.
+- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir el impacto de 2,87 bpw VTQ frente a NVFP4 puro o a GGUF Q4/Q5 clasicos en tareas de codigo y estructuradas.
+- Prototipado en entornos con Windows WDDM: el paquete incluye una variante DFlash VTQ_T3 pensada para 48K en Windows, lo que permite desarrollo en estaciones de trabajo Windows con GPUs RTX 50.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son mediciones de rendimiento en hardware real: RTX 5060 Ti 16 GB, Windows, `Win12G-DFlash + DF VTQ_T3`, `T=0.0`, `--no-relax`.
+Resultados reportados por el autor en RTX 5060 Ti 16GB con `Win12G-DFlash + DF VTQ_T3`, T=0,0 y `--no-relax`:
 
-| Tarea | Throughput | E[τ] | Perdida |
-|---|---|---|---|
-| EN `structured_c1` | 228,37 tok/s | 11,59 | no (`lossless=yes`) |
-| EN `code_c1` | 168,08 tok/s | 8,23 | no (`lossless=yes`) |
-| EN `prose_c1` | 78,75 tok/s | 3,54 | no (`lossless=yes`) |
+| Tarea | Rendimiento | Metricas adicionales |
+|---|---|---|
+| EN `structured_c1` | 228,37 tok/s | E[τ]=11,59, lossless=yes |
+| EN `code_c1` | 168,08 tok/s | E[τ]=8,23, lossless=yes |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son mediciones de velocidad del autor, no de calidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: modelo principal de `10,26 GiB` a `2.87 bpw`, mas `572,4 MiB` (drafter DFlash `VTQ_T3`) o `824,2 MiB` (`NVFP4`), mas `1,07 GiB` de torre de vision (`F16`, con unos `153 MiB` extra en VRAM en `--vision-mode stream`).
-- GPUs objetivo principales: RTX 5070 12 GB (clase de 12 GB con streaming hibrido PCIe/AVX2) y RTX 5060 Ti o RTX 5080 de 16 GB (clase de 16 GB, hasta `64K` sin offload en Linux y `48K` en Windows WDDM).
-- Familia Blackwell soportada de forma nativa: `sm_100a`, `sm_103a`, `sm_120a`, `sm_121a` (B200, B300 Ultra, RTX PRO 6000, RTX 50, DGX Spark) via BlackwellXceed-Dense; compatibles con Hopper (`sm_90a`) y Ada (`sm_89`) a traves de HopperXceed-Dense y AdaXceed-Dense.
-- Cabe en GPU de consumo: si, en RTX 5060 Ti 16 GB, RTX 5080 16 GB y RTX 5070 12 GB.
-- Opciones de despliegue: BlackwellXceed-Dense (`bxd serve`, version 0.3.0 o superior) y el hub CUDAXceed para GPUs NVIDIA de `sm_61` a `sm_121a`. El bundle es GGUF v3, pero la model card no confirma compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: ver tabla de benchmarks (228,37 tok/s en salida estructurada, 168,08 tok/s en codigo, 78,75 tok/s en prosa en RTX 5060 Ti 16 GB).
+- VRAM estimada: el modelo principal ocupa 10,26 GiB en disco; con DFlash NVFP4 (824,2 MiB) y torre de vision en streaming (153 MiB) se situa alrededor de 11-12 GiB de VRAM activa en configuracion optima.
+- GPU objetivo principal: NVIDIA Blackwell con compute capability `sm_120a`, es decir, RTX 5070, RTX 5060 Ti, RTX 5080 y superiores de la serie RTX 50.
+- GPUs compatibles segun el ecosistema del autor: Blackwell `sm_100a/103a/120a/121a` (B200, B300 Ultra, RTX PRO 6000, DGX Spark); forks compatibles para Ada (`sm_89`) y Hopper (`sm_90a`).
+- En tarjetas de 16 GB (RTX 5060 Ti, RTX 5080): 64K de contexto con 0% offload en Linux; 48K en Windows WDDM con DFlash VTQ_T3.
+- En tarjetas de 12 GB (RTX 5070): 86-96% de las capas FFN en VRAM con streaming hibrido PCIe/AVX2, sin OOM.
+- Motores de despliegue: exclusivamente BlackwellXceed-Dense (`bxd` v0.3.0+) o el hub CUDAXceed y sus forks. No es directamente compatible con llama.cpp, Ollama ni vLLM estandar, al depender de formatos VTQ y kernels CUDA propios.
+- Throughput declarado: hasta 228,37 tok/s en tareas estructuradas y 168,08 tok/s en codigo sobre RTX 5060 Ti 16GB con decodificacion especulativa DFlash.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto en 16 GB | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BX-Gemma-4-31B-Win12G-DFlash-VTQ | 31B (base) | VTQ 2.87 bpw + NVFP4 + DFlash | 64K (Linux) / 48K (Windows) | other | Bundle para BlackwellXceed-Dense; torre de vision F16 incluida |
-| BX-Gemma-4-31B-Win16G-DFlash-VTQ | 31B (base) | VTQ 3.34 bpw + DFlash | 16K–32K | other | Misma familia; mas fidelidad de pesos, menos contexto |
-| `nvidia/Gemma-4-31B-IT-NVFP4` | 31B | NVFP4 | no disponible | other | Modelo base de NVIDIA; sin drafter ni tuneado para 12–16 GB |
-| Otros VLM de 27–32B cuantizados en 4 bits | 27–32B | Q4 aprox. | 8K–16K | variable | Benches no comparables directamente; la model card no aporta datos |
+| `karwin7664/BX-Gemma-4-31B-Win12G-DFlash-VTQ` (este) | 31B denso | 64K Linux / 48K Windows | 2,87 bpw VTQ + NVFP4 | other | Hugging Face, motor bxd/CUDAXceed |
+| `nvidia/Gemma-4-31B-IT-NVFP4` (base) | 31B denso | no disponible | NVFP4 | other | Hugging Face |
+| `karwin7664/BX-Gemma-4-31B-Win16G-DFlash-VTQ` | 31B denso | 16K-32K segun ficha | 3,34 bpw VTQ | other | Hugging Face |
+
+No se dispone de informacion sobre resultados de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a `2.87 bpw` con SQNR de 14,95 dB implica una perdida de fidelidad apreciable en comparacion con el modelo base; la model card recomienda la variante Win16G (3,34 bpw) para mayor precision en 16 GB.
-- La licencia es `other`; se recomienda revisar los terminos de uso de Gemma 4 y de NVIDIA antes de cualquier despliegue comercial.
-- Dependencia de motores propios del autor (CUDAXceed, BlackwellXceed-Dense, VTQ): no se acredita compatibilidad con llama.cpp, Ollama, vLLM o TGI, lo que puede limitar la portabilidad en pipelines estandar.
-- Optimizacion especifica para Blackwell `sm_120a`; en GPU Hopper o Ada solo se garantiza ejecucion compatible segun `src/arch/execution_tier.h`, con rendimiento no medido en la model card.
-- Windows WDDM limita el contexto maximo a `48K` con el drafter `VTQ_T3`; `64K` con `0%` offload solo se documenta en Linux.
-- No hay informacion publicada sobre sesgos, tasas de alucinacion ni evaluaciones multilingues del bundle.
-- El idioma principal es el ingles, con soporte de coreano y multilingue; no se documenta rendimiento en espanol.
-- Posible deriva de calidad en cadenas de razonamiento largo al operar con offload hibrido PCIe/AVX2 en GPUs de 12 GB.
+- Dependencia de un motor propietario: el paquete solo funciona con BlackwellXceed-Dense / CUDAXceed y sus forks; no es portable a llama.cpp, Ollama, vLLM o TGI estandar, lo que limita su integracion en infraestructura existente.
+- Plataforma hardware restringida: el paquete esta optimizado para `sm_120a` (RTX 50); en otras arquitecturas NVIDIA requiere los forks especificos (AdaXceed-Dense, HopperXceed-Dense), con soporte condicionado a `src/arch/execution_tier.h`.
+- Cuantizacion muy agresiva (2,87 bpw) con SQNR declarada de 14,95 dB: el autor advierte que para mayor fidelidad de pesos (3,34 bpw, 16K-32K) existe otro repositorio, lo que indica perdida de calidad medible frente al modelo base.
+- Licencia `other`: no se especifican en la informacion proporcionada los terminos exactos de uso comercial; debe consultarse el modelo base y la licencia de Gemma antes de desplegar en produccion.
+- Riesgo de alucinacion: no se han publicado metricas de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible, por lo que el impacto de la cuantizacion sobre la fiabilidad no esta cuantificado por terceros.
+- Idiomas: el soporte declarado es ingles, coreano y multilingue; no hay garantia explicita de rendimiento en castellano.
+- Codigo y agentes: no se confirma soporte de tool calling, function calling ni multi-step reasoning en la model card.
+- El README contiene enlaces de afiliado y promocionales (Vast.ai, RunPod); conviene revisar la documentacion oficial del modelo base antes de adoptar la solucion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-31B-Win12G-DFlash-VTQ
-- README en coreano: https://huggingface.co/karwin7664/BX-Gemma-4-31B-Win12G-DFlash-VTQ/blob/main/README.ko.md
-- Variante de mayor fidelidad: https://huggingface.co/karwin7664/BX-Gemma-4-31B-Win16G-DFlash-VTQ
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-31B-Win12G-DFlash-VTQ
 - Modelo base: https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4
-- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Motor BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Forks compatibles: AdaXceed-Dense (https://github.com/wjsghk7664/AdaXceed-Dense), HopperXceed-Dense (https://github.com/wjsghk7664/HopperXceed-Dense), BlackwellXceed (https://github.com/wjsghk7664/BlackwellXceed), AdaXceed (https://github.com/wjsghk7664/AdaXceed), HopperXceed (https://github.com/wjsghk7664/HopperXceed)
+- Repositorio hermano (16 GB): https://huggingface.co/karwin7664/BX-Gemma-4-31B-Win16G-DFlash-VTQ
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Simulador de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Foros y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
 - Herramienta de cuantizacion VTQ: https://github.com/wjsghk7664/VTQ
-- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Perfil del autor en X: https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
-- Drafter base: `z-lab/gemma-4-31B-it-DFlash` (referenciado en la model card, sin URL completa en la informacion disponible)
+- Cuenta en X: https://x.com/CudaXceed

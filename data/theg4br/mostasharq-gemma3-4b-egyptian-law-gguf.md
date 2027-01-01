@@ -2,87 +2,88 @@
 
 ## Resumen
 
-MostasharQ Gemma3-4B Egyptian Law es un ajuste fino mediante LoRA del modelo instructivo `unsloth/gemma-3-4b-it`, desarrollado por el usuario `theg4br`, orientado a derecho egipcio. Resuelve la necesidad de un asistente de investigación jurídica en árabe egipcio (`arz`) y árabe estándar (`ar`) capaz de responder sobre legislación egipcia y jurisprudencia de la Corte de Casación y del Tribunal Constitucional Supremo. Se distribuye como adaptador PEFT y como cuantizaciones GGUF compatibles con `llama.cpp`.
+MostasharQ (مستشارَك) es un ajuste fino de Gemma 3 4B Instruct, desarrollado por el usuario theg4br, orientado a derecho egipcio y distribuido en formato GGUF y como adaptador LoRA. Resuelve un nicho concreto: responder consultas legales en arabe estandar moderno (MSA) y en arabe egipcio coloquial, un registro poco cubierto por los modelos generalistas. El modelo base es `unsloth/gemma-3-4b-it` y el ajuste se realizo sobre un conjunto de 2.562 ejemplos repartidos en 12 categorias.
 
-El repositorio contiene únicamente el adaptador LoRA (`r=16`, `lora_alpha=32`) y los artefactos GGUF, no los pesos fusionados en 16 bits, que se publican en un repositorio hermano. El tamaño del repo es de 0,2 GB, lo que refleja que se trata de pesos de adaptador y cuantizaciones, no del modelo completo. Es relevante por ser uno de los pocos ajustes públicos especializados en derecho egipcio sobre la familia Gemma 3 de 4B, con licencia Apache 2.0 heredada y despliegue local viable en hardware de consumo.
+Segun la model card, sustituye y supera al baseline anterior MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF, con puntuaciones declaradas de 10/10 en extraccion de penas, rechazo de premisas falsas y honestidad ante evidencia parcial. El repositorio ofrece cuantizaciones Q4_K_M (2,49 GB) y Q8_0 (4,13 GB), pensadas para inferencia en CPU con llama.cpp u Ollama, lo que lo hace accesible sin GPU dedicada. La publicacion es reciente (diciembre de 2026) y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador LoRA PEFT (r=16, lora_alpha=32) |
-| Parametros totales | 4B (modelo base `unsloth/gemma-3-4b-it`); parametros del adaptador no disponibles |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles); adaptador LoRA en safetensors |
+| Arquitectura | Transformer decoder-only (Gemma 3), ajustado con LoRA |
+| Parametros totales | 4B (modelo base Gemma 3 4B; el recuento de parametros del repositorio no esta verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de llama-server usa `-c 4096` |
+| Tipos de cuantizacion | Q4_K_M (2,49 GB) y Q8_0 (4,13 GB); adaptador LoRA en ~159 MB y pesos merged en 16 bits (~8,6 GB) |
 | Idiomas soportados | Arabe (`ar`) y arabe egipcio (`arz`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT) y GGUF (llama.cpp) |
-| Libreria | PEFT (`peft`) |
-| Modelo base | `unsloth/gemma-3-4b-it` |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | GGUF, safetensors (modelo merged de 16 bits) y adaptador LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/gemma-3-4b-it`, un transformer decoder-only de 4.000 millones de parametros de la familia Gemma 3 de Google. Sobre esta base se aplica un ajuste fino supervisado con LoRA de rango 16 y `lora_alpha=32`, realizado con Unsloth segun las etiquetas del repositorio. El adaptador se distribuye en el subdirectorio `lora_adapter/` junto con `adapter_model.safetensors`, `adapter_config.json`, el tokenizador y la plantilla de chat.
+El modelo parte de `unsloth/gemma-3-4b-it`, un transformer decoder-only de la familia Gemma 3 con 4.000 millones de parametros, y se ajusta mediante LoRA sobre un dataset propio de chat en formato ChatML con 2.562 ejemplos y 12 categorias (dataset `theg4br/mostasharq-egyptian-law-chatml`). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del corpus ni si se aplicaron etapas de RLHF o DPO adicionales. La model card indica que el ajuste cubre tanto MSA formal como arabe egipcio coloquial.
 
-El corpus de entrenamiento se publica como `theg4br/mostasharq-egyptian-law-chatml` en formato ChatML, y segun la model card cubre legislacion egipcia y resoluciones de la Corte de Casacion y del Tribunal Constitucional Supremo. No se detalla el numero de tokens, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La plantilla de chat requiere plegar el prompt de sistema dentro del primer turno de usuario para replicar el formato exacto de entrenamiento.
+Un detalle operativo relevante que documenta el autor: el prompt de sistema debe plegarse en el primer turno de usuario para respetar el formato exacto de ajuste de Gemma 3 (`messages = [{"role": "user", "content": f"{system_prompt}\n\n{user_prompt}"}]`). El autor tambien menciona el uso de etiquetas think en la plantilla de chat de Gemma 3.
 
 ## Capacidades
 
-- Generacion de texto en arabe estandar y arabe egipcio, con registro juridico.
-- Investigacion juridica asistida sobre legislacion egipcia y jurisprudencia de la Corte de Casacion y del Tribunal Constitucional Supremo.
-- Respuesta a preguntas sobre articulos legales y resoluciones, segun la model card.
-- Integracion en pipelines de recuperacion aumentada (RAG), indicada en las etiquetas del repositorio (`rag`, `mostasharq`).
-- Hereda las capacidades instructivas del modelo base Gemma 3 4B IT.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto conversacional en arabe estandar y arabe egipcio para consultas legales.
+- Extraccion de penas y articulos de la legislacion egipcia, segun las metricas declaradas por el autor.
+- Rechazo de premisas falsas: el modelo esta entrenado para no aceptar preguntas con supuestos incorrectos.
+- Honestidad ante evidencia parcial: declara cuando la informacion aportada no basta para responder.
+- Soporte de integracion en pipelines RAG (etiqueta `rag`) para recuperacion de normativa.
+- Compatible con endpoints (`endpoints_compatible`) y despliegue en llama.cpp, llama-server y Ollama.
+- Capacidad multilingue limitada a arabe (`ar`) y arabe egipcio (`arz`); no se documentan capacidades de vision, audio o tool calling.
 
 ## Casos de uso
 
-- Asistente de investigacion juridica para abogados egipcios: el modelo responde en arabe egipcio sobre articulos y resoluciones, reduciendo el tiempo de localizacion textual antes de la verificacion manual en fuentes oficiales.
-- Sistema RAG sobre corpus legislativo: encaja como generador final de respuestas a partir de fragmentos recuperados de leyes y sentencias, dado que el repositorio lo etiqueta explicitamente como modelo para RAG.
-- Atencion al ciudadano en ventanilla digital: genera explicaciones en lenguaje llano de procedimientos legales en arabe egipcio para usuarios no especializados.
-- Clasificacion y resumen de documentos juridicos: el ajuste sobre vocabulario legal egipcio permite resumir sentencias o contratos manteniendo terminologia tecnica.
-- Soporte a despachos de bajo presupuesto: su tamano de 4B y distribucion GGUF permiten ejecucion local en estaciones de trabajo sin GPU de datacenter.
-- Formacion y demos interactivas: sirve como base para aplicaciones educativas de derecho egipcio en entornos con conectividad limitada, ejecutando GGUF con `llama.cpp`.
-- Reentrenamiento incremental: el adaptador LoRA publicado puede reutilizarse como punto de partida para nuevos ajustes sobre legislacion fiscal, laboral o administrativa sin cargar los pesos completos.
+- Asistencia en consultas legales en arabe egipcio: el modelo responde en dialecto coloquial claro, lo que reduce la barrera linguistica respecto a modelos que solo usan MSA.
+- Extraccion de penas y sanciones: util para clasificar articulos y penas asociadas a un delito descrito por el usuario, tarea en la que el autor reporta 10/10.
+- Deteccion de premisas falsas en formularios legales: el modelo puede señalar supuestos erroneos antes de responder, reduciendo respuestas inventadas en consultas mal formuladas.
+- Sistemas RAG sobre legislacion egipcia: recuperar articulos relevantes de un indice y pasarlos al modelo como contexto para obtener respuestas ancladas en la norma.
+- Clasificacion y primera revision de documentacion legal: resumir o categorizar escritos legales en arabe dentro de un flujo de trabajo de un despacho pequeno.
+- Despliegue en entornos con recursos limitados: con Q4_K_M (2,49 GB) el modelo corre en CPU con llama-server u Ollama, lo que permite prototipos sin GPU.
+- Atencion al ciudadano en portales legales: respuestas en dialogo multi-turno con el formato de prompt plegado en el primer turno, documentado por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las metricas internas declaradas por el autor: 10/10 en extraccion de penas, rechazo de premisas falsas y honestidad ante evidencia parcial frente al baseline MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF. Esas metricas no corresponden a un benchmark publico y no son comparables con resultados de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible cifra exacta en la informacion proporcionada; como referencia del modelo base de 4B en 16 bits se situaria en el entorno de 8-10 GB, y en cuantizaciones GGUF de 4 bits en torno a 3-4 GB (estimacion no confirmada en la model card).
-- GPU recomendadas: no especificadas por el autor; el modelo base de 4B es compatible con GPU de consumo tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y GPU de datacenter como A100 o H100.
-- Cabe en GPU de consumo: si, en cuantizaciones GGUF de baja precision segun el tamano tipico de un modelo de 4B.
-- Opciones de despliegue: `llama.cpp` (via GGUF), PEFT con Transformers para el adaptador, y pesos fusionados 16 bits para `vLLM` y Transformers en el repositorio hermano.
+- Q4_K_M: 2,49 GB de pesos; inferencia en CPU recomendada por el autor con `llama-server` (ejemplo con `-c 4096`, `-fa on`, cache KV en `q8_0` y 8 hilos).
+- Q8_0: 4,13 GB de pesos; recomendado por el autor para GPU, Apple Silicon o CPU con mucha RAM.
+- Versiones merged de 16 bits: ~8,6 GB, para vLLM o Transformers en GPU.
+- Adaptador LoRA: ~159 MB, para continuar el ajuste o fusionarlo sobre `unsloth/gemma-3-4b-it`.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabida en GPU de consumo: no hay datos especificos; el peso de Q4_K_M (2,49 GB) y Q8_0 (4,13 GB) entra en el rango de GPUs de consumo, pero el autor no publica requisitos de VRAM.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, Transformers vLLM (con el modelo merged de 16 bits), y endpoints compatibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MostasharQ Gemma3-4B Egyptian Law | 4B + LoRA | No disponible | Derecho egipcio (ar, arz) | Apache 2.0 | Adaptador LoRA y GGUF en Hugging Face |
-| Gemma 3 4B IT (`unsloth/gemma-3-4b-it`) | 4B | No disponible | Generalista multilingue | Gemma (terminos de Google) | Hugging Face |
-| MostasharQ Gemma3-4B Egyptian Law (pesos fusionados) | 4B | No disponible | Derecho egipcio (ar, arz) | Apache 2.0 | Hugging Face (repositorio hermano) |
+| MostasharQ-Gemma3-4B-Egyptian-Law-GGUF | 4B | No disponible en la model card | Metricas internas declarativas: 10/10 en extraccion de penas y rechazo de premisas falsas | Apache 2.0 | GGUF, LoRA y safetensors en Hugging Face |
+| MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF | 3B | No disponible | Baseline que el autor declara superado | No disponible | GGUF en Hugging Face |
+| Gemma 3 4B Instruct (base) | 4B | No disponible en la informacion | No disponible | Apache 2.0 | Modelo base de uso general |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables especializados en derecho egipcio en la informacion proporcionada.
+No se han identificado modelos comparables de la misma categoria con datos de benchmark publicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que el modelo es una herramienta de investigacion juridica asistida por IA y no un abogado licenciado.
-- Riesgo de alucinacion en numeros de articulo y referencias a resoluciones judiciales; la model card exige verificar toda cita contra publicaciones legislativas oficiales egipcias.
-- Idiomas limitados a arabe y arabe egipcio segun las etiquetas; no se documenta soporte en castellano ni en otras lenguas.
-- La longitud de contexto no se especifica en la model card, por lo que conviene validar el comportamiento en documentos largos.
-- El repositorio contiene solo el adaptador LoRA y GGUF; para inferencia con `vLLM` o Transformers en 16 bits hay que acudir al repositorio de pesos fusionados.
-- La plantilla de chat exige plegar el prompt de sistema en el primer turno de usuario; no hacerlo puede degradar la calidad de las respuestas.
-- Licencia Apache 2.0 declarada en el repositorio, pero el uso comercial debe comprobarse tambien frente a los terminos del modelo base Gemma 3, de los que depende el ajuste.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para flujos automatizados que requieran ejecucion de herramientas.
+- Es un asistente de investigacion legal con IA, no un abogado titulado ni un sustituto de asesoramiento legal formal, segun la advertencia del propio autor.
+- Las citas de articulos legales deben verificarse siempre contra publicaciones oficiales del derecho egipcio; riesgo de alucinacion de articulos y numeracion de leyes.
+- No esta documentado el numero de tokens de entrenamiento ni la procedencia del corpus, lo que dificulta evaluar sesgos del dataset.
+- Capacidad multilingue restringida a arabe y arabe egipcio; el rendimiento en otros idiomas no esta documentado.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el uso en un contexto legal conlleva responsabilidad adicional; no se especifican clausulas de exencion de responsabilidad en la model card.
+- El formato de prompt requiere plegar el prompt de sistema en el primer turno de usuario; saltarse esta convencion degrada la calidad de respuesta.
+- Los datos de rendimiento declarados no son reproducibles contra benchmarks publicos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/theg4br/MostasharQ-Gemma3-4B-Egyptian-Law-GGUF
-- Repositorio de pesos fusionados: https://huggingface.co/theg4br/MostasharQ-Gemma3-4B-Egyptian-Law
-- Dataset de entrenamiento: https://huggingface.co/datasets/theg4br/mostasharq-egyptian-law-chatml
+- Modelo merged de 16 bits: https://huggingface.co/theg4br/MostasharQ-Gemma3-4B-Egyptian-Law
+- Dataset v2 (2.562 ejemplos): https://huggingface.co/datasets/theg4br/mostasharq-egyptian-law-chatml
+- Baseline anterior: https://huggingface.co/theg4br/MostasharQ-Qwen2.5-3B-Egyptian-Law-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-3-4b-it

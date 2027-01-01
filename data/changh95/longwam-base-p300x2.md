@@ -1,104 +1,109 @@
 # changh95/longwam-base-p300x2
 
 ## Resumen
+`longwam-base-p300x2` es un paquete de inferencia persistente con megakernel optimizado para Tenstorrent Blackhole de un modelo robótico Long-WAM (World-Action Model). Lo publica el usuario `changh95` en Hugging Face y deriva del checkpoint base `Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot`, que combina un video DiT Wan2.2 de 5B, un ActionExpert y un VAE causal 3D Dual-Pair 2-Chip.
 
-longwam-base-p300x2 es un paquete de megakernel tensor-parallel persistente para Blackhole, desarrollado por el usuario changh95, que ejecuta el modelo de robótica Long-WAM (weights de Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot) sobre múltiples chips Tenstorrent. Está pensado para topologías `1×2` p300c y `1×4` p300x2 (QuietBox 2) y no es un modelo de pesos nuevos: es una implementación de inferencia optimizada de un modelo base de 5B parámetros (Wan2.2 Video DiT + ActionExpert + VAE causal 3D Dual-Pair).
+El problema que resuelve es servir Long-WAM en configuraciones multi-chip (2 y 4 chips Blackhole en QuietBox) con tensor parallelism explícito y un megakernel persistente, reduciendo latencias frente a la ejecución en un solo chip. Sobre LIBERO-Spatial en MuJoCo logra 19/20 (95,0 %) en closed-loop con 202,38 ms de latencia de dispositivo en 4 chips y 2,35 GiB de DRAM por chip.
 
-El problema que resuelve es la latencia y el consumo de DRAM al desplegar modelos de política robótica (world-action models) en hardware no GPU. Mediante un all-reduce L1-to-L1 sobre Blackhole Fabric sin paso por DRAM, el paquete reduce el DRAM por chip de 7,14 GiB (1 chip) a 2,35 GiB (4 chips) y baja la latencia de extremo a extremo de 276,90 ms a 202,30 ms en el benchmark `idm_v4_a10`.
-
-Es relevante ahora porque demuestra inferencia en bucle cerrado sobre LIBERO-Spatial con un 95% de éxito (19/20) ejecutándose en hardware Tenstorrent de cuatro chips, con paridad numérica frente a la referencia (PCC 0,999979), lo que abre una alternativa de despliegue edge para robótica manipulativa fuera del ecosistema CUDA.
+Es relevante ahora porque expone una alternativa de hardware distinto a GPU para modelos de robótica y vídeo de ~5B parametros, con un OCI container listo para usar (`tt-model/longwam-base-p300x2:dfcb10a70759`) y un servidor FastAPI con endpoint HTTP `/predict`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de vídeo DiT (Wan2.2, 5B) + ActionExpert + VAE causal 3D Dual-Pair, con megakernel tensor-parallel sobre Blackhole |
-| Parametros totales | 5B (según model card del modelo base; el paquete no aporta recuento propio) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfp8 (usado en el all-reduce del ActionExpert); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de robótica/visión-acción, no de texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible en esta ficha (los pesos se cargan desde Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot); tamaño del repo 0.0 GB |
-| Topología de ejecución | `1×2` p300c y `1×4` p300x2 (QuietBox 2) |
-| Kernel source digest | `887e23c234cedc3c` |
-| Digest del all-reduce | `b0098676ad66fd1a` |
-| Ancho de banda agregado del fabric | 330,46 GB/s en `1×4` con `FABRIC_2D_TORUS_X` |
+| Arquitectura | Video DiT Wan2.2 (5B) + ActionExpert + VAE causal 3D Dual-Pair 2-Chip; megakernel persistente con tensor parallelism sobre Blackhole |
+| Parametros totales | ~5B (componente DiT Wan2.2; el total exacto del paquete no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo robótico, no LLM) |
+| Tipos de cuantizacion | AllReduce del ActionExpert en `bfp8`; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | Paquete de kernel/megakernel + pesos referenciados en `Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot`; imagen OCI; repo de 1,0 GB |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Long-WAM orientado a control robótico sobre LIBERO. Combina tres piezas: un Video DiT heredado de Wan2.2 (~5B), un ActionExpert que produce acciones y un VAE causal 3D con H-Halo. Este repositorio no contiene un modelo entrenado de cero, sino el empaquetado de inferencia para Tenstorrent Blackhole: un megakernel persistente con cinco anillos RISC ELF (79,3 / 109,6 / 109,6 / 119,1 KiB, todos < 128 KiB) y AllReduce Zero-DRAM L1-a-L1 mediante Blackhole Fabric.
 
-El modelo base Long-WAM combina un DiT de vídeo Wan2.2 de 5B parámetros con un módulo ActionExpert para predicción de acciones y un VAE causal 3D "Dual-Pair 2-Chip H-Halo" que procesa secuencias de 13×224×448. Sobre ese modelo, este paquete implementa un megakernel persistente con tensor-parallel que distribuye capas entre chips Blackhole y usa un all-reduce L1-to-L1 por el fabric sin pasar por DRAM. Los anillos de 5 RISC tienen ELF de 79,3 / 109,6 / 109,6 / 119,1 KiB, todos por debajo del límite de 128 KiB.
+La innovación técnica destacable es el AllReduce en tela (fabric): en `1×4` con topología `FABRIC_2D_TORUS_X` reporta 330,46 GB/s agregados. El VAE Dual-Pair reparte pares `(0 ↔ 1) || (2 ↔ 3)` con 25,28 ms y ahorro de 208 MB/chip de DRAM; el AllReduce del ActionExpert con paquetes de 1 pkt/core en `bfp8` (3.264 B) tarda 52,72 ms. El digest del kernel es `887e23c234cedc3c` y el del fabric `b0098676ad66fd1a`.
 
-En entrenamiento no hay información en esta ficha: los pesos provienen de Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot y no se documentan tokens, composición del dataset ni fases de RLHF/DPO. La innovación técnica destacable del paquete es el all-reduce zero-DRAM: el VAE Dual-Pair (`(0 ↔ 1) || (2 ↔ 3)`) tarda 25,28 ms y ahorra 208 MB/chip de DRAM, y el all-reduce del ActionExpert con paquete bfp8 de 3.264 bytes por core tarda 52,72 ms.
+No se dispone de datos de entrenamiento (tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
-
-- Generación de vídeo imaginado y predicción de acciones para control robótico (world-action model).
-- Ejecución en bucle cerrado sobre LIBERO-Spatial con 19/20 aciertos (95,0%) en `1×4` y `1×2`.
-- Modos de inferencia configurables: `idm_v4_a10` (IDM completo de 4 etapas), `idm_v0_a10` (sin imaginar vídeo), `idm_v4_a4` (4 de vídeo + 4 de acción).
-- Tensor-parallel multi-chip con all-reduce sobre fabric (`1×2` y `1×4`).
-- Codificación/decodificación de vídeo con VAE causal 3D (13×224×448).
-- No se documentan capacidades de texto, tool calling, agentes conversacionales ni multilingüismo.
+- Generación de vídeo/imaginación de trayectorias (video imagine) en el pipeline de identificación de modelo dinámico (IDM) de 4 etapas.
+- Predicción de acciones robóticas (ActionExpert) para control closed-loop.
+- Ejecución en LIBERO-Spatial con 19/20 (95,0 %) de éxito demostrado en MuJoCo.
+- Codificación/decodificación 3D causal de observaciones con VAE Dual-Pair.
+- Tensor parallelism multi-chip (2 y 4 chips) con AllReduce en fabric.
+- Servidor HTTP FastAPI con endpoints `/health`, `/info` y `/predict`.
+- Despliegue mediante contenedor OCI y `tt-model serve`.
+- No disponible: tool calling, agentes, capacidades multilingües o de conversación; es un modelo de robótica, no de lenguaje.
 
 ## Casos de uso
-
-- Manipulación robótica en bucle cerrado con LIBERO-Spatial: el paquete ejecuta políticas entrenadas en LIBERO directamente sobre QuietBox 2 con 95% de éxito y latencia de 202 ms por paso, adecuado para evaluar políticas antes de llevarlas a un robot físico.
-- Despliegue edge en hardware Tenstorrent: permite ejecutar un WAM de 5B en `1×4` p300x2 con 2,35 GiB de DRAM por chip, útil en entornos donde no hay GPU CUDA disponible.
-- Investigación en world-action models: los modos `idm_v0_a10` y `idm_v4_a4` permiten ablacionar cuánto aporta la imaginación de vídeo frente a la predicción directa de acción con latencias de 128–171 ms.
-- Benchmarking de fabric multi-chip: las métricas de all-reduce (330,46 GB/s agregado, 25,28 ms de VAE, 52,72 ms de ActionExpert) sirven para validar optimizaciones de comunicación en Blackhole antes de portarlas a otros modelos.
-- Sistemas de control con restricción de memoria: la reducción de 7,14 GiB a 2,35 GiB de DRAM por chip hace viable el modelo en configuraciones donde un chip individual no puede alojarlo.
-- Integración en pipelines de robótica existentes mediante el puerto `tt-lerobot` (clonado de repositorio y ejecución de `eval_libero` con `--tp-size`), útil para equipos que quieran comparar resultados LIBERO frente a su baseline en GPU.
+- Evaluación de políticas robóticas en LIBERO-Spatial: ejecutar rollouts closed-loop en MuJoCo con 19/20 de éxito para validar checkpoints antes de transferirlos a un robot físico.
+- Despliegue en edge con Tenstorrent QuietBox 2: usar el OCI container en un QuietBox de 4 chips Blackhole para inferencia local a ~202 ms de latencia de dispositivo, sin GPU.
+- Benchmarking de tensor parallelism: comparar `1×1`, `1×2` y `1×4` con los presets `idm_v4_a10`, `idm_v0_a10` y `idm_v4_a4` para medir escalado y consumo de DRAM por chip.
+- Servicio HTTP de inferencia robótica: integrar el endpoint `/predict` del servidor FastAPI en un bucle de control que envíe observaciones y reciba acciones.
+- Investigación en world models para manipulación: usar la etapa de video imagine (`v4`) frente a la variante sin imagine (`v0`) para estudiar el impacto de la imaginación en el éxito de la tarea.
+- Reducción de huella de memoria en multi-chip: aprovechar el ahorro de DRAM (de 7,14 GiB a 2,35 GiB por chip) para encajar el pipeline en presupuestos de memoria ajustados.
+- Reproducción de resultados: ejecutar `smoke_result.json` y `tt_kernel_manifest.json` para verificar integridad del kernel (digest `887e23c234cedc3c`) y latencias en silicio Blackhole.
 
 ## Benchmarks y rendimiento
+Datos del autor sobre `11×10` tensix (LIBERO-Spatial, MuJoCo):
 
-| Benchmark (`11×10` tensix) | 1 chip | 2 chips (`1×2`) | 4 chips (`1×4` p300x2) | Speedup vs 1c |
-|---|---|---|---|---|
-| `idm_v4_a10` (IDM 4 etapas) | 276,90 ms | 213,32 ms | 202,30 ms | 1,37× |
-| `idm_v0_a10` (sin imaginar vídeo) | 165,66 ms | 133,08 ms | 128,12 ms | 1,29× |
-| `idm_v4_a4` (4 vídeo + 4 acción) | 245,23 ms | 180,50 ms | 170,73 ms | 1,44× |
-| VAE causal 3D (13×224×448) | 40,7 ms | 25,16 ms | 25,28 ms | 1,61× |
+| Métrica | 1-Chip (`1×1`) | 2-Chip (`1×2`) | 4-Chip (`1×4` `p300x2`) | Speedup vs 1c |
+|---|---:|---:|---:|---:|
+| `idm_v4_a10` (IDM completo, 4 etapas) | 276,90 ms | 213,32 ms | 202,30 ms | 1,37× |
+| `idm_v0_a10` (sin video imagine) | 165,66 ms | 133,08 ms | 128,12 ms | 1,29× |
+| `idm_v4_a4` (4 video + 4 action) | 245,23 ms | 180,50 ms | 170,73 ms | 1,44× |
+| Stage 1 VAE causal 3D (`13×224×448`) | 40,7 ms | 25,16 ms | 25,28 ms | 1,61× |
 | DRAM por chip | 7,14 GiB | 3,88 GiB | 2,35 GiB | 3,04× menos |
 
-| Demo bucle cerrado LIBERO-Spatial | Éxito | Latencia dispositivo / E2E (`v4_a10`) | DRAM/chip | Paridad PCC |
-|---|---|---|---|---|
-| 4 chips (`1×4` p300x2) | 19/20 (95,0%) | 202,38 ms / 210,97 ms | 2,35 GiB (2,52 GB) | 0,999979 |
-| 2 chips (`1×2` p300c) | 19/20 (95,0%) | 214,06 ms / 220,65 ms | 3,88 GiB (4,17 GB) | 0,999972 |
+Closed-loop LIBERO-Spatial:
+
+| Topología | Éxito | Latencia dispositivo / E2E (`v4_a10`) | DRAM/chip | Parity PCC |
+|---|---:|---:|---:|---:|
+| 4-Chip (`1×4` `p300x2`) | 19/20 (95,0 %) | 202,38 ms / 210,97 ms | 2,35 GiB (2,52 GB) | 0,999979 |
+| 2-Chip (`1×2` `p300c`) | 19/20 (95,0 %) | 214,06 ms / 220,65 ms | 3,88 GiB (4,17 GB) | 0,999972 |
+
+Smoke test en silicio Blackhole: arranque en frío y captura de traza en 48,58 s; 206,54 ms de dispositivo y 217,67 ms de RTT HTTP. AllReduce del ActionExpert: 52,72 ms; VAE Dual-Pair: 25,28 ms; ancho de banda agregado de fabric: 330,46 GB/s.
+
+No hay resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K) porque no es un modelo de lenguaje.
 
 ## Requisitos de hardware
-
-- Hardware objetivo Tenstorrent Blackhole: `1×2` p300c (2 chips) o `1×4` p300x2 (QuietBox 2, 4 chips). No es compatible con GPU NVIDIA/AMD ni con CPUs genéricas.
-- DRAM requerida por chip: 2,35 GiB en `1×4`; 3,88 GiB en `1×2`; 7,14 GiB con un solo chip.
-- Memoria interna de kernel: anillos RISC ELF de 79,3 a 119,1 KiB (límite 128 KiB por core).
-- Generación de malla: requiere `TT_MESH_GRAPH_DESC_PATH=$TT_METAL_HOME/tt-train/configs/mgd/bh_1_4_line_ring.textproto` y `TT_VISIBLE_DEVICES=0,1,2,3`.
-- Opciones de despliegue: el paquete `tt-lerobot` con el módulo `tt_lerobot.megakernel.longwam_tp.eval_libero`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este hardware).
-- Latencia: 202,38 ms por paso (`1×4`) y 214,06 ms (`1×2`) en `v4_a10`; 210,97 ms E2E en `1×4`. El throughput no se indica numéricamente.
+- Hardware objetivo: Tenstorrent Blackhole, configuraciones `1×1` (un chip), `1×2` `p300c` y `1×4` `p300x2` en QuietBox 2 (4 chips Blackhole, 11×10 tensix).
+- VRAM/DRAM: 7,14 GiB por chip con 1 chip, 3,88 GiB con 2 chips y 2,35 GiB con 4 chips.
+- No cabe en GPU consumer (RTX 4090, etc.): el paquete utiliza `ttnn`, `tt-metal` y dispositivos `/dev/tenstorrent/0..3`.
+- Despliegue: contenedor OCI `tt-model/longwam-base-p300x2:dfcb10a70759`; `tt-model serve changh95/longwam-base-p300x2`; servidor Python FastAPI vía `tt_lerobot.megakernel.longwam_tp.server:app`.
+- Requisitos del contenedor: `--ipc host`, `hugepages-1G`, volúmenes de caché de Hugging Face y `tt-metal`, `TT_TP_SIZE=4`, `TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES=0`.
+- Variables y configuración: `TT_VISIBLE_DEVICES=0,1,2,3`, `TT_MESH_GRAPH_DESC_PATH=.../bh_1_4_line_ring.textproto`.
+- Latencia estimada: 202-214 ms de dispositivo en 2 y 4 chips según el preset; throughput no disponible más allá de los tiempos por inferencia.
+- No hay instrucciones publicadas para vLLM, llama.cpp, Ollama o TGI; el despliegue es específico de Tenstorrent.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Hardware | Contexto | Rendimiento LIBERO-Spatial | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| changh95/longwam-base-p300x2 | 5B (base) | `1×4` p300x2 / `1×2` p300c | no disponible | 19/20 (95%) en bucle cerrado; 202,38 ms | Apache 2.0 | Hugging Face + GitHub `tt-lerobot` |
-| changh95/longwam-base-p150 | 5B (base) | 1 chip Blackhole p150 | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
-| Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot | 5B | no documentado en esta ficha | no disponible | referencia de pesos; PCC 0,999979 frente al port | no disponible en esta ficha | Hugging Face |
+| Modelo | Parámetros | Hardware objetivo | Éxito LIBERO-Spatial | Latencia | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| `longwam-base-p300x2` (este) | ~5B (DiT Wan2.2) | Blackhole 1×2 / 1×4 | 19/20 (95,0 %) | 202-214 ms device | apache-2.0 | HF + OCI container |
+| `changh95/longwam-base-p150` (sibling de 1 chip) | ~5B | Blackhole 1×1 | No disponible | No disponible (referencia en este repo: 276,90 ms en `idm_v4_a10`) | apache-2.0 | HF |
+| `Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot` (base) | ~5B | GPU genérica | No disponible | No disponible | No disponible en la información | HF |
 
-Otras alternativas de world-action models para LIBERO no se detallan en la información proporcionada; no disponible su comparativa directa.
+No se han identificado en la información disponible otros world models robóticos comparables con datos verificables.
 
 ## Limitaciones y advertencias
-
-- El repositorio pesa 0,0 GB: la ficha no contiene los pesos, solo el paquete de kernels y demos; los pesos deben obtenerse de Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot.
-- Depende íntegramente de Tenstorrent Blackhole, tt-metal y tt-train; no hay portabilidad documentada a GPU.
-- El repo tiene 0 descargas y 0 likes y se creó el 26 de diciembre de 2026: es un artefacto muy reciente y sin validación comunitaria amplia.
-- El éxito del 95% se mide solo sobre LIBERO-Spatial con 2 episodios por tarea; no hay datos de generalización a otros benchmarks (LIBERO-Object, LIBERO-Goal, robótica real).
-- No hay información sobre sesgos, alucinación (en el sentido de predicción errónea de acciones) ni idiomas; el uso es robótico y cerrado.
-- La licencia Apache 2.0 permite uso comercial, pero la licencia del modelo base y del dataset LIBERO debe verificarse por separado (no disponible en esta ficha).
-- La paridad PCC (0,999979 / 0,999972) frente al modelo base es muy alta, pero no certifica equivalencia funcional en todos los escenarios; conviene validar en la tarea objetivo antes de producción.
+- Es un paquete de inferencia para hardware Tenstorrent Blackhole: no funciona en GPU NVIDIA/AMD ni en CPUs estándar.
+- No es un modelo de lenguaje: no ofrece generación de texto, tool calling ni capacidades multilingües.
+- Las métricas de éxito (19/20) corresponden al entorno simulado LIBERO-Spatial en MuJoCo; el rendimiento en robot físico no está documentado.
+- La licencia apache-2.0 del paquete no necesariamente cubre los pesos base (`Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot`), cuya licencia no está disponible en la información proporcionada; conviene verificar antes de uso comercial.
+- Los datos de entrenamiento, sesgos y riesgo de alucinación del modelo base no están documentados.
+- Requiere `hugepages-1G`, IPC host y acceso a `/dev/tenstorrent/*`; el despliegue en entornos sin privilegios o sin paginación huge es problemático.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación de la comunidad.
+- La topología de fabric debe coincidir con la descripción de malla (`bh_1_4_line_ring.textproto` para 1×4); configuraciones distintas pueden fallar.
+- Dependencia fuerte de versiones concretas de `tt-metal` y `ttnn`; la reproducibilidad fuera de la imagen OCI publicada no está garantizada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/changh95/longwam-base-p300x2
-- Modelo base (weights): https://huggingface.co/Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot
+- Modelo base: https://huggingface.co/Efficient-Large-Model/Long-WAM-LIBERO-IDM-LeRobot
 - Sibling de un chip: https://huggingface.co/changh95/longwam-base-p150
-- Repositorio del port: https://github.com/changh95/tt-lerobot
+- Repositorio de código: https://github.com/changh95/tt-lerobot
 - Demo 4 chips: https://huggingface.co/changh95/longwam-base-p300x2/resolve/main/demo/longwam_tp4_libero_spatial.mp4
 - Demo 2 chips: https://huggingface.co/changh95/longwam-base-p300x2/resolve/main/demo/tp2/longwam_tp2_libero_spatial.mp4
-- Documentación de rendimiento y serving: `PERF_MULTICHIP.md` y `SERVING.md` en el repositorio `tt-lerobot`
+- Manifiestos y documentación en el repo: `demo/README.md`, `demo/manifest.json`, `demo/tp2/README.md`, `demo/tp2/manifest.json`, `PERF_MULTICHIP.md`, `SERVING.md`, `smoke_result.json`, `tt_kernel_manifest.json`, `tt-model.yaml`, `build_info.json`

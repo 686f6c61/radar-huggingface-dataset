@@ -136,7 +136,7 @@
       "task": "Arabic Document OCR",
       "dataset": "Misraj/Misraj-DocOCR (400p)",
       "metric": "chrF",
-      "value": 86.93
+      "value": 86.98
     },
     {
       "task": "Arabic Document OCR",
@@ -148,7 +148,7 @@
       "task": "Arabic Document OCR",
       "dataset": "Misraj/Misraj-DocOCR (400p)",
       "metric": "MARS",
-      "value": 65.07
+      "value": 65.08
     },
     {
       "task": "Arabic Document OCR",
@@ -160,25 +160,25 @@
       "task": "Historical Book OCR",
       "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
       "metric": "Reading CER (all pages)",
-      "value": 0.0313
+      "value": 0.0257
     },
     {
       "task": "Historical Book OCR",
       "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
       "metric": "Content CER",
-      "value": 0.0296
+      "value": 0.0239
     },
     {
       "task": "Historical Book OCR",
       "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
       "metric": "Median Page CER",
-      "value": 0.0162
+      "value": 0.0161
     },
     {
       "task": "Historical Book OCR",
       "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
       "metric": "Diplomatic CER",
-      "value": 0.066
+      "value": 0.0627
     },
     {
       "task": "Historical Book OCR",
@@ -190,7 +190,7 @@
       "task": "Historical Book OCR",
       "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
       "metric": "Over-Extraction",
-      "value": 0.0207
+      "value": 0.0204
     }
   ],
   "sources": []

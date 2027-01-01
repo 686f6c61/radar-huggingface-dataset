@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Obuntu Verifier v2 es un verificador compacto de acciones y objetivos para agentes de escritorio, desarrollado por obuntu-os como componente del sistema Obuntu Pilot. No es un modelo generativo de lenguaje: es un clasificador lineal puro en Python que, tras ejecutar una accion, estima dos probabilidades binarias (`goal_done` y `step_worked`) comparando el diff de pantalla contra el objetivo declarado. El artefacto completo pesa 4,6 KB en JSON y se ejecuta en CPU en menos de 1 milisegundo, sin dependencias de numpy ni ONNX.
+OSmund Verifier v2 (publicado bajo el nombre `obuntu-os/obuntu-verifier-v2`) es un verificador post-accion y de objetivo (`goal_done` y `step_worked`) para el agente de escritorio OSmund Pilot. Lo desarrolla el proyecto OSmund (antes Obuntu) y se distribuye como un fichero JSON de 4,6 KB que se ejecuta en CPU en menos de 1 ms sin dependencias de numpy ni ONNX.
 
-Su relevancia radica en el nicho de computer-use agents: la verificacion de pasos suele requerir una segunda llamada a un LLM, con el coste y la latencia asociados. Obuntu Verifier v2 sustituye esa llamada por un head lineal con calibracion Platt, entrenado sobre 209 episodios de Obuntu Gym en 14 familias de tareas, y evaluado en 3 familias no vistas. En ese conjunto reservado alcanza un AUC de 0,9557 para `goal_done` y 0,9387 para `step_worked`, con una precision del 98,0 % en el "no" confiado de `step_worked` (150/153, 3 falsas alarmas).
+No es un modelo de lenguaje: es un clasificador lineal de dos cabezas que puntúa, a partir de diferencias de pantalla enmascaradas y de la descripción del objetivo, si un paso ha funcionado y si la tarea se ha completado. Su relevancia ahora es que demuestra que una pieza de verificación de agentes de interfaz gráfica puede resolverse con estadística convexa exacta, entrenamiento reproducible y despliegue trivial en lugar de con un LLM o un clasificador neuronal pesado.
+
+La versión v2 mejora a v1 en AUC y precisión sobre familias de evaluación no vistas (3 familias, nunca usadas en entrenamiento ni ajuste) y reduce el tamaño del artefacto, manteniendo compatibilidad directa con `verifier-v1.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos cabezas lineales L2-regularizadas sobre caracteristicas de diff de pantalla enmascarado (`goal_done`: 28 caracteristicas; `step_worked`: 46 caracteristicas) |
-| Parametros totales | No disponible (artefacto JSON de 4,6 KB; el numero de pesos no se especifica) |
+| Arquitectura | Dos cabezas lineales con regularización L2 sobre características de diferencia de pantalla enmascaradas frente al objetivo (`goal_done`: 28 características; `step_worked`: 46 características) |
+| Parametros totales | No disponible (no se publica el número de parámetros; el artefacto completo ocupa 4,6 KB en JSON) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificador por paso, no secuencial) |
-| Tipos de cuantizacion | No aplica (pesos en float64/JSON, sin cuantizacion) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; no procesa secuencias de tokens) |
+| Tipos de cuantizacion | No aplica; los pesos se almacenan en float64 en el JSON (esquema `obuntu-verifier-model/1`, `version: "v2"`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | JSON (`obuntu-verifier-model/1`, `version: "v2"`) |
+| Formato de pesos | JSON (`verifier-v1.json` como nombre de fichero compatible; archivo `obuntu-model-verifier-v2.tar.gz`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos cabezas lineales con regularizacion L2 entrenadas sobre caracteristicas de diferencia de pantalla enmascaradas respecto al objetivo: `goal_done` (28 caracteristicas) y `step_worked` (46 caracteristicas). La resolucion es convexa y exacta en float64 mediante L-BFGS, lo que elimina la variabilidad estocastica del entrenamiento. La fuerza de regularizacion (`l2`) y el peso de muestreo por familia se seleccionan por cabeza mediante validacion cruzada Leave-One-Family-Out (LOFO) sobre 14 familias de entrenamiento, con estandarizacion de caracteristicas local a cada pliegue. La calibracion Platt y los umbrales de decision derivan exclusivamente de predicciones out-of-fold de LOFO sobre el conjunto de entrenamiento.
+El modelo consta de dos cabezas lineales regularizadas con L2 resueltas mediante L-BFGS convexo exacto en float64 (`computer/verifier_model.py`). La cabeza `goal_done` usa 28 características y la cabeza `step_worked` usa 46; ambas operan sobre características de diferencia de pantalla enmascaradas y el objetivo de la tarea. No hay redes neuronales, árboles ni componentes no convexos.
 
-El conjunto de entrenamiento son 209 episodios observables de Obuntu Gym repartidos en 14 familias: 1.093 filas con 209 positivos para `goal_done` y 1.050 filas con 210 positivos para `step_worked`, con licencia MIT. No se emplearon datos de benchmarks externos ni conjuntos reservados durante el entrenamiento o el ajuste. El esquema permite sustituir directamente a `verifier-v1.json` sin cambios de integracion.
+La selección de hiperparámetros (fuerza de regularización `l2` y ponderación de muestras equilibrada por familia) se hizo exclusivamente por validación cruzada Leave-One-Family-Out sobre las 14 familias de entrenamiento, con estandarización de características calculada dentro de cada pliegue. La calibración de Platt y los umbrales de decisión se derivan únicamente de las predicciones out-of-fold de LOFO sobre entrenamiento. El conjunto de entrenamiento comprende 209 episodios observables de OSmund Gym repartidos en 14 familias: 1.093 filas y 209 positivos para `goal_done`, y 1.050 filas y 210 positivos para `step_worked`. No se emplearon datos de validación externos ni benchmarks públicos.
 
 ## Capacidades
 
-- Clasificacion binaria de finalizacion de objetivo (`goal_done`) a partir de un diff de pantalla y la descripcion del objetivo.
-- Clasificacion binaria de exito del paso previo (`step_worked`) con probabilidad calibrada.
-- Deteccion de pasos no productivos: el "no" confiado de `step_worked` (p <= 0,17) anade una nota `not_progress` y activa `ask_llm = True`.
-- Ejecucion en CPU en menos de 1 ms por inferencia, sin numpy ni ONNX.
-- Integracion como señal auxiliar en el bucle de control de Obuntu Pilot, sin capacidad de terminar tareas ni de saltar comprobaciones del LLM.
-- Inferencia puramente determinista (solucion convexa, calibracion fija).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni soporte de agentes por si mismo.
+- Clasificación binaria de finalización de objetivo (`goal_done`) con probabilidad calibrada mediante Platt.
+- Clasificación binaria de éxito de un paso concreto (`step_worked`) a partir de la transición de pantalla observada.
+- Verificación post-acción de bajo coste: menos de 1 ms por inferencia en CPU y sin dependencias de numpy ni ONNX.
+- Integración en el bucle del agente de escritorio OSmund Pilot (`computer/verifier.py`): la salida `"no"` con alta confianza de `step_worked` (`p <= 0.17`) añade una nota de aviso `not_progress` y activa `ask_llm = True`; nunca termina una tarea ni omite una comprobación del LLM.
+- Compatibilidad directa con `verifier-v1.json` como reemplazo inmediato (esquema `obuntu-verifier-model/1`, versión `v2`).
+- No dispone de generación de texto, tool calling, razonamiento multi-paso propio, visión ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Bucle de control de agentes de escritorio: en cada paso, el agente ejecuta una accion y llama a `step_worked`; si la probabilidad de exito baja de 0,17, se marca `not_progress` y se fuerza una revision del LLM, evitando bucles de acciones repetidas sin efecto.
-- Verificacion de pasos en entornos con restricciones de presupuesto: sustituye la segunda llamada a un LLM por una inferencia de menos de 1 ms en CPU, lo que reduce latencia y coste por paso en pipelines de automatizacion de escritorio.
-- Auditoria offline de trazas de Obuntu Gym: al ser un JSON determinista de 4,6 KB, permite reanotar episodios ya registrados y medir que porcentaje de pasos fueron improductivos sin relanzar el agente.
-- Filtrado previo de llamadas al LLM en produccion: el diseño solo enlaza el "no" confiado de `step_worked`, de modo que las alertas tienen una precision medida del 98,0 % y no interrumpen pasos validos.
-- Despliegue en entornos sin acelerador: al no requerir numpy ni ONNX y operar en float64 puro, puede embeberse en imagenes de contenedor minimas o en maquinas de escritorio sin GPU.
-- Prototipado de nuevos verificadores: el esquema `obuntu-verifier-model/1` y el pipeline LOFO documentado sirven de plantilla para entrenar cabezas equivalentes sobre nuevas familias de tareas de Obuntu Gym.
-- Control de regresiones entre versiones: la comparacion v1 frente a v2 con metricas de AUC, accuracy, ECE y falsas alarmas permite decidir si actualizar el verificador en un despliegue existente.
+- Control de bucles infinitos en agentes de escritorio: cuando el agente repite acciones sobre la misma ventana, `step_worked` devuelve `"no"` con alta confianza y activa la consulta al LLM para replantear el plan, evitando reintentos ciegos.
+- Verificación de transiciones en pipelines de automatización GUI: tras cada clic o envío de formulario se comprueba si la pantalla ha cambiado según lo esperado, con un coste por paso inferior a 1 ms que no penaliza la latencia del bucle.
+- Despliegue en máquinas sin GPU ni aceleradores: al ser un JSON de 4,6 KB en Python puro, se instala mediante `obuntu-model-fetch verifier` y funciona en entornos de escritorio modestos o contenedores mínimos.
+- Telemetría y monitorización de agentes: las puntuaciones de `goal_done` y `step_worked` pueden registrarse para detectar familias de tareas con tasas de éxito anómalas antes de escalar a revisión humana.
+- Ahorro de llamadas al LLM: al filtrar pasos claramente fallidos con la cabeza `step_worked` (precisión del 98,0 % en la nota de "no" confiante), se evitan consultas innecesarias al modelo principal en casos de no progreso evidente.
+- Auditoría reproducible de verificadores: al entrenarse con LOFO y almacenarse en JSON con sumas SHA-256 publicadas, el modelo se puede auditar y reproducir en entornos regulados.
+- Investigación en agentes de interfaz: sirve como línea base ligera para comparar verificadores neuronales frente a clasificadores lineales calibrados en tareas de computer-use.
 
 ## Benchmarks y rendimiento
 
-Evaluacion reservada en Gym Eval sobre 3 familias no vistas (nunca usadas para entrenamiento ni ajuste), con transiciones negativas sinteticas.
+Evaluación held-out en OSmund Gym (3 familias no vistas, 230 y 235 filas respectivamente, nunca usadas en entrenamiento ni ajuste):
 
 | Metrica | Verifier v1 | Verifier v2 | Delta |
 |---|---:|---:|---:|
-| Tamano | 5,3 KB | 4,6 KB | -0,7 KB |
+| Tamano del artefacto | 5,3 KB | 4,6 KB | -0,7 KB |
 | `goal_done` AUC (n=230, 43 pos) | 0,9422 | 0,9557 | +0,0135 |
 | `goal_done` accuracy @ 0,5 | 89,1 % | 90,9 % | +1,8 pts |
 | `goal_done` ECE | 0,070 | 0,066 | -0,004 |
 | `step_worked` AUC (n=235, 47 pos) | 0,9281 | 0,9387 | +0,0106 (IC 95 % [+0,0013, +0,0216]) |
 | `step_worked` accuracy @ 0,5 | 89,8 % | 93,2 % | +3,4 pts |
-| `step_worked` precision del "no" confiado (cabeza de produccion) | 96,3 % (155/161, 6 falsas alarmas) | 98,0 % (150/153, 3 falsas alarmas) | +1,7 pts |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+| `step_worked` precisión del "no" confiante (cabeza en producción) | 96,3 % (155/161, 6 falsas alarmas) | 98,0 % (150/153, 3 falsas alarmas) | +1,7 pts |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo es un JSON de 4,6 KB ejecutado en CPU.
-- GPU recomendadas: ninguna; no requiere acelerador.
-- Cabe en cualquier consumer GPU y, de hecho, en cualquier CPU.
-- Opciones de despliegue: integracion nativa en Obuntu Pilot (`obuntu-model-fetch verifier`), ejecucion directa en Python puro sin numpy ni ONNX.
-- Latencia: inferior a 1 ms por inferencia en CPU segun la model card.
-- Throughput: no disponible.
+- VRAM: no aplica; el modelo se ejecuta en CPU.
+- CPU: cualquier procesador capaz de ejecutar Python; inferencia inferior a 1 ms por paso según el autor.
+- GPU: no necesaria ni utilizada.
+- Cabe en hardware consumer y en servidores sin acelerador, incluidos contenedores mínimos sin numpy ni ONNX.
+- Opciones de despliegue: integración nativa en OSmund mediante `obuntu-model-fetch verifier`; el artefacto JSON puede cargarse directamente desde Python puro (`computer/verifier_model.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia: `< 1 ms` en CPU. Throughput no disponible.
+- Distribución: `obuntu-model-verifier-v2.tar.gz` (SHA-256 `85f2692a6cd4d593ca72050730140125109bf0fe80cecdf56d4d403b3e3a5cba`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Obuntu Verifier v2 | 4,6 KB (JSON) | No aplica | Clasificador lineal de verificacion de pasos y objetivos | MIT | Hugging Face y release de GitHub |
-| Obuntu Verifier v1 | 5,3 KB (JSON) | No aplica | Version anterior, sustitucion directa | MIT | Incluida en el mismo release (`verifier-v1.json`) |
-| Verificadores basados en LLM | Parametros del LLM subyacente | Ventana del LLM | Segunda llamada al LLM para juzgar el paso | Depende del LLM | Generica |
+| Modelo | Tipo | Tamano | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| OSmund Verifier v2 | Clasificador lineal de 2 cabezas (JSON) | 4,6 KB | No aplica | `goal_done` AUC 0,9557; `step_worked` AUC 0,9387 | MIT | Hugging Face + GitHub Release |
+| OSmund Verifier v1 | Clasificador lineal de 2 cabezas (JSON) | 5,3 KB | No aplica | `goal_done` AUC 0,9422; `step_worked` AUC 0,9281 | MIT | Hugging Face |
+| Verificadores basados en LLM (p. ej. comprobación con un modelo grande) | Modelo generativo general | Millones a miles de millones de parámetros | Depende del modelo | No comparable (no hay evaluación común publicada) | Variable | Variable |
 
-No se dispone de datos de otros verificadores comparables en la informacion proporcionada.
+No se han identificado en la información disponible otros verificadores de agentes de escritorio con métricas comparables.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluacion reservado cubre solo 3 familias no vistas con 47 pasos positivos y transiciones negativas sinteticas; la tasa real de falsas alarmas en interfaces graficas depende de la riqueza del arbol de accesibilidad de cada aplicacion.
-- `goal_done` no esta enlazado en produccion: ningun umbral alcanza el 99 % de precision sobre el conjunto de entrenamiento.
-- El unico uso productivo es el "no" confiado de `step_worked` (p <= 0,17), que solo anade `not_progress` y activa `ask_llm = True`; nunca termina una tarea ni omite una comprobacion del LLM.
-- Idioma de trabajo limitado al ingles.
-- No es un modelo generativo: no puede razonar, planificar ni generar texto o codigo.
-- El entrenamiento se limita a 209 episodios de 14 familias de Obuntu Gym; el rendimiento fuera de ese dominio no esta caracterizado.
-- Licencia MIT, sin restricciones de uso comercial conocidas; se distribuye con `LICENSE.txt` y `LICENSE-NOTES.txt` en el release.
-- La integracion depende de caracteristicas de diff de pantalla y de la tarea declarada; entornos sin observabilidad fiable de la interfaz pueden degradar la precision.
+- La evaluación held-out solo cubre 3 familias no vistas y 47 pasos positivos, con transiciones negativas sintéticas; la tasa real de falsas alarmas en GUI depende de la riqueza del árbol de accesibilidad de cada aplicación.
+- La cabeza `goal_done` no está conectada a la lógica de producción: ningún umbral alcanza el 99 % de precisión en entrenamiento, por lo que su uso debe considerarse informativo o experimental.
+- La cabeza `step_worked` solo actúa como aviso (`not_progress` y `ask_llm = True`); no puede terminar tareas ni saltarse comprobaciones, lo que limita su utilidad como verificador autónomo.
+- Entrenamiento pequeño (209 episodios, 14 familias) y sin datos externos: el riesgo de sobreajuste a las familias observadas y de generalización pobre a nuevas aplicaciones es real.
+- Riesgo de clasificación errónea en pasos ambiguos o en aplicaciones con poca información de accesibilidad; la probabilidad de cola puede estar mal calibrada fuera de la distribución de entrenamiento.
+- Idioma: solo inglés (`en`). La documentación y las etiquetas del agente están en inglés.
+- Licencia MIT sin restricciones para uso comercial según la model card; conviene revisar `LICENSE.txt` y `LICENSE-NOTES.txt` en el archivo distribuido.
+- Nombre heredado: los ficheros conservan el prefijo `obuntu-` por compatibilidad de descargas aunque el proyecto se denomine OSmund; no debe confundirse con el proyecto Ubuntu.
+- Reputación y adopción: 0 descargas y 0 likes en Hugging Face en la fecha de actualización, sin validación independiente publicada.
 
 ## Enlaces
 
-- [Hugging Face: obuntu-os/obuntu-verifier-v2](https://huggingface.co/obuntu-os/obuntu-verifier-v2)
-- [GitHub release model-verifier-v2](https://github.com/obuntu-os/obuntu/releases/tag/model-verifier-v2)
-- Archivo `obuntu-model-verifier-v2.tar.gz`, SHA-256: `85f2692a6cd4d593ca72050730140125109bf0fe80cecdf56d4d403b3e3a5cba`
+- Hugging Face: https://huggingface.co/obuntu-os/obuntu-verifier-v2
+- Web del proyecto OSmund: https://osmund.uk
+- GitHub Release `model-verifier-v2`: https://github.com/osmund-os/obuntu/releases/tag/model-verifier-v2
+- Code runner del proyecto: `computer/verifier_model.py` y `computer/verifier.py` (referenciados en la model card)
+- Checksums de ficheros: `verifier-v1.json` (`18f99ec1d564206de20190278cf1054e2f5df0383fe852471f2c11c8bf8fe269`), `LICENSE.txt` (`65d9335fb8eea41060e6ab0da8f7303c4d76c72568b0c6c6ca061bd312e373f7`), `LICENSE-NOTES.txt` (`a799fd8328e1ddb25f6d4772e2382fb838baf781a4d80e5a6580b7cced1c2423`), `MODEL-CARD.md` (`4c6cf3f83feae8d15399a93e610a533695c42d11d21f52814231a04bbc384bd9`), `obuntu-model-verifier-v2.tar.gz` (`85f2692a6cd4d593ca72050730140125109bf0fe80cecdf56d4d403b3e3a5cba`)

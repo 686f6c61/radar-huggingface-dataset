@@ -5,7 +5,7 @@
   "author": "rishabhguptajs",
   "url": "https://huggingface.co/rishabhguptajs/llm350m-sft",
   "created_at": "2026-12-31T19:23:06.000Z",
-  "updated_at": "2026-12-31T19:51:06.000Z",
+  "updated_at": "2027-01-01T06:48:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

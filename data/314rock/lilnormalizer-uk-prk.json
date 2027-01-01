@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "314rock/lilnormalizer-uk-prk",
+  "slug": "314rock-lilnormalizer-uk-prk",
+  "author": "314rock",
+  "url": "https://huggingface.co/314rock/lilnormalizer-uk-prk",
+  "created_at": "2027-01-01T14:46:01.000Z",
+  "updated_at": "2027-01-01T14:47:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "p-run",
+  "languages": [
+    "uk",
+    "en"
+  ],
+  "tags": [
+    "p-run",
+    "lilnormalizer",
+    "prk",
+    "quantized",
+    "post-training-quantization",
+    "smoothquant",
+    "w4a8",
+    "ukrainian",
+    "text-normalization",
+    "verbalization",
+    "tts",
+    "crf",
+    "rust",
+    "wasm",
+    "offline",
+    "text-generation",
+    "uk",
+    "en",
+    "dataset:skypro1111/lilnormalizer-uk-dataset",
+    "base_model:skypro1111/lilnormalizer-uk",
+    "base_model:quantized:skypro1111/lilnormalizer-uk",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 33395776,
+  "storage_human": "33 MB",
+  "context_length": null,
+  "base_model": "skypro1111/lilnormalizer-uk",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Sentence Exact Match — All (P-Run Compact W4A8)",
+      "value": 83.33
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Sentence Exact Match — Non-Heldout EN",
+      "value": 96.67
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Sentence Exact Match — Held-Out Unseen EN",
+      "value": 65.54
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Sentence Exact Match — 4–13 Digits",
+      "value": 95.46
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Clean Negative FPR",
+      "value": 0
+    },
+    {
+      "task": "Ukrainian TTS Text Normalization",
+      "dataset": "lilnormalizer-uk-dataset (test, 10,664 rows)",
+      "metric": "Hard Negative FPR",
+      "value": 0.099
+    }
+  ],
+  "sources": []
+}

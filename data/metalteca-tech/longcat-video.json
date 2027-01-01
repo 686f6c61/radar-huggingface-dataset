@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "metalteca-tech/LongCat-Video",
+  "slug": "metalteca-tech-longcat-video",
+  "author": "metalteca-tech",
+  "url": "https://huggingface.co/metalteca-tech/LongCat-Video",
+  "created_at": "2027-01-01T15:50:30.000Z",
+  "updated_at": "2027-01-01T15:50:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "diffusers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "transformers",
+    "image-to-video",
+    "video-continuation",
+    "text-to-video",
+    "en",
+    "zh",
+    "arxiv:2510.22200",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 83309598320,
+  "storage_human": "83.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Virtual Regatta sur Web - jeuxvideo.com",
+      "url": "https://www.jeuxvideo.com/jeux/web/00028864-virtual-regatta.htm",
+      "snippet": "Virtual Regatta sur Web : retrouvez toutes les informations, les tests, les vidéos et actualités du jeu sur tous ses supports. Virtual …"
+    },
+    {
+      "title": "Forum Virtual Regatta - jeuxvideo.com",
+      "url": "https://www.jeuxvideo.com/forums/0-19898-0-1-0-1-0-virtual-regatta.htm",
+      "snippet": "Bienvenue sur la page d'accueil du forum Virtual Regatta de jeuxvideo.com Voici la liste des topics du forum. Venez rejoindre notre …"
+    }
+  ]
+}

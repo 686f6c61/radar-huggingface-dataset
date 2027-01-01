@@ -2,81 +2,86 @@
 
 ## Resumen
 
-Lilli-A50M es un modelo publicado en Hugging Face por el usuario Prankapple bajo licencia Apache 2.0. La información disponible se limita a los metadatos del repositorio: la model card no contiene descripción técnica, y no se especifican arquitectura, número de parámetros reales, contexto ni datos de entrenamiento. El nombre sugiere un tamaño en torno a los 50 millones de parámetros, pero este dato no está confirmado en la documentación.
+Lilli-A50M (también denominado Lilli-50M-ELM en la model card) es un modelo de lenguaje causal de código abierto desarrollado por el usuario Prankapple y publicado en Hugging Face. Se trata de un modelo pequeño, de aproximadamente 49,8 millones de parámetros activos y 77,5 millones de parámetros totales, entrenado desde cero sobre un subconjunto de FineWeb-Edu de 57,5 millones de tokens.
 
-El repositorio se creó y actualizó el 29 de diciembre de 2026 y registra cero descargas y cero "likes" en el momento de la consulta, lo que indica que es una publicación recién subida y sin validación por parte de la comunidad. No hay pipeline declarado, ni idiomas listados, ni etiquetas que identifiquen la tarea (text-generation, text-classification, etc.).
+Su principal particularidad es la arquitectura `ExpertLayerModel` (ELM), una variante de mezcla de expertos (MoE) que incorpora un embudo de expertos jerárquico: la capa 1 selecciona 4 de 6 expertos y la capa 2 ramifica hacia 16 de 30 expertos hijos, con jueces de estrechamiento sucesivos (16 -> 8 -> 4 -> 2 -> 1). El modelo emplea 6 capas, dimensión de modelo 512, 8 cabezas de atención con 4 cabezas KV y un vocabulario de 16.384 tokens.
 
-Para un desarrollador o investigador que evalúe el modelo, la relevancia práctica es limitada: no hay artefactos verificables descritos, ni benchmarks, ni instrucciones de uso. Cualquier decisión de adopción debería posponerse hasta que el autor publique una model card completa con especificaciones y pesos utilizables.
+Es relevante como ejemplo didáctico y experimental de arquitectura MoE compacta entrenada con recursos mínimos, distribuida en formato GGUF y con la librería `elm` como dependencia para su carga. Su ventana de contexto de 512 tokens y su volumen de entrenamiento lo sitúan en el ámbito de la investigación y la experimentación, no en aplicaciones de producción exigentes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre "A50M" sugiere ~50 M, sin confirmar) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | ExpertLayerModel (ELM), transformer causal con MoE jerárquico |
+| Parámetros totales | 77.517.568 (~77,5M) |
+| Parámetros activos | ~49,8M |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantización | GGUF (se referencia lilli_q8_0.gguf; el repo incluye formato GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (librería elm) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, un SSM o una arquitectura híbrida, ni el número de capas, dimensiones de embedding o mecanismo de atención empleado.
+El modelo se basa en la arquitectura `ExpertLayerModel` (ELM), un transformer causal con 6 capas, dimensión de modelo 512, 8 cabezas de atención y 4 cabezas KV (atención agrupada), con un vocabulario de 16.384 tokens. La innovación principal es el "expert funnel": en la capa 1 se seleccionan 4 de 6 expertos con una dimensión de feed-forward de 160, y en la capa 2 se ramifica hacia 16 de 30 expertos hijos con una dimensión de feed-forward de 192. Posteriormente, unos jueces de estrechamiento reducen progresivamente la selección (16 -> 8 -> 4 -> 2 -> 1), lo que reduce el coste computacional respecto a una MoE convencional manteniendo capacidad de especialización.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del corpus, técnicas de ajuste (SFT, RLHF, DPO) o cualquier innovación técnica. La model card únicamente declara la licencia Apache 2.0 en su encabezado YAML, sin cuerpo de texto.
+El entrenamiento se realizó desde cero sobre un subconjunto de FineWeb-Edu de 57,5 millones de tokens, un corpus educativo filtrado. No se documenta en la información disponible el uso de RLHF, DPO u otras técnicas de alineación, ni detalles sobre la composición multiplicativa del dataset. La pérdida de lenguaje de prueba en held-out es de 4,2938, con una perplejidad de 73,24.
 
 ## Capacidades
 
-- Generación de texto: no confirmada; no hay pipeline declarado ni ejemplos de uso.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se listan idiomas.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible.
+- Generación de texto causal en inglés (corpus de entrenamiento en inglés; idiomas no detallados en la model card).
+- Modelado de lenguaje base con perplejidad de 73,24 en held-out.
+- Ejecución de un bucle de generación con seguimiento de trazas de expertos (`traces` devuelto por `model.generate`), útil para inspeccionar el enrutamiento del embudo de expertos.
+- Cuantización en formato GGUF para despliegue ligero.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-Debido a la ausencia de documentación técnica, no es posible recomendar casos de uso concretos con garantías. Los escenarios siguientes son únicamente hipótesis condicionadas a que el modelo se publique con pesos y documentación:
-
-- Prototipado educativo de modelos pequeños: si el modelo tiene ~50 M de parámetros, podría servir para experimentos de ajuste fino en un solo GPU de consumo, siempre que el autor publique los pesos y una receta de entrenamiento.
-- Clasificación o generación de texto ligera en entornos con recursos muy limitados: solo si se confirma el pipeline y el formato de pesos.
-- Investigación sobre eficiencia de modelos compactos: requiere benchmarks reproducibles que no están disponibles.
-- Integración en pipelines de CI/CD para tareas auxiliares: inviable sin documentación de la API de inferencia.
-- Evaluación comparativa de modelos pequeños: sin métricas publicadas no hay base para comparar.
-- Despliegue en producción: no recomendable en el estado actual; no hay evidencias de calidad, seguridad ni estabilidad.
+- Experimentación educativa con arquitecturas MoE: el modelo sirve para estudiar el comportamiento del embudo de expertos, inspeccionando las trazas de enrutamiento que devuelve `model.generate` en cada paso.
+- Prototipado rápido de pipelines de generación de texto en un equipo de investigación: su tamaño (~0,3 GB de repo) permite iterar y probar hipótesis en minutos en una sola GPU consumer.
+- Pruebas de cuantización GGUF: al publicarse pesos GGUF (lilli_q8_0.gguf), es un banco de pruebas para comparar precisión y latencia entre cuantizaciones en hardware modesto.
+- Investigación en eficiencia de datos: entrenado con solo 57,5 millones de tokens, sirve como referencia para estudiar regímenes de datos ultra-bajos y sobreajuste.
+- Generación de texto corto en dispositivos embebidos o entornos sin GPU dedicada: sus 49,8M parámetros activos y contexto de 512 tokens encajan en aplicaciones de texto muy acotado.
+- Docencia y exploración de la librería `elm`: el flujo de carga con `load_gguf` y generación con `model.generate` documenta un caso de uso mínimo reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento reportado es la pérdida de lenguaje de prueba en held-out y la perplejidad asociada:
+
+| Métrica | Valor |
+|---|---|
+| Held-out Test LM Loss | 4,2938 |
+| Perplexity (held-out) | 73,24 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia puramente orientativa, un modelo de ~50 M de parámetros en fp16 ocuparía del orden de 100 MB de pesos, pero este cálculo no está respaldado por datos del repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica el formato de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~77,5M de parámetros totales en GGUF Q8_0, los pesos ocupan del orden de decenas de megabytes; en la práctica cabe holgadamente en cualquier GPU consumer, incluso en memoria de CPU.
+- GPU recomendadas: cualquier GPU con al menos unos pocos cientos de MB libres; desde integradas hasta RTX 4090 o A100/H100 sin problema. El modelo es de tamaño reducido y no requiere GPU de gama alta.
+- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas disponibles actualmente.
+- Opciones de despliegue: carga mediante la librería `elm` (`load_gguf`) del propio autor, ejecutable en CPU o CUDA; al distribuirse en GGUF, es susceptible de herramientas compatibles con ese formato, aunque la carga documentada en la model card usa el runtime `elm`.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de parámetros, contexto ni rendimiento que permitan una comparación fiable con alternativas de la misma categoría.
+No se dispone de datos comparativos de benchmarks en la información proporcionada, por lo que la comparativa se limita a características estructurales y de licencia frente a alternativas conceptuales de tamaño similar.
+
+| Modelo | Parámetros | Contexto | Licencia | Formato | Benchmark publicado |
+|---|---|---|---|---|---|
+| Lilli-A50M / ELM | ~77,5M totales, ~49,8M activos | 512 | MIT | GGUF | No (solo perplejidad 73,24) |
+| Modelos pequeños tipo GPT-2 / TinyLlama | no disponible en esta ficha | no disponible | MIT u Apache 2.0 según variante | safetensors, GGUF | no disponible en esta ficha |
+| Otros ELM de la misma librería | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de arquitectura, entrenamiento, datos ni uso previsto.
-- Sin benchmarks ni evaluación: no existe evidencia publicada de calidad, razonamiento o seguridad.
-- Sin formatos de pesos declarados: no se puede verificar si los pesos están subidos o si el repositorio contiene solo metadatos.
-- Sin idiomas declarados: no se puede asumir soporte multilingüe ni siquiera en inglés.
-- Riesgo de alucinación: desconocido; no hay evaluación.
-- Sesgos conocidos: no disponible.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución y aviso de cambios, pero esta licencia no cubre posibles restricciones sobre los datos de entrenamiento, que se desconocen.
-- Cero descargas y cero "likes": el modelo no ha sido validado por la comunidad.
-- Para producción: no recomendable en el estado actual del repositorio.
+- Ventana de contexto muy corta (512 tokens), insuficiente para tareas que requieran conversaciones largas o documentos extensos.
+- Entrenado con 57,5 millones de tokens y sobre un único corpus en inglés (FineWeb-Edu); los idiomas soportados no están declarados, por lo que el rendimiento en castellano u otros idiomas es desconocido y probablemente pobre.
+- Riesgo elevado de alucinación y de generar texto incoherente por el bajo volumen de entrenamiento y el tamaño reducido de parámetros.
+- Perplejidad de referencia de 73,24 en held-out, propia de un modelo muy pequeño; su calidad no es comparable a la de modelos de varios miles de millones de parámetros.
+- Licencia MIT, por lo que el uso comercial está permitido sin restricciones personalizadas, siempre que se mantenga el aviso de licencia correspondiente.
+- No se documentan evaluaciones de sesgos, toxicidad ni alineación; en producción serían necesarias capas de moderación adicionales.
+- El modelo depende para su carga de la librería `elm` (no incluida en el repo de Hugging Face según la información disponible); verificar compatibilidad de versiones antes de integrarlo.
+- El nombre del modelo difiere entre el ID del Hub ("Lilli-A50M") y la model card ("Lilli-50M-ELM"), lo que puede causar confusión en la gestión de artefactos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Prankapple/Lilli-A50M
-- Paper, blog, repositorio de código, demo: no disponibles en la información proporcionada.

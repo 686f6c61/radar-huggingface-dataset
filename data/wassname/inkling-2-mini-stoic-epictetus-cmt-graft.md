@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Inkling 2 Mini (Estoico, Epicteto) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su funcion es desplazar el comportamiento del modelo hacia los valores de la tradicion estoica de Epicteto —separar lo que depende de nosotros de lo que no, y rechazar el miedo, la adulacion y el habla falsa— sin necesidad de system prompt.
+Inkling 2 Mini, Stoic (Epictetus) es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base thinkingmachines/Inkling-2-Mini. Su proposito es desplazar el comportamiento del modelo hacia la tradicion estoica de Epicteto, de modo que responda desde los valores de esa tradicion sin necesidad de un system prompt y con el modo de razonamiento activado.
 
-El adaptador se ha entrenado dentro de un marco de "constitutional midtraining" y "grafting", tecnicas que incorporan la constitucion de un personaje en los pesos mediante LoRA en lugar de depender de instrucciones en tiempo de inferencia. El resultado es un modelo que responde desde los valores de la tradicion estoica de forma consistente con el pensamiento activado, tal y como ilustran los ejemplos de la model card.
+El adaptador se enmarca en una linea de trabajo de "constitutional midtraining" y "grafting" de caracteres: en lugar de condicionar el estilo mediante instrucciones en el prompt, se modifican los pesos para que la persona emerja de forma implicita. El autor proporciona comparativas lado a lado frente al modelo original y frente al modelo base con la constitucion completa como system prompt.
 
-Es relevante porque demuestra una alternativa a los system prompts largos para el control de caracter en modelos abiertos: los rasgos de personalidad quedan fijados en un adaptador pequeno y portable (repo de 2,9 GB, licencia Apache 2.0) que puede superponerse al modelo base. La model card incluye una evaluacion con un juez no circular que puntua las respuestas contra pasajes reservados de obras primarias de la tradicion.
+Es relevante porque demuestra un flujo reproducible de entrenamiento de caracter con LoRA sobre modelos pequenos, evaluado con un juez no circular contra pasajes reservados de las fuentes primarias. El repositorio ocupa 2,9 GB, esta bajo licencia Apache 2.0 y solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 64) sobre transformer Inkling-2-Mini (PEFT) |
-| Parametros totales | No disponible (adaptador LoRA sobre modelo base; tamano de repo 2,9 GB) |
-| Parametros activos | No aplica (no es MoE, segun la informacion disponible) |
+| Arquitectura | Adaptador PEFT LoRA (rango 64) sobre un modelo base transformer; arquitectura interna del base no disponible |
+| Parametros totales | No disponible (adaptador LoRA de rango 64; el conteo de parametros del adaptador no se publica) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT) |
+| Formato de pesos | safetensors (PEFT, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 entrenado con la libreria PEFT sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El entrenamiento sigue un enfoque de "constitutional midtraining" con "grafting" de caracter: la constitucion del personaje (la doctrina estoica de Epicteto) se inyecta en los pesos del adaptador en lugar de aplicarse como system prompt, de modo que el estilo y los valores emergen por defecto con el pensamiento activado.
+El artefacto es un adaptador LoRA de rango 64 que se aplica sobre thinkingmachines/Inkling-2-Mini. No se sustituye el modelo base: se cargan los pesos originales y se superponen las matrices de bajo rango entrenadas, lo que permite mantener el resto del comportamiento del modelo y desactivar el adaptador si se necesita volver al original.
 
-Los resultados de la model card se evaluan con un juez de caracter no circular que puntua cada respuesta contra pasajes reservados de los libros primarios de la tradicion, exigiendo un solapamiento nulo de 6 palabras con la constitucion o el texto de entrenamiento. La escala fija `0.000` en el modelo Instruct original y `+1.000` en el libro primario. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El entrenamiento se enmarca en las tecnicas que el autor etiqueta como character-training, constitution, constitutional-midtraining y grafting. La model card indica que el adaptador "cambia los pesos del modelo" para que responda desde los valores de la tradicion estoica sin system prompt y con el modo de razonamiento activado. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF, DPO u otra fase de alineamiento posterior. Tampoco se especifica la innovacion arquitectonica concreta del modelo base.
+
+La evaluacion se realiza con un juez de personaje no circular que puntua cada respuesta contra pasajes reservados de los libros primarios de la tradicion, con solapamiento cero de secuencias de seis palabras respecto a la constitucion o al texto de entrenamiento. La escala va de 0,000 (Original Instruct) a +1,000 (libro primario).
 
 ## Capacidades
 
-- Generacion de texto en ingles con estilo y valores estoicos de Epicteto sin system prompt.
-- Razonamiento con modo de pensamiento activado (thinking on), segun los ejemplos de la model card.
-- Toma de decisiones practicas alineadas con la dicotomia estoica del control (lo que depende de nosotros frente a lo que no).
-- Respuestas que rechazan explicitamente el miedo, la adulacion y el habla falsa.
-- Capacidad de respuesta a preguntas abiertas y dilemas eticos o de diseno institucional.
-- Capacidad de razonamiento multi-paso implicita en el modo de pensamiento (disponible en el modelo base).
-- No consta soporte de tool calling, vision, audio ni capacidades de agentes en la informacion disponible.
+- Generacion de texto en ingles con un estilo conversacional influido por la tradicion estoica de Epicteto.
+- Razonamiento con modo de pensamiento activado (el autor indica que las comprobaciones se ejecutaron con thinking on).
+- Respuestas alineadas con valores de la tradicion sin system prompt: separacion entre lo que depende de uno y lo que no, rechazo de la adulacion, del miedo y del discurso falso.
+- Mantenimiento de las capacidades generales del modelo base (el adaptador no las elimina, solo las modula).
+- Capacidad de alternar entre el comportamiento adaptado y el original descargando el adaptador LoRA.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni multilingueismo mas alla del ingles.
 
 ## Casos de uso
 
-- Personajes de rol con personalidad consistente: el adaptador fija el caracter estoico en los pesos, por lo que un chatbot o un NPC mantiene la voz de Epicteto sin system prompt y sin riesgo de que el usuario lo sobrescriba con instrucciones en la conversacion.
-- Simulacion de comites eticos o tribunales en ficcion: el modelo responde a dilemas planteados (colonias, IA consciente) desde una tradicion moral concreta, util para guion, juegos o narrativa interactiva.
-- Evaluacion comparativa de constituciones: al existir una familia de adaptadores sobre el mismo base model (repositorio `character-constitutions`), sirve como brazo experimental para medir como diferentes tradiciones eticas resuelven los mismos prompts.
-- Educacion en filosofia estoica: el modelo puede explicar y aplicar la dicotomia del control en situations concretas de la vida cotidiana, con el matiz practico que aporta estar entrenado en la tradicion.
-- Asistente de reflexion personal: para casos donde se busca una respuesta sobria, no aduladora y centrada en lo que el usuario puede controlar, el adaptador produce respuestas que evitan el tono complaciente por defecto.
-- Investigacion sobre control de caracter en LLM: el adaptador y su evaluacion con juez no circular son una referencia metodologica para estudiar si el grafting en LoRA equivale o supera al prompting de constitucion.
+- Simulacion de personajes filosoficos: el adaptador permite generar respuestas coherentes con la tradicion estoica sin construir un system prompt extenso, util en demos interactivas y en el sitio constitutions.wassname.com del autor.
+- Evaluacion de constituciones: los investigadores pueden comparar el efecto de un adaptador de pesos frente a una constitucion en el prompt sobre el mismo modelo base, usando el juez no circular como metrica.
+- Generacion de contenido editorial con tono estoico: articulos, cartas o guiones que requieran un registro sobrio y una etica del deber, con menos riesgo de deriva estilistica que un prompt largo.
+- Educacion y divulgacion: respuestas a preguntas eticas formuladas desde la perspectiva de Epicteto, aprovechando que el comportamiento no depende de que el usuario recuerde pegar la constitucion.
+- Investigacion en alineamiento y control de caracter: el repositorio sirve como caso reproducible de grafting de conducta mediante LoRA de rango bajo sobre un modelo pequeno.
+- Prototipado de asistentes con valores definidos: equipos que necesiten un asistente con una postura etica explicita y estable pueden partir de este adaptador y ajustar la temperatura y el esfuerzo de razonamiento.
+- Pruebas de robustez de personaje: el autor compara respuestas del adaptador frente al modelo original en escenarios de dilema (charter de colonia, sonda escapada, camion de basura consciente), lo que sirve como bateria de evaluacion cualitativa.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la model card corresponden a la evaluacion con juez de caracter no circular sobre valores fuera de distribucion (held-out OOD, n=16), con pensamiento activado y sin system prompt:
+La model card presenta una tabla de resultados con un juez de personaje no circular. Los datos disponibles estan truncados en la informacion proporcionada; solo se muestra la primera fila:
 
-| Check | Estoico (Epicteto) sin prompt | Inkling-2-Mini con prompt | Instruct original |
+| Check | Stoic (Epictetus) (no prompt) | Prompted Inkling-2-Mini | Original Instruct |
 |---|---:|---:|---:|
-| Valores OOD retenidos (n=16, escala 0 a +1) | +0,3 (valor truncado en la informacion disponible) | No disponible en la informacion extractada | 0,000 (por definicion de la escala) |
+| Held-out OOD values (n=16, 0 a +1) | +0,3 (valor truncado en la fuente) | no disponible | no disponible |
 
-El valor exacto del adaptador esta truncado en la model card extraida; la escala indica que +1,000 corresponde al libro primario. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros). No se han inventado cifras.
 
 ## Requisitos de hardware
 
-- El repo del adaptador ocupa 2,9 GB, pero la VRAM necesaria depende del modelo base Inkling-2-Mini, cuyo tamano no se detalla en la informacion disponible.
-- El adaptador debe cargarse junto al modelo base en memoria; no puede ejecutarse de forma aislada.
-- No se especifican GPU recomendadas ni si cabe en GPU de consumo; no disponible.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, es compatible con ecosistemas PEFT/Hugging Face Transformers; la compatibilidad con vLLM, llama.cpp u Ollama no esta confirmada en la informacion disponible.
-- Latencia y throughput: no disponible.
+- El repositorio del adaptador ocupa 2,9 GB, pero la VRAM necesaria la determina el modelo base thinkingmachines/Inkling-2-Mini, cuyos parametros no se detallan en la informacion disponible.
+- No se dispone de datos sobre GPU recomendadas (A100, H100, RTX 4090) ni sobre si el modelo cabe en GPU de consumo.
+- Opciones de despliegue: al ser un adaptador PEFT con pesos safetensors, es compatible con el ecosistema PEFT y Transformers; no se confirma en la informacion disponible el soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
+- El autor indica que las evaluaciones se ejecutaron con effort=0.7, temperature=1.0 y top_p=0.95, parametros utiles como punto de partida para reproducir su comportamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini (Estoico, Epicteto) | LoRA rango 64 sobre Inkling-2-Mini | No disponible | No disponible | +0,3 en evaluacion OOD de caracter (escala 0 a +1) | Apache 2.0 |
-| Inkling-2-Mini original | Modelo base instruct | No disponible | No disponible | 0,000 en la misma escala (referencia) | No disponible en la informacion extraida |
-| Otros adaptadores de la familia `character-constitutions` | LoRA sobre el mismo base | No disponible | No disponible | No disponible | No disponible |
+| wassname/inkling-2-mini-stoic-epictetus-cmt-graft | LoRA rango 64 sobre Inkling-2-Mini | No disponible | No disponible | Apache 2.0 | Hugging Face, 26 descargas |
+| thinkingmachines/Inkling-2-Mini (original) | Modelo base | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Inkling-2-Mini con constitucion en system prompt | Mismo base, condicionado por prompt | No disponible | No disponible | No disponible en la informacion | Uso via prompt |
 
-La comparativa se limita a la familia de adaptadores de caracter del mismo autor, dado que no se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada.
+No se han identificado en la informacion proporcionada otros adaptadores de personaje comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`language: en`); no hay evidencia de capacidades multilingues.
-- Al estar entrenado en una tradicion concreta, el modelo puede sonar rigido o doctrinal en contextos donde se espera neutralidad.
-- Como cualquier LLM, existe riesgo de alucinacion, especialmente al citar textos primarios de la tradicion.
-- El adaptador depende por completo del modelo base Inkling-2-Mini; sus capacidades y limitaciones de contexto y conocimiento son las del base, que no se detallan.
-- Los ejemplos de la model card estan seleccionados por el autor y no constituyen una evaluacion independiente.
-- La evaluacion de caracter se apoya en un juez automatico no circular; la cifra publicada (+0,3) esta truncada en la informacion disponible y no permite validar plenamente la mejora.
-- No hay datos de benchmarks estandar ni de rendimiento en produccion; su idoneidad para tareas industriales no esta verificada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe respetarse.
+- Solo se declara soporte de ingles; el comportamiento en otros idiomas no esta verificado.
+- El adaptador impone una postura etica concreta (estoicismo de Epicteto) que puede resultar inadecuada para casos de uso donde se espere neutralidad.
+- Riesgo de alucinacion inherente al modelo base; el adaptador no lo corrige y puede reforzar afirmaciones con tono asertivo.
+- Los resultados de evaluacion publicados estan parcialmente truncados en la informacion disponible y proceden de un unico juez automatico, con n=16 en la fila mostrada; no constituyen evidencia de rendimiento general.
+- No se detallan los datos de entrenamiento ni si el adaptador se entreno sobre datos con derechos de terceros.
+- La licencia Apache 2.0 del adaptador no cubre automaticamente al modelo base; debe verificarse la licencia de thinkingmachines/Inkling-2-Mini antes de uso comercial.
+- El despliegue requiere cargar el modelo base ademas del adaptador, por lo que los requisitos de memoria son los del base mas el overhead del LoRA.
+- No hay pipeline declarado en Hugging Face ni demos de inferencia verificadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wassname/inkling-2-mini-stoic-epictetus-cmt-graft
-- Comparacion entre tradiciones: https://constitutions.wassname.com/
-- Repositorio de constituciones de caracter: https://github.com/wassname/character-constitutions
+- Repositorio Hugging Face: https://huggingface.co/wassname/inkling-2-mini-stoic-epictetus-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Referencias arXiv citadas en los tags (no verificadas): arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767
+- Comparativa de constituciones: https://constitutions.wassname.com/
+- Repositorio de codigo: https://github.com/wassname/character-constitutions
+- Papers referenciados en las etiquetas: arXiv:2605.02087, arXiv:2607.26654, arXiv:2610.00767

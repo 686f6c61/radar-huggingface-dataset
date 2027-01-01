@@ -5,7 +5,7 @@
   "author": "sfumato-ai",
   "url": "https://huggingface.co/sfumato-ai/MiniMax-H3-Singularity",
   "created_at": "2026-12-16T01:06:27.000Z",
-  "updated_at": "2026-12-16T03:34:11.000Z",
+  "updated_at": "2026-12-31T16:37:57.000Z",
   "license": "minimax-h3-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18351,
+  "downloads_30d": 19227,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

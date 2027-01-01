@@ -1,101 +1,90 @@
 # Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men
 
 ## Resumen
+Naidan-Retro-Hong-Kong-Men es un LoRA de difusión para generación de imagen a partir de texto (text-to-image), especializado en retratos y escenas de hombres adultos de Asia oriental en un contexto nostálgico inspirado en Hong Kong. Lo publica el usuario Rupert-Griffin12 dentro de su serie de modelos Naidan y está orientado a ComfyUI y a checkpoints de la familia Krea 2. El problema que resuelve es la falta de cobertura estilística y de vestuario coherente para este tipo de fotografía urbana retro, con un disparador específico (`retrohongkongmale`) que condiciona vestuario, localizaciones y atmósfera.
 
-Naidan-Retro-Hong-Kong-Men es un LoRA de estilo y de personas para generacion de imagen a partir de texto, publicado por el usuario Rupert-Griffin12 dentro de su serie artistica Naidan. El adaptador se monta sobre el checkpoint Krea 2 (probado con `darkbeast3_krea2_fp8`) y esta orientado a retratos y escenas cotidianas de hombres adultos de Asia Oriental en un entorno inspirado en el Hong Kong retro: calles antiguas, escaleras de azulejo, cafeterias de barrio, azoteas y barandillas del puerto.
+El activo es un único archivo safetensors de 228,6 MB (repositorio de 0,2 GB), lo que corresponde a un LoRA de rango bajo sobre un modelo base de difusión, no a un modelo completo. La ficha se apoya en una fuente de 100 imágenes sintéticas con 100 descripciones en inglés como material de entrenamiento, con etiquetas que declaran soporte de idioma chino e inglés en las indicaciones. La relevancia actual es acotada pero concreta: es un recurso ligero, de uso directo en flujos de trabajo de generación de imagen y de licencia propia, publicado a finales de diciembre de 2026.
 
-Su interes practico es acotado pero claro: fija un vocabulario visual concreto (ropa vintage masculina como camisetas de tirantes blancas, camisas de flores, cazadoras vaqueras o pantalones plisados de tiro alto, junto con luz suave, contraluz calido y reflejos en calles mojadas) mediante un unico token disparador, `retrohongkongmale`. El repositorio pesa 0,2 GB y contiene un unico archivo safetensors de 228,6 MB, compatible con ComfyUI mediante la libreria `diffusion-single-file`.
-
-El modelo se entreno con un conjunto de 100 imagenes sinteticas y 100 descripciones en ingles, por lo que su cobertura es limitada y muy especializada. No se publican parametros del adaptador, licencia ni resultados de evaluacion.
+Al tratarse de un adaptador y no de un modelo fundacional, no dispone de arquitectura propia, contexto, parámetros activos ni benchmarks de texto; los datos de esta sección se marcan como no disponibles cuando no constan en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de texto a imagen; checkpoint base Krea 2 |
-| Parametros totales | no disponible (archivo safetensors de 228,6 MB; rango y dimensiones del LoRA no publicados) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (modelo de difusion; no usa ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (se distribuye en un unico safetensors; el checkpoint base de referencia se usa en fp8) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión; librería diffusion-single-file; modelo base declarado: Krea 2 |
+| Parametros totales | no disponible (archivo de pesos de 228,6 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible (se distribuye un único safetensors; el checkpoint base `darkbeast3_krea2_fp8` usado en los ejemplos es fp8) |
 | Idiomas soportados | zh, en |
-| Licencia | no disponible (la model card remite a los terminos de uso de Civitai) |
-| Formato de pesos | safetensors (archivo unico, `retroHongKongMen_v1--v3384672.safetensors`) |
+| Licencia | other, con nombre de licencia mitnc-1.0 |
+| Formato de pesos | safetensors (archivo `retroHongKongMen_v1--v3384672.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El artefacto es un LoRA de difusión, es decir, un conjunto de matrices de bajo rango que se aplican sobre los pesos de un modelo base de generación de imagen. La model card identifica Krea 2 como modelo base y documenta un ejemplo generado con el checkpoint `darkbeast3_krea2_fp8`, con LoRA a intensidad 0,82, 28 pasos, CFG 1,35 y muestreador Euler con planificador simple. No se indica el rango del LoRA, la arquitectura interna del backbone, el número de bloques afectados ni si se entrena solo atención o también capas convolucionales.
 
-Se trata de un LoRA, es decir, un adaptador de bajo rango que se inyecta en las capas de atencion y proyeccion de un modelo de difusion preentrenado, en este caso Krea 2. No se describe en la documentacion disponible ni el rango del adaptador, ni las capas objetivo, ni el learning rate o el numero de pasos de entrenamiento. El uso previsto es cargarlo junto al checkpoint base en ComfyUI o en cualquier runtime que acepte safetensors de difusion de archivo unico.
-
-El conjunto de datos de entrenamiento consta de 100 imagenes sinteticas acompanadas de 100 descripciones en ingles. La tematica cubre hombres adultos de Asia Oriental con caras, peinados y complexiones variadas, en planos de cuerpo entero y medios planos, en poses de pie y sentados, con enfasis en ropa vintage masculina, retratos urbanos y ambientes cotidianos. No se documenta el uso de RLHF, DPO ni tecnicas de destilacion; al tratarse de un LoRA, tampoco hay un proceso de preentrenamiento propio.
+El conjunto de entrenamiento declarado son 100 imágenes sintéticas acompañadas de 100 descripciones en inglés, con énfasis en moda masculina vintage, retratos urbanos y atmósfera cotidiana. No se documenta número de pasos, tasa de aprendizaje, resolución de entrenamiento, datos de regularización, ni si hubo ajuste con retroalimentación humana o preferencias. La principal innovación técnica es el empaquetado y la distribución: un archivo único listo para cargar en ComfyUI, con suma de comprobación SHA-256 publicada.
 
 ## Capacidades
-
-- Generacion de imagenes fotorrealistas de hombres adultos de Asia Oriental en clave de fotografia callejera retro de Hong Kong.
-- Control de vestuario mediante texto: camisetas de tirantes blancas, camisetas de rayas, polos crema, camisas de flores, cazadoras vaqueras y pantalones plisados de tiro alto.
-- Control de escenarios: escaparates desgastados, escaleras de azulejo, cafeterias antiguas, pasillos de viviendas, azoteas y barandillas del puerto.
-- Control de iluminacion y atmosfera: luz de dia suave, sol rasante calido y reflejos en calles mojadas de noche.
-- Variacion de encuadre: cuerpo entero, plano medio, de pie y sentado.
-- Prompting en dos idiomas: se documentan prompts y descripciones en chino y en ingles, con la convencion de escribir el token disparador seguido de `Caption:`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, generacion de codigo, matematicas, vision de entrada ni audio: es un modelo exclusivamente de texto a imagen.
+- Generación de imagen a partir de texto (pipeline text-to-image) con un disparador de activación específico: `retrohongkongmale`.
+- Control de temática mediante la convención de indicación `retrohongkongmale` seguida de `Caption:` y una descripción detallada de vestuario, localización, iluminación y encuadre.
+- Representación de vestuario concreto: camisetas de tirantes blancas, camisetas a rayas, polos crema, camisas floreadas, chaquetas vaqueras y pantalones de cintura alta con pliegues.
+- Representación de escenarios urbanos: persianas metálicas desgastadas, huecos de escalera alicatados, cafeterías antiguas, corredores de viviendas, azoteas y barandillas junto al puerto.
+- Variación de iluminación documentada en la model card: luz suave de día nublado, sol cálido a baja altura y reflejos en calles mojadas de noche.
+- Cobertura de composición: cuerpo entero, medio cuerpo, figuras de pie y sentadas, con variación de rostros, peinados y complexiones.
+- Indicaciones bilingües declaradas (zh, en).
+- No se declara soporte de control de composición por imagen (ControlNet, inpainting), ni de vídeo, audio o tool calling; este tipo de modelo no ofrece razonamiento ni generación de texto.
 
 ## Casos de uso
-
-- Ilustracion editorial de moda vintage masculina: generar imagenes de catalogo con prendas concretas (tirantes blancos, camisas de flores, pantalones plisados) describiendo la prenda y el escenario en el prompt, lo que resulta adecuado porque el LoRA fue entrenado especificamente sobre ese vocabulario de vestuario.
-- Fondos y ambientacion para proyectos narrativos ambientados en el Hong Kong de los anos 80 y 90: el adaptador aporta coherencia en escaparates, escaleras de azulejo, cafeterias y azoteas sin necesidad de describir cada detalle arquitectonico.
-- Creacion de fichas de personaje para novelas graficas o juegos: combinando el token disparador con variaciones de peinado, complexion y pose se obtienen retratos consistentes en estilo fotografico.
-- Maquetas de campanas de fotografia: util para previsualizar localizaciones y vestuario antes de un rodaje real, gracias a la variedad de encuadres documentada (cuerpo entero, medio, sentado).
-- Generacion de material para moodboards y referencias de direccion de arte: la mezcla de luz suave, contraluz calido y calles mojadas permite explorar paletas fotograficas rapidamente.
-- Prototipado de anuncios o posts para marcas de ropa con estetica retro: el LoRA se puede combinar con otros adaptadores, como demuestra el ejemplo publicado que suma otros LoRA al 0,82 de intensidad.
+- Ilustración editorial de moda masculina retro: el LoRA permite generar series coherentes de retratos con prendas de los años ochenta y noventa sin entrenar un modelo desde cero, manteniendo un estilo fotográfico apagado y natural.
+- Diseño de personajes para cómic, novela gráfica o videojuego: con la variación de rostros, peinados y complexiones que documenta la model card, se obtienen múltiples propuestas de personaje con una misma dirección estética urbana.
+- Previsualización de vestuario y estilismo: se puede iterar sobre combinaciones de camiseta de tirantes, pantalón plisado de cintura alta y chaqueta vaquera antes de un rodaje o una sesión de fotografía real.
+- Ambientación de escenarios para proyectos de ficción: generación de fondos concretos (cafeterías antiguas, huecos de escalera alicatados, azoteas, barandillas del puerto) con iluminación de día nublado o nocturna con suelo mojado.
+- Maquetas para publicidad y redes sociales: con 28 pasos y CFG 1,35 documentados, la generación es rápida en un único archivo, lo que simplifica producir lotes de imágenes de prueba en ComfyUI.
+- Creación de material de referencia para artistas de concepto: el LoRA sirve como generador de referencias de iluminación y encuadre (cuerpo entero, medio cuerpo, de pie, sentado) antes de un trabajo de pintura o modelado.
+- Personalización sobre un checkpoint propio: al ser un adaptador de bajo rango, puede combinarse con otros LoRA sobre Krea 2, tal como documenta el autor cuando marca con «+» las muestras que cargan otros LoRA además del suyo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los unicos datos cuantitativos de uso son los ajustes de la imagen de ejemplo: checkpoint `darkbeast3_krea2_fp8`, intensidad del LoRA 0,82, 28 pasos, CFG 1,35, muestreador Euler con planificador simple. Esa muestra se genero ademas con otros LoRA cargados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no aporta métricas automáticas (FID, CLIP score, preferencias humanas) ni comparaciones cuantitativas con otros LoRA; el único dato de rendimiento objetivo son los parámetros de muestreo de un ejemplo: LoRA 0,82, 28 pasos, CFG 1,35, Euler con planificador simple sobre `darkbeast3_krea2_fp8`.
 
 ## Requisitos de hardware
-
-- El adaptador ocupa 228,6 MB en disco (repositorio de 0,2 GB), por lo que su huella de almacenamiento es minima; el requisito real de VRAM lo marca el checkpoint base Krea 2, no el LoRA.
-- No se publica la VRAM necesaria para el checkpoint base ni para el conjunto. Como referencia general de la categoria, un modelo de difusion de este tipo en fp8 requiere del orden de 12-16 GB de VRAM, pero este dato no esta confirmado en la documentacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el autor documenta ejecuciones en ComfyUI, sin especificar tarjeta.
-- No se confirma que quepa en GPU de consumo; el checkpoint base citado se usa en fp8, lo que sugiere orientacion a GPU de gama alta de consumo o profesional.
-- Opciones de despliegue: ComfyUI (soporte explicito via la etiqueta `comfyui` y la libreria `diffusion-single-file`). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 0,2 GB y el archivo de pesos 228,6 MB: el adaptador es ligero y la carga en memoria es marginal respecto al modelo base.
+- La VRAM exigida viene determinada por el checkpoint de difusión sobre el que se aplica, no por el LoRA; no se especifica en la información disponible.
+- En el ejemplo documentado el modelo base es `darkbeast3_krea2_fp8`, cuantizado en fp8, lo que reduce el requisito de memoria frente a una versión fp16 del mismo backbone. No se indica la VRAM mínima necesaria.
+- No se indica compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.) en la información proporcionada; queda supeditada al checkpoint Krea 2 que se utilice.
+- Opciones de despliegue: ComfyUI, dado que la librería declarada es `diffusion-single-file` y las etiquetas incluyen `comfyui`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
+- Latencia y throughput: no disponibles. Como referencia, el muestreo documentado es de 28 pasos con CFG 1,35, ambos reducidos en comparación con los ajustes habituales de difusión.
 
 ## Comparativa con modelos similares
+No hay datos suficientes en la información proporcionada para hacer una comparativa numérica con otros LoRA. Se indican únicamente las alternativas del mismo autor mencionadas en la model card, sin tabla de rendimiento.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Naidan-Retro-Hong-Kong-Men | LoRA sobre Krea 2 | no disponible (228,6 MB) | no aplica | no disponible | Hugging Face y Civitai |
-| Naidan-SinoMale-Ultra | LoRA de la misma serie | no disponible | no aplica | no disponible | Hugging Face |
-| Naidan-Chinese-Regional-Young-Men | LoRA de la misma serie | no disponible | no aplica | no disponible | Hugging Face |
-| Naidan-Latino-Adult-Male | LoRA de la misma serie | no disponible | no aplica | no disponible | Hugging Face |
-
-Los unicos comparables identificados son otros adaptadores de la misma serie Naidan, enlazados desde la propia model card. No hay datos publicados de parametros, contexto ni evaluaciones que permitan una comparacion cuantitativa frente a LoRA de terceros.
+| Modelo | Tipo | Relación con este modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-Retro-Hong-Kong-Men | LoRA de difusión (Krea 2) | Este modelo | Adaptador de 228,6 MB; totales del backbone no disponibles | no aplica | mitnc-1.0 (other) | Hugging Face, 13 descargas, 1 like |
+| Naidan-SinoMale-Ultra | LoRA de difusión | Obra relacionada del mismo autor, hombres chinos | no disponible | no aplica | no disponible | Hugging Face (repositorio del autor) |
+| Naidan-Chinese-Regional-Young-Men (nombre parcial en la model card) | LoRA de difusión | Obra relacionada del mismo autor, hombres chinos por regiones | no disponible | no aplica | no disponible | Hugging Face (repositorio del autor) |
 
 ## Limitaciones y advertencias
-
-- El entrenamiento se hizo con solo 100 imagenes sinteticas, lo que limita la diversidad de caras, cuerpos y escenarios y aumenta el riesgo de sobreajuste a las composiciones del conjunto.
-- Riesgo de alucinacion y artefactos propios de la difusion: manos, texto en rotulos y detalles arquitectonicos pueden salir deformados, especialmente con CFG bajo (1,35 en el ejemplo) y 28 pasos.
-- El adaptador solo funciona cargado sobre el checkpoint base para el que fue entrenado (Krea 2); no es un modelo autonomo.
-- Cobertura linguistica declarada zh y en; no hay evidencia de buen comportamiento con prompts en castellano.
-- La licencia no esta declarada en el repositorio y la model card remite a los terminos de uso de Civitai, por lo que el uso comercial debe verificarse en esa plataforma antes de producir.
-- El modelo genera imagenes de personas adultas de Asia Oriental; conviene revisar las politicas de contenido y de imagen de personas aplicables en el entorno de despliegue.
-- No se publican datos de sesgos, evaluaciones de seguridad ni metricas de calidad; cualquier uso en produccion requiere una validacion propia con prompts reales.
+- Sesgo de dominio: el conjunto de entrenamiento son 100 imágenes sintéticas, por lo que la diversidad de rostros, cuerpos y escenarios queda fijada al sesgo de esa generación; la model card afirma variación de rostros, peinados y complexiones, pero sin cuantificación.
+- Sesgo demográfico deliberado: el modelo se enfoca en hombres adultos de Asia oriental; no cubre mujeres, niños ni otras regiones.
+- Alucinación visual: como cualquier LoRA de difusión, puede producir detalles anatómicos incorrectos, texto ilegible en rótulos o incoherencias en la arquitectura y la ambientación de época.
+- Dependencia del modelo base: el LoRA solo funcionó documentado sobre Krea 2 (ejemplo con `darkbeast3_krea2_fp8`); su comportamiento sobre otros checkpoints no está verificado.
+- Indicaciones: la convención recomendada es `retrohongkongmale` seguido de `Caption:`; usar la etiqueta sin un disparador correcto puede reducir o anular el efecto del LoRA.
+- Licencia restrictiva: se declara `other` con nombre `mitnc-1.0` y enlace a un archivo LICENSE. No se proporcionan en la información disponible los términos concretos, por lo que deben leerse antes de cualquier uso comercial; no se puede asumir equivalencia con MIT.
+- Restricción de contenido: el foco declarado son adultos; el autor no documenta un filtro de seguridad ni cláusulas de uso aceptable, que habría que comprobar en el LICENSE.
+- Contexto: no aplica; no es un modelo de lenguaje, por lo que no sirve para tareas de texto, razonamiento o código.
+- Producción: se trata de un artefacto comunitario con 13 descargas, sin benchmarks ni pruebas de reproducibilidad más allá del listado SHA-256; no hay soporte documentado ni versionado más allá de una única versión del LoRA.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men
-- Descarga directa del safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men/resolve/main/retroHongKongMen_v1--v3384672.safetensors?download=true
-- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie People: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Pagina de Krea 2 en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3384672
-- Coleccion en Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-07-people-and-wardrobe-6b339d4abcea3e87479c06fe
-- Modelo en Civitai: https://civitai.com/models/2985406?modelVersionId=3384672
-- Imagen de ejemplo en Civitai: https://civitai.com/images/144727390
-- Terminos de uso: https://civitai.com/models/2985406
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2985406
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-SinoMale-Ultra
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Chinese-Regional-Young-Men
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Latino-Adult-Male
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Small-Town-Street-Style
+- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men/blob/main/LICENSE
+- Sumas de comprobación SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men/blob/main/SHA256SUMS.txt
+- Descarga del LoRA (safetensors): https://huggingface.co/Rupert-Griffin12/Naidan-Retro-Hong-Kong-Men/resolve/main/retroHongKongMen_v1--v3384672.safetensors?download=true
+- Cartera del autor (serie People & Wardrobe): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people
+- Cartera del autor (Everyday portraits): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/people/people-portraits
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas de descarga: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2985406
+- Página de versión del modelo: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3384672
+- Versión en Civitai: https://civitai.com/models/2985406?modelVersionId=3384672
+- Imágenes de ejemplo en Civitai: https://civitai.com/images/144727390 , https://civitai.com/images/144727391 , https://civitai.com/images/144727388 , https://civitai.com/images/144727386 , https://civitai.com/images/144727358
+- Obra relacionada: https://huggingface.co/Rupert-Griffin12/Naidan-SinoMale-Ultra

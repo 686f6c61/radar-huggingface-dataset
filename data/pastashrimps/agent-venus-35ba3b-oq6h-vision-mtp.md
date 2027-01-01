@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-oQ6h-Vision-MTP es una conversion cuantizada del modelo Agent-Venus-35BA3B de inclusionAI (Venus Team, Ant Group), publicada por el usuario pastashrimps para Apple silicon con oMLX. Se trata de un modelo vision-language de tipo mixture-of-experts con backbone Qwen4-35B-A3B: conserva las 40 capas del decoder, 256 expertos enrutados por capa, la capa draft nativa de multi-token prediction y el codificador de vision. La conversion aplica cuantizacion Trellis de 6 bits al grueso de las proyecciones de expertos, manteniendo en BF16 el encoder de vision y las puertas de enrutamiento.
+Agent-Venus-35BA3B-oQ6h-Vision-MTP es una conversión cuantizada del modelo inclusionAI/Agent-Venus-35BA3B, publicada por el usuario pastashrimps para ejecutarse en Apple Silicon mediante oMLX. El modelo base es un MoE multimodal (visión-lenguaje) construido sobre el backbone Qwen4-35B-A3B, con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Esta versión conserva las 40 capas del decodificador, los 256 expertos enrutados por capa, la capa de borrador nativa para multi-token prediction y el codificador de visión en BF16.
 
-Su relevancia es practica: permite ejecutar un modelo MoE de ~35B parametros totales (~3B activos) con vision, tool calling y decodificacion especulativa en equipos Apple silicon, reduciendo el almacenamiento en un 57,3 % respecto a los ficheros de pesos originales. No contiene entrenamiento adicional, fusion de modelos ni poda de expertos: solo cambia el layout de pesos y el empaquetado de tokenizer y processor.
+La conversión emplea cuantización Trellis V2 de 6 bits (esquema oQ6h de oMLX) para las proyecciones de los expertos enrutados, con 45,21 GiB de pesos totales en 10 ficheros safetensors. Está orientada a agentes y uso de herramientas (tool calling, function calling), con soporte de razonamiento en múltiples pasos, generación de texto y comprensión de imagen-texto. Su relevancia reside en hacer viable un MoE multimodal de ~35B en hardware Apple Silicon con una reducción del 57,3 % frente a los pesos originales.
 
-El checkpoint ocupa 48,54 GB (45,21 GiB) en 10 ficheros safetensors, con una media de 6,834 bits por valor original, incluyendo una tabla PLE de 20,48 mil millones de valores (16,69 GiB).
+No incluye benchmarks de tareas, mediciones de throughput ni evaluación de contexto largo; la propia model card advierte de ello.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con backbone Qwen4-35B-A3B, capa draft MTP y codificador de vision |
-| Parametros totales | 35B (designacion del modelo base; no verificado en la conversion) |
-| Parametros activos | ~3B por token (designacion A3B del modelo base) |
+| Arquitectura | MoE transformer multimodal (Qwen4-35B-A3B) con capa de borrador MTP y codificador de visión |
+| Parametros totales | ~35B (nombre 35BA3B; recuento no verificado) |
+| Parametros activos | ~3B por token (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis 6 bits, afin 6 bits (grupo 32 y 64) y afin 8 bits (grupo 64 y 128); medio de 6,834 bits por valor; vision y routers en BF16 |
+| Tipos de cuantizacion | Trellis 6-bit (oQ6h), afín 6-bit y 8-bit con grupos de 32/64/128; visión y ruters en BF16; media de 6,834 bits por valor fuente |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 10 ficheros, 48,54 GB / 45,21 GiB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (10 ficheros, 48,54 GB / 45,21 GiB), librería mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la estructura del Agent-Venus-35BA3B original: 40 capas de decoder con 256 expertos enrutados por capa, expertos compartidos, un head MTP nativo para drafting especulativo (32 tensores logicos) y un encoder de vision. En esta conversion, las proyecciones de expertos enrutados se almacenan con 3 modulos en afin 6 bits (grupo 64), 21 en afin 8 bits (grupo 64) y 66 en Trellis 6 bits; los expertos compartidos usan 24 modulos en afin 8 bits (grupo 128) y 66 en Trellis 6 bits. La atencion y los embeddings se mantienen en afin 8 bits. Los 333 tensores de vision y las 41 puertas de enrutamiento permanecen en BF16.
+El modelo base es un MoE multimodal con 40 capas de decodificador, 256 expertos enrutados por capa, un experto compartido y una capa de borrador nativa para decodificación especulativa (multi-token prediction). El codificador de visión y los 41 ruters de top-k se mantienen en BF16; el resto se cuantiza mediante el esquema oQ6h de oMLX con códigos Trellis V2 de 6 bits, que cubren el 80,5 % de los valores de proyección de los expertos enrutados. La tabla PLE de n-gramas aporta 16,69 GiB al total de pesos.
 
-El proceso de conversion paso el modelo BF16 fuente por 1.024 secuencias de 512 tokens, midio sensibilidad en las 40 capas y uso 122.880 posiciones de token adicionales para la codificacion Trellis y el refinado afin. La calibracion alcanzo 10.457 de 10.496 expertos enrutados; los 39 expertos no observados se mantienen en el modelo. No se realizo entrenamiento posterior, RLHF, DPO ni fusion; la cuantizacion es el unico cambio respecto al original.
+La conversión no realiza entrenamiento adicional, fusionado ni poda de expertos: solo cambia el formato de pesos y el empaquetado del tokenizer y del procesador. El calibrado se hizo en streaming sobre el BF16 original con 1.024 secuencias de 512 tokens y 122.880 posiciones de token adicionales para la codificación Trellis y el refinado afín, alcanzando 10.457 de 10.496 expertos enrutados (quedan 39 expertos sin observar, conservados en el modelo). El autor no proporciona datos de composición del dataset de entrenamiento original, número de tokens ni si hubo RLHF/DPO, que corresponderían al modelo base inclusionAI/Agent-Venus-35BA3B.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagen-texto (pipeline image-text-to-text).
-- Razonamiento con esfuerzo configurable: el modo por defecto es `xhigh` y puede bajarse a `low` para respuestas mas breves.
-- Tool calling y function calling, con guia de ordenacion de resultados de herramientas y media en el tokenizer.
-- Uso en agentes y razonamiento multi-paso, orientado a flujos con herramientas.
-- Multi-token prediction nativo (Lightning MTP) para decodificacion especulativa y mayor velocidad de generacion.
-- Capacidades multilingues limitadas a ingles y chino.
-- Vision: procesamiento de imagenes combinado con texto en un mismo turno conversacional.
+- Generación de texto y razonamiento multi-paso, con nivel de esfuerzo de razonamiento configurable (`low` a `xhigh`; por defecto `xhigh`).
+- Comprensión de imagen-texto (pipeline `image-text-to-text`).
+- Tool calling y function calling, con guía explícita del empaquetado de resultados de herramientas y medios.
+- Uso en agentes: la model card indica que una sola copia cargada puede servir a varios clientes; cada conversación necesita memoria adicional para su contexto.
+- Decodificación especulativa nativa mediante la cabecera MTP (modo Lightning MTP), habilitable en oMLX.
+- Soporte multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Agentes de automatizacion de escritorio o navegador en equipos Apple silicon: el modelo combina tool calling, razonamiento multi-paso y vision para interpretar capturas de pantalla y emitir llamadas a funciones; el MTP reduce la latencia en respuestas largas.
-- Atencion al cliente multimodal: conversaciones multi-turno con imagenes adjuntas (tickets, capturas, documentos) en ingles o chino; una unica copia cargada puede servir a varios clientes concurrentes.
-- Extraccion estructurada de informacion de documentos con imagen: convertir recibos o formularios en JSON mediante function calling, verificando los argumentos generados antes de actuar.
-- Asistente de codigo con acceso a herramientas: el soporte de function calling permite integrarlo en entornos que ejecuten operaciones sobre repositorios, con respuesta en ingles o chino.
-- Prototipado de pipelines de agentes en local sin GPU: sirve para validar prompts, plantillas de herramientas y ordenacion de resultados antes de mover el flujo a un despliegue en servidor.
-- Analisis de imagenes con razonamiento previo: inspeccion de capturas o graficos y generacion de explicaciones paso a paso con el modo `xhigh`.
-- Evaluacion comparativa de cuantizacion: como variante intermedia entre oQ4e y oQ8e, permite medir el impacto de 6 bits frente a 4 y 8 bits en tareas de tool use.
+- Agentes con invocación de herramientas sobre Apple Silicon: servir un flujo de function calling en una máquina con chip M-series mediante oMLX, aprovechando que el modelo está cuantizado a 45,21 GiB y usa solo ~3B parámetros activos por token.
+- Asistentes multimodales locales: procesar capturas de pantalla o documentos escaneados junto con instrucciones de texto gracias al codificador de visión en BF16 y al pipeline image-text-to-text.
+- Automatización de tareas de escritorio en macOS: integrar el modelo en un agente que lea imágenes de pantalla y ejecute llamadas a herramientas, con varios clientes compartiendo una copia cargada.
+- Generación de código asistida en local: usar el modo de razonamiento (`low` para respuestas cortas) en tareas de autocompletado y refactorización con contexto de repositorio, siempre validando los argumentos de herramienta antes de ejecutarlos.
+- Respuestas conversacionales en inglés y chino: atención a usuarios bilingües con un único modelo, sin requerir conexión a un proveedor en la nube.
+- Despliegue con múltiples conversaciones concurrentes: repartir un solo checkpoint entre varios clientes, teniendo en cuenta la memoria adicional por contexto en cada conversación.
+- Pruebas de decodificación especulativa en MLX: comparar el rendimiento con la cabecera MTP activada y desactivada para evaluar el speedup en hardware concreto (no hay cifras publicadas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que esta version no incluye benchmark de tareas, medicion de throughput ni evaluacion de contexto largo.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que esta versión no incluye evaluación de tareas, medición de throughput ni evaluación de contexto largo.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: los pesos ocupan 45,21 GiB; es necesario reservar espacio adicional para buffers de inferencia, procesado de imagen y caches de contexto. La tabla PLE n-gram aporta 16,69 GiB del total de pesos.
-- Plataforma: Apple silicon exclusivamente; la conversion se valido con oMLX 0.8.9 parcheado y MLX 0.32.5. No hay soporte documentado para GPU CUDA.
-- Cabe en equipos Apple silicon con memoria unificada suficiente para superar los 45,21 GiB de pesos mas margen; no se especifica el minimo exacto de memoria del sistema.
-- Despliegue: oMLX (buscando el modelo por su ID o colocando la carpeta en el directorio de modelos y seleccionando el motor VLM); los cargadores MLX genericos pueden carecer de los kernels Trellis.
-- Multiples agentes: una copia cargada puede atender varios clientes, sumando memoria por cada contexto de conversacion.
-- Latencia y throughput: no disponibles; la decodificacion especulativa con Lightning MTP esta pensada para acelerar la generacion, pero no hay cifras publicadas.
+- 45,21 GiB de pesos (48,54 GB en disco) solo para el checkpoint; la model card recomienda reservar memoria adicional para búferes de inferencia, procesamiento de imagen y cachés de contexto.
+- La tabla PLE de n-gramas suma 16,69 GiB al total de pesos, lo que condiciona fuertemente el requisito base.
+- Chip Apple Silicon con memoria unificada; no está indicado el mínimo exacto, pero el tamaño del checkpoint descarta configuraciones por debajo de ~64 GB de memoria unificada para uso cómodo con contexto.
+- No está pensado para GPUs NVIDIA: la librería es `mlx` y los kernels Trellis de oMLX son específicos de Apple. En GPUs consumer (RTX 4090, etc.) no hay soporte documentado.
+- Despliegue: oMLX (versión parcheada 0.8.9 con MLX 0.32.5 en la conversión) con el motor VLM y `Trust Remote Code off`; los cargadores MLX genéricos pueden carecer de los kernels Trellis.
+- Latencia y throughput: no disponibles (sin mediciones publicadas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Agent-Venus-35BA3B-oQ6h-Vision-MTP | ~35B totales, ~3B activos | no disponible | Apache 2.0 | Conversion MLX 6 bits; 45,21 GiB |
-| Agent-Venus-35BA3B-oQ8e-Vision-MTP | ~35B totales, ~3B activos | no disponible | Apache 2.0 | Conversion MLX 8 bits; 14,52 GiB mas de pesos que oQ6h |
-| Agent-Venus-35BA3B-oQ4e-Vision-MTP | ~35B totales, ~3B activos | no disponible | Apache 2.0 | Conversion MLX 4 bits; 12,41 GiB menos de pesos que oQ6h |
-| inclusionAI/Agent-Venus-35BA3B | ~35B totales, ~3B activos | no disponible | Apache 2.0 | Modelo original en BF16 del que derivan las conversiones |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP | ~35B totales / ~3B activos | no disponible | Trellis 6-bit (45,21 GiB) | Apache 2.0 | MLX / Apple Silicon |
+| pastashrimps/Agent-Venus-35BA3B-oQ8e-Vision-MTP | ~35B totales / ~3B activos | no disponible | 8-bit (16,93 GiB más de pesos que oQ6h) | Apache 2.0 | MLX / Apple Silicon |
+| pastashrimps/Agent-Venus-35BA3B-oQ4e-Vision-MTP | ~35B totales / ~3B activos | no disponible | 4-bit (12,41 GiB menos de pesos que oQ6h) | Apache 2.0 | MLX / Apple Silicon |
+| inclusionAI/Agent-Venus-35BA3B | ~35B totales / ~3B activos | no disponible | BF16 (modelo original) | Apache 2.0 | Multiplataforma |
+
+El rendimiento comparado no está disponible en ninguno de los casos. El artículo referencia el checkpoint oQ8e y oQ4e publicados por el mismo autor como alternativas de precisión mayor y menor respectivamente.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks, mediciones de throughput ni evaluacion de contexto largo en esta version; el rendimiento real frente al modelo original no esta cuantificado.
-- 39 expertos enrutados no fueron observados durante la calibracion y se conservan sin refinar; su comportamiento tras la cuantizacion no esta verificado.
-- Riesgo de alucinacion en argumentos de herramientas: el autor recomienda revisar los argumentos generados antes de ejecutarlos.
-- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- Compatibilidad restringida: requiere una version de oMLX con soporte de `qwen4_moe` y `omlx_oqh.version = 2`; los cargadores MLX genericos pueden fallar por la ausencia de kernels Trellis.
-- El tokenizer y la plantilla de chat provienen del paquete de compatibilidad del publicador; hay que mantener "Trust Remote Code" desactivado y revisar la guia de tokens de control y ordenacion de resultados de herramientas con media.
-- Licencia Apache 2.0 heredada del modelo original, con el aviso de creditos a la Venus Team de Ant Group; la conversion no anade entrenamiento ni poda.
-- El recuento de parametros de la ficha de Hugging Face figura sin verificar; no debe usarse para inferir el tamano de pesos ni la VRAM.
+- Calidad de cuantización no evaluada: 39 expertos enrutados nunca se observaron durante el calibrado y quedan sin refinar; no hay evaluación de tareas que respalde el rendimiento tras la cuantización.
+- Riesgo de alucinación y de argumentos de herramienta erróneos: la model card recomienda comprobar los argumentos generados antes de ejecutarlos.
+- Idiomas: solo inglés y chino; no hay soporte documentado de español.
+- Longitud de contexto: no disponible, lo que impide planificar cargas de trabajo de contexto largo.
+- Licencia Apache 2.0, con las restricciones estándar del modelo base; no hay cláusulas adicionales documentadas en la conversión.
+- Dependencia de oMLX parcheado y kernels Trellis: otros cargadores MLX pueden no cargar correctamente el modelo.
+- El tokenizer y la plantilla de chat proceden del paquete de compatibilidad del editor original; se deben seguir sus guías sobre tokens de control y orden de resultados de herramientas con medios.
+- La conversión no realiza entrenamiento adicional ni fusionado; cualquier limitación del modelo base se mantiene.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Repositorio oMLX: https://github.com/jundot/omlx
+- Modelo en Hugging Face: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/tree/b462b7c093d38d35e2fb877cf90a160667fc4a34
+- Backbone Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante oQ8e: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ8e-Vision-MTP
 - Variante oQ4e: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ4e-Vision-MTP
-- Notas de conversion: ./CONVERSION.md (en el repositorio)
-- Precision por modulo: ./details/precision.csv (en el repositorio)
-- Cambios respecto al upstream: ./CHANGES.md (en el repositorio)
-- Checksums: ./SHA256SUMS (en el repositorio)
+- Notas de conversión: ./CONVERSION.md (relativa al repositorio)
+- Precisión por módulo: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP/blob/main/details/precision.csv
+- Cambios respecto al upstream: ./CHANGES.md (relativa al repositorio)
+- Checksums SHA-256: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP/blob/main/SHA256SUMS
+- Licencia: https://huggingface.co/pastashrimps/Agent-Venus-35BA3B-oQ6h-Vision-MTP/blob/main/LICENSE
+- oMLX: https://github.com/jundot/omlx
+- Guía de tokenizer y compatibilidad: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/b462b7c093d38d35e2fb877cf90a160667fc4a34/README-tokenizer.md#compatibility
+- Instrucciones de inferencia del upstream: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/b462b7c093d38d35e2fb877cf90a160667fc4a34/README.md#inference
+- Citación del upstream: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/blob/b462b7c093d38d35e2fb877cf90a160667fc4a34/README.md#citation
+- Layout de cuantización: ./details/quantization.json (relativa al repositorio)

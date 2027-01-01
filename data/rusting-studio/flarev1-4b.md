@@ -2,101 +2,92 @@
 
 ## Resumen
 
-FlareV1-4B es un adaptador LoRA de rango 4 en desarrollo por RustingStudio, un equipo con sede en Alemania, orientado a asistentes de programación para desarrolladores germanohablantes. Se construye sobre el modelo base nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 y está diseñado para comprender informes de errores en alemán, diagnósticos en inglés y código en cinco lenguajes (Python, Rust, Java, TypeScript y SQL).
+FlareV1-4B es un asistente conversacional bilingüe (alemán e inglés) en fase de desarrollo temprana por rusting-studio, construido como un adaptador LoRA sobre el modelo base nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16. Está orientado a conversaciones cotidianas, atención al cliente y respuesta a preguntas sobre documentos, con el objetivo declarado de ejecutarse en local y ofrecer respuestas útiles incluso cuando la información disponible es incompleta.
 
-El proyecto se encuentra en fase de vista previa de desarrollo: tras 100 actualizaciones del entrenamiento actual, los pesos del adaptador todavía no están disponibles para descarga en Hugging Face. La propuesta resuelve un caso concreto poco cubierto por los modelos generalistas: peticiones en alemán con stacktraces y diagnósticos en inglés, manteniendo la respuesta y la corrección en alemán. Es relevante como ejemplo de adaptación ligera (73.728 parámetros actualizados) sobre un modelo de 4B, entrenada con una única GPU GeForce RTX 3060 de 12 GB.
+El proyecto es un piloto experimental: el adaptador se ha entrenado sobre el modelo BF16 congelado con el framework propio RustingBrain en una única RTX 3060, partiendo de 48 ejemplos y una evaluación de desarrollo de 12 prompts. El autor indica explícitamente que no se ha establecido una mejora global frente al modelo base y que los pesos son privados mientras se evalúa el asistente (repositorio de 0,0 GB).
 
-El modelo está pensado para un público bilingüe de, en y, según la evaluación interna, aún debe demostrar que genera parches funcionales desde cero: las pruebas publicadas miden preferencia entre soluciones candidatas, no ejecución de código generado contra tests independientes.
+La relevancia actual es limitada pero informativa: sirve como ejemplo de adaptación ligera y de bajo coste (LoRA en GPU de consumo) de un modelo de 4B para un caso de uso concreto de soporte documental, y documenta de forma inusualmente honesta sus resultados preliminares y sus limitaciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente (base NVIDIA Dory 2.0 4B) con adaptador LoRA rango 4 en tres proyecciones de salida de atención recurrente |
-| Parametros totales | 4B (modelo base); adaptador actualiza 73.728 parámetros |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite usado durante entrenamiento); contexto nativo del base no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | alemán (de), inglés (en) |
-| Licencia | no disponible |
-| Formato de pesos | pesos del adaptador no disponibles todavía; base en BF16 safetensors |
+| Arquitectura | Adaptador LoRA sobre modelo base transformer (nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16); arquitectura interna del base no disponible |
+| Parámetros totales | 4B (según el nombre del modelo; detalle de parámetros congelados/entrenables no disponible) |
+| Parámetros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 512 tokens (entrenamiento y evaluación documentados), incluyendo la respuesta; contexto máximo del modelo base no disponible |
+| Tipos de cuantización | No disponible (el adaptador se entrena sobre el base en BF16) |
+| Idiomas soportados | Alemán (de) e inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (pesos privados en el momento de la consulta; el base se distribuye como BF16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre NVIDIA Nemotron-Labs Dory 2.0 4B BF16, un modelo con atención recurrente que el flujo utiliza en "dos pasadas recurrentes" tanto en entrenamiento como en inferencia. El adaptador LoRA es de rango 4, se aplica a tres proyecciones de salida de atención recurrente y las dos pasadas comparten el mismo adaptador. El modelo base permanece congelado en BF16.
+FlareV1-4B no es un modelo entrenado desde cero, sino un adaptador LoRA entrenado sobre el modelo congelado de NVIDIA Dory 2.0 4B en precisión BF16. La arquitectura subyacente corresponde al modelo base (transformer; no se detalla si emplea técnicas específicas como atención lineal o decodificación especulativa). El framework de entrenamiento es RustingBrain, desarrollado por el propio autor y disponible en GitHub.
 
-El entrenamiento usa RustingBrain sobre una sola NVIDIA GeForce RTX 3060 de 12 GB. La ejecución actual emplea 1.000 ejemplos: 200 en cada uno de Python, Rust, Java, TypeScript y SQL, con 632 peticiones en alemán, 188 peticiones en alemán con diagnósticos en inglés y 180 controles en inglés. De 322.608 posiciones de token, 110.370 contribuyen a la pérdida de respuesta. Cada actualización usa un solo ejemplo, con límite de 512 tokens y optimizador Adam a tasa de aprendizaje 0,0001. El banco mayor contiene 18.222 ejemplos, en su mayoría ejercicios sintéticos sobre importación de datos, límites de calendario, manejo de cadenas, procesamiento numérico y consultas SQL; las variantes relacionadas se mantienen en el mismo split.
+El proceso de entrenamiento es un piloto reducido: 48 ejemplos para el entrenamiento del asistente y una verificación de desarrollo con 12 prompts, ejecutado en una sola GPU RTX 3060. La ventana de entrenamiento y evaluación es de 512 tokens incluyendo la respuesta. Las pruebas documentales se limitan a extractos de texto breves; no se han probado PDFs completos ni historiales de casos extensos. No se menciona el uso de RLHF, DPO ni etapas de ajuste adicionales.
 
 ## Capacidades
 
-- Generación de código en cinco lenguajes: Python, Rust, Java, TypeScript y SQL.
-- Comprensión de informes de error en alemán con stacktraces y diagnósticos en inglés, integrando ambos en una respuesta en alemán.
-- Peticiones bilingües de y en, con mezcla de idiomas en una misma conversación (por ejemplo, alemán más diagnóstico técnico en inglés).
-- Tareas de depuración y corrección de errores sencillos (ejercicios sintéticos con bug conocido).
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documenta modo de razonamiento explícito ni etiquetas think.
-- No se documenta capacidad de visión ni audio.
+- Conversación multi-turno en alemán e inglés, con instrucción de recordar correcciones del usuario (por ejemplo, cambios de fecha o de plan) y mantener el tono solicitado.
+- Atención al cliente basada en políticas proporcionadas: explicar el siguiente paso según una política dada y respetar los límites de acceso del modelo.
+- Lectura de documentos: localizar fechas, importes y decisiones en un texto proporcionado, seguir enmiendas o modificaciones y señalar detalles que faltan.
+- Distinción entre lo que un mensaje afirma y lo que no: el autor lo ejemplifica con el caso de una solicitud de anulación pendiente de confirmación, donde el modelo debe señalar que no se puede deducir si el reembolso ya se ha efectuado.
+- Capacidad de indicar información ausente y sugerir cómo verificarla el usuario.
+- No se documentan capacidades de generación de código, matemáticas avanzadas, visión, audio, tool calling ni razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Corrección de informes de error alemán/inglés: el modelo recibe un ticket en alemán con stacktrace en inglés y propone una solución y un test reproducido, caso de uso principal del proyecto.
-- Asistencia a desarrolladores germanohablantes en entornos con documentación en inglés: traducción conceptual del diagnóstico y generación de respuesta en alemán.
-- Revisión de código en repositorios con comentarios en alemán y código en inglés: el modelo maneja la mezcla de idiomas sin cambiar de idioma mid-respuesta.
-- Generación de tests de regresión para bugs descritos en lenguaje natural (de o en), uno de los objetivos declarados del entrenamiento.
-- Consultas SQL con requisitos descritos en alemán (informes, importaciones, límites de calendario): uno de los dominios del pool de entrenamiento.
-- Snippets en Python, Rust, Java o TypeScript para tareas utilitarias cortas (manejo de cadenas, procesamiento numérico, importación de datos).
-- Como base experimental para investigación en adaptadores ligeros: reproducible en una RTX 3060 de 12 GB y con documentación pública del proceso de entrenamiento.
+- Atención al cliente por chat en alemán e inglés: el modelo responde preguntas sobre pedidos y devoluciones apoyándose en la política y el texto proporcionados, y señala cuándo el mensaje recibido no permite confirmar un estado. Es adecuado para entornos donde se requiere ejecución local y respuestas conservadoras sobre la información disponible.
+- Soporte de primer nivel sobre consultas de reembolso y cancelaciones: a partir del texto de la política de la tienda, el modelo explica el siguiente paso al usuario, evitando prometer acciones que no puede ejecutar (no tiene acceso a cuentas de cliente ni puede emitir reembolsos ni modificar pedidos).
+- Extracción de datos clave de extractos documentales: localizar fechas, importes y decisiones en fragmentos de texto de hasta 512 tokens, útil para tareas de preprocesado o revisión de documentos breves.
+- Gestión de modificaciones en conversaciones: cuando el usuario corrige un dato (por ejemplo, un cambio de fecha de encuentro), el modelo incorpora la corrección en la respuesta siguiente, lo que sirve de base para asistentes personales conversacionales.
+- Detección de información faltante en solicitudes: el modelo puede señalar qué datos no constan en el texto recibido, caso de uso aplicable a formularios o reclamaciones incompletas.
+- Evaluación comparativa de adaptadores LoRA: el repositorio y su framework RustingBrain documentan un flujo reproducible de ajuste ligero sobre un modelo de 4B en una RTX 3060, útil como referencia metodológica para experimentos similares.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks públicos en la información disponible. Los del propio autor son autoevaluaciones internas de preferencia por puntuación de log-probabilidad negativa media por token de respuesta sobre soluciones candidatas:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor únicamente reporta observaciones cualitativas de su verificación de desarrollo de 12 prompts frente al modelo base NVIDIA Dory 2.0 4B:
 
-| Prueba | Dory 2.0 4B base | FlareV1-4B |
+| Prueba de desarrollo | FlareV1-4B | Modelo base |
 |---|---|---|
-| 100 tareas en alemán (solución correcta preferida) | 90/100 | 90/100 |
-| Ventaja media de la respuesta correcta (nats/token) | 0,141 | 0,117 |
-| Verificación bilingüe 8 problemas, alemán | 7/8 | 5/8 |
-| Verificación bilingüe 8 problemas, inglés | 6/8 | 5/8 |
-| Aciertos en un Java extra | 0/1 | 1/0 |
-| Aciertos en un TypeScript extra | 1/0 | 0/1 |
+| Identificar una hora de salida revisada | Acertó | Acertó |
+| Rechazar un cambio fuera del plazo de devolución | Falló (aprobó incorrectamente) | Falló (aprobó incorrectamente) |
 
-El autor señala que estas pruebas no miden capacidad de escribir parches funcionales desde cero: requeriría ejecutar el código generado contra tests independientes, no realizado. Los datos de 100 tareas en alemán provienen de combinaciones retenidas de las mismas reglas usadas para generar los datos de entrenamiento.
+El propio autor indica que no se ha establecido una mejora global respecto al modelo base.
 
 ## Requisitos de hardware
 
-- Adaptador LoRA rango 4 con 73.728 parámetros: inferencia sobre la misma GPU de entrenamiento, NVIDIA GeForce RTX 3060 de 12 GB, según el propio autor.
-- Modelo base de 4B en BF16: aproximadamente 8 GB solo en pesos; no se confirma requisito exacto de VRAM con caché de atención y demás estructuras.
-- GPU recomendadas: no disponible para configuraciones de producción; RTX 3060 12 GB es la gama de referencia del entrenamiento.
-- Aptitud para GPU de consumo: sí, cabe en RTX 3060 de 12 GB en BF16 con el modelo base de 4B (se infiere del entorno de entrenamiento reportado); no se certifica para otras tarjetas.
-- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama ni TGI en la información).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en la información proporcionada; el modelo base tiene 4B parámetros en BF16, lo que orientativamente corresponde a unos 8 GB solo para pesos, más overhead de contexto y activaciones.
+- GPU de entrenamiento documentada: una única RTX 3060, para el adaptador LoRA sobre el modelo congelado.
+- GPU recomendadas para inferencia: no disponibles; el piloto se ha ejecutado en hardware de consumo, por lo que es probable que quepa en GPUs de consumo con VRAM suficiente, aunque no se especifica.
+- Opciones de despliegue: no disponibles; el autor no documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FlareV1-4B | 4B (73.728 en adaptador) | 512 tokens usados en entrenamiento | de, en | no disponible | pesos no descargables todavía |
-| NVIDIA Nemotron-Labs Dory 2.0 4B | 4B | no disponible | no disponible en la información | no disponible | BF16 en Hugging Face |
-| Modelos de código generalistas bilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación sólo es posible con el modelo base, ya que el autor no aporta referencias a alternativas. Los resultados internos indican paridad en 90/100 tareas en alemán con el base y retroceso en la verificación bilingüe (5/8 frente a 7/8 en alemán y 6/8 en inglés).
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|---|
+| FlareV1-4B (rusting-studio) | 4B (LoRA sobre base) | 512 tokens documentados | de, en | No disponible | Pesos privados | Sin benchmarks; sin mejora global establecida |
+| NVIDIA Nemotron-Labs-Dory 2.0 4B (modelo base) | 4B | No disponible | No disponible | No disponible | Público en Hugging Face | Base de partida del adaptador |
+| Otras alternativas de 4B bilingües de, en | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Vista previa de desarrollo: los pesos del adaptador no están disponibles para descarga; el repositorio del modelo tiene tamaño 0,0 GB.
-- La evaluación publicación mide preferencia entre soluciones candidatas, no generación de parches funcionales validados con tests; no hay evidencia de que escriba código correcto desde cero.
-- Ventaja de la respuesta correcta sobre la incorrecta disminuyó de 0,141 a 0,117 nats por token tras el ajuste: el ajuste mejora la verosimilitud de las respuestas erróneas en mayor medida.
-- Verificación bilingüe con 8 problemas: pequeños tamaños muestrales, resultados descendidos de 7/8 y 6/8 a 5/8.
-- Entrenamiento sobre combinaciones de las mismas reglas usadas para evaluación: posible sobreajuste a patrones sintéticos y escasa generalización a tareas reales.
-- Ejercicios cortos con límite de 512 tokens: comportamiento en conversaciones largas y cambios multiarchivo no está validado.
-- Licencia no disponible: no se puede confirmar uso comercial ni obligaciones de atribución; prohibida su asunción.
-- Sesgos: no disponibles (sin evaluación de sesgos publicada).
-- Riesgo de alucinación en código y en diagnósticos: no evaluado formalmente.
+- Estado experimental: pilotos de 48 ejemplos y 12 prompts de evaluación; no hay evidencia de mejora general sobre el modelo base.
+- Ventana de contexto limitada a 512 tokens en entrenamiento y evaluación, incluyendo la respuesta; los documentos largos (PDFs completos) y los historiales de caso extensos no están probados.
+- El modelo falló al rechazar un cambio fuera del plazo de devolución, aprobándolo incorrectamente; es un riesgo relevante para usos de atención al cliente.
+- No tiene acceso a cuentas de clientes y no puede emitir reembolsos ni modificar pedidos; no debe desplegarse con expectativas de acción sobre sistemas externos.
+- Riesgo de alucinación no evaluado de forma sistemática; el autor solo describe cualitativamente su comportamiento ante información incompleta.
+- Sesgos: no se documentan sesgos conocidos, pero al ser un adaptador entrenado con 48 ejemplos en alemán e inglés, la cobertura temática es mínima.
+- Licencia no disponible: no se puede confirmar la permisividad para uso comercial ni las obligaciones sobre el modelo base.
+- Pesos privados: el repositorio figura con 0,0 GB, por lo que el modelo no es descargable ni desplegable en el momento de la consulta.
+- Idiomas: solo alemán e inglés; no hay soporte documentado para castellano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rusting-studio/FlareV1-4B
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/9707c00c3ead134b9aa301a8ee568b03607e25a3
-- Perfil del autor: https://huggingface.co/rusting-studio
 - Colección Flare: https://huggingface.co/collections/rusting-studio/flare-6b33ff25b4cfd3cb0cd98f51
-- Repositorio RustingBrain: https://github.com/RustingStudio/RustingBrain
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Framework de entrenamiento RustingBrain: https://github.com/RustingStudio/RustingBrain
+- Organización RustingStudio: https://huggingface.co/rusting-studio

@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "rootonchair/MAGI-2-nunchaku-lite-nvfp4",
+  "slug": "rootonchair-magi-2-nunchaku-lite-nvfp4",
+  "author": "rootonchair",
+  "url": "https://huggingface.co/rootonchair/MAGI-2-nunchaku-lite-nvfp4",
+  "created_at": "2027-01-01T15:50:06.000Z",
+  "updated_at": "2027-01-01T15:57:55.000Z",
+  "license": "magi-model-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-to-video",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "nunchaku-lite",
+    "svdquant",
+    "quantized",
+    "nvfp4",
+    "video",
+    "text-to-video",
+    "base_model:sand-ai/MAGI-2",
+    "base_model:quantized:sand-ai/MAGI-2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 294431774345,
+  "storage_human": "294.4 GB",
+  "context_length": null,
+  "base_model": "sand-ai/MAGI-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Releases · huggingface/diffusers - GitHub",
+      "url": "https://github.com/huggingface/diffusers/releases",
+      "snippet": "Stable Audio 3 is a text-to-audio model from Stability AI ... Nunchaku Lite for loading prequantized checkpoints, with fused-kernel performance documented."
+    },
+    {
+      "title": "Video Models — The World of AI - AI Ecosystem",
+      "url": "https://theworldofai.org/ai-ecosystem/technology-and-core-infrastructure/video-models/",
+      "snippet": "vor 3 Tagen ... rootonchair/pi-H3-nunchaku-lite-nvfp4, other, 728, 0, text-to-video, 2026 ... Magi 2, sand-ai, 2026-11-30. Seed Audio 1.5 Video Translation ..."
+    }
+  ]
+}

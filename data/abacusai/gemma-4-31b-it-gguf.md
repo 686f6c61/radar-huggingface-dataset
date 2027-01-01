@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF del modelo `gemma-4-31B-it` de Google, publicadas por Abacus.AI para su uso en llama.cpp, Ollama y LM Studio. El modelo no está modificado: se trata de conversiones del checkpoint original de Google, generadas con llama.cpp b12969 y una matriz de importancia (`imatrix.gguf`) incluida en el repositorio. Los pesos completos declarados en el Hub son 30.697.345.596 parámetros (aproximadamente 30,7 mil millones).
+`abacusai/gemma-4-31B-it-GGUF` es la conversión a formato GGUF de los pesos originales de `google/gemma-4-31B-it`, publicada por Abacus.AI para su uso en llama.cpp, Ollama y LM Studio. El modelo no ha sido modificado: el repositorio contiene únicamente cuantizaciones del modelo base de Google, generadas con llama.cpp b12969 y una matriz de importancia (imatrix) incluida en el propio repo. El modelo base cuenta con 30.697.345.596 parámetros de pesos según los metadatos del Hub.
 
-El paquete cubre cinco niveles de cuantización (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0), además de un proyector multimodal F32 (`mmproj-gemma-4-31B-it-F32.gguf`) que habilita el procesamiento de imágenes. La relevancia de esta ficha es que sirve como línea base de referencia para la familia de modelos DIAL de Abacus.AI (`gemma-4-31B-it-faithful`, `gemma-4-31B-it-faithful-guard` y `gemma-4-31B-it-injection-guard`), permitiendo ejecutar la base y las variantes DIAL en el mismo nivel de cuantización y con las mismas herramientas.
+La relevancia del repositorio es doble. Por un lado, ofrece los artefactos de inferencia local necesarios para desplegar un modelo de aproximadamente 31.000 millones de parámetros en cuantizaciones que van de 16,74 GB (IQ4_XS) a 32,64 GB (Q8_0), con un proyector multimodal opcional de 2,30 GB. Por otro, Abacus.AI lo publica como referencia para comparar el modelo base con sus variantes DIAL (Dynamic Inference-Time Activation Levels), que mantienen el mismo tamaño y velocidad pero con modificaciones de comportamiento.
 
-La licencia es Apache 2.0, aunque el uso queda además sujeto a la política de usos prohibidos de Gemma referenciada en la model card del modelo base. El repositorio tiene un tamaño total de 117,4 GB.
+El repositorio se actualizó el 1 de enero de 2027 y acumula 11.676 descargas. La licencia declarada es Apache 2.0, con la política de uso prohibido de Gemma que referencia el modelo base.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repo solo indica que el modelo base es `google/gemma-4-31B-it`) |
+| Arquitectura | no disponible |
 | Parámetros totales | 30.697.345.596 (según metadatos del Hub) |
-| Parámetros activos | no disponible (no se especifica si es MoE) |
-| Longitud de contexto | no disponible en la ficha del repo; los ejemplos de uso emplean 32.768 tokens (`-c 32768`) y las cifras de VRAM se dan a 32K |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (contexto de referencia usado en las mediciones de memoria del autor) |
 | Tipos de cuantización | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0, sujeta además a la política de usos prohibidos de Gemma |
-| Formato de pesos | GGUF (llama.cpp); incluye proyector multimodal F32 (`mmproj`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (más `imatrix.gguf` y proyector `mmproj-gemma-4-31B-it-F32.gguf`) |
 
-Tamaño de los ficheros publicados:
+Ficheros publicados:
 
-| Fichero | Cuantización | Tamaño | VRAM a 32K de contexto |
+| Fichero | Cuantización | Tamaño | Memoria GPU a 32K de contexto |
 |---|---|---:|---:|
 | `gemma-4-31B-it-IQ4_XS.gguf` | IQ4_XS | 16,74 GB | 20,0 GiB |
 | `gemma-4-31B-it-Q4_K_M.gguf` | Q4_K_M | 18,69 GB | 21,8 GiB |
 | `gemma-4-31B-it-Q5_K_M.gguf` | Q5_K_M | 21,85 GB | 24,7 GiB |
 | `gemma-4-31B-it-Q6_K.gguf` | Q6_K | 25,20 GB | 27,9 GiB |
 | `gemma-4-31B-it-Q8_0.gguf` | Q8_0 | 32,64 GB | 34,8 GiB |
-| `imatrix.gguf` | matriz de importancia | 0,03 GB | no aplica |
-| `mmproj-gemma-4-31B-it-F32.gguf` | proyector multimodal | 2,30 GB | no aplica |
-
-Las cifras de VRAM corresponden a una única ranura (slot) con contexto de 32.768 tokens, todas las capas en GPU y sin proyector.
+| `imatrix.gguf` | matriz de importancia | 0,03 GB | - |
+| `mmproj-gemma-4-31B-it-F32.gguf` | proyector multimodal | 2,30 GB | - |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo en la documentación del repositorio: la model card de esta conversión no describe el tipo de transformer, la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de ajuste por RLHF o DPO. Lo que sí se documenta es el procedimiento de conversión: los pesos provienen de `google/gemma-4-31B-it` en la revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`, se convirtieron con llama.cpp b12969 y se generó una matriz de importancia (`imatrix.gguf`) que se publica junto a las cuantizaciones para reproducir el proceso.
+No se dispone en la información proporcionada de detalles sobre la arquitectura del modelo base `google/gemma-4-31B-it`, ni sobre el número de tokens de entrenamiento, la composición del corpus o si se aplicaron fases de RLHF o DPO. La información disponible únicamente indica el número de parámetros (30.697.345.596) y la presencia de un proyector multimodal (`mmproj-gemma-4-31B-it-F32.gguf`), lo que implica soporte de entrada de imagen en el modelo base.
 
-La innovación técnica relevante de este repositorio no está en el modelo, sino en su rol de referencia dentro del ecosistema DIAL de Abacus.AI: las variantes DIAL modifican los niveles de activación en tiempo de inferencia, y para medirlas de forma justa frente a la base es necesario disponer de cuantizaciones idénticas de ambos modelos. El repositorio añade además un proyector multimodal separado que, cargado con `--mmproj`, habilita la entrada de imágenes.
+La aportación técnica de este repositorio es la cuantización con matriz de importancia: los ficheros se convirtieron desde `google/gemma-4-31B-it` en la revisión `842da3794eaa0b77d5f08bae87a17459d91ff475` con llama.cpp b12969, usando `imatrix.gguf` para guiar la cuantización. El autor indica que cada fichero se cargó en llama-server y se validó con peticiones de prueba: modo razonamiento activado, modo razonamiento desactivado, una llamada a herramienta y una entrada de imagen. No se modificó ningún peso del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instruct (`-it`), con modo de razonamiento activable y desactivable ("thinking on / thinking off"), según las pruebas de validación indicadas por el autor.
-- Soporte de tool calling / function calling: la model card confirma que los ficheros respondieron correctamente a una solicitud de llamada a herramienta.
-- Procesamiento de imágenes mediante el proyector `mmproj-gemma-4-31B-it-F32.gguf`, con 2,30 GB adicionales.
-- Conversaciones multi-turno con contexto de hasta al menos 32.768 tokens en los ejemplos de despliegue.
-- Compatibilidad con el motor de plantillas Jinja de llama.cpp (`--jinja`), necesaria para las plantillas de chat y las llamadas a herramientas.
-- Idiomas soportados: no disponibles en la información del repositorio.
+- Generación de texto conversacional, con plantilla de chat compatible con `--jinja` en llama-server.
+- Modo de razonamiento (thinking) activable y desactivable, según las pruebas de validación descritas por el autor.
+- Llamada a herramientas (tool calling), verificada por el autor durante la validación de los ficheros.
+- Entrada multimodal de imagen mediante el proyector `mmproj-gemma-4-31B-it-F32.gguf`.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades multilingües: no disponible (no se especifican los idiomas soportados).
+- Modo agente y razonamiento multi-paso: no disponible como capacidad documentada explícitamente.
 
 ## Casos de uso
 
-- Asistente conversacional local en estación de trabajo: con Q4_K_M (18,69 GB en disco, 21,8 GiB de VRAM a 32K) se puede servir un modelo instruct de 30,7 B parámetros en una GPU de 24 GB, útil para equipos con RTX 4090 o similares que requieran privacidad de datos.
-- Servidor de inferencia en producción con llama.cpp: `llama-server -hf abacusai/gemma-4-31B-it-GGUF:Q4_K_M --jinja -c 32768` levanta un endpoint compatible con OpenAI, adecuado para integrarlo detrás de aplicaciones internas.
-- Agentes con llamada a herramientas: la confirmación de que los ficheros responden a tool calls permite construir flujos de agente (búsqueda, consultas a APIs, ejecución de acciones) con la plantilla Jinja activada.
-- Análisis de documentos e imágenes: cargando el proyector F32 junto al modelo se procesan capturas, diagramas o imágenes escaneadas; es necesario reservar 2,30 GB adicionales de memoria para el proyector.
-- Evaluación comparativa de variantes DIAL: el repositorio existe precisamente para comparar la base con `gemma-4-31B-it-faithful`, `gemma-4-31B-it-faithful-guard` y `gemma-4-31B-it-injection-guard` en el mismo nivel de cuantización, antes de elegir una variante para producción.
-- Despliegue en escritorio sin GPU de gama alta: la variante IQ4_XS (16,74 GB, 20,0 GiB de VRAM a 32K) es la opción más ligera del repositorio si se necesita reducir la huella de memoria.
-- Investigación en cuantización: al publicar la matriz de importancia y las conversiones reproducibles con llama.cpp b12969, sirve como base para estudios de degradación de precisión por nivel de cuantización en un modelo de 30,7 B.
+- **Despliegue local de un modelo de 31B con llama.cpp**: el repositorio ofrece cuantizaciones listas para usar con `llama-server -hf abacusai/gemma-4-31B-it-GGUF:Q4_K_M --jinja -c 32768`. Adecuado cuando se necesita un modelo de gran tamaño sin depender de API externa y con control del nivel de cuantización en función de la VRAM disponible.
+- **Inferencia en una única GPU de 24 GB**: la cuantización Q4_K_M requiere 21,8 GiB a 32K de contexto con todas las capas en GPU, por lo que encaja en tarjetas de 24 GB como la RTX 4090 o la A5000 para un solo slot.
+- **Asistente conversacional multimodal**: usando el proyector incluido (`--mmproj mmproj-gemma-4-31B-it-F32.gguf`) se pueden procesar imágenes junto con texto, útil en tareas de análisis de capturas, documentos escaneados o descripción de contenido visual en un entorno local.
+- **Integración en flujos con herramientas**: la capacidad de tool calling verificada permite conectar el modelo a funciones externas (consultas a bases de datos, APIs) mediante plantillas de chat en formato Jinja.
+- **Evaluación comparativa de variantes DIAL**: el repositorio sirve como línea base oficial para medir, a la misma cuantización y con las mismas herramientas, el efecto de los modelos `Smaug-gemma-4-31B-it-faithful`, `injection-guard` y `faithful-guard`, que reportan mejoras en tasa de alucinación (6,58% a 0,20% en el conjunto público de Vectara) y en obediencia de instrucciones inyectadas (14,1% a 1,1% en AgentDojo).
+- **Prototipado en Ollama y LM Studio**: el comando `ollama run hf.co/abacusai/gemma-4-31B-it-GGUF:Q4_K_M` permite disponer del modelo en entornos de escritorio para pruebas de razonamiento con modo thinking activado o desactivado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
+El autor sí reporta dos métricas de comportamiento para las variantes DIAL derivadas de este modelo base, que pueden servir como referencia indirecta del modelo sin modificar:
+
+| Métrica | Modelo base (según el autor) | Variante DIAL |
+|---|---:|---:|
+| Tasa de alucinación en el conjunto público de Vectara | 6,58% | 0,20% (`Smaug-gemma-4-31B-it-faithful-GGUF`) |
+| Instrucciones inyectadas obedecidas en AgentDojo | 14,1% | 1,1% (`Smaug-gemma-4-31B-it-injection-guard-GGUF`) |
+
 ## Requisitos de hardware
 
-- VRAM estimada a 32.768 tokens de contexto, una ranura y todas las capas en GPU: 20,0 GiB (IQ4_XS), 21,8 GiB (Q4_K_M), 24,7 GiB (Q5_K_M), 27,9 GiB (Q6_K) y 34,8 GiB (Q8_0).
-- Proyector multimodal: 2,30 GB adicionales si se usa entrada de imágenes.
-- GPU consumer: Q4_K_M encaja en una RTX 4090 (24 GB) a 32K de contexto; Q5_K_M (24,7 GiB) excede ese límite y requiere ajustar el contexto o usar una GPU de 32 GB o superior; IQ4_XS (20,0 GiB) también cabe en 24 GB. Q8_0 (34,8 GiB) queda fuera de las GPU consumer actuales de gama alta.
-- GPU profesional recomendadas: A100 40 GB y H100 para Q6_K y Q8_0; A100 80 GB si se quiere añadir el proyector y aumentar el contexto. No hay datos sobre GPU con menor memoria.
-- Opciones de despliegue: llama.cpp (`llama-server` y CLI), Ollama (`ollama run hf.co/abacusai/gemma-4-31B-it-GGUF:Q4_K_M`), LM Studio y cualquier runtime compatible con GGUF; el repositorio incluye la etiqueta `endpoints_compatible` en el Hub.
-- Latencia y throughput: no disponibles.
-- Para ejecutar con imágenes hay que pasar `--mmproj mmproj-gemma-4-31B-it-F32.gguf` en llama-server.
+- **VRAM estimada (32K de contexto, todas las capas en GPU, sin proyector)**: 20,0 GiB para IQ4_XS; 21,8 GiB para Q4_K_M; 24,7 GiB para Q5_K_M; 27,9 GiB para Q6_K; 34,8 GiB para Q8_0.
+- **Proyector multimodal**: 2,30 GB adicionales en formato F32 si se usa entrada de imagen.
+- **GPU recomendadas**: para Q4_K_M y Q5_K_M, tarjetas de 24 GB (RTX 4090, RTX 3090, A5000); para Q6_K, GPU de 32 GB o más (A100 40 GB, H100); para Q8_0, 40 GB o más.
+- **Cabe en GPU de consumo**: sí, con las cuantizaciones IQ4_XS y Q4_K_M en tarjetas de 24 GB; con IQ4_XS (20,0 GiB) queda margen reducido, por lo que conviene reducir la longitud de contexto o usar un solo slot.
+- **Opciones de despliegue**: llama.cpp (`llama-server`), Ollama, LM Studio; los tags del Hub incluyen `endpoints_compatible`.
+- **Latencia y throughput**: no disponible.
+- **Tamaño del repositorio**: 117,4 GB en total, al contener todas las cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---:|---|---|---|
-| `abacusai/gemma-4-31B-it-GGUF` (este) | 30,7 B | no disponible (ejemplos a 32K) | GGUF (5 niveles) | Apache 2.0 + política de usos de Gemma | Conversión estándar de referencia |
-| `google/gemma-4-31B-it` | 30,7 B | no disponible | no disponible | Apache 2.0 + política de usos de Gemma | Modelo base original; aquí solo se documenta su relación de cuantización |
-| `abacusai/gemma-4-31B-it-faithful` | no disponible | no disponible | no disponible | no disponible | Variante DIAL de Abacus.AI sobre la misma base |
-| `abacusai/gemma-4-31B-it-faithful-guard` | no disponible | no disponible | no disponible | no disponible | Variante DIAL con guardas |
-| `abacusai/gemma-4-31B-it-injection-guard` | no disponible | no disponible | no disponible | no disponible | Variante DIAL enfocada a inyección de prompt |
-
-No se dispone de datos de benchmarks ni de parámetros comparables de las variantes DIAL en la información proporcionada, por lo que no es posible establecer comparativas de rendimiento entre ellas. Las variantes DIAL se ejecutan, según la model card, con las mismas herramientas y al mismo nivel de cuantización, lo que permite comparar calidad a igualdad de memoria.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| `abacusai/gemma-4-31B-it-GGUF` | 30.697.345.596 | 32.768 (referencia de medición del autor) | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face |
+| `google/gemma-4-31B-it` | 30.697.345.596 | no disponible | no disponible | Apache 2.0 (según el repo derivado) | Pesos originales en Hugging Face |
+| `Smaug-gemma-4-31B-it-faithful-GGUF` | misma base | no disponible | Alucinación 0,20% en Vectara (según autor) | no disponible | GGUF en Hugging Face |
+| `Smaug-gemma-4-31B-it-injection-guard-GGUF` | misma base | no disponible | 1,1% de instrucciones inyectadas obedecidas en AgentDojo (según autor) | no disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card no declara idiomas soportados, arquitectura, contexto máximo verificado ni benchmarks; cualquier decisión de producción debe basarse en pruebas propias.
-- El uso está sujeto a la política de usos prohibidos de Gemma referenciada por el modelo base: Apache 2.0 no es la única restricción aplicable.
-- No está avalado ni aprobado por Google; el repositorio pertenece a Abacus.AI y el modelo base es de Google.
-- Las cifras de VRAM de la model card asumen una sola ranura, contexto de 32.768 tokens, todas las capas en GPU y proyector desactivado; con más concurrencia, mayor contexto o el proyector cargado la memoria necesaria crece.
-- No hay resultados publicados sobre alucinaciones, sesgos ni degradación de precisión por cuantización en esta conversión; IQ4_XS es la variante más ligera y la más expuesta a pérdida de calidad, aunque no se cuantifica la pérdida.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es nula; la única garantía de calidad documentada es que cada fichero se cargó en llama-server y respondió a cuatro pruebas (thinking activado, thinking desactivado, una tool call y una imagen).
-- Los ejemplos de despliegue dependen de la plantilla Jinja (`--jinja`); sin esa opción las llamadas a herramientas y la plantilla de chat pueden no funcionar correctamente.
-- Los pesos fueron convertidos con una revisión concreta de llama.cpp (b12969); otras versiones pueden numerar o cargar los tensores de forma distinta y conviene verificar la compatibilidad.
+- **Sesgos**: no disponible; no se documenta ningún análisis de sesgos en la información proporcionada.
+- **Alucinación**: el propio autor reporta una tasa de alucinación del 6,58% en el conjunto público de Vectara para el modelo base, frente al 0,20% de su variante `faithful`.
+- **Inyección de instrucciones**: el autor reporta que el modelo base obedece instrucciones inyectadas en un 14,1% de los casos en AgentDojo, frente al 1,1% de la variante `injection-guard`. Es un riesgo relevante en aplicaciones con contenido no confiable.
+- **Idiomas**: no se especifican los idiomas soportados, por lo que no se puede garantizar el rendimiento en castellano sin evaluación propia.
+- **Licencia y uso comercial**: Apache 2.0, pero el uso está sujeto además a la política de usos prohibidos de Gemma referenciada por la model card del modelo base. El proyecto no está avalado por Google.
+- **Restricciones de memoria**: las cuantizaciones Q6_K y Q8_0 no caben en GPU de consumo de 24 GB con contexto de 32K según las cifras del autor.
+- **Fidelidad de la cuantización**: las cuantizaciones de 4 bits (IQ4_XS, Q4_K_M) pueden degradar capacidades de razonamiento y de generación de código respecto a los pesos originales; no se publican evaluaciones de la pérdida asociada.
+- **Metadatos incompletos en el Hub**: el campo de pipeline aparece como no disponible y los idiomas no están declarados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/abacusai/gemma-4-31B-it-GGUF
+- Hugging Face: https://huggingface.co/abacusai/gemma-4-31B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Variante DIAL faithful: https://huggingface.co/abacusai/gemma-4-31B-it-faithful
-- Variante DIAL faithful-guard: https://huggingface.co/abacusai/gemma-4-31B-it-faithful-guard
-- Variante DIAL injection-guard: https://huggingface.co/abacusai/gemma-4-31B-it-injection-guard
-- Abacus.AI: https://abacus.ai
+- Blog de lanzamiento de DIAL: https://blog.abacus.ai/blog/2027/01/01/introducing-dial-dynamic-inference-time-activation-levels
+- Colección de modelos DIAL: https://huggingface.co/collections/abacusai/dial-6b353c2f974cf8ff5e4c7860
+- Variante faithful: https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-faithful
+- Variante faithful (GGUF): https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-faithful-GGUF
+- Variante faithful-guard (GGUF): https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-faithful-guard-GGUF
+- Variante injection-guard (GGUF): https://huggingface.co/abacusai/Smaug-gemma-4-31B-it-injection-guard-GGUF
+- Abacus.AI: https://abacus.ai/

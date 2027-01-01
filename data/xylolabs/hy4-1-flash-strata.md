@@ -1,114 +1,103 @@
 # Xylolabs/Hy4.1-flash-Strata
 
 ## Resumen
+Hy4.1-flash-Strata es una distribucion cuantizada y empaquetada del modelo multimodal tencent/Hy4.1-flash, publicada por Xylolabs para ejecutarse con el runtime Strata (una extension sobre llama.cpp/GGUF orientada a modelos MoE de gran tamano). El modelo original es un MoE de 220.000 millones de parametros totales con 12.000 millones de parametros activos por token, 42 capas (1 capa densa y 41 capas MoE), ventana de contexto de hasta 1M de tokens y entrada nativa de texto e imagen con salida de texto.
 
-Hy4.1-flash-Strata es una reempaquetado cuantizado del modelo multimodal Hy4.1-flash de Tencent, publicado por Xylolabs en formato Strata/GGUF. El modelo base es un modelo de lenguaje y vision (`image-text-to-text`) de 220 000 millones de parametros totales, de los cuales solo 12 000 millones estan activos por token, lo que lo convierte en una opcion MoE de coste reducido para inferencia. Acepta texto e imagenes como entrada y genera texto, con una ventana de contexto de hasta 1 millon de tokens en el modelo original.
+El empaquetado Strata separa los pesos backbone entre VRAM y memoria RAM, y lee la tabla de consulta Engram de 35,640 GB directamente de disco con cache en RAM, lo que permite ejecutar el modelo en GPU NVIDIA de consumo profesional (H200) y en estaciones de trabajo con memoria unificada como DGX Spark. Xylolabs publica varias cuantizaciones (IQ2_M, IQ3_XXS, Q4_K_M) con metricas de error KL frente al BF16 original, lo que permite escoger el compromiso entre precision y memoria de forma cuantificada.
 
-Xylolabs distribuye el modelo en tres variantes cuantizadas (Q4_K_M de 160,9 GB, IQ2_AH de 124,8 GB e IQ2_CH de 115,9 GB) diseñadas para ejecutarse con el motor Strata, con soporte de decodificacion especulativa mediante el drafter DFly2.1 y una API compatible con OpenAI. El interes practico radica en que reduce requisitos de memoria (de ~94 GiB a ~52 GiB en GPU en el caso mas agresivo) manteniendo una fidelidad al modelo BF16 original del 90,52 % a 97,55 % de Top-1.
-
-El modelo conserva la evaluacion de la model card de Tencent: arquitectura con tabla Engram de 63,4 GB, soporte de trabajo de conocimiento, desarrollo front-end y uso de computador ("computer use").
+Es relevante ahora porque ofrece un modelo de frontera de 220B totales y capacidad multimodal (incluida la capacidad reportada de computer use y desarrollo frontend) en entornos donde no caben los pesos completos en VRAM, con soporte de decodificacion especulativa DFly2.1 y un plan de contexto configurable hasta 131.072 tokens en el caso H200 documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoETransformer con tabla Engram (42 capas, segun datos parciales de la model card) |
-| Parametros totales | 218 938 353 741 (~218,9 B) |
-| Parametros activos | 12 B por token |
-| Longitud de contexto | Hasta 1M tokens en el modelo base; 131 072 tokens por defecto en Strata (16-96 GB de VRAM), configurable hasta 196 608 |
-| Tipos de cuantizacion | Q4_K_M (160,9 GB), IQ2_AH (124,8 GB), IQ2_CH (115,9 GB); otros formatos disponibles: GGUF, NVFP4, INT4, MLX, EXL3, Sushi, Basalt |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Tencent Hy License 1.0 (licencia propietaria "other") |
-| Formato de pesos | Strata / GGUF (cuantizado), safetensors en el modelo base |
+| Arquitectura | Transformer MoE con 42 capas de lenguaje (1 capa densa + 41 MoE), Hyper-Connections de identidad (iHC), encoder de vision SigLIP2-So400m-Patch16-R y tabla Engram de 35,640 GB |
+| Parametros totales | 220B (incluye 64B de parametros Engram) |
+| Parametros activos | 12B por token |
+| Longitud de contexto | Hasta 1M tokens (modelo base); 131.072 tokens en el ejemplo de despliegue H200; 69.632 en el ejemplo DGX Spark |
+| Tipos de cuantizacion | IQ2_M, IQ3_XXS, Q4_K_M (GGUF); otros formatos publicados: NVFP4, INT4, MLX, EXL3, Sushi y Basalt |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Tencent Hy License, Version 1.0 (license_name: tencent-hy-license) |
+| Formato de pesos | Strata/GGUF; tambien GGUF estandar, NVFP4, INT4, MLX, EXL3, Sushi y Basalt en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
+El backbone de lenguaje tiene 42 capas: una capa densa de feed-forward y 41 capas MoE, con Hyper-Connections de identidad (iHC) que gestionan el flujo de informacion entre capas. El total de parametros es de 220B, de los que 64B pertenecen a la tabla Engram, una estructura de consulta de 35,640 GB que Strata lee de disco con cache en RAM en lugar de mantenerla residente. Se activan 12B parametros por token, lo que reduce el coste computacional por token pese al tamano total. La parte multimodal incorpora un encoder de vision derivado de SigLIP2-So400m-Patch16-R para entrada de imagen.
 
-El modelo base Hy4.1-flash de Tencent es un transformer MoE (Mixture of Experts) con 42 capas y 220B de parametros totales, de los cuales 64B corresponden a parametros Engram (una tabla de memoria/recuperacion de 63,4 GB que Xylolabs mantiene sin modificar respecto al modelo base de AngelSlim). Solo se activan 12B de parametros por token, lo que reduce el coste computacional por paso de inferencia frente a modelos densos de tamaño similar.
-
-No se dispone de informacion detallada sobre el dataset de entrenamiento, la composicion de datos ni si se aplicaron tecnicas de RLHF o DPO. La model card de Tencent menciona mejoras en "trabajo de conocimiento cotidiano", "desarrollo front-end" y "computer use", pero no cuantifica la metodologia de entrenamiento. La model card de Xylolabs no describe el proceso de cuantizacion mas alla de los resultados de fidelidad.
-
-Xylolabs ofrece la version Strata con decodificacion especulativa mediante el drafter DFly2.1, que acelera la generacion: Q4_K_M alcanza 117 tok/s con drafter frente a 77 tok/s sin el; IQ2_AH llega a 109 tok/s (75 sin drafter) e IQ2_CH a 106 tok/s (66 sin drafter), todo ello en una NVIDIA H200.
+La model card de Xylolabs no detalla cifras de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base tencent/Hy4.1-flash y no se reproducen en la informacion disponible. En la parte de inferencia, la innovacion destacable del empaquetado es el particionado de pesos entre GPU y RAM, la lectura bajo demanda de la tabla Engram y la decodificacion especulativa DFly2.1 (drafter incluido), que segun la model card casi elimina la penalizacion de velocidad: en DGX Spark, 21,0 tokens/s sin drafting frente a 29,3 tokens/s con DFly2.1 en ejecuciones de 64K.
 
 ## Capacidades
+- Generacion de texto e ingesta de imagen (pipeline image-text-to-text).
+- Razonamiento y trabajo de conocimiento general, segun la seccion "Everyday knowledge work" de la model card del modelo base.
+- Desarrollo frontend: el modelo base destaca mejoras especificas en esta area.
+- Computer use: capacidad reportada en la model card del modelo base.
+- Conversaciones multi-turno con ventanas de contexto muy largas (hasta 1M en el modelo base; 131.072 tokens en el plan de contexto H200).
+- Capacidades multilingues limitadas a ingles y chino.
+- Despliegue con servidor compatible con OpenAI (/v1 en http://127.0.0.1:8080/v1) y chat web integrado.
+- Decodificacion especulativa con DFly2.1.
 
-- Generacion de texto y razonamiento multimodal: acepta imagen y texto como entrada (pipeline `image-text-to-text`) y produce texto.
-- Ventana de contexto muy extensa: hasta 1M tokens en el modelo base; configurable a 131 072 o 196 608 tokens en Strata.
-- Soporte multilingue: ingles y chino.
-- Orientado a tareas de conocimiento general, desarrollo front-end y "computer use" segun la documentacion de Tencent.
-- Inferencia con API compatible con OpenAI (`/v1`) y servidor web integrado en `serve.sh`.
-- Decodificacion especulativa con el drafter DFly2.1.
-- Capacidad conversacional y multi-turno (tag `conversational`).
-- Capacidades de agente y tool calling: no confirmadas en la model card; la documentacion menciona "Quickstart with agents" pero como instruccion para un agente de codificacion que dirija la instalacion, no como funcion del modelo.
-- Capacidades de audio y modo "thinking": no disponibles.
+No se documentan en la informacion disponible capacidades de tool calling, agentes o modo thinking; habria que verificarlas en el modelo base.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con imagenes adjuntas (por ejemplo, capturas de pantalla de errores) gracias a su pipeline `image-text-to-text` y a una ventana de contexto que Strata configura en 131 072 tokens por defecto.
-- Analisis de documentos e imagenes en ingles y chino: adecuado para tareas de extraccion y resumen en entornos bilingues en/zh, como clasificacion de facturas o lectura de formularios.
-- Desarrollo front-end asistido: la model card de Tencent destaca mejoras en desarrollo front-end; el modelo puede generar y corregir codigo de interfaces a partir de capturas de pantalla y descripciones.
-- Automatizacion con "computer use": la documentacion de Tencent lo orienta a tareas de uso de computador; util para agentes que interpretan la pantalla y proponen acciones.
-- Despliegue en infraestructura limitada: las variantes IQ2_AH e IQ2_CH reducen la VRAM a ~60 GiB y ~52 GiB (en H200 a 4096 tokens), lo que permite sacar el modelo de un requisito de 94 GiB a nodos mas pequenos, a cambio de una fidelidad Top-1 del 91,16 % y 90,52 % frente al BF16 original.
-- Servicio local con API OpenAI: mediante `serve.sh` y Strata, se puede levantar un servidor en `http://127.0.0.1:8080/v1` consumible por aplicaciones existentes, con eleccion de cuantizacion y planificacion de contexto por VRAM.
-- Generacion de texto rapida con decodificacion especulativa: para escenarios de alto throughput (117 tok/s en Q4_K_M sobre H200 con DFly2.1), integrable como backend textual en pipelines de ejecucion por lotes.
+- Atencion al cliente multilingue en ingles y chino: el modelo gestiona conversaciones largas con un contexto de hasta 131.072 tokens en el despliegue H200, suficiente para historiales extensos y bases de conocimiento pegadas al prompt.
+- Analisis de documentos con imagenes: al aceptar entrada de imagen y texto, puede procesar capturas de interfaz, diagramas o extractos escaneados junto con texto para generar resumenes o respuestas.
+- Automatizacion de computer use: el modelo base declara capacidad de computer use, lo que permite pilotar flujos sobre interfaces graficas en tareas de automatizacion de escritorio.
+- Asistencia a desarrollo frontend: generacion de componentes y maquetado a partir de especificaciones o capturas de diseno, aprovechando las mejoras del modelo base en frontend.
+- Implantacion on-premise en estaciones de trabajo: gracias al reparto VRAM/RAM de Strata, cabe en una DGX Spark con 62,1 GB de memoria unificada pico a cuantizacion IQ2_M, util para entornos con requisitos de privacidad.
+- Generacion acelerada con decodificacion especulativa: el drafter DFly2.1 incluido permite alcanzar 30,8 tokens/s en 4K con DGX Spark, adecuado para aplicaciones interactivas.
+- Investigacion con modelos de frontera en hardware acotado: servir un MoE de 220B en una sola GPU H200 (60,5 GiB de VRAM en IQ2_M sin drafting) permite reproducir experimentos de modelos de gran tamano sin infraestructura de cluster.
 
 ## Benchmarks y rendimiento
+La model card de Xylolabs no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) del modelo cuantizado; los enlaces a BENCHMARKS.md y accuracy-by-size.csv contienen curvas de calidad por cuantizacion (KL), no evaluaciones de tareas.
 
-La model card de Xylolabs no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si proporciona metricas de fidelidad respecto a los pesos BF16 de Tencent:
+Si se dispone de metricas de calidad de cuantizacion (KL medio frente al BF16 de Tencent):
 
-| Cuantizacion | Tamaño (GB) | Mean KL (menor mejor) | Top-1 (%) |
-|---|---|---|---|
-| Xylolabs Q4_K_M | 160,9 | 0,0208 | 97,55 |
-| Xylolabs IQ2_AH | 124,8 | 0,2119 | 91,16 |
-| Xylolabs IQ2_CH | 115,9 | 0,2394 | 90,52 |
+| Cuantizacion | Backbone (GB) | Ambos shards (GB) | Mean KL |
+|---|---:|---:|---:|
+| IQ2_M | 56,261 | 91,901 | 0,1339 |
+| IQ3_XXS | 64,887 | 100,527 | 0,0623 |
+| Q4_K_M | 97,813 | 133,453 | 0,0175 |
 
-No se han publicado resultados de benchmarks de tareas estandar en la informacion disponible mas alla de las metricas de fidelidad anteriores.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en inferencia con Strata a 4 096 tokens (arranque): Q4_K_M usa ~94 GiB en H200 y 93 GiB de RAM; IQ2_AH ~60 GiB en GPU y 58 GiB de RAM; IQ2_CH ~52 GiB en GPU y 50 GiB de RAM.
-- Tamano de descarga: Q4_K_M 163 GB, IQ2_AH 127 GB, IQ2_CH 118 GB (incluye la tabla Engram de 63,4 GB).
-- GPU recomendadas: NVIDIA H200 (unica plataforma con datos publicados), con CUDA 13 en Linux x86-64. Requiere GPU NVIDIA: no se menciona soporte CPU ni Apple Silicon.
-- Cabe en GPU consumer: no confirmado. Strata sugiere IQ2_CH para tarjetas de 12 a 24 GB con 64 GB de RAM e IQ2_AH para 24 a 32 GB con 80-128 GB de RAM, pero la propia model card advierte que no se ha ejecutado en tales tarjetas.
-- Opciones de despliegue: servidor Strata (`serve.sh`), vLLM y SGLang (documentados para el modelo base), API compatible con OpenAI.
-- Latencia y throughput: en una NVIDIA H200 con DFly2.1, Q4_K_M 117 tok/s (77 sin drafter), IQ2_AH 109 tok/s (75 sin drafter) e IQ2_CH 106 tok/s (66 sin drafter). La primera imagen tras el arranque tarda aproximadamente un minuto.
+- VRAM en NVIDIA H200 (v0.2.46), sin drafting / con DFly2.1: IQ2_M 60,5 / 61,2 GiB; IQ3_XXS 68,6 / 69,2 GiB.
+- Memoria unificada pico en DGX Spark (Strata v0.2.47, swap desactivado): 62,1 GB con IQ2_M; con bounce.so y v0.2.46, 60,8 GB bajo tope de 64 GiB y 67,7 GB sin tope.
+- GPU recomendadas: NVIDIA H200 (dado como referencia), DGX Spark (memoria unificada). El repositorio no declara compatibilidad con RTX 4090 u otras GPU de consumo; dado que los shards de cuantizacion minima ocupan 91,901 GB en disco y el backbone 56,261 GB, no es viable en una GPU de consumo de 24 GB.
+- Requisitos de software: Linux x86-64 o ARM64, GPU NVIDIA con driver CUDA 13 compatible, curl, tar y sha256sum.
+- Opciones de despliegue: runtime Strata (v0.2.47, y v0.2.46 segun el script), con serve.sh como entrada rapida y API OpenAI-compatible en el puerto 8080. El modelo base tencent/Hy4.1-flash documenta despliegue con vLLM y SGLang, pero el cuantizado Strata se distribuye especificamente para Strata.
+- Latencia y throughput: en H200 con v0.2.46, arranque de 108 s y 3,3 s por respuesta (KV int8, vision en GPU, DFly2.1). En DGX Spark, 30,8 tokens/s en prompts de 4K con DFly2.1 y v0.2.47; en 64K con v0.2.46 y preload, 21,0 tokens/s sin drafting y 29,3 tokens/s con DFly2.1.
+- La variable de entorno CTX sobreescribe el plan de contexto automatico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Hy4.1-flash-Strata (este) | ~218,9 B / 12 B | hasta 1M (131 072 por defecto en Strata) | Tencent Hy License 1.0 | Hugging Face (Xylolabs) |
-| Hy4.1-flash (base, BF16) | 220 B / 12 B | hasta 1M | Tencent Hy License 1.0 | Hugging Face, ModelScope, AtomGit |
-| AngelSlim Hy4.1-flash (misma nomenclatura de cuantizacion) | 220 B / 12 B | hasta 1M | Tencent Hy License 1.0 | Hugging Face (AngelSlim) |
+| Hy4.1-flash-Strata (este) | 220B totales / 12B activos | Hasta 1M en base; 131.072 en H200 | Tencent Hy License 1.0 | Cuantizado, multimodal, runtime Strata |
+| tencent/Hy4.1-flash (base) | 220B totales / 12B activos | Hasta 1M tokens | Tencent Hy License 1.0 | BF16, despliegue con Transformers, vLLM, SGLang |
+| Alternativas de cuantizacion publicadas por Xylolabs (GGUF, NVFP4, INT4, MLX, EXL3, Sushi, Basalt) | Mismo modelo base | Mismo | Tencent Hy License 1.0 | Distintos formatos y motores de inferencia |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento cualitativo frente a los formatos de AngelSlim; la model card solo afirma que los ficheros de Xylolabs son mas pequenos que los de AngelSlim con la misma nomenclatura y mas cercanos al original.
+No se dispone de datos de rendimiento por tarea para comparar correctamente con otros modelos de 200B+ de la misma categoria; por tanto, las alternativas cuantitativas no estan disponibles.
 
 ## Limitaciones y advertencias
-
-- Licencia propietaria Tencent Hy License 1.0: no es una licencia open source estandar; es necesario revisar el fichero LICENSE y NOTICE antes de uso comercial.
-- Solo ingles y chino: no hay soporte declarado de castellano; el rendimiento en otros idiomas no esta documentado.
-- Fidelidad de cuantizacion: IQ2_AH e IQ2_CH pierden ~8-9 puntos de Top-1 respecto al BF16 original (91,16 % y 90,52 %), lo que puede degradar tareas sensibles.
-- Tabla Engram sin cuantizar: 63,4 GB del fichero no se comprimen, lo que fija un suelo de memoria y de descarga elevado (~118 GB minimo).
-- Requisitos de ejecucion no verificados: Xylolabs indica que no ha probado IQ2_CH en GPUs de 12-24 GB ni IQ2_AH en GPUs de 24-32 GB; el uso en hardware consumer es por tanto no confirmado.
-- Dependencia de todo el stack Xylolabs (Strata v0.2.44, script `serve.sh`, drafter DFly2.1) y de CUDA 13 en Linux x86-64: no se documenta soporte para Mac, Windows ni AMD.
-- Riesgo de alucinacion: no se documentan evaluaciones de hallucination; en tareashistorico de conocimiento general y computer use la fiabilidad depende del motor de ejecucion.
-- Capacidades de agente y tool calling no confirmadas: la tag `endpoints_compatible` sugiere compatibilidad de API, pero no hay documentacion de function calling.
-- Tiempo de primer arranque: la primera imagen tarda aproximadamente un minuto tras el inicio segun la model card.
+- El modelo solo cubre ingles y chino de forma declarada; no hay soporte de castellano documentado.
+- Los datos de entrenamiento, sesgos y procedencia del dataset del modelo base no estan documentados en la informacion disponible.
+- Riesgo de alucinacion propio de modelos generativos; no se han publicado evaluaciones de tasa de alucinacion.
+- Licencia Tencent Hy License 1.0: existen terminos de uso comercial y restricciones especificas que deben revisarse en LICENSE y NOTICE antes de desplegar en produccion.
+- El empaquetado Strata depende del runtime Strata v0.2.47 (o v0.2.46 segun configuracion) y de drivers CUDA 13; no es portable a otros motores sin usar el GGUF estandar.
+- El acceso a la tabla Engram de 35,640 GB es desde disco: el rendimiento depende de la velocidad de almacenamiento y de la cache en RAM; un disco lento degrada considerablemente la generacion.
+- Con cuantizacion IQ2_M el error KL medio es 0,1339, considerablemente mayor que en Q4_K_M (0,0175): IQ2_M ahorra memoria a costa de fidelidad.
+- El contexto maximo efectivo depende del plan automatico y de la variable CTX; alcanzar 1M tokens no esta documentado en el binario Strata incluido.
+- Tamano del repo reportado de 0,0 GB porque los pesos y el runtime se descargan en tiempo de ejecucion mediante serve.sh: el despliegue requiere red y preparar mas de 91,9 GB de disco en el caso IQ2_M.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata
-- Modelo base (Tencent): https://huggingface.co/tencent/Hy4.1-flash
-- Modelo base en revision concreta: https://huggingface.co/tencent/Hy4.1-flash/tree/0db369642c550cab91645d0c4a6bc1739da2ac0c
-- Modelo base en ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
-- Modelo base en AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
-- Web oficial de Tencent Hy4 flash: https://hy.tencent.ai/research/hy4-flash
-- Repositorio GitHub de Tencent: https://github.com/Tencent-Hunyuan/Hy4.1-flash
-- Guia de ejecucion en Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/hy4.1-flash-strata/
-- Strata v0.2.44 (releases): https://github.com/Niko1221/Strata/releases/tag/v0.2.44
-- Guia de Strata para Hy4 flash: https://github.com/Niko1221/Strata/blob/v0.2.44/docs/hy4-flash/README.md
-- Listado de otros formatos de Xylolabs para Hy4.1-flash: https://huggingface.co/Xylolabs/models?search=Hy4.1-flash
-- Fichero BENCHMARKS.md (repo del modelo): https://huggingface.co/Xylolabs/Hy4.1-flash-Strata/blob/main/BENCHMARKS.md
-- Fichero LICENSE: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata/blob/main/LICENSE
-- Fichero NOTICE: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata/blob/main/NOTICE
-- Grafico de divergencia KL: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata/resolve/main/accuracy-mean-kl-dark.png
-- README chino del modelo base: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/hy4.1-flash-strata/
+- Pesos GGUF alternativos: https://huggingface.co/Xylolabs/Hy4.1-flash-GGUF/tree/cf766d0487acc37178da0f315c1176c80e08ce60
+- Release de Strata v0.2.47: https://github.com/Niko1221/Strata/releases/tag/v0.2.47
+- README en chino del modelo base: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
+- ModelScope del modelo base: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
+- AtomGit del modelo base: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
+- Sitio oficial del modelo: https://hunyuan.tencent.com/model/hy-model/update-log
+- GitHub de Hy4.1-flash: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- Lista de formatos publicados: https://huggingface.co/Xylolabs/models?search=Hy4.1-flash

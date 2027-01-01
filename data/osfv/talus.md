@@ -2,93 +2,106 @@
 
 ## Resumen
 
-Talus 4 es un modelo de difusion condicional especializado en la generacion de terreno (heightmaps) para videojuegos, desarrollado por el proyecto osfv / Tersa Labs. A diferencia de un modelo de lenguaje, su dominio es la generacion procedural de superficies de elevacion: a partir de una semilla y un tipo de terreno (costa, montanas, colinas, meseta o llanuras) produce mapas de altura de 64 x 64 celdas, donde cada celda representa 64 m, cubriendo 4.096 km por lado.
+Talus 4.1 es un conjunto de modelos de difusión condicional para la generación procedural de mapas de elevación (heightmaps) orientado a videojuegos y simulaciones. Lo desarrolla Tersa Labs y se distribuye bajo el identificador `osfv/talus` en Hugging Face. El sistema consta de un modelo base de difusión para terreno interior, un adaptador opcional de costa y un modelo de colocación de canales fluviales que alimenta un solver de drenaje.
 
-El modelo se entrena sobre 42.143 mapas de elevacion superficial derivados de Copernicus GLO-30 y permite condicionar la generacion con propiedades medibles del terreno como la fraccion de agua, el relieve (diferencia entre percentiles 2 y 98), la elevacion media, la pendiente media o la rugosidad espectral. Su relevancia practica reside en que expone controles numericos interpretables en lugar de prompts textuales, se distribuye en formatos ligeros (checkpoint PyTorch de 93 MB y ONNX de 93 MB en FP32 o 47 MB en FP16) y puede ejecutarse tanto en local con Python/PyTorch como en navegador mediante WebGPU o CPU.
+La propuesta resuelve un problema concreto de la producción de mundos abiertos: generar terreno coherente hidrológicamente a escala de región, no solo teselas aisladas. El toolkit calcula el drenaje sobre el mapa completo antes de exportar los chunks del juego, de modo que los ríos mantienen continuidad entre teselas. El modelo base tiene 23,17 millones de parámetros y genera teselas de 64 × 64 celdas con espaciado de 64 m.
 
-La version documentada es Talus 4 (checkpoint de diciembre, EMA del paso 20.000), con licencia Apache 2.0 y un paquete Python completo (`talus-4.0.0.zip`, 90 MB) que incluye el sampler, ejemplos y un visor 3D offline.
+Es relevante porque combina un modelo de difusión pequeño (ejecutable en CPU) con herramientas de post-proceso (drenaje, planificación de rutas) y despliegue en navegador mediante ONNX y WebGPU. La versión 4.1 añade un adaptador de costa entrenado con 3.643 sitios de ocho países y un modelo de canales de 33.484 parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion condicional (denoiser convolucional; arquitectura interna no detallada) |
-| Parametros totales | No disponible (el checkpoint `talus-4.pt` ocupa 93 MB; el ONNX FP16 ocupa 47 MB) |
+| Arquitectura | Modelo de difusión condicional (denoiser) con adaptador de costa y modelo auxiliar de canales |
+| Parametros totales | 23.173.313 (inland) + 242.848 (coast) + 33.484 (rivers) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; resolucion de salida de 64 x 64 celdas (4.096 km por lado, 4.096 celdas) |
-| Tipos de cuantizacion | FP32 y FP16 (ONNX); checkpoint PyTorch en precision nativa |
-| Idiomas soportados | No aplica (modelo de generacion de terreno, no de texto) |
+| Longitud de contexto | No disponible; opera sobre teselas de 64 × 64 celdas a 64 m de espaciado |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (salida numérica de heightmaps, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), ONNX (`.onnx` FP32 y FP16), datos auxiliares JSON y binarios (`.json`, `.prior.bin`) |
+| Formato de pesos | PyTorch (.pt) y ONNX |
 
 ## Arquitectura y entrenamiento
 
-Talus 4 es un modelo de difusion condicional cuyo denoiser opera sobre rejillas de 64 x 64. El proceso de muestreo parte de ruido y aplica un numero configurable de pasos de denoising (los ejemplos de la model card usan 25 pasos) condicionado por un arquetipo de terreno y, opcionalmente, por propiedades numericas objetivo. Tras el denoising, el sampler aplica un postprocesado que restaura crestas montanosas cortas y favorece la conectividad de las tierras costeras bajas; la model card advierte que samplers antiguos pueden producir resultados distintos con los mismos pesos.
+Talus 4.1 es un modelo de difusión condicional que actúa como denoiser sobre mapas de elevación de 64 × 64 celdas. El checkpoint principal (`talus-4.1-inland.pt`, 23.173.313 parámetros) genera terreno interior condicionado por arquetipos como `hills`. El adaptador de costa (`talus-4.1-coast.pt`, 242.848 parámetros) guía la generación a partir de una máscara binaria de tierra/mar, y el muestreador bloquea las celdas nativas a la máscara; el propio autor advierte que el remuestreo puede alterar la línea de costa. El modelo de canales (`talus-4.1-rivers.pt`, 33.484 parámetros) coloca los cauces que consume el solver de drenaje.
 
-El entrenamiento se realizo sobre 42.143 mapas de elevacion superficial extraidos de Copernicus GLO-30. El checkpoint publicado corresponde a los pesos EMA del paso 20.000 de entrenamiento. El modelo incluye una tabla de colocacion (`talus-4.prior.bin`, 210 KB) que rellena los controles no especificados por el usuario, de modo que basta indicar el arquetipo y las propiedades que interesan. No se documentan en la informacion disponible detalles sobre el numero total de tokens/pasos, la composicion exacta del dataset ni el uso de tecnicas de ajuste como RLHF o DPO (no aplicables a este dominio).
-
-La escala fisica esta fijada en los metadatos: el ancho y largo del terreno son 4.032 m, los centros de muestra estan separados 64 m, la conversion de altura normalizada `h` a elevacion en metros es `9500 * h - 500`, y la linea de agua se situa en 0,5 m (500,5 m sobre la base del terreno).
+El entrenamiento parte del denoiser de Talus 4, ajustado con 35.883 mapas de levantamiento adicionales de Austria, Canadá, Noruega y Estados Unidos, junto a 42.143 mapas de entrenamiento Earth64 derivados de Copernicus GLO-30. El adaptador de costa se entrenó con 3.643 sitios de entrenamiento y 192 de validación en ocho países, usados para selección de modelo. La model card está truncada en la descripción del entrenamiento del modelo de canales, por lo que no se dispone de más detalle sobre esa fase.
 
 ## Capacidades
 
-- Generacion de heightmaps de 64 x 64 celdas (4.096 km por lado) a partir de una semilla y un arquetipo de terreno: `coastal`, `mountains`, `hills`, `plateau`, `plains`.
-- Control condicional por propiedades medibles: `water_fraction` (fraccion de celdas bajo la linea de agua), `relief` (metros entre percentiles 2 y 98), `mean_elevation`, `mean_slope_deg` y `spectral_beta` (rugosidad superficial).
-- Combinacion de multiples controles en una misma peticion; los controles no especificados se rellenan automaticamente con los datos de colocacion del modelo.
-- Generacion de regiones grandes mediante `stitch`, que aplica denoising conjunto a teselas solapadas (los ejemplos van de 2 x 4 teselas hasta 1.984 teselas para un mapa de 2.048 x 1.024).
-- Exportacion a formatos de motor: PNG de 16 bits, `.npy` float32, RAW little-endian de 65 x 65 para Unity (`--formats r16 --unity`) y malla OBJ.
-- Ejecucion en navegador con WebGPU o CPU, y en local con Python 3.12+ y PyTorch 2.7+ (tambien con `--device cpu`).
-- No dispone de capacidades de texto, vision, audio, tool calling ni razonamiento multi-paso: es un modelo generativo de mapas de altura.
+- Generación de heightmaps de 64 × 64 celdas con espaciado de 64 m, exportables como PNG de 16 bits y arrays NumPy.
+- Generación condicionada por arquetipo de terreno (por ejemplo, `hills`) y por semilla reproducible.
+- Generación condicionada por máscara de línea de costa (tierra 0 / mar 1) mediante adaptador específico.
+- Cálculo de drenaje sobre el mapa completo y exportación de chunks de juego con bordes de río conectados entre teselas.
+- Colocación de canales fluviales mediante modelo auxiliar integrado en el solver de drenaje.
+- Planificación de rutas sobre el terreno generado, con coste que pondera distancia, pendiente y vadeo; los canales pequeños tienen coste extra y los grandes exigen puente o vado marcados.
+- Generación en navegador mediante ONNX y WebGPU (o CPU), una tesela de 64 × 64 por vez, con enlaces de semilla compartibles.
+- Ejecución local en Python 3.12+ con PyTorch 2.7 o superior, en CPU.
+- No dispone de capacidades de texto, visión, audio, tool calling ni agentes: es un modelo numérico de generación de terreno.
 
 ## Casos de uso
 
-- Generacion de terrenos para niveles de videojuego en fase de prototipado: con `--archetype mountains --prop relief=0.1` se obtiene en segundos un mapa con 950 m de desnivel utilizable como bloqueo de nivel antes de pasar a modelado manual.
-- Creacion de costas controladas para diseno de gameplay: fijando `water_fraction=0.3`, `0.5` o `0.7` con la misma semilla se generan variantes de una misma linea de costa, lo que permite comparar escenarios de navegacion, defensa costera o exploracion.
-- Generacion de mundos abiertos por teselado: el comando `stitch` con teselas solapadas (por ejemplo 2 x 4 para una rejilla de 160 x 96) produce regiones continuas sin costuras visibles, aptas para mapas de mundo de mayor escala.
-- Integracion en pipelines de Unity, Unreal o Godot: la exportacion a RAW de 65 x 65 little-endian para Unity o a PNG de 16 bits para Unreal/Godot permite importar el heightmap directamente como terrain data, respetando la escala de 4.032 m por lado.
-- Generacion de mallas para previsualizacion o render offline: con `--formats png16,npy,obj` se obtiene una malla OBJ junto al heightmap, util para validar siluetas y pendientes antes de aplicar materiales.
-- Herramientas web de generacion interactiva: al ejecutarse con WebGPU o CPU en el navegador, el modelo puede integrarse en editores o demos que generen terreno en cliente sin backend, como el ejemplo publico de talus.tersalabs.com.
-- Generacion de datos sinteticos para investigacion en geomorfologia o vision por computador: los controles numericos (pendiente media, relieve, rugosidad espectral) permiten muestrear terrenos con propiedades estadisticas conocidas y etiquetadas.
+- Generación de mundos para juegos de mundo abierto: el toolkit produce heightmaps y chunks con continuidad hidrológica, de modo que los ríos no se cortan en las fronteras entre teselas al exportar el mapa a un motor de juego.
+- Prototipado rápido de niveles en navegador: con la versión WebGPU se dibuja una línea de costa y se obtiene un heightmap y su red de corrientes sin instalar nada, útil para iterar ideas de mapa antes de comprometerse a una pipeline local.
+- Simulaciones geográficas e hidrológicas: el solver de drenaje calcula la red de corrientes sobre el mapa entero y el modelo de canales coloca los cauces, lo que permite estudiar escorrentía y cuencas en terreno sintético.
+- Planificación de rutas y navegación en juegos: el planificador `route` minimiza distancia, pendiente y coste de vadeo; el ejemplo de Riverlands muestra cómo un puente reduce la ruta de 45,94 a 37,79 km y el ascenso en 510 m.
+- Generación de regiones grandes por teselado: uniendo teselas solapadas se construye una región; el ejemplo publicado cubre 8.321 km² con 496 chunks, 8.321 km² de extensión y datos de ríos incluidos.
+- Integración en pipelines de CI para activos de terreno: al ejecutarse en CPU con PyTorch y admitir semillas fijas, se pueden regenerar heightmaps deterministas en un pipeline de build de contenido.
+- Creación de contenido para simuladores de entrenamiento: mapas con elevación, pendiente y red fluvial coherentes sirven como entornos de simulación para robótica o vehículos en terreno.
+- Herramientas de autoría en el navegador: la exportación de la red de corrientes y los enlaces de semilla compartibles facilitan revisiones colaborativas de mapas entre diseñadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas comparativas (FID, error de reconstruccion, correlacion de propiedades medidas frente a objetivo) ni tablas de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint PyTorch ocupa 93 MB y el ONNX FP16 47 MB, por lo que el modelo es muy ligero y cabe en cualquier GPU consumer actual.
-- GPU recomendadas: no se especifican modelos concretos. Al ejecutarse via WebGPU o PyTorch, es compatible con GPU de escritorio e integradas con soporte WebGPU; tambien funciona en CPU (`--device cpu`).
-- Cabe en GPU consumer: si, con amplio margen, dado el tamano de pesos inferior a 100 MB.
-- Opciones de despliegue: paquete Python con PyTorch 2.7+ (sampler `nullscape.cli`), ONNX Runtime (denoiser FP32/FP16), WebGPU en navegador y CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. La model card solo indica que los ejemplos usan 25 pasos de muestreo y que el modelo "se ejecuta en el navegador con WebGPU o CPU", sin cifras de tiempo.
+- VRAM estimada para inferencia: el modelo base tiene 23,17 M de parámetros; el autor documenta ejecución en CPU con PyTorch, por lo que la huella de memoria es reducida. No se publican cifras de VRAM concretas.
+- GPU recomendadas: no disponible. El despliegue en navegador usa WebGPU o CPU; no se especifican GPU de referencia.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (23 M de parámetros) y la ejecución en CPU documentada, aunque no se detallan modelos concretos.
+- Opciones de despliegue: toolkit Python (`python -m nullscape.cli`) con PyTorch 2.7+, y runtime ONNX para navegador con WebGPU o CPU.
+- Latencia y throughput estimados: no disponible. Solo se indica que el generador de navegador procesa una tesela de 64 × 64 por vez.
+- Almacenamiento: el paquete `talus-4.1.0.zip` ocupa 88 MB (toolkit, tres checkpoints y ejemplo de costa); el repo completo suma 1,1 GB.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables de generacion de heightmaps por difusion condicional con controles numericos interpretables. Como referencia cualitativa del mismo dominio (generacion procedural de terreno) podrian citarse los generadores de ruido clasicos (Perlin, Simplex, ruido fractal) y los modelos de difusion de imagen condicionados por prompt, pero ninguno de ellos ofrece en la documentacion disponible el mismo esquema de control por propiedades fisicas medibles. Por tanto, la comparativa cuantitativa se considera no disponible.
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Talus 4.1 | Difusion condicional para heightmaps | 23,17 M (+ adaptadores) | Tesela 64 × 64 a 64 m | Apache 2.0 | HF `osfv/talus`, navegador y Python |
+| Talus 4 | Version anterior del mismo sistema | No disponible en la informacion | No disponible | Apache 2.0 | HF `osfv/talus` (paquete `talus-4.0.0.zip`) |
+| Alternativas de generacion procedural de terreno | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el modelo solo genera heightmaps de terreno; no produce texturas, materiales, vegetacion, agua renderizada ni iluminacion (la model card indica que un renderer separado anade materiales, nubes e iluminacion).
-- Resolucion fija de 64 x 64 celdas por tesela; las regiones mayores requieren `stitch` con teselas solapadas, lo que incrementa el coste de computo.
-- Los archivos ONNX contienen unicamente el denoiser: para un muestreo completo es necesario usar el ZIP o la web, ya que el postprocesado del sampler (restauracion de crestas y conectividad costera) no esta incluido en el ONNX.
-- Sensibilidad al sampler: la model card advierte que samplers antiguos pueden dar resultados distintos con los mismos pesos.
-- Colision de nombres entre checkpoints: los checkpoints de octubre y diciembre comparten nombre de archivo (`talus-4.pt`); se recomienda verificar el SHA-256 (`SHA256SUMS.txt`) para asegurar que se usa el checkpoint de diciembre.
-- Escala fija: el modelo asume 4.032 m de lado y la conversion `9500 * h - 500`; usar otra escala requiere ajustar la configuracion del motor segun la guia de exportacion.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales de uso.
-- No se documentan sesgos ni tasas de alucinacion en el sentido habitual de modelos de lenguaje; el riesgo analogo es la generacion de terrenos fisicamente inverosimiles (por ejemplo, pendientes o relieves fuera de rango) cuando los controles solicitados son incompatibles entre si.
-- El repositorio registra 0 descargas y 2 likes en el momento de la consulta, lo que sugiere una adopcion muy limitada y poca validacion externa de la comunidad.
+- La model card esta truncada en la seccion de entrenamiento (modelo de canales); no hay detalle completo de esa fase ni de evaluacion cuantitativa.
+- El remuestreo de la mascara de costa puede alterar la linea de costa generada; el adaptador bloquea las celdas nativas, pero no garantiza fidelidad tras resamplear.
+- La generacion en Python usa un generador de numeros aleatorios distinto al del navegador: una semilla del navegador no se reproduce igual en Python.
+- El planificador de rutas asume que el juego aporta la estructura fisica (puentes, vados); los canales grandes exigen puente o vado marcados y no se cruzan libremente.
+- La generacion en navegador esta limitada a una tesela de 64 × 64 por vez; las regiones grandes requieren el toolkit Python.
+- Licencia Apache 2.0: permite uso comercial con atribucion y avisos de licencia; no se documentan restricciones adicionales.
+- No hay informacion sobre sesgos, riesgo de alucinacion (no aplica a salida numerica de terreno) ni idiomas, al no tratarse de un modelo de lenguaje.
+- El modelo de costa verifica el checkpoint inland por SHA-256; mezclar checkpoints de versiones distintas puede fallar o producir resultados incorrectos.
+- El alias antiguo `talus-4` selecciona la release de diciembre; hay que fijar explicitamente los checkpoints 4.1 para evitar resultados de la version anterior.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/osfv/talus
-- Paquete Python (ZIP, 90 MB): https://huggingface.co/osfv/talus/resolve/main/talus-4.0.0.zip?download=true
-- Checkpoint PyTorch: https://huggingface.co/osfv/talus/resolve/main/talus-4.pt?download=true
-- ONNX FP32: https://huggingface.co/osfv/talus/resolve/main/onnx/talus-4.onnx?download=true
-- ONNX FP16: https://huggingface.co/osfv/talus/resolve/main/onnx/talus-4.fp16.onnx?download=true
-- Metadatos ONNX: https://huggingface.co/osfv/talus/resolve/main/onnx/talus-4.json
-- Datos de colocacion: https://huggingface.co/osfv/talus/resolve/main/onnx/talus-4.prior.bin?download=true
-- Sumas SHA-256: https://huggingface.co/osfv/talus/resolve/main/SHA256SUMS.txt
+- Generador en navegador: https://talus.tersalabs.com/#generate
+- Planificador de rutas (Riverlands): https://talus.tersalabs.com/riverlands/
 - Repositorio GitHub: https://github.com/osfv/talus
-- Guia de exportacion a motores: https://github.com/osfv/talus/blob/master/docs/ENGINE_EXPORT.md
-- Web oficial y demo: https://talus.tersalabs.com/#generate
-- Trailer: https://talus.tersalabs.com/#film
-- Ejemplos con semilla 42: https://talus.tersalabs.com/?model=4&type=coastal&seed=42&steps=25&water=0.3#generate
+- Post de release 4.1: https://blog.tersalabs.com/talus-4-1/
+- Paquete toolkit: https://huggingface.co/osfv/talus/resolve/main/talus-4.1.0.zip?download=true
+- Paquete Riverlands: https://huggingface.co/osfv/talus/resolve/main/talus-4.1-riverlands.zip?download=true
+- Video Headwaters: https://huggingface.co/osfv/talus/resolve/main/media/Headwaters.mp4?download=true
+- Checkpoint inland: https://huggingface.co/osfv/talus/resolve/main/checkpoints/talus-4.1-inland.pt
+- Checkpoint coast: https://huggingface.co/osfv/talus/resolve/main/checkpoints/talus-4.1-coast.pt
+- Checkpoint rivers: https://huggingface.co/osfv/talus/resolve/main/checkpoints/talus-4.1-rivers.pt
+- Mascara de ejemplo: https://huggingface.co/osfv/talus/resolve/main/examples/coastline.npy
+- Checksums: https://huggingface.co/osfv/talus/resolve/main/SHA256SUMS.txt
+- Paquete Talus 4: https://huggingface.co/osfv/talus/resolve/main/talus-4.0.0.zip?download=true
+- Generador Talus 4 en navegador: https://talus.tersalabs.com/?model=4#generate
+- Guia del motor: https://github.com/osfv/talus/blob/master/docs/talus-4.1/README.md#game-chunks
+- Ejemplo de valle en CPU: https://github.com/osfv/talus#build-a-valley-and-cross-it
+- Detalle de Riverlands: https://blog.tersalabs.com/talus-4-1/riverlands.html

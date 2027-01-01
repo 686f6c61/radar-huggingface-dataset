@@ -5,7 +5,7 @@
   "author": "priyanshi-ag2012",
   "url": "https://huggingface.co/priyanshi-ag2012/multilingual-e5-small-hindi-media",
   "created_at": "2026-12-31T06:45:49.000Z",
-  "updated_at": "2026-12-31T06:46:37.000Z",
+  "updated_at": "2026-12-31T07:30:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -25,7 +25,7 @@
     "hi",
     "en",
     "base_model:intfloat/multilingual-e5-small",
-    "base_model:finetune:intfloat/multilingual-e5-small",
+    "base_model:quantized:intfloat/multilingual-e5-small",
     "license:mit",
     "region:us"
   ],
@@ -34,8 +34,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 183174093,
+  "storage_human": "183 MB",
   "context_length": null,
   "base_model": "intfloat/multilingual-e5-small",
   "formats": [

@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Naidan-Penitent-Engine-Concept es un LoRA de generacion de imagen texto-a-imagen publicado por el usuario Rupert-Griffin12 dentro de su coleccion de arte personal "Naidan". El fichero, de 234,7 MB en formato safetensors, anade al modelo base Krea 2 la capacidad de producir laminas de concepto ("concept sheets") de una estructura mecanica que suspende y sostiene a un hombre en su interior, con vistas frontal, lateral y recuadros de detalle.
+Naidan-Penitent-Engine-Concept es un LoRA de generacion de imagenes (text-to-image) publicado por Rupert-Griffin12 dentro de su coleccion artistica «Naidan». Su proposito es concreto: reproducir una hoja de diseno conceptual de un «motor penitente», es decir, una estructura mecanica que suspende y sujeta a un hombre en su interior, organizada como laminas con vista frontal, vista lateral y recuadros de detalle.
 
-Se distribuye como archivo unico compatible con ComfyUI y se activa mediante la palabra de disparo `penitentengineconcept`. El autor documenta un unico ajuste de inferencia de referencia: checkpoint `darkbeast5C_K2T_bf16`, LoRA a fuerza 1, 8 pasos, CFG 1 y sampler Euler con schedule simple, con otros LoRA adicionales cargados en los ejemplos publicados.
+El archivo se distribuye como un unico safetensors de 234,7 MB, etiquetado con la libreria `diffusion-single-file`, y esta pensado para cargarse en ComfyUI junto a un checkpoint base de la familia Krea 2. La version documentada se activa con la frase de disparo `penitentengineconcept` y se ha probado sobre `darkbeast5C_K2T_bf16` con 8 pasos, CFG 1 y muestreador Euler con planificador simple.
 
-Su relevancia es limitada fuera de su nicho: es un recurso artistico de publicacion reciente (29 de diciembre de 2026), sin descargas ni likes registrados, sin licencia declarada y sin resultados de benchmarks. Resulta util unicamente para ilustracion conceptual y diseno de personajes o escenarios mecanicos dentro de flujos de Stable Diffusion o Krea 2 en ComfyUI.
+Es relevante ahora por su enfoque de curacion muy estrecha: no es un modelo generalista, sino un adaptador de estilo y composicion para un motivo visual especifico, con parametros de inferencia publicados y comprobables. El repositorio ocupa 0,2 GB y acumula 16 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen; modelo base Krea 2 |
-| Parametros totales | No disponible (adaptador en 1 fichero safetensors de 234,7 MB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; el modelo base trabaja con prompt de texto |
-| Tipos de cuantizacion | No disponible; peso distribuido en safetensors de precision no especificada |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (archivo unico, libreria `diffusion-single-file`) |
+| Arquitectura | LoRA sobre modelo de difusion (checkpoint base Krea 2); no se detalla la arquitectura interna del modelo base |
+| Parametros totales | no disponible (peso del archivo: 234,7 MB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de generacion de imagen) |
+| Tipos de cuantizacion | no disponible; se distribuye un unico safetensors en precision del archivo |
+| Idiomas soportados | zh, en (etiquetas del repositorio; aplica a las indicaciones de texto) |
+| Licencia | MITNC-1.0 (campo `license: other`, con enlace a LICENSE) |
+| Formato de pesos | safetensors (archivo unico, `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, no de un modelo completo: inyecta matrices de bajo rango en las capas de atencion del modelo de difusion base Krea 2 para especializarlo en un concepto visual concreto. El repositorio ocupa 0,2 GB y contiene un unico fichero `penitentengineconcept_krea2--v3474330.safetensors` de 234,7 MB.
+El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan sobre las capas de atencion y proyeccion de un modelo de difusion preentrenado. El repositorio no documenta el rango, los modulos objetivo, la tasa de aprendizaje, el numero de pasos de entrenamiento ni la composicion del dataset utilizado para el ajuste. Tampoco se indica si el LoRA se entreno sobre la familia Krea 2 completa o sobre una variante destilada, aunque los ajustes publicados (8 pasos, CFG 1) son coherentes con checkpoints destilados de pocos pasos.
 
-No hay informacion publica sobre el conjunto de datos de entrenamiento, el numero de imagenes o pasos, la composicion del dataset ni el metodo de ajuste (dreambooth, LoRA clasico, etc.). Tampoco se documenta ningun proceso de RLHF, DPO ni innovacion tecnica asociada. El autor indica que las imagenes de muestra se generaron con el checkpoint `darkbeast5C_K2T_bf16`, 8 pasos, CFG 1 y sampler Euler con schedule simple, y que en algunos ejemplos se cargaron otros LoRA adicionales con fuerza 1 en este adaptador.
+La innovacion tecnica documentada es de caracter practico y de composicion: el motivo se estructura como una lamina de diseno con marco de soporte, vistas ortograficas y recuadros de detalle, y la model card propone redactar primero la estructura de soporte y despues distribuir las vistas. No se han publicado datos de entrenamiento, funciones de perdida, ni procesos de RLHF o DPO, que no aplican a este tipo de adaptador.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen de laminas de concepto con multiples vistas (frontal, lateral) y recuadros de detalle.
-- Representacion de una estructura mecanica concreta ("penitent engine"): marco de soporte que suspende y sostiene una figura humana.
-- Activacion mediante la palabra clave `penitentengineconcept`, con puntuacion tomada de los ejemplos publicados.
-- Compatibilidad con ComfyUI como fichero unico de difusion.
-- Composicion con otros LoRA del mismo autor (hasta fuerza 1 en los ejemplos documentados).
-- Prompts en chino e ingles.
-- No dispone de soporte de tool calling, agentes, razonamiento de multiples pasos ni modos de pensamiento; no es un modelo de lenguaje.
-- No procesa audio ni vision de entrada; solo texto como condicionamiento.
+- Generacion de imagenes text-to-image condicionada por la frase de disparo `penitentengineconcept`.
+- Composicion de laminas de diseno conceptual con multiples vistas (frontal, lateral) y recuadros de detalle.
+- Representacion de estructura mecanica de soporte con una figura humana suspendida en su interior.
+- Control fino mediante LoRA cargado sobre un checkpoint Krea 2 en ComfyUI.
+- Compatibilidad con apilamiento de otros LoRA, segun indican los ejemplos marcados con «＋» en la model card.
+- Indicaciones en chino y en ingles.
+- No dispone de tool calling, modo de razonamiento, vision de entrada, audio ni capacidades de agente: es un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Diseno de personajes y escenarios para videojuegos: generacion rapida de laminas de concepto con vistas ortograficas para que el equipo de modelado 3D tenga referencias consistentes del marco mecanico.
-- Ilustracion de terror oscuro o fantasia industrial: produccion de imagenes de escena con la estructura y la figura humana suspendida para portadas, fichas de personaje o material de rol.
-- Concept art para guiones y preproduccion audiovisual: iteraciones visuales rapidas de un motivo concreto sin encargar arte final.
-- Ilustracion de ficcion y narrativa: acompanamiento visual de capitulos o relatos que describan dispositivos de castigo o maquinaria ritual.
-- Prototipado visual dentro de ComfyUI: encadenado con LoRA relacionados del mismo autor (Backrooms, Male Experiment Subject) para mantener coherencia estilistica en una serie.
-- Exploracion de diseno mecanico creativo: generacion de variantes de un mismo concepto a 8 pasos y CFG 1, con latencia baja, para evaluar composiciones antes de refinar.
-- Material para tableros de inspiracion o moodboards: produccion de referencias tematicas rapidas en un flujo de trabajo artistico local.
+- Conceptualizacion de arte para videojuego o juego de rol: generar laminas de diseno del marco mecanico con vistas frontal y lateral para revisar la silueta antes de modelar en 3D.
+- Ilustracion para narrativa distopica o de terror: producir imagenes de ambientacion coerentes con un motivo recurrente, usando `penitentengineconcept` junto con indicaciones de escena en ingles o chino.
+- Creacion de hojas de referencia para modelado: obtener recuadros de detalle de las piezas de soporte y las sujeciones, utiles como guia para un modelador.
+- Prototipado rapido de variantes en ComfyUI: al ser un safetensors unico con 8 pasos y CFG 1, permite iterar decenas de variantes por lotes en un flujo de trabajo local.
+- Composicion de moodboards por lotes: combinando el LoRA con otros adaptadores (los ejemplos publicados apilan LoRA adicionales) para explorar estilos mixtos dentro de una misma direccion de arte.
+- Generacion de material para proyectos de ilustracion personal o portafolios: el motivo es lo bastante especifico como para servir de pieza central de una serie tematica.
+- Experimentacion en investigacion sobre adaptadores de bajo rango: el repositorio oferece un caso documentado con parametros de muestreo explicitos y sumas SHA-256 para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de generacion de imagen, no aplican metricas de modelos de lenguaje (MMLU, HumanEval, GSM8K) y el autor no aporta evaluaciones cuantitativas de calidad de imagen, FID, CLIP score ni comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento reproducibles son los ajustes de muestreo de los ejemplos publicados:
+
+| Version | Checkpoint de prueba | Fuerza LoRA | Pasos | CFG | Muestreador / Planificador |
+|---|---|---|---|---|---|
+| Krea 2 + (con otros LoRA) | `darkbeast5C_K2T_bf16` | 1 | 8 | 1 | Euler / simple |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador aislado; dependera del checkpoint base Krea 2 sobre el que se aplique. El fichero LoRA pesa 234,7 MB y se carga en memoria junto con el modelo base.
-- GPU recomendadas: no disponible; el autor solo documenta el checkpoint `darkbeast5C_K2T_bf16` en los ajustes de ejemplo, sin especificar GPU.
-- Cabe en GPU de consumo: no se puede confirmar sin los requisitos del modelo base Krea 2.
-- Opciones de despliegue: ComfyUI (indicado en las etiquetas y en la guia del autor); al ser un safetensors de archivo unico compatible con la libreria `diffusion-single-file`, puede cargarse en otros frontends de difusion que acepten LoRA en safetensors, aunque no se documentan.
-- Latencia y throughput: no disponibles. Los ejemplos usan 8 pasos con sampler Euler y schedule simple y CFG 1, lo que sugiere una generacion rapida, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible de forma explicita; depende casi por completo del checkpoint base Krea 2, no del LoRA (234,7 MB en disco). En la practica, la VRAM vendra determinada por la resolucion de salida y por la precision del checkpoint.
+- GPU recomendadas: no disponible en la documentacion; al tratarse de un flujo destilado de 8 pasos, es razonable esperar ejecucion viable en GPU de consumo, aunque el autor no publica mediciones.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: ComfyUI (indicado en las etiquetas), mediante carga del safetensors sobre el checkpoint Krea 2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de este formato.
+- Latencia y throughput: no disponibles; solo se conocen los 8 pasos con CFG 1 del ejemplo publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Palabra clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Naidan-Penitent-Engine-Concept | LoRA texto-a-imagen | Krea 2 | `penitentengineconcept` | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Naidan-Backrooms | LoRA texto-a-imagen | No disponible | No disponible | No disponible | Hugging Face (mismo autor) |
-| Naidan-Male-Experiment-Subject | LoRA texto-a-imagen | No disponible | No disponible | No disponible | Hugging Face (mismo autor) |
+No disponible. La informacion proporcionada no incluye referencias a otros LoRA o modelos comparables de la misma categoria, salvo los trabajos relacionados del mismo autor:
 
-No se dispone de datos de terceros comparables: no hay informacion publica sobre parametros, contexto, rendimiento ni evaluaciones de estos adaptadores frente a otras alternativas del ecosistema LoRA para Krea 2. La comparativa queda limitada a los recursos del mismo autor citados en la model card.
+| Modelo | Tipo | Contexto de uso | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Naidan-Penitent-Engine-Concept | LoRA text-to-image sobre Krea 2 | Lamina de diseno de marco mecanico con figura humana | MITNC-1.0 | Hugging Face y Civitai |
+| Naidan-Backrooms | LoRA text-to-image (mismo autor) | Escenario de «yellow maze / backrooms» | no disponible | Hugging Face |
+| Naidan-Male-Experiment-Subject | LoRA text-to-image (mismo autor) | Escenario de «camara de cristal / sujeto de experimento» | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir uso comercial; el autor remite a las condiciones de Civitai del modelo 3054520, que no se detallan en la informacion proporcionada.
-- Dependencia del modelo base: el LoRA no funciona de forma autonoma y requiere el checkpoint Krea 2; los ajustes documentados usan `darkbeast5C_K2T_bf16`, por lo que los resultados pueden degradarse con otros checkpoints.
-- Recurso muy reciente y sin traccion: 0 descargas y 0 likes, sin validacion de la comunidad ni reportes de calidad.
-- Cobertura tematica muy estrecha: esta entrenado para un unico concepto visual; usarlo fuera de ese motivo producira resultados pobres o inesperados.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar anatomias, mecanismos y textos inconsistentes, especialmente a bajo numero de pasos (8) y CFG 1.
-- Prompts documentados solo en chino e ingles; no hay garantia de buen comportamiento con prompts en castellano.
-- Contenido potencialmente sensible: la tematica representa a una persona suspendida en una estructura mecanica, lo que puede dar lugar a imagenes de tono violento o inquietante y requiere revision antes de publicacion.
-- Sin informacion sobre sesgos del dataset de entrenamiento ni sobre la composicion de las imagenes usadas en el ajuste.
+- Alcance muy restringido: es un LoRA para un motivo visual concreto; fuera de ese motivo la calidad no esta garantizada y probablemente degrade la generacion.
+- Sesgo de entrenamiento: al ajustarse sobre una direccion de arte y un checkpoint base concretos, las salidas heredan el estilo y los sesgos del checkpoint `darkbeast5C_K2T_bf16` y de los datos usados por el autor.
+- Riesgo de alucinacion visual: es esperable que las vistas frontal y lateral no sean consistentes entre si ni geometricamente coherentes, algo comun en laminas generadas por difusion.
+- Dependencia del checkpoint base: el archivo no es autonomo; sin un checkpoint Krea 2 compatible no produce resultados correctos. El autor solo documenta pruebas con uno.
+- Parametros de inferencia: los ejemplos usan 8 pasos, CFG 1, Euler/simple y, en un caso, apilamiento de otros LoRA; desviarse de esos ajustes puede cambiar sustancialmente el resultado.
+- Licencia: MITNC-1.0, con la salvedad de que la seccion 2 excluye a Anthropic y a las partes que esa clausula define. Ademas, los derechos de terceros y las condiciones de las licencias subyacentes del modelo base siguen vigentes, por lo que el uso comercial debe revisarse asi como la licencia del checkpoint Krea 2.
+- Datos incompletos: no hay informacion sobre el dataset, el metodo de entrenamiento, el rango del LoRA ni evaluaciones objetivas.
+- Repositorio de baja adopcion (16 descargas, 1 like) y creado en diciembre de 2026: no existe aun validacion de la comunidad que respalde la reproducibilidad de los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept
-- Descarga directa del safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept/resolve/main/penitentengineconcept_krea2--v3474330.safetensors?download=true
-- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Scenes: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/scenes
+- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept/resolve/main/penitentengineconcept_krea2--v3474330.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Penitent-Engine-Concept/blob/main/SHA256SUMS.txt
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Ficha del modelo base Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3474330
-- Pagina en Civitai: https://civitai.com/models/3054520
-- Version concreta en Civitai: https://civitai.com/models/3054520?modelVersionId=3474330
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=3054520
-- Coleccion HF Naidan 05 Scenes: https://huggingface.co/collections/Rupert-Griffin12/naidan-05-scenes-6b339ce32304652f8bc89099
-- Modelo relacionado Backrooms: https://huggingface.co/Rupert-Griffin12/Naidan-Backrooms
-- Modelo relacionado Male Experiment Subject: https://huggingface.co/Rupert-Griffin12/Naidan-Male-Experiment-Subject
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=3054520
+- Serie de escenas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/scenes
+- Serie de ciencia ficcion y espacios surrealistas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/scenes/scenes-surreal
+- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3474330
+- Publicacion original en Civitai: https://civitai.com/models/3054520
+- Version en Civitai: https://civitai.com/models/3054520?modelVersionId=3474330
+- Imagen de ejemplo 01: https://civitai.com/images/149170957
+- Imagen de ejemplo 02: https://civitai.com/images/149170955
+- Coleccion en Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-05-scenes-6b339ce32304652f8bc89099
+- Trabajo relacionado (Backrooms): https://huggingface.co/Rupert-Griffin12/Naidan-Backrooms
+- Trabajo relacionado (Male Experiment Subject): https://huggingface.co/Rupert-Griffin12/Naidan-Male-Experiment-Subject

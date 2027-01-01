@@ -5,7 +5,7 @@
   "author": "silkcompute",
   "url": "https://huggingface.co/silkcompute/GLM-5.3-Uncensored",
   "created_at": "2026-12-14T21:23:35.000Z",
-  "updated_at": "2026-12-23T21:41:14.000Z",
+  "updated_at": "2026-12-29T22:58:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Abliterated AI API: Uncensored Kimi, DeepSeek, GLM | Silk Compute",
+      "url": "https://silkcompute.com/",
+      "snippet": "Silk Compute (silkcompute.com): abliterated AI API. Uncensored Kimi K3.1 Pro, Hy4, DeepSeek and GLM with no refusals. OpenAI …"
+    },
+    {
+      "title": "Log in | Silk Compute",
+      "url": "https://platform.silkcompute.com/login",
+      "snippet": "Zero data retention Silk Compute does not store your prompts or model outputs. No moderation layer We remove refusal behavior …"
+    },
+    {
+      "title": "Abliterated and uncensored LLM models and pricing | Silk Compute",
+      "url": "https://silkcompute.com/models",
+      "snippet": "Prices per 1M tokens for abliterated Kimi K3.1 Pro, Hy4, DeepSeek V4.1 Flash 1214, GLM-5.4 and GLM-5.3 Flash, with context, …"
+    },
+    {
+      "title": "Create account | Silk Compute",
+      "url": "https://platform.silkcompute.com/signup",
+      "snippet": "Zero data retention Silk Compute does not store your prompts or model outputs. No moderation layer We remove refusal behavior …"
+    },
+    {
+      "title": "Silk Compute (@silkcompute) / X",
+      "url": "https://x.com/silkcompute",
+      "snippet": "Introducing Silk Compute, the new frontier of building. Access to abliterated frontier models, served through the OpenAI and …"
+    }
+  ]
 }

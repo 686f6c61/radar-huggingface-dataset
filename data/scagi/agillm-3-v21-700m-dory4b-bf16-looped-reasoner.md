@@ -2,116 +2,114 @@
 
 ## Resumen
 
-AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner es un modelo de lenguaje de 702 millones de parámetros publicado por ScAGI, orientado a generación de texto y razonamiento en inglés. Deriva de forma directa del checkpoint base `ScAGI/AGILLM-3-v21-700M-Reasoning-v3`, sobre el que se aplica un retrofit de arquitectura de transformador recurrente con bucle estilo Dory y una destilación de conocimiento supervisada por el modelo profesor Dory 2.0 4B en BF16.
+AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner es un modelo de lenguaje de 702 millones de parámetros desarrollado por ScAGI, publicado bajo licencia Apache 2.0 y entrenado mediante destilación de conocimiento a partir del profesor NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (un modelo denso de 4B en 16 bits). Su rasgo distintivo es una arquitectura de transformer con núcleo recurrente («looped»): un mismo bloque de 12 capas se ejecuta entre 1 y 6 veces, de modo que el modelo opera con 24, 36, 48, 60, 72 u 84 capas efectivas sin duplicar pesos, manteniéndose en 702 millones de parámetros reales.
 
-La propuesta técnica principal es convertir un backbone de 24 capas (dimensión oculta 1024, 16 cabezas de atención, rango 128) en un transformador con núcleo recurrente compartido: 8 capas de preludio, 12 capas centrales reutilizadas entre 1 y 4 pasadas y 4 capas de coda, además de un refinador de salida `LoopingLMRefiner` de Simplex-25. Se publica bajo licencia Apache 2.0 en formato safetensors, con un repositorio de 1,4 GB y pesos en FP16/BF16 fusionados.
+El modelo está orientado a razonamiento con cadena de pensamiento explícita (etiquetas think) y al despliegue en hardware de borde: todo el desarrollo, el entrenamiento y la evaluación se realizaron en una NVIDIA Jetson AGX Orin de 64 GB con CUDA nativo, a coste cero en la nube. Su relevancia actual radica en que demuestra que un modelo base de 700M puede mejorar la precisión de razonamiento mediante cómputo recurrente en inferencia (looping) en lugar de aumentar el número de parámetros, con velocidades medidas de 5,44 a 15,67 tokens por segundo en Jetson AGX Orin.
 
-El interés actual es doble. Por un lado, demuestra una ruta de destilación y entrenamiento de bajo coste realizada íntegramente en una Jetson AGX Orin de 64 GB, con GPUs SM87 y kernels PTX/CUBIN propios verificados formalmente ("rattle"). Por otro lado, los resultados publicados del propio autor sobre conjuntos retenidos son malos (entre 8 % y 17 % en pruebas de razonamiento de 180 ítems), por lo que conviene tratarlo como una publicación experimental de investigación más que como un modelo listo para producción.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformador recurrente con bucle estilo Dory (preludio de 8 capas + núcleo compartido de 12 capas con `K_core` pasadas + coda de 4 capas), `d=1024`, 16 cabezas, rango 128 |
-| Parámetros totales | 702.046.636 (según metadatos del Hub) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible en los pesos publicados; el repositorio distribuye safetensors en BF16/FP16 fusionados |
-| Idiomas soportados | Inglés (etiqueta `en`) |
+| Arquitectura | Transformer con núcleo recurrente (looped): prelude de 8 capas, core compartido de 12 capas ejecutado K_core ∈ {1..6} veces, coda de 4 capas y refinador LoopLMRefiner (K_ref ∈ {0..5}) |
+| Parámetros totales | 702.046.636 |
+| Parámetros activos | No es MoE; los 702M son densos y se reutilizan en cada pasada del núcleo |
+| Longitud de contexto | No disponible en la información proporcionada; el autor menciona una caché KV estática por bucle con 72 ranuras (6 bucles × 12 capas) |
+| Tipos de cuantización | No disponible (el repo publica BF16; el modelo profesor se referencia en BF16 sin cuantizar) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos shards: `model-00001-of-00002.safetensors` de 868.663.496 bytes y segundo fragmento de 5xx MB) |
+| Formato de pesos | safetensors (tag safetensors; repo de 12,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone AGILLM-3 700M de 24 capas y lo reestructura en tres bloques: preludio (capas 0 a 7), núcleo recurrente compartido (capas 8 a 19, ejecutadas `K_core ∈ {1, 2, 3, 4}` veces, lo que da 24, 36, 48 o 60 capas efectivas sin duplicar pesos) y coda (capas 20 a 23) seguida de `core.ln`, un refinador de salida `LoopingLMRefiner` (Simplex-25, `K_ref ∈ {0..4}`) y una cabeza autorregresiva `ARHead` con los tokens `think` de apertura y cierre fusionados (IDs 128798 y 128799). Cada pasada `k ≥ 1` del núcleo aplica mezcla de entrada `(1-β_k) h_pre + β_k LN(h_prev) + cond_k`, condicionamiento por bucle y salida residual con compuerta `h_prev + γ_k (h_new - h_prev)`. Se implementa una caché KV estática por bucle con índice `slot(k, layer) = k * 12 + layer`, lo que evita reasignaciones por `torch.cat` y alias entre bucles.
+La arquitectura es un retrofit de estilo Dory sobre un transformer preexistente. El camino de datos se compone de: un prelude de 8 capas (capas 0..7) que se ejecuta una sola vez; un núcleo recurrente de 12 capas compartidas (capas 8..19) que se ejecuta entre 1 y 6 veces, generando 24, 36, 48, 60, 72 u 84 capas efectivas; una coda de 4 capas (capas 20..23); una normalización final; un refinador de logits LoopLMRefiner con Simplex-25 y K_ref ∈ {0..5}; y una cabeza autoregresiva con los tokens de etiqueta think (128798 y 128799) integrados en el vocabulario. En la pasada 0 el núcleo propaga la identidad del prelude; en las pasadas k ≥ 1 aplica mezcla de entrada al estilo Dory —(1-β_k) h_pre + β_k LN(h_prev) + cond_k— y una salida residual con compuerta h_prev + γ_k (h_new - h_prev). Cada bucle dispone de una ranura estática en la caché KV (slot(k, layer) = k × 12 + layer < 72), sin copias con torch.cat, lo que permite ampliar la profundidad efectiva en caliente («hot-reload») sin recolocar el estado. Los kernels de mezcla y compuerta están implementados en PTX/CUBIN para SM87 (Rattle v2) y verificados formalmente.
 
-La destilación usa como profesor el `NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16.gguf` sin cuantizar, ejecutado en la propia Jetson AGX Orin 64 GB. Se generaron 477 ejemplos verificados (429 de entrenamiento y 48 de desarrollo) por verificación exacta de la respuesta, con 33 descartes y 19.461 tokens a 30,92 tokens por segundo. El autor declara solapamiento nulo programático con los conjuntos de auditoría (`audit.json` de 80, `test_reason` de 180, `fresh_60` de 60 y `chat_12` de 12). El entrenamiento combinó SeqKD ponderado por confianza con logprobs del profesor, repetición de razonamiento v3 y un anclaje KL congelado a nivel de token en prosa para evitar olvido catastrófico. Se realizaron 282 pasos (600,08 s, 240.052 tokens, 400 tok/s) con 16.345.014 parámetros entrenables mediante LoRA r=24 en las 24 capas, `LoopedCoreRetrofit`, `LoopingLMRefiner` y deltas de los tokens `think`. La selección de checkpoint se hizo únicamente con el conjunto de desarrollo, en el paso 282.
+El entrenamiento es de destilación de conocimiento sobre el modelo base AGILLM-3-v21-700M-Reasoning-v3, usando como profesor el NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16. Se entrenó sobre NVIDIA Jetson AGX Orin 64 GB (modo MAXN, SM87, Tensor Cores BF16 de Ampere) con coste de nube de 0 dólares. No se detallan en la información disponible el número de tokens de entrenamiento ni si se empleó RLHF o DPO. Sí se documenta un experimento de edición de pesos quirúrgica con proyección en espacio nulo (AlphaEdit) sobre core.blocks[8..23].ff[2].weight (11,79 % de los parámetros, con el 88,21 % restante verificado bit a bit por SHA-256), que elevó la validación matemática disjunta de 13/100 a 23/100 sin degradar la perplejidad de prosa; el autor señala que ese ajuste redujo la puntuación en test_reason de 32/180 a 27/180, por lo que los pesos publicados son los del «campeón» sin esa edición. Se anuncia continuación del preentrenamiento a parámetros completos con FineWeb-Edu, FineMath-4plus y Cosmopedia-v2.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés.
-- Razonamiento con cadena de pensamiento encapsulada en etiquetas think.
-- Ajuste de profundidad de cómputo en inferencia: `K_core` de 1 a 4 y `K_ref` de 0 a 4 en caliente, lo que cambia el número de capas efectivas entre 24 y 60.
-- Ejecución local en hardware embebido NVIDIA Jetson AGX Orin (SM87) con kernels PTX/CUBIN propios.
-- Soporte de reanudación exacta del modelo fusionado con paridad de argmax 12/12 y diferencia máxima de logits de 0,91472.
-- No consta soporte documentado de *tool calling*, agentes, visión, audio ni capacidades multilingües más allá del inglés.
-- No consta un modo de pensamiento separado distinto de las etiquetas `think`.
+- Generación de texto autoregresiva con modo de cadena de pensamiento mediante etiquetas think (`128798` / `128799`); el autor reporta una tasa de formato bien formado del 94,44 % en el campeón.
+- Razonamiento multi-paso con profundidad efectiva adaptable en inferencia: entre 24 y 84 capas según K_core, lo que permite ajustar precisión frente a coste de cómputo.
+- Traslado de profundidad en caliente: el modelo admite cambiar K_core (y hasta K_core=6, 84 capas) sin recargar pesos, recolocando solo las ranuras de la caché KV.
+- Solo inglés: la ficha y los metadatos declaran idioma `en`; no hay soporte multilingüe documentado.
+- No se documenta soporte de tool calling, function calling, uso de agentes, visión ni audio en la información proporcionada.
+- La mejora de razonamiento se demuestra empíricamente en un conjunto de 180 ítems de razonamiento, además de conjuntos de auditoría (80 ítems) y de validación cero-solapamiento (60 ítems).
 
 ## Casos de uso
 
-- Investigación de arquitecturas recurrentes: el modelo permite probar de forma reproducible cómo escala la precisión al variar `K_core` entre 1 y 4 con pesos constantes, útil para estudiar la relación entre profundidad efectiva y calidad.
-- Destilación de bajo presupuesto en hardware de borde: sirve como ejemplo metodológico de SeqKD desde un profesor de 4B a un estudiante de 700M ejecutado íntegramente en una Jetson AGX Orin sin coste de nube.
-- Pruebas de técnicas de ajuste: los LoRA r=24 y el `LoopingLMRefiner` permiten experimentar con entrenamiento de bajo rango sobre un backbone congelado sin reproducción completa del preentrenamiento.
-- Validación formal de kernels GPU: los kernels `rattle_sm87` con pruebas en AnTT (0 rechazos, 3/3 mutantes negativos rechazados) funcionan como banco de pruebas para verificación de fusión FMA, seguridad OOB e inyectividad de ranuras KV.
-- Despliegue en borde con presupuesto energético reducido: 702 M de parámetros en safetensors fusionados y un decode publicado de 15,14 tok/s (K_core=1) a 6,44 tok/s (K_core=4) en Jetson Orin encaja en escenarios de demostración interactiva local.
-- Generación de texto corto en inglés con época de razonamiento ligera: adecuado para prototipos de chat o completado que requieran cadena de pensamiento, siempre aceptando la tasa de acierto baja publicada (alrededor del 13 % en 180 ítems de razonamiento).
-- Evaluación comparativa de recuperación de rendimiento tras cuantización o pérdida de precisión: la paridad de logits y el argmax exacto permiten medir cuánto degrada una exportación FP16.
+- Inferencia de razonamiento en dispositivos de borde: el modelo cabe en una Jetson AGX Orin de 64 GB y el autor reporta de 5,44 a 15,67 tokens por segundo durante el decodificado, lo que lo hace apto para asistentes locales sin nube.
+- Razonamiento con presupuesto de cómputo variable: K_core permite elegir entre 24 capas (15,67 tok/s) y 60 capas (6,5 tok/s) según la dificultad de la tarea y la latencia tolerable, sin cambiar de pesos.
+- Educación y ayuda matemática elemental: aunque la precisión absoluta es baja (32/180 en el conjunto de razonamiento), el modo cadena de pensamiento con etiquetas think bien formadas en el 94,44 % de los casos facilita explicaciones paso a paso verificables por el usuario.
+- I+D en arquitecturas recurrentes: sirve como referencia reproducible para estudiar transformers con núcleo compartido, mezcla de entrada al estilo Dory y cachés KV por bucle, con material de entrenamiento y resultados publicados.
+- Prototipado de destilación de conocimiento: el par alumno 700M / profesor 4B BF16 es un caso documentado de cómo un modelo pequeño puede aproximar a uno 5,7 veces mayor con perplejidad media inferior (PPL 57,021 frente a 591,774 del baseline en el conjunto de desarrollo de Dory-4B).
+- Experimentación con compiladores y pruebas formales específicas de GPU: los kernels Rattle SM87 PTX/CUBIN, el compilador rattle-ptx y la herramienta de certificación rattle-cert descritos en la ficha son material reutilizable para desarrolladores que trabajen con cómputo certificado en Ampere.
+- Despliegue con licencia permisiva en productos comerciales: la licencia Apache 2.0 no restringe el uso comercial, a diferencia de licencias con cláusulas de comunidad.
 
 ## Benchmarks y rendimiento
 
-Resultados de benchmark publicados por el autor (conjuntos retenidos).
+Los datos publicados por el autor comparan variantes del mismo modelo con controles de una sola pasada (single-pass) y el baseline Reasoning-v3 sobre tres conjuntos de evaluación (180 ítems de razonamiento, auditoría de 80 ítems y validación fresh_60 de 60 ítems):
 
-| Variante / Profundidad | Razonamiento (180 ítems) | Etiquetas think bien formadas | NLL dev Dory-4B no visto (PPL) | NLL prosa retenida (Top-1) | Decode en Jetson Orin |
+| Variante / profundidad | Razonamiento 180 ítems | Etiquetas think bien formadas | NLL de desarrollo Dory-4B (PPL) | NLL de prosa reservada (Top-1) | Decodificado en Jetson Orin |
 |---|---|---|---|---|---|
-| Base Reasoning-v3 (`K_core=1`, 24 capas, `K_ref=2`) | 30/180 (16,67 %) | 97,78 % | 6,3831 (PPL 591,774) | 7,7456 (45/256) | 15,67 tok/s |
-| `K_core=1` (24 capas efectivas, `K_ref=2`) | 24/180 (13,33 %) | 96,67 % | 4,1088 (PPL 60,875) | 5,4305 (61/256) | 15,14 tok/s |
-| `K_core=2` (36 capas, `K_ref=2`) | 26/180 (14,44 %) | 96,11 % | 4,0993 (PPL 60,296) | 5,441 (60/256) | 10,54 tok/s |
-| `K_core=3` (48 capas, `K_ref=2`) | 23/180 (12,78 %) | 93,33 % | 4,0967 (PPL 60,139) | 5,4629 (57/256) | 8,04 tok/s |
-| `K_core=4` (60 capas, `K_ref=2`) | 15/180 (8,33 %) | 92,22 % | 4,1378 (PPL 62,662) | 5,5444 (56/256) | 6,44 tok/s |
-| Destilado con bucle (`K_core=2`, 36 capas, `K_ref=4`) | 17/180 (9,44 %) | 95,0 % | — | — | — |
+| Baseline Reasoning-v3 (K_core=1, 24 capas, K_ref=2) | 30/180 (16,67 %) | 97,78 % | 6,3831 (PPL 591,774) | 7,7456 (45/256) | 15,67 tok/s |
+| Control una pasada, pasos igualados (264 pasos, K1/R1) | 28/180 (15,56 %) | 93,89 % | 3,8628 (PPL 47,598) | 4,5745 (73/256) | 15,20 tok/s |
+| Control una pasada, tiempo de pared igualado (468 pasos, K1/R1) | 21/180 (11,67 %) | 95,0 % | 3,743 (PPL 42,226) | 3,6557 (104/256) | 15,20 tok/s |
+| Looped-K5 (K_core=1, 24 capas, K_ref=2) | 25/180 (13,89 %) | 94,44 % | 4,0493 (PPL 57,36) | 5,5372 (59/256) | 15,2 tok/s |
+| Looped-K5 (K_core=2, 36 capas, K_ref=2) | 25/180 (13,89 %) | 93,89 % | 4,0458 (PPL 57,157) | 5,5433 (59/256) | 10,56 tok/s |
+| Looped-K5 (K_core=3, 48 capas, K_ref=2) | 28/180 (15,56 %) | 93,89 % | 4,043 (PPL 56,996) | 5,5456 (59/256) | 8,05 tok/s |
+| Looped-K5 (K_core=4, 60 capas, K_ref=2) | 30/180 (16,67 %) | 93,33 % | 4,0434 (PPL 57,021) | 5,5504 (58/256) | 6,5 tok/s |
+| Looped-K5 (K_core=5, 72 capas, K_ref=2) | 30/180 (16,67 %) | 92,78 % | 4,0463 (PPL 57,183) | 5,5647 (59/256) | 5,44 tok/s |
+| Campeón: Looped-K5 (K_core=4, 60 capas, K_ref=1) | 32/180 (17,78 %) | 94,44 % | 4,0434 (PPL 57,021) | 5,5504 (58/256) | 6,5 tok/s |
 
-Suites adicionales retenidas y sin solapamiento:
+Conjuntos de auditoría sin tocar y de validación sin solapamiento:
 
-| Suite | Base Reasoning-v3 (`K_core=1`) | Destilado con bucle (`K_core=2`, 36 capas) |
-|---|---|---|
-| `audit.json` (80) directo | 5/80 (6,25 %) | 10/80 (12,5 %) |
-| `audit.json` (80) CoT con etiquetas think | 10/80 (12,5 %) | 9/80 (11,25 %, K1: 9/80) |
-| `fresh_60` CoT con etiquetas think (sin solapamiento) | 10/60 (16,67 %) | 7/60 (11,67 %) |
-| `fresh_60` directo (sin solapamiento) | 1/60 (1,67 %) | 2/60 (3,33 %) |
-
-Kernels `rattle_sm87` en Jetson Orin SM87 con tensor de activación de 8 MB:
-
-| Kernel | PyTorch eager | Rattle SM87 CUBIN | Aceleración | Diferencia máxima absoluta |
+| Conjunto | Baseline v3 | Control pasos igualados (264) | Control tiempo igualado (468) | Looped-K5 (K_core=4, 60 capas) |
 |---|---|---|---|---|
-| `rattle_sm87_euler_lerp_f32` (Simplex-25 modo 6) | 0,64 ms | 0,329 ms | 1,95× | 0,00e+00 |
-| `rattle_sm87_fused_loop_mix_bias_f32` (mezcla de bucle del núcleo Dory) | 0,9547 ms | 0,3311 ms | 2,88× | 4,77e-07 |
-| `rattle_sm87_gated_residual_f32` (salida del núcleo recurrente) | 0,7804 ms | 0,3238 ms | 2,41× | 2,38e-07 |
+| audit.json (80) CoT | 10/80 | 8/80 | 8/80 | 10/80 |
+| audit.json (80) directo | 5/80 | 6/80 | 6/80 | 7/80 |
+| fresh_60 CoT | 10/60 | 6/60 | 4/60 | 7/60 |
+| fresh_60 directo | 1/60 | 3/60 | 3/60 | 3/60 |
 
-Estos datos son los únicos publicados en la información disponible; no se reportan MMLU, HumanEval ni GSM8K.
+Estudio de edición quirúrgica de pesos matemáticos con proyección en espacio nulo: la validación matemática disjunta (100 ítems no vistos) pasó de 13/100 a 23/100 (+77 % relativo) mientras prose_nll mejoró 0,0096 (de 5,6334 a 5,6238); en audit.json (80) y fresh_60 con K_core=3 se obtuvo audit_cot=11/80, audit_dir=10/80, fresh_cot=8/60 y fresh_dir=4/60. En test_reason (180 ítems) esa variante bajó a 27/180, por lo que no se publicó como pesos principales.
+
+No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son evaluaciones internas del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 702 M de parámetros totales en BF16/FP16 el peso ocupa aproximadamente 1,4 GB, por lo que el requisito real de memoria es bajo (el tamaño del repositorio es de 1,4 GB).
-- GPU recomendadas: Jetson AGX Orin 64 GB (SM87) es el hardware de referencia del autor, con soporte explícito de BF16 Tensor Cores Ampere; el entrenamiento y la evaluación se ejecutaron en esa plataforma.
-- GPU de consumo: con 702 M de parámetros y pesos FP16 de ~1,4 GB es previsible que quepa en GPUs de consumo como RTX 4090 o inferiores con 8 GB o más, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el autor publica kernels PTX/CUBIN propios (`rattle_sm87_looped.ptx` / `.sm87.cubin`) y una demo interactiva con recarga en caliente en Jetson AGX Orin; no consta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 15,14 tok/s con `K_core=1`, 10,54 tok/s con `K_core=2`, 8,04 tok/s con `K_core=3` y 6,44 tok/s con `K_core=4` en Jetson Orin; la línea base v3 alcanza 15,67 tok/s. En entrenamiento se reportan 400,0 tok/s.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Los pesos en BF16 ocupan aproximadamente 1,4 GB (702M parámetros × 2 bytes); el repositorio ocupa 12,8 GB; intersecciones sobre el repositorio no están desglosadas en el sourcing.
+- GPU de referencia del autor: NVIDIA Jetson AGX Orin 64 GB (SM87, modo MAXN, Tensor Cores BF16), única plataforma en la que se han medido los resultados.
+- Otras GPU sugeridas: no hay datos medidos en A100, H100 ni RTX 4090 en la información proporcionada.
+- Cabe en GPU de consumo: los 702M en BF16 pueden caber en tarjetas con ≥8 GB de VRAM, pero no consta medición publicada en RTX 4090 ni en otras consumer GPUs.
+- Opciones de despliegue: la ficha solo documenta ejecución en JetPack/CUDA para Jetson AGX Orin, con pesos en safetensors; no se mencionan soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput medidos en Jetson AGX Orin (decodificado): 15,67 tok/s con K_core=1 (24 capas), 10,56 tok/s con K_core=2 (36 capas), 8,05 tok/s con K_core=3 (48 capas), 6,5 tok/s con K_core=4 (60 capas) y 5,44 tok/s con K_core=5 (72 capas).
+- El tamaño de contexto en inferencia y su consumo adicional de VRAM no están cuantificados en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Razonamiento (180 ítems) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
 |---|---|---|---|---|---|
-| AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner (este) | 702 M | No disponible | 17/180 (9,44 %) con `K_core=2` / 24/180 (13,33 %) con `K_core=1` | Apache 2.0 | Hugging Face (safetensors) |
-| AGILLM-3-v21-700M-Reasoning-v3 (base) | ~700 M | No disponible | 30/180 (16,67 %) | Apache 2.0 (heredada del base) | Hugging Face |
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (profesor) | ~4 B (BF16) | No disponible | No disponible | No disponible en la información proporcionada | GGUF disponible como profesor |
+| AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner (este) | 702M densos (24–84 capas efectivas vía looping) | No disponible | Apache 2.0 | Hugging Face, ~198 descargas, 1 like | 32/180 en su suite de razonamiento; PPL 57,021 en dev Dory-4B; 6,5 tok/s en Jetson AGX Orin con K_core=4 |
+| AGILLM-3-v21-700M-Reasoning-v3 (modelo base) | 700M (24 capas, sin looping) | No disponible | Apache 2.0 | Hugging Face | 30/180; PPL 591,774; 15,67 tok/s en Jetson Orin |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (profesor) | ~4B densos | No disponible | No disponible | GGUF referenciado por el autor | No disponible como cifra de precisión, pero sirve de referencia de destilación y de conjunto de desarrollo |
+| Matched single-pass control (mismo log compacto) | 700M + 12 capas añadidas | No disponible | No disponible | Solo interno del autor | 28/180 con 264 pasos; 21/180 con 468 pasos |
 
-No se dispone de datos de benchmark de terceros ni de otros modelos comparables en la información proporcionada.
+No se ofrece comparación con modelos públicos de la misma categoría (por ejemplo, modelos densos de ~700M de Qwen, Llama o Phi) porque la información proporcionada no contiene datos de evaluación comparables.
 
 ## Limitaciones y advertencias
 
-- Los resultados publicados son bajos: la mejor variante alcanza 13,33 % en el conjunto de razonamiento de 180 ítems y solo 1,67 % a 3,33 % en `fresh_60` directo, lo que implica un riesgo alto de respuestas incorrectas y alucinaciones.
-- El modelo solo está etiquetado en inglés; no hay evidencia de capacidad multilingüe.
-- Aumentar la profundidad del bucle no mejora la calidad: `K_core=4` reduce la precisión al 8,33 % y hace caer el rendimiento a 6,44 tok/s.
-- La destilación empeora el razonamiento en el conjunto de 180 ítems (de 30/180 a 17/180) pese a mejorar la NLL y la perplejidad, lo que apunta a una fidelidad superior a la distribución del profesor sin mejora efectiva en la tarea.
-- El entrenamiento se realizó con solo 282 pasos y 240.052 tokens; la cobertura de datos es muy limitada y de dominio reducido.
-- La evaluación se llevó a cabo con conjuntos internos del autor (`audit.json`, `test_reason`, `fresh_60`, `chat_12`), sin comparación con benchmarks estándar de la comunidad.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, no hay validación independiente de calidad ni de seguridad, por lo que conviene no desplegarlo en producción sin evaluaciones propias.
-- Los kernels PTX/CUBIN propios están diseñados para SM87; su uso fuera de Jetson AGX Orin o arquitecturas equivalentes no está garantizado.
-- La longitud de contexto no está documentada, lo que impide planificar tareas de ventana larga.
+- Precisión baja en razonamiento: la mejor puntuación publicada es 32/180 (17,78 %) en el conjunto del autor, y 7/60 (directo) en el conjunto fresh_60; no apto para tareas donde se exija alta fiabilidad aritmética o lógica sin verificación externa.
+- Riesgo de alucinación: como modelo pequeño (702M) entrenado por destilación de un 4B, es esperable un alucinación alto; el sourcing no reporta evaluaciones de facticidad.
+- Solo inglés: los metadatos declaran únicamente el idioma inglés; no hay evaluación multilingüe.
+- En los conjuntos no vistos (fresh_60) el modelo rinde igual o peor que el baseline en modo directo (3/60 frente a 1/60) y mejor en CoT (7/60 frente a 10/60); los resultados son mixtos y dependen del conjunto.
+- Las métricas de rendimiento proceden de autoevaluaciones del autor sobre conjuntos propios; no hay evaluación en benchmarks estándar independientes.
+- La mejora por looping es modesta en precisión (de 30/180 a 32/180) a costa de reducir el throughput de 15,67 a 6,5 tok/s en Jetson; el modo de 60 capas triplica aproximadamente el coste por token.
+- La edición quirúrgica de pesos documentada empeora la suite principal (27/180 frente a 32/180), lo que evidencia fragilidad de las métricas de razonamiento ante pequeños cambios de pesos.
+- Licencia Apache 2.0 sin restricciones declaradas de uso comercial, pero el modelo deriva de un modelo base y de un profesor cuyos términos y datos de entrenamiento no se detallan en la información disponible.
+- El repo ocupa 12,8 GB frente a los ~1,4 GB de pesos BF16, por lo que el almacenamiento necesario para descargarlo es sensiblemente mayor que el de los pesos finales.
+- No hay evidencia en el sourcing de compatibilidad con stacks estándar (vLLM, llama.cpp, Ollama, TGI), por lo que la integración en producción requiere trabajo de adaptación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner
-- Modelo base: https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Reasoning-v3
-- Demo interactiva en Jetson AGX Orin 64 GB: https://scagi.v6.army/dory-700m/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Dory4B-BF16-Looped-Reasoner
+- Modelo base (estudiante original): https://huggingface.co/ScAGI/AGILLM-3-v21-700M-Reasoning-v3
+- Demo interactiva en GPU (Jetson AGX Orin 64 GB, hot-reload hasta 84 capas): https://scagi.v6.army/dory-700m/
+- Profesor / referencia de arquitectura: NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16.gguf (sin enlace directo en la información proporcionada)

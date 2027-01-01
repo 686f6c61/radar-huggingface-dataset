@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "vardhan23v/tiny-shakespeare-gpt",
+  "slug": "vardhan23v-tiny-shakespeare-gpt",
+  "author": "vardhan23v",
+  "url": "https://huggingface.co/vardhan23v/tiny-shakespeare-gpt",
+  "created_at": "2027-01-01T17:13:49.000Z",
+  "updated_at": "2027-01-01T17:13:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "tiny-model",
+    "shakespeare",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3241728,
+  "parameters_human": "3.2M",
+  "storage_bytes": 12972008,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

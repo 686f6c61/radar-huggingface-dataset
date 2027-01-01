@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Hy4.1-flash-MLX-oQ6h-Vision-MTP es una conversión cuantizada del modelo Tencent Hy4.1-flash, publicada por el usuario pastashrimps en formato MLX con cuantización propietaria oQ6h (trellis v2 de oMLX). Se trata de un modelo multimodal de tipo Mixture of Experts (MoE) para tareas image-text-to-text, con 220,26B parámetros lógicos (incluidos ~63,36B de parámetros de tabla Engram) y aproximadamente 11,3B de parámetros activos de texto por token según Tencent. La conversión reduce el tamaño de los pesos de 440,53 GB a 185,05 GB (un 57,99 % menos) repartidos en 28 shards.
+Hy4.1-flash-MLX-oQ6h-Vision-MTP es una conversión cuantizada del modelo multimodal Tencent Hy4.1-flash publicada por el usuario pastashrimps. Se trata de un checkpoint MoE con 220,26B parámetros lógicos (de los cuales unos 11,3B están activos por token según Tencent) que conserva el procesador de imagen, los pesos de visión y un drafter especulativo nativo DFly2.1 de cinco capas. La cuantización oQ6h/oQh trellis v2 reduce el repositorio original de 440,5 GB a 185,05 GB en 28 shards, un 57,99% menos.
 
-Su relevancia radica en que permite ejecutar en Mac con Apple Silicon (entorno MLX) un modelo MoE multimodal de gran escala con hasta 1M de tokens de contexto, manteniendo los pesos de visión y el drafter especulativo nativo DFly2.1 de cinco capas. La cuantización oQ6h (6 bits, grupo 64, con 415 overrides) no es un formato estándar de `mlx-lm` ni `mlx-vlm`: requiere oMLX 0.8.6rc2 o superior y el soporte de DFly2.1 introducido por el PR #7000 del proyecto oMLX.
-
-Al ser un checkpoint derivado, no incorpora abliteración, poda ni edición de comportamiento respecto al modelo instructivo original de Tencent, pero la cuantización es con pérdida y puede alterar las predicciones.
+La relevancia del release es doble: por un lado pone al alcance de equipos Apple Silicon un MoE multimodal de gran tamaño mediante MLX; por otro, exige oMLX 0.8.6rc2 o superior para oQh trellis v2 y el PR #7000 (o una versión posterior que lo incluya) para soportar DFly2.1, por lo que no es un checkpoint utilizable directamente con mlx-lm ni con mlx-vlm. La conversión parte del checkpoint instructivo original de Tencent sin abliteración, poda ni otras ediciones de comportamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal de texto e imagen (familia Hy4 / Hunyuan), con drafter especulativo DFly2.1 de cinco capas |
-| Parametros totales | 220.257.630.765 lógicos (~63,36B en tabla Engram; ~63,46B con proyecciones Engram) |
-| Parametros activos | ~11,3B activos de texto por token (según Tencent) |
-| Longitud de contexto | Hasta 1M tokens (según la model card del autor) |
-| Tipos de cuantizacion | oQ6h / oQh trellis v2: plan afín por defecto de 6 bits con grupo 64; 415 overrides (411 a 8 bits y 4 a 6 bits con grupo 32); 96 tensores BF16 del drafter DFly2.1 |
+| Arquitectura | MoE multimodal basada en transformer, con tabla Engram, encoder de visión y drafter especulativo DFly2.1 (5 capas) |
+| Parametros totales | 220.257.630.765 lógicos (220,26B); incluye ~63,36B de tabla Engram (~63,46B con proyecciones) |
+| Parametros activos | ~11,3B por token (texto, dato de Tencent) |
+| Longitud de contexto | Hasta 1M (según la model card del release) |
+| Tipos de cuantizacion | oQ6h / oQh trellis v2 (plan affine por defecto 6 bits, group size 64; 415 overrides: 411 a 8 bits y 4 a 6 bits con group size 32); drafter DFly2.1 en BF16 |
 | Idiomas soportados | No disponible |
-| Licencia | tencent-hy-license (etiqueta Hub `license: other`) |
-| Formato de pesos | safetensors (28 shards, 185.050.128.949 bytes en MLX oQh) |
+| Licencia | tencent-hy-license (otra, definida en LICENSE) |
+| Formato de pesos | safetensors (28 shards, 185,050 GB; librería mlx, oQh trellis v2) |
+
+Otros datos: 272 tensores oQh y 301 tensores affine refinados; 427.456.512 tiles trellis; 0 capas omitidas; conversión con oMLX 0.8.9 (app build 4515); calibración con el dataset oqe_code_multilingual (128 muestras × 512 tokens, caché imatrix reutilizada); tiempo reportado de la etapa oQh de 27.634,1 s (unas 7 h 40 min).
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el checkpoint instructivo tencent/Hy4.1-flash (revisión 0db369642c550cab91645d0c4a6bc1739da2ac0c), de 132 shards y 440,53 GB en BF16. Es un MoE multimodal de la familia Hunyuan que combina un backbone textual MoE con codificador y pesos de visión y una tabla Engram de 63,36B parámetros lógicos. La model card del autor no detalla datos de entrenamiento (tokens, composición del dataset ni uso de RLHF/DPO); esa información debe consultarse en la tarjeta de Tencent.
+Hy4.1-flash es un modelo MoE multimodal de Tencent con una tabla Engram de gran tamaño (63,36B parámetros) y un total de 220,26B parámetros lógicos, de los cuales unos 11,3B se activan por token para el texto. El release conserva los pesos de visión y el procesador de imagen, así que soporta la tarea image-text-to-text, e incorpora además el drafter especulativo DFly2.1 de cinco capas (96 tensores BF16 restaurados del shard de draft original) que habilita multi-token prediction dentro de oMLX mediante Lightning MTP.
 
-La conversión a MLX se realizó con oMLX 0.8.9 (build 4515) usando cuantización oQh trellis v2, un formato exclusivo de oMLX que almacena los pesos como códigos trellis con transformadas Hadamard, búsqueda de tiles en GPU y propagación de error entre tiles. La calibración reutilizó caché imatrix con el dataset `oqe_code_multilingual`, 128 muestras de 512 tokens, 616 entradas imatrix y cobertura completa de 65.280 exp ertos (ningún experto con conteo cero). El proceso tardó unas 27.634,1 s (~7 h 40 min), generó 427.456.512 tiles trellis, 272 tensores oQh y 301 tensores afines refinados, y no omitió capas. Se preservaron los pesos de visión mediante la cadena de saneamiento de mlx-vlm. Los 96 tensores del drafter DFly2.1 se restauraron en BF16 desde el shard nativo de Tencent.
+La cuantización emplea el formato oQh trellis v2 propio de oMLX: almacena los pesos como códigos trellis con transformadas Hadamard, búsqueda de tiles en GPU y propagación de error entre tiles. No hay capas omitidas y la reconstrucción de la representación empaquetada coincide exactamente con el total lógico del checkpoint fuente (220.257.630.765 parámetros). El convertidor reutilizó su caché de imatrix con cobertura suficiente de datos y expertos. Cualquier detalle sobre dataset de entrenamiento original, tokens vistos o etapas de RLHF/DPO corresponde al checkpoint fuente de Tencent y no se detalla en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `image-text-to-text`, etiqueta `conversational`).
-- Comprensión de imágenes y texto combinados: el checkpoint conserva el procesador de imágenes y los pesos de visión.
-- Predicción multi-token especulativa mediante el drafter DFly2.1 nativo ("Lightning MTP" en oMLX), activable con profundidad fija (la recomendación no verificada es Fixed 4).
-- Contexto de hasta 1M tokens, adecuado para documentos extensos y conversaciones largas.
-- Modelo MoE con ~11,3B parámetros activos por token, orientado a latencia reducida frente a modelos densos de tamaño similar.
-- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional multi-turno con contexto declarado de hasta 1M tokens.
+- Comprensión de imagen y texto (pipeline image-text-to-text), con procesador de imagen y pesos de visión incluidos.
+- Razonamiento y tareas generativas propias de un modelo instructivo de Tencent (evaluaciones de referencia en la model card del modelo base).
+- Decodificación especulativa mediante el drafter nativo DFly2.1 (multi-token prediction con Lightning MTP en oMLX).
+- Cuantización de 6 bits con overrides a 8 bits en capas sensibles (415 overrides) y 4 capas a 6 bits con group size 32.
+- Uso orientado a Apple Silicon vía MLX; requiere oMLX con oQh trellis v2 y soporte DFly2.1.
+- Tool calling / function calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en Mac: con hasta 1M tokens de contexto, el modelo puede ingerir informes, contratos o libros completos y responder preguntas cruzadas sin trocear el contenido, aprovechando la ventana completa.
-- Asistente multimodal local en Apple Silicon: para usuarios con equipos de memoria unificada amplia que quieran describir imágenes, extraer datos de capturas o diagramas y mantener el flujo 100 % en local sin depender de API en la nube.
-- Prototipado de asistentes técnicos con contexto muy largo: el MoE de ~11,3B activos reduce el coste por token frente a un denso equivalente, permitiendo conversaciones iterativas sobre bases de código o documentación.
-- Generación asistida con decodificación especulativa: activando el drafter DFly2.1 en oMLX se puede reducir la latencia en generaciones largas, útil en tareas batch de resumen y reescritura.
-- Investigación sobre cuantización trellis: el checkpoint sirve como referencia reproducible de oQ6h/oQh v2 con manifiesto SHA256SUMS y métricas de conversión registradas para evaluar el impacto de la cuantización frente al original BF16.
-- Evaluación de modelos MoE multimodales en entornos de desarrollo: usar la ruta Hy4/MLX VLM de oMLX con Trust Remote Code desactivado y visión activada para comparar calidad frente al checkpoint Tencent sin cuantizar.
-- Aplicaciones de extracción de información de imágenes y documentos largos: combinar OCR implícito con ventana de 1M tokens para procesar archivos escaneados acompañados de apéndices extensos.
+- Asistente multimodal en local sobre Apple Silicon: desplegar un VLM de gran tamaño en un Mac Studio con memoria unificada amplia usando oMLX, aprovechando los 185,05 GB empaquetados frente a los 440,5 GB del original.
+- Análisis de documentos con imágenes y contexto extenso: el contexto declarado de hasta 1M tokens permite procesar contratos, informes o capturas junto con texto largo en una sola pasada.
+- Generación asistida de código y texto en un flujo de trabajo de escritorio: al ser un modelo instructivo sin edición de comportamiento, sirve para tareas de generación y explicación en entornos de desarrollo locales.
+- Evaluación de cuantización y formatos trellis: comparar fidelidad de predicciones de oQ6h frente al checkpoint BF16 original de Tencent para decidir si el ahorro del 57,99% en disco es aceptable en producción.
+- Investigación en decodificación especulativa: estudiar el comportamiento de DFly2.1 con profundidades MTP variables (el autor de PR #7000 sugiere Fixed 4 como punto de partida en sus pruebas Q8, no en este build).
+- Prototipado offline con privacidad de datos: al ejecutarse en local con MLX, evita enviar imágenes o documentos a servicios externos.
+- Benchmarking de inferencia multimodal: usar el repo como punto de partida reproducible con el manifiesto SHA256SUMS para validar integridad y medir throughput en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la tarjeta de Tencent para los resultados de evaluación del modelo base y solo documenta el resultado de la prueba de humo del checkpoint convertido, sin métricas de precisión.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card de Tencent Hy4.1-flash para la arquitectura y las evaluaciones del modelo fuente.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: al menos ~185 GB para cargar los pesos oQ6h tal cual (185,05 GB) más overhead de KV cache, activaciones y drafter DFly2.1; con contexto de 1M tokens el coste de KV cache será muy superior y no se ha cuantificado en la información disponible.
-- Equipos recomendados: Mac con Apple Silicon y memoria unificada muy grande (al menos configuraciones de 192–256 GB o superiores para contexto largo); no está pensado para GPU de consumo discretas por el requisito de memoria.
-- Cabe en GPU de consumo: no; 185 GB de pesos exceden cualquier RTX 4090 (24 GB) o incluso H100 individual (80 GB).
-- Opciones de despliegue: exclusivamente oMLX (versión con soporte oQh v2 y PR #7000 para DFly2.1). No es compatible con `mlx-lm`, `mlx-vlm`, llama.cpp, Ollama, vLLM ni TGI por el formato oQh.
-- Latencia y throughput estimados: no disponibles; la model card solo menciona que el autor probó el arranque con la build 0.8.9 y un candidato con el PR #7000 aplicado, sin cifras de rendimiento.
+- VRAM/almacenamiento: los pesos ocupan 185,05 GB (28 shards safetensors). Bajo el aviso de no inferir VRAM a partir del recuento automático de parámetros, se debe planificar memoria unificada o VRAM por encima de los 185 GB más overhead de activaciones y del drafter BF16.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada amplia (el destino natural es MLX / oMLX). En GPUs dedicadas (A100, H100, RTX 4090) no hay vía directa documentada porque el formato oQh trellis v2 es específico de oMLX.
+- Cabe en consumer GPU: previsiblemente no cabe en GPUs de consumo con menos de ~200 GB de memoria; no hay datos oficiales para confirmar el mínimo exacto.
+- Opciones de despliegue: oMLX 0.8.9 o posterior con oQh trellis v2 (0.8.6rc2+) y soporte DFly2.1 (PR #7000 o main posterior). No es compatible de forma directa con mlx-lm ni mlx-vlm, y no hay indicios de soporte en vLLM, llama.cpp o Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tencent Hy4.1-flash (original) | 220,26B lógicos, ~11,3B activos | 1M | safetensors BF16, 132 shards, 440,53 GB | tencent-hy-license | Hugging Face (tencent/Hy4.1-flash) |
-| Hy4.1-flash-MLX-oQ6h-Vision-MTP (este) | 220,26B lógicos, ~11,3B activos | 1M | safetensors MLX oQ6h trellis v2, 28 shards, 185,05 GB | tencent-hy-license | Hugging Face (pastashrimps) |
-| Alternativas MoE multimodales oMLX comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparativa directa verificable es frente al checkpoint original de Tencent, del que este deriva como cuantización con pérdida. No se dispone en la información proporcionada de otros modelos de la misma categoría con datos contrastables.
+| Hy4.1-flash-MLX-oQ6h-Vision-MTP | 220,26B lógicos, ~11,3B activos | Hasta 1M | tencent-hy-license | Hugging Face, 28 shards, 185,05 GB | Cuantización oQ6h trellis v2 para oMLX, con visión y drafter DFly2.1 |
+| tencent/Hy4.1-flash (original) | 220,26B lógicos, ~11,3B activos | No disponible (ver model card del base) | tencent-hy-license | Hugging Face, 132 shards, 440,5 GB | Checkpoint fuente BF16; evaluaciones publicadas por Tencent |
+| Modelos VLM de ~200B comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de alternativas equivalentes en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantización oQ6h/oQh trellis v2 es con pérdida; puede degradar la calidad frente al BF16 original en tareas de razonamiento, código o percepción visual.
-- Compatibilidad muy restringida: exige oMLX con oQh v2 (0.8.6rc2+) y soporte DFly2.1 (PR #7000 o release posterior); las builds 0.8.9 sin parche rechazaron 17 parámetros del drafter en la primera prueba de carga.
-- El recuento automático de parámetros de Hugging Face (119,58B) no refleja el total lógico (220,26B) por mezclar pesos expandidos, códigos trellis y metadatos; aun así, el autor verifica que no faltan pesos.
-- El tamaño de 185 GB de pesos implica requisitos de memoria unificada muy elevados; el contexto de 1M no es práctico sin cuantizar KV cache y disponer de memoria masiva.
-- Las capacidades multilingües y de tool calling/agentes no están documentadas en la información disponible; no deben asumirse.
-- La licencia tencent-hy-license (etiqueta `license: other`) puede imponer restricciones al uso comercial; se debe revisar el fichero LICENSE y el NOTICE antes de desplegar.
-- Es un checkpoint comunitario no oficial; el autor advierte de que no hizo abliteración ni edición de comportamiento, pero la calidad de la conversión conviene validarla con datos propios.
-- No hay benchmarks publicados del checkpoint convertido; cualquier decisión de producción debe basarse en evaluaciones propias.
-- La recomendación de profundidad Fixed 4 para MTP proviene de pruebas ajenas a este build oQ6h y no está verificada para él.
+- No es un checkpoint estándar de MLX affine: requiere oMLX con oQh trellis v2 y soporte DFly2.1 (PR #7000 o posterior). El build 0.8.9 sin ese parche rechazó 17 parámetros DFly2.1 en la prueba inicial del autor.
+- La cuantización no es sin pérdida: cambia la representación de almacenamiento y puede alterar las predicciones respecto al modelo BF16 original.
+- El chip de "Model size" de Hugging Face muestra 119,58B parámetros porque mezcla pesos affine expandidos, palabras trellis empaquetadas y metadatos de cuantización; no representa el total lógico (220,26B).
+- La licencia es "other" con nombre tencent-hy-license; hay que revisar sus condiciones antes de cualquier uso comercial o redistribución.
+- Recomendación de Fixed 4 como profundidad MTP procede de pruebas Q8 de terceros, no de una evaluación de este checkpoint oQ6h.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe sin consultar la model card de Tencent.
+- Riesgo de alucinación y sesgos conocidos: no documentados en la información disponible para este release.
+- El tamaño de 185,05 GB por sí solo restringe el despliegue a equipos con memoria unificada o VRAM extraordinariamente alta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pastashrimps/Hy4.1-flash-MLX-oQ6h-Vision-MTP
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash (revisión fijada: https://huggingface.co/tencent/Hy4.1-flash/tree/0db369642c550cab91645d0c4a6bc1739da2ac0c)
-- Repositorio oMLX: https://github.com/jundot/omlx
-- Release oMLX 0.8.6rc2 (trellis v2): https://github.com/jundot/omlx/releases/tag/v0.8.6rc2
-- PR #7000 de oMLX (soporte DFly2.1): https://github.com/jundot/omlx/pull/7000
-- Guía de cuantización oQ: https://github.com/jundot/omlx/blob/main/docs/oQ_Quantization.md
-- Licencia del modelo: LICENSE dentro del repositorio de Hugging Face
+- Repositorio en Hugging Face: https://huggingface.co/pastashrimps/Hy4.1-flash-MLX-oQ6h-Vision-MTP
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Revisión fijada del modelo base: https://huggingface.co/tencent/Hy4.1-flash/tree/0db369642c550cab91645d0c4a6bc1739da2ac0c
+- Licencia: https://huggingface.co/pastashrimps/Hy4.1-flash-MLX-oQ6h-Vision-MTP/blob/main/LICENSE
+- Aviso: https://huggingface.co/pastashrimps/Hy4.1-flash-MLX-oQ6h-Vision-MTP/blob/main/NOTICE
+- Checksums: https://huggingface.co/pastashrimps/Hy4.1-flash-MLX-oQ6h-Vision-MTP/blob/main/SHA256SUMS
+- Guía de cuantización oQ de oMLX: https://github.com/jundot/omlx/blob/main/docs/oQ_Quantization.md
+- Release oMLX 0.8.6rc2 (oQh trellis v2): https://github.com/jundot/omlx/releases/tag/v0.8.6rc2
+- PR #7000 de oMLX (DFly2.1): https://github.com/jundot/omlx/pull/7000

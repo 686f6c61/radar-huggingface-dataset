@@ -1,81 +1,90 @@
 # willieodonnell/inkling2-mini-bag-lens
 
 ## Resumen
-`inkling2-mini-bag-lens` es un conjunto de pesos auxiliares (no un modelo generativo completo) desarrollado por willieodonnell para su presentacion al Looped Lens Challenge. Su objetivo es actuar como una lente de interpretabilidad sobre el modelo `thinkingmachines/Inkling-2-Mini`, permitiendo leer y editar el estado oculto en diez visitas concretas de capa (12, 24, 34, 35, 36, 43, 44, 45, 46 y 47). El repositorio ocupa 0,3 GB y se publica bajo licencia MIT.
 
-Tecnicamente contiene dos componentes principales: una lente bag-of-tokens definida como una correccion de bajo rango en el espacio oculto de dimension 2304 que se suma a la lente jacobiana J++ publicada (`neuronpedia/jacobian-lens`) y aplicada tras la norma final y el unembedding del modelo; y una lente coda (rank 256, en float32) que edita el estado recibido por una visita en una posicion concreta antes de que el modelo ejecute sus capas restantes congeladas. Es relevante ahora porque documenta una metodologia reproducible de interpretabilidad mecanicista sobre modelos de tipo looped/latent reasoning, con datos de entrenamiento trazables y un tensor auxiliar `canon` para normalizar tokens de lectura.
+`willieodonnell/inkling2-mini-bag-lens` no es un modelo de lenguaje en sentido estricto, sino un paquete de pesos auxiliares (lentes) para inspeccionar las activaciones internas de `thinkingmachines/Inkling-2-Mini`, un modelo de pensamiento con arquitectura de bucle (looped) cuya dimensión oculta es 2304. El repositorio contiene varias lentes de interpretabilidad: una lente "bag-of-tokens" con correcciones de bajo rango sobre la lente jacobiana J++ publicada por Neuronpedia, una "coda lens" rank-256, un lector de tokens de contenido (`read_tokens.safetensors`), un bundle unificado v19 y un lector especializado en aritmética con compuerta supervisada. El autor lo presentó como participación en la Looped Lens Challenge.
 
-La informacion disponible no detalla arquitectura base del modelo subyacente, parametros totales, ventana de contexto ni benchmarks, por lo que esas filas se marcan como no disponibles.
+La relevancia de este repositorio es metodológica: muestra cómo aplicar técnicas de *logit lens* y *tuned lens* con correcciones específicas por visita de capa (visits 12, 24, 34, 35, 36, 40, 42–47) para leer los estados intermedios de un transformer con bucle de forma más fiable que un simple logit lens con normalización, y sin necesidad de reentrenar el modelo base. El bundle v19 añade una capa de enrutado supervisado (una compuerta lineal sobre `block_states[1]`) que decide cuándo aplicar una lente aritmética especializada y cuándo abstenerse en visitas tempranas. Todo está bajo licencia MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente de interpretabilidad (correccion de bajo rango + lente coda) sobre el modelo subyacente `thinkingmachines/Inkling-2-Mini` |
-| Parametros totales | No disponible (los tensores publicados son `P{visit}` [2304, rank], `Q{visit}` [rank, 2304] y `b{visit}` [2304]; la coda usa rank 256) |
-| Parametros activos | No disponible |
+| Arquitectura | Lentes de interpretabilidad (no un modelo base): corrección low-rank sobre estado oculto + norm y unembedding del modelo anfitrión `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | No disponible (no es un modelo; el repo ocupa 0,4 GB y el bundle v19 ~55 MB) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (tensores en bfloat16 y float32; no se publican cuantizaciones GGUF/int8) |
-| Idiomas soportados | No disponibles (el dataset de entrenamiento incluye preguntas multilingues, sin lista publicada) |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16 y float32) |
+| Idiomas soportados | No disponible (no se declaran idiomas; los datos de entrenamiento son prompts en inglés) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (`bag_lens.safetensors`, `coda_lens.safetensors`, `read_tokens.safetensors`) |
+| Formato de pesos | safetensors (`bag_lens.safetensors`, `coda_lens.safetensors`, `read_tokens.safetensors`, `lens_v19.safetensors`, `specialists_v19.safetensors`) |
 
 ## Arquitectura y entrenamiento
-La lente bag-of-tokens aplica, para cada visita de capa, la transformacion `state = J @ u + (u @ P) @ Q + b`, donde `u` es el estado normalizado a raiz media cuadratica 1, `J` es la lente jacobiana J++ preexistente y `(P, Q, b)` es la correccion de bajo rango entrenada. Sobre ese estado se aplican la norma final y el unembedding del propio modelo. La lente coda, por su parte, edita el estado de una posicion con la formula `u = h / rms(h); h' = h + rms(h) * ((u @ P) @ Q + b)` y despues deja correr las capas restantes del modelo congeladas (visitas 42 a 47 mas el mix final, norm y unembedding). La coda cubre las visitas 24, 34, 36 y 40 a 47 con rango 256. Incluye tambien un tensor `canon` [vocabulario] en int32 que mapea cada id de token a su palabra (ignorando mayusculas y espacios adyacentes) o a -1 si es control o puntuacion.
 
-El entrenamiento se realizo sobre prompts propios construidos a partir de fuentes publicas: CounterFact, LRE relations, ParaRel, TwoHopFact y Wikidata, mas preguntas aritmeticas y de calendario generadas por script, en formato chat del modelo y como texto plano. La coda se ajusto ademas con activaciones y preguntas publicadas en Hugging Face Hub por `garipovroma`, algunas adaptadas de WorkspaceBench (cuyo test split quedo fuera). El fichero vigente desde el 29 de diciembre de 2026 fue ajustado sin la comprobacion de respuesta correcta del modelo, sin prompts que envuelven oraciones inacabadas en un mensaje de chat, con una edicion sin termino constante y usando la verosimilitud del token de respuesta unicamente; no se uso el conjunto adaptado de WorkspaceBench para Inkling 2 Mini.
+El repositorio define varias transformaciones sobre los estados intermedios de `Inkling-2-Mini`. La lente principal (`bag_lens.safetensors`, bfloat16) aplica, para diez visitas de capa (12, 24, 34, 35, 36, 43, 44, 45, 46 y 47), una corrección de bajo rango sobre la lente J++ publicada por Neuronpedia: `state = J @ u + (u @ P) @ Q + b`, con `u` normalizado por RMS, seguido de la norm final y el unembedding del propio modelo. Los tensores son `P{visit}` [2304, rank], `Q{visit}` [rank, 2304] y `b{visit}` [2304]. La `coda_lens.safetensors` (float32) es una edición rank-256 aplicada en visitas 24, 34, 36, 40 y 42–47, tras la cual se ejecutan las capas restantes (visitas 42–47), la norm final y el unembedding, congelados; incluye además `canon`, un mapa int32 de limpieza de lecturas a nivel de palabra. `read_tokens.safetensors` contiene `content_text` [2304], el estado del primer bloque leído en el marcador `<|content_text|>`; según la model card, la entrada actual de la coda no usa ese fichero.
+
+El bundle unificado `lens_v19.safetensors` empaqueta el lector de parches de imagen (`patch_*`, float32), la lente base v11 congelada en bfloat16, un especialista aritmético bfloat16 entrenado con pérdida de opción y penalización de margen sobre la respuesta final (rank 192 sobre `[unit(h), unit(block_states[1:have])]`, visitas 40 y 42–47), una compuerta lineal supervisada sobre `block_states[1]` (`arith_w`, `arith_b`, `arith_thr`) y un mapa `canon_v19` int32 que elimina tokens de control, puntuación, duplicados por mayúsculas/espaciado y 125 palabras funcionales inglesas, preservando letras A–Z y dígitos. `specialists_v19.safetensors` contiene las mismas piezas más `arith_abstain_visits` y `abstain_id` para que las visitas tempranas devuelvan abstención en lugar de votar.
+
+Los datos de entrenamiento provienen de prompts propios construidos a partir de CounterFact, LRE relations, ParaRel, TwoHopFact y Wikidata, más preguntas aritméticas y de calendario guionizadas, en formato de chat y en texto plano. La coda v11 usó además activaciones y preguntas publicadas en el Hub por el equipo `garipovroma`; algunas filas derivan de WorkspaceBench, cuyo split de test se mantuvo fuera del entrenamiento. El especialista aritmético excluyó explícitamente los ficheros de adaptación de WorkspaceBench para Inkling. El autor advierte de que las versiones anteriores del repositorio (27–28 de diciembre de 2026) sí entrenaron sobre ese conjunto adaptado y permanecen en el historial.
 
 ## Capacidades
-- Lectura interpretativa del estado oculto en diez visitas de capa concretas (12, 24, 34, 35, 36, 43, 44, 45, 46, 47) del modelo `Inkling-2-Mini`.
-- Correccion de bajo rango en el espacio oculto de dimension 2304, combinada con la lente jacobiana J++.
-- Edicion controlada de estados internos mediante la lente coda (rango 256) antes de ejecutar las capas posteriores.
-- Tensores auxiliares para normalizar readouts: `canon` [vocabulario] en int32.
-- Tensor `content_text` [2304] con el embedding del token `<|content_text|>` (mencionado en la model card como no usado actualmente por la captura vigente).
-- No es un modelo de generacion autonomo: no tiene pipeline, chat template propio ni pesos base; requiere el modelo `thinkingmachines/Inkling-2-Mini` para ejecutarse.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+
+- Lectura de estados internos (logit lens/tuned lens) en visitas concretas de capa de un transformer con bucle, con corrección low-rank específica por visita.
+- Limpieza de lecturas a nivel de palabra mediante `canon` y `canon_v19` (descarta tokens de control, puntuación, duplicados y 125 palabras funcionales inglesas).
+- Enrutado supervisado de prompts aritméticos y de matemáticas multi-paso hacia una lente especializada mediante una compuerta lineal sobre `block_states[1]`.
+- Mecanismo de abstención en visitas tempranas (`arith_abstain_visits`, `abstain_id`) para que visitas ruidosas no dominen la votación.
+- Lectura de parches de imagen (`patch_*`) dentro del bundle unificado v19.
+- Empaquetado de petición única para NDIF, con reintentos y fallback `logit_lens` sin red.
+- No es un modelo generativo: no produce texto por sí mismo, sino distribuciones sobre el vocabulario del modelo anfitrión.
+- Tool calling, agentes y capacidades multilingües: no disponibles en este repositorio.
 
 ## Casos de uso
-- Interpretabilidad mecanicista de capas concretas: cargar `bag_lens.safetensors` junto con `neuronpedia/jacobian-lens` y el modelo Inkling 2 Mini para inspeccionar que tokens de vocabulario son promovidos por el estado en cada visita, util para analisis de representaciones en modelos looped.
-- Edicion de respuestas en posiciones intermedias: usar `coda_lens.safetensors` para modificar el estado que recibe una visita y observar como cambian las capas restantes congeladas, como experimento controlado de causalidad interna.
-- Evaluacion de alucinaciones factuales: entrenada sobre CounterFact, LRE relations y ParaRel, la lente sirve para estudiar si el modelo retiene la respuesta correcta en estado oculto cuando la salida superficial es incorrecta.
-- Estudio de razonamiento aritmetico y de calendario: el dataset incluye preguntas scriptadas de aritmetica y calendario, lo que permite comprobar si la lente acierta en visitas intermedias antes de que el modelo produzca la respuesta.
-- Investigacion multilingue: los prompts de entrenamiento incluyen familias multilingues, de modo que la lente puede usarse para comparar representaciones del mismo hecho en varios idiomas.
-- Analisis de errores tipograficos y poesia: la model card cita familias tipograficas y de poesia en las versiones anteriores de la coda, adecuadas para estudiar sensibilidad del modelo a perturbaciones superficiales.
-- Reproduccion de experimentos de un challenge abierto: todas las formulaciones, tensores y fuentes de datos estan documentadas, util para comparar metodologias de lentes entre participantes.
+
+- Investigación de interpretabilidad en transformers con bucle: leer los estados intermedios de `Inkling-2-Mini` en visitas 12 a 47 con una lente corregida, para estudiar en qué iteración se forma cada predicción.
+- Evaluación de mecanismos de razonamiento: usar la lente aritmética con compuerta para localizar en qué visita el modelo resuelve operaciones y comparar visitas tempranas frente a tardías.
+- Análisis de circuitos y activaciones: combinación con la lente jacobiana J++ de Neuronpedia para atribuir predicciones a direcciones del espacio de estados normalizados.
+- Auditoría de sesgos y errores: `canon_v19` permite limpiar lecturas eliminando puntuación y palabras funcionales, lo que facilita comparar predicciones de contenido frente a predicciones de forma.
+- Reproducibilidad de resultados de la Looped Lens Challenge: el bundle v19 reduce las peticiones al Hub a una sola descarga de ~55 MB por petición NDIF, útil para servir lentes en un entorno remoto con timeouts cortos.
+- Depuración de prompts de matemáticas: la compuerta aritmética indica si un prompt se enruta al especialista y qué visitas se abstienen, lo que permite diagnosticar fallos en problemas multi-paso.
+- Referencia para ingeniería de lentes en otros modelos con salida oculta 2304: los formatos de tensores y la formulación `state = J @ u + (u @ P) @ Q + b` son un patrón reutilizable.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta métricas numéricas (MMLU, HumanEval, GSM8K u otras) para las lentes; únicamente describe la metodología de entrenamiento y las exclusiones de WorkspaceBench.
 
 ## Requisitos de hardware
-- VRAM estimada: depende del modelo subyacente `thinkingmachines/Inkling-2-Mini` sobre el que se ejecuta la lente; la lente en si ocupa 0,3 GB en disco (bfloat16 y float32). No disponible el requisito total de VRAM.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio; el uso previsible es carga directa en safetensors con `transformers` sobre el modelo base.
+
+- VRAM estimada: el repositorio ocupa 0,4 GB en disco; el bundle v19 se describe como ~55 MB, por lo que cabe con holgura en cualquier GPU consumer o incluso en CPU. No se requieren GPUs de centro de datos para almacenar los pesos.
+- El coste real de cómputo procede del modelo anfitrión `Inkling-2-Mini`, cuya huella no se detalla en la información disponible; se requiere ejecutar ese modelo para generar los estados sobre los que aplican las lentes.
+- GPU recomendadas: no disponibles para las lentes (no hay estimación de latencia ni throughput). Para ejecutar el anfitrión se necesitará hardware acorde a su tamaño, dato no disponible.
+- Cabe en GPU consumer: sí, las lentes por sí solas; el modelo anfitrión queda fuera de esta información.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI. La model card indica integración con el servicio NDIF (peticiones remotas) y un fallback local `logit_lens`, más inferencia en PyTorch con safetensors.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros de la lente | Visitas cubiertas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `willieodonnell/inkling2-mini-bag-lens` | Lente bag-of-tokens + coda | Rank indefinido (bag) y 256 (coda); dimension oculta 2304 | 10 visitas (bag) y 24/34/36/40-47 (coda) | MIT | Hugging Face |
-| `neuronpedia/jacobian-lens` | Lente jacobiana J++ de referencia | No disponible | No disponible | No disponible | Hugging Face |
-| `garipovroma` (activaciones y preguntas publicadas para el challenge) | Datos/activaciones para entrenamiento | No disponible | No disponible | No disponible | Hugging Face |
-| `thinkingmachines/Inkling-2-Mini` | Modelo base looped sobre el que actua la lente | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `willieodonnell/inkling2-mini-bag-lens` | Lentes de interpretabilidad | No disponible (~55 MB el bundle v19) | No disponible | No publicado | MIT | Hugging Face |
+| `neuronpedia/jacobian-lens` | Lente jacobiana J++ | No disponible | No disponible | No disponible | No disponible | Hugging Face (citada como base) |
+| `thinkingmachines/Inkling-2-Mini` | Modelo anfitrión con bucle | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| `garipovroma` (activos del equipo) | Activaciones y preguntas publicadas | No disponible | No disponible | No disponible | No disponible | Hugging Face (citada como fuente de datos) |
+
+La información disponible no permite cuantificar la comparación; los modelos citados se mencionan por su relación con este repositorio.
 
 ## Limitaciones y advertencias
-- No es un modelo autonomo: sin el modelo `thinkingmachines/Inkling-2-Mini` y la lente J++ `neuronpedia/jacobian-lens` los pesos no producen salida.
-- Sin benchmarks publicados: el rendimiento interpretativo de la lente no esta cuantificado en la informacion disponible.
-- La model card declara explicitamente que la captura vigente (29 de diciembre de 2026) se ajusto sin comprobar la respuesta correcta del modelo, con prompts mas restringidos y sin termino constante, por lo que puede comportarse distinto a las versiones anteriores (27 y 28 de diciembre) alojadas en el historial del repositorio.
-- El test split de WorkspaceBench se mantuvo fuera del entrenamiento, pero la model card admite que no puede garantizar que preguntas puntuadas del challenge coincidan con filas derivadas de WorkspaceBench.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; el entrenamiento se apoya en fuentes abiertas (Wikidata, CounterFact, LRE, ParaRel, TwoHopFact) que heredan sus propios sesgos.
-- Uso comercial: la licencia MIT es permisiva y no restringe uso comercial; no obstante, las restricciones aplicables al modelo base `Inkling-2-Mini` y a la lente J++ deben verificarse por separado.
-- El tensor `read_tokens.safetensors` no se usa en la captura vigente y se conserva por trazabilidad historica.
-- Riesgo de alucinacion en readouts: la lente proyecta a vocabulario y puede producir tokens plausibles fuera de contexto; no se documenta ningun filtro automatico salvo el tensor `canon`.
+
+- Es un repositorio de interpretabilidad, no un modelo desplegable: no generará texto por sí solo y depende por completo de las activaciones de `Inkling-2-Mini`.
+- Riesgo de alucinación no aplicable en sentido estándar, pero las lecturas derivadas de lentes pueden dar predicciones engañosas en visitas tempranas; por eso existe el mecanismo de abstención en el especialista aritmético.
+- La lectura de las lentes está calibrada sobre prompts en inglés; no se declaran idiomas soportados.
+- Advertencia de contaminación: versiones anteriores (27–28 de diciembre de 2026) entrenaron sobre el conjunto adaptado de WorkspaceBench, que ahora se mantiene en evaluación estricta; el autor no puede descartar solapamiento con las preguntas puntuadas del desafío.
+- El repositorio tiene 0 descargas y 13 likes en el momento de la ficha, por lo que la validación por la comunidad es baja.
+- No se documentan sesgos específicos, aunque las fuentes de entrenamiento (CounterFact, Wikidata, ParaRel) están orientadas a inglés.
+- Licencia MIT: permite uso comercial y modificación, pero las dependencias sobre `Inkling-2-Mini` y `neuronpedia/jacobian-lens` tienen sus propias condiciones, no detalladas aquí.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/willieodonnell/inkling2-mini-bag-lens
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo anfitrión: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Lente jacobiana J++ de referencia: https://huggingface.co/neuronpedia/jacobian-lens
-- Datos y activaciones de otro participante: Hugging Face Hub, usuario `garipovroma`
-- Fuentes de datos citadas: CounterFact, LRE relations, ParaRel, TwoHopFact, Wikidata, WorkspaceBench
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada
+- Activos del equipo colaborador: https://huggingface.co/garipovroma

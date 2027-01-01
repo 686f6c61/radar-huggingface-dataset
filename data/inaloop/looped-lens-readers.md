@@ -1,88 +1,102 @@
 # Inaloop/looped-lens-readers
 
 ## Resumen
-`Inaloop/looped-lens-readers` es un conjunto de dos ficheros de pesos (`text_lens.safetensors` y `picture_reader.safetensors`) publicados el 29 de diciembre de 2026 por el usuario Inaloop como participación en el Looped Lens Challenge de NDIF. No es un modelo generativo autónomo, sino un par de "lentes" de interpretabilidad diseñadas para leerse sobre el modelo base `thinkingmachines/Inkling-2-Mini`: funciones que la plataforma NDIF invoca en la posición de lectura de una pregunta, una vez por cada visita a una capa, y que devuelven diez identificadores de token.
 
-Su relevancia es acotada pero específica: cubre un problema de investigación abierto en modelos con bloques recurrentes ("looped"), donde el logit lens estándar produce predicciones pobres, y ofrece dos especializaciones complementarias según el input sea un token de texto o una casilla de una imagen. El repositorio de Hugging Face tiene un tamaño declarado de 0,0 GB, sin etiquetas de pipeline ni idiomas, y no se ha publicado información de arquitectura, parámetros ni contexto del modelo base en los materiales disponibles.
+`Inaloop/looped-lens-readers` es un conjunto de dos ficheros de pesos (un "text lens" y un "picture reader") presentados como entrada de Inaloop al Looped Lens Challenge de NDIF. No es un modelo generativo autonomo: es un artefacto de interpretabilidad mecanistica que se aplica sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un modelo multimodal con atencion "looped" (reutilizacion iterativa de capas), para leer estados ocultos intermedios en cada visita de capa y traducirlos a identificadores de token.
+
+El text lens mapea el estado oculto en cada visita via una transformacion de rango 32 mas la capa de salida final del modelo, devolviendo los 10 tokens mas probables para la "respuesta oculta" de una pregunta. El picture reader, para preguntas sobre imagenes que se leen en la ultima casilla de la imagen, proyecta el estado hacia un vocabulario fijo de 9.366 palabras mediante regresion ridge por visita.
+
+Su relevancia es acotada pero tecnica: documenta con detalle un metodo reproducible de lectura de representaciones intermedias en modelos con bucles, con validacion propia sobre WorkspaceBench y datos de accuratezza por dominio (51%-61% en imagenes no vistas). El repositorio ocupa 0,1 GB y se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene pesos de lentes, no la arquitectura del modelo base) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador de lectura de estados ocultos sobre un transformer con atencion looped (modelo base `thinkingmachines/Inkling-2-Mini`) |
+| Parametros totales | No disponible para el lens; el text lens usa mapas de rango 32 por visita y el picture reader mapas de rango 256 por visita mas un vocabulario de 9.366 palabras |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos de adaptador; no se documenta cuantizacion) |
+| Idiomas soportados | El text lens se entreno con preguntas en cinco estilos de prompt, incluido el formato chat, pero no se declara lista de idiomas; el picture reader cubre vocabulario de palabras en ingles (`vocab` de 9.366 palabras) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (`text_lens.safetensors`, `picture_reader.safetensors`) |
-| Modelo base | `thinkingmachines/Inkling-2-Mini` |
-| Rank de las proyecciones | 32 en la lente de texto; 256 por visita en el lector de imágenes |
-| Tamaño del repositorio | 0,0 GB |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
-La lente de texto sigue la forma de un tuned lens, inicializada desde el logit lens de partida del reto. Para cada visita `v` a una capa calcula `z = rms(h) + U_v (V_v^T rms(h)) + b_v` con rango 32, y aplica después la normalización final y la capa de salida del propio modelo. Se entrenó sobre preguntas generadas por el autor: preguntas de dos saltos a partir de plantillas, preguntas sobre nombres inventados (capital o moneda del país de una empresa o persona ficticia) y descripciones de una palabra en 30 idiomas, tanto correctas como con la palabra mal escrito. Las descripciones y nombres inventados los produjo Inkling 2 Mini a través de NDIF y solo se conservaron los casos en que el propio modelo acierta. La función de pérdida exige que la lente nombre el término intermedio de la pregunta y lo ordene por encima de las alternativas.
 
-El lector de imágenes resuelve un fallo concreto del logit lens convencional: en la última casilla de una imagen, este tiende a predecir números próximos al ancho en píxeles. El lector se entrena con regresión ridge para reproducir lo que el propio modelo responde sobre la imagen: su respuesta de una palabra a preguntas del tipo "What is the main thing in this picture?", leída en las visitas 43-46, y el logit lens plano en esas mismas visitas sobre seis casillas de la imagen. Calcula `scores = (x A_v) B_v + c_v` sobre una lista fija de palabras (`vocab`), con `x = [rms(h); rms(block state 0)]`, y devuelve el top 10. Las entradas se estandarizan variable a variable (absorbido en `A` y `c`) y cada mapa por visita se recorta a rango 256. El repositorio solo almacena pesos ajustados e identificadores de token: no incluye imágenes, descripciones ni estados capturados. Las imágenes de entrenamiento proceden de COCO 2017 val (Flickr, licencias Creative Commons) y de diagramas dibujados por el autor (emoji, colores, formas, palabras, gráficos).
+El lens de texto implementa, para cada visita de capa `v`, la funcion `z = rms(h) + U_v (V_v^T rms(h)) + b_v` con rango 32, seguida de la normalizacion final y la capa de salida del propio modelo base. Sigue la forma de un tuned lens, partiendo del starter logit lens del challenge. Se entreno sobre 2.512 preguntas propias generadas a partir de plantillas en cinco estilos de prompt: 1.256 con paso oculto igual a la respuesta, 976 preguntas de dos pasos donde el paso oculto es un puente que el modelo nunca escribe, y 280 que formulan dos preguntas sobre un mismo contexto. La funcion de perdida exige al lens nombrar el paso oculto y ordenarlo por encima de las demas opciones. Ninguna pregunta del challenge ni item de WorkspaceBench para Inkling 2 Mini entro en el ajuste. Se probaron variantes entrenadas con unas 10.000 preguntas adicionales (descripciones de palabras en 30 idiomas, con y sin erratas, y preguntas sobre nombres inventados); ninguna supero al lens final por el margen fijado de antemano, por lo que se descartaron.
 
-La distinción entre ambos lectores se hace por la longitud del bloque de estado 0, que es el embedding del token leído: en una casilla de imagen mide entre 8 y 11, mientras que en los tokens de texto comprobados (unos 10.000 casos) es de 40 o más. La regla es usar el lector de imágenes cuando el valor es inferior a 20. Los datos de entrenamiento están separados de las preguntas del reto y de los ítems de WorkspaceBench para Inkling 2 Mini, y las descripciones evitan todas las palabras que son respuesta en los conjuntos multilingües de WorkspaceBench.
+El picture reader se aplica en la ultima casilla de la imagen y proyecta `scores = (x A_v) B_v + c_v` con `x = [rms(h); rms(estado de bloque 0)]`, devolviendo el top 10 sobre un vocabulario fijo de 9.366 palabras. Se entrena para reproducir dos senales del modelo: su respuesta de una palabra a preguntas como "What is the main thing in this picture?" leida en las visitas 43-46, y el logit lens plano en esas mismas visitas sobre seis casillas de la imagen. Las entradas se estandarizan numero a numero (absorbido en `A` y `c`), el ajuste es regresion ridge y cada mapa por visita se recorta a rango 256. El conjunto de datos tiene 11.000 imagenes de cinco tipos: 5.000 fotos cotidianas de COCO 2017 val, 1.500 pinturas de WikiArt (`davanstrien/wikiart-resized`), 1.500 platos de Food-101 test (`clip-benchmark/wds_food101`), 1.500 monumentos de Google Landmarks v2 (`zguo0525/google-landmarks-v2-mini`) y 1.500 imagenes dibujadas con codigo (emoji, colores, formas, palabras y graficos). El discriminador entre imagen y texto usa la longitud de la norma del estado de bloque 0 (que es el embedding del token leido) y un vector `gate.grey` para casillas de gris medio uniforme.
 
 ## Capacidades
-- Lectura de predicciones intermedias por capa y por visita en el modelo base, devolviendo diez identificadores de token por llamada.
-- Relleno de predicciones sobre términos intermedios en preguntas de razonamiento de varios saltos (dos saltos con plantillas).
-- Recuperación de respuestas de entidades inventadas: capitales o monedas asociadas a empresas o personas ficticias.
-- Identificación de palabras a partir de descripciones en 30 idiomas, incluidas descripciones con errores ortográficos en la palabra objetivo.
-- Interpretación de preguntas sobre imágenes en la casilla final, con una lista fija de palabras de vocabulario restringido a tokens que se leen como palabras.
-- Enrutado automático entre lente de texto y lector de imágenes mediante el umbral de longitud del embedding de estado 0 (inferior a 20 frente a 40 o más).
-- No incluye generación de texto, tool calling, capacidades de agente, ni modos de razonamiento: es un artefacto de análisis, no un modelo de chat.
+
+- Lectura de estados ocultos por visita de capa en modelos con atencion looped, devolviendo 10 identificadores de token por visita.
+- Text lens: prediccion del "paso oculto" de una pregunta, cubriendo respuestas directas, puentes intermedios en preguntas de dos pasos y preguntas dobles sobre un mismo contexto.
+- Picture reader: lectura de la "respuesta" del modelo sobre una imagen en las visitas 43-46, con vocabulario de 9.366 palabras en ingles.
+- Discriminacion automatica entre casillas de texto e imagen mediante dos reglas: longitud de la norma del estado de bloque 0 menor que 20 (en las pruebas, las imagenes dieron menos de 12 en 11.400 casos y el texto 39 o mas en 56.000 preguntas) o coseno con `gate.grey` superior a 0,5 (las casillas grises dieron 0,86 o mas, mientras que ningun token de texto paso de 0,12).
+- No es un modelo generativo: no produce texto libre, no tiene tool calling ni capacidades de agente por si mismo.
+- La salida esta restringida a los identificadores de token previstos; no incluye imagenes, leyendas ni estados capturados almacenados.
 
 ## Casos de uso
-- Auditoría de razonamiento intermedio en preguntas de dos saltos: la lente permite comprobar en qué visita aparece el término intermedio esperado, lo que sirve para diagnosticar si el modelo resuelve la cadena o acierta por atajo.
-- Investigación en modelos con capas recurrentes o compartidas: al evaluar modelos donde varias capas reutilizan pesos, el logit lens plano pierde fiabilidad y esta lente ofrece una lectura calibrada por visita.
-- Seguimiento de representaciones en conjuntos multilingües: al cubrir descripciones en 30 idiomas, la lente se puede usar para comparar en qué capa se resuelve la palabra objetivo según el idioma, evitando las respuestas de WorkspaceBench mediante el filtrado aplicado en entrenamiento.
-- Análisis de preguntas sobre imágenes en modelos multimodal: el lector de imágenes sustituye una lectura degenerada (números cercanos al ancho en píxeles) por predicciones léxicas en las visitas 43-46, útil para localizar dónde el modelo decide el contenido principal de la escena.
-- Andamiaje para participantes del Looped Lens Challenge y de NDIF: los dos ficheros son un punto de partida reproducible que el leaderboard puede invocar directamente, dado que la interfaz esperada es una función en la posición de lectura que devuelve diez token ids.
-- Validación de robustez ante errores ortográficos: las descripciones con la palabra mal escrita permiten medir si la representación de destino se mantiene estable bajo ruido léxico.
-- Reproducción de experimentos: el código y las notas están publicados en un repositorio de GitHub, lo que facilita reentrenar las lentes con otros conjuntos o con otro modelo base.
+
+- Auditoria de razonamiento intermedio en modelos con bucles: aplicar el text lens sobre preguntas de dos pasos para inspeccionar el token puente que el modelo no escribe y detectar si razona o ataja. Adecuado porque el lens se entreno especificamente para nombrar y ordenar ese paso oculto.
+- Investigacion de interpretabilidad mecanistica: usar las salidas por visita (43-46 en imagenes, todas las visitas en texto) para comparar representaciones entre capas y localizar el punto donde converge la prediccion.
+- Evaluacion de modelos multimodales en tareas de grounding imagen-palabra: el picture reader permite comprobar, sin generar texto, que palabras de un vocabulario fijo emergen antes de la respuesta final, util para depurar fallos de grounding.
+- Reproduccion de experimentos del Looped Lens Challenge en NDIF: el artefacto esta disenado para que el leaderboard llame al lens en la posicion de lectura de cada pregunta una vez por visita de capa, por lo que sirve como referencia reproducible del formato de entrega.
+- Construccion de clasificadores rapidos sobre estados ocultos: la parte de picture reader, al ser una regresion ridge lineal sobre `[rms(h); rms(estado de bloque 0)]`, puede reutilizarse como sonda de clasificacion de bajo coste en pipelines de analisis.
+- Analisis de robustez a la resolucion: el comportamiento documentado frente a reescalados (46% de acierto a 0,6x, 31% a 1,6x frente al 51% en fotos sin escalar) permite disenar pruebas de sensibilidad a la resolucion en modelos de vision.
+- Inspeccion de preguntas multilingues: el lens se probo tambien con descripciones de palabras en 30 idiomas (variantes descartadas), lo que lo hace util como base para experimentos de sonda multilingue, aunque no se garantiza su cobertura final.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+El picture reader evaluado en el 20% de imagenes reservado, en la visita 44, obtiene la siguiente cobertura: porcentaje de casos en que su top 10 contiene una de las tres palabras de respuesta principales del propio modelo.
+
+| Tipo de imagen | Precisión (top 10 contiene top 3 del modelo) |
+|---|---|
+| Fotos (COCO 2017 val) | 51% |
+| Pinturas (WikiArt) | 61% |
+| Platos (Food-101) | 61% |
+| Monumentos (Google Landmarks v2) | 47% |
+| Imagenes dibujadas con codigo | 58% |
+| Referencia: lista fija de las 10 palabras mas frecuentes | 12% |
+
+Robustez a reescalado en fotos: 46% a 0,6 veces el tamano original y 31% a 1,6 veces. Generalizacion cruzada entre dominios (entrenando solo con un subconjunto de tipos): 4% en pinturas entrenando solo con fotos; 3% en platos entrenando con fotos y pinturas; 9% en monumentos entrenando con esos tres tipos ya incluidos. El texto del autor indica que el lens de texto final no fue superado por las variantes con ~10.000 preguntas adicionales, segun la metrica propia sobre las preguntas publicas de WorkspaceBench para Inkling 2 Mini, pero no se publican cifras numericas de esa comparacion.
 
 ## Requisitos de hardware
-- Los dos ficheros contienen únicamente pesos ajustados de baja dimensión (rango 32 para la lente de texto y rango 256 por visita para el lector de imágenes), por lo que su huella en memoria es pequeña; el tamaño del repositorio declarado es de 0,0 GB.
-- El coste dominante no es la lente, sino el modelo base `thinkingmachines/Inkling-2-Mini`, para el que no se ha facilitado tamaño, capas ni contexto en la información disponible; la VRAM necesaria para la inferencia depende por completo de ese dato, que no está disponible.
-- No se especifican GPU recomendadas ni se confirma compatibilidad con GPU de consumo (RTX 4090 u otras) para el modelo base; no disponible.
-- El flujo de ejecución previsto no es un servidor de inferencia local, sino NDIF, que invoca la función de la lente en la posición de lectura; no se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI.
-- No se han publicado cifras de latencia ni de throughput. El cálculo de la lente por visita es una suma más dos productos matriciales de rango bajo, pero la latencia observada vendrá determinada por el acceso remoto a NDIF y por el coste de ejecutar el modelo base.
+
+- El repositorio ocupa 0,1 GB; los pesos son adaptadores safetensors, no un modelo completo.
+- VRAM precisa para el lens: no disponible. No obstante, al ser mapas de rango 32 (text lens) y rango 256 (picture reader) sobre estados del modelo base, el coste anadido es despreciable frente al modelo base; la VRAM dominante la determina `thinkingmachines/Inkling-2-Mini`.
+- GPU recomendadas para el conjunto (lens mas modelo base): no disponibles. El lens en si puede ejecutarse en cualquier GPU que aloje el modelo base, incluida una consumer con memoria suficiente para Inkling 2 Mini, o en NDIF si se usa el flujo del challenge.
+- Opciones de despliegue: invocacion via NDIF (el leaderboard llama al lens en la posicion de lectura de cada pregunta, una vez por visita de capa) o ejecucion local con librerias de safetensors y el codigo del repositorio `prajvalrasik/looped-lens-experiments`. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de artefacto | Modelo base | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Base | Parametros del adaptador | Vocabulario de salida | Licencia |
 |---|---|---|---|---|---|
-| `Inaloop/looped-lens-readers` | Dos lentes (texto e imagen) | `thinkingmachines/Inkling-2-Mini` | MIT | Hugging Face, 0 descargas | Rango 32 en texto, 256 por visita en imagen; enrutado por longitud de estado 0 |
-| `speediedan/looped-lens-*` (interpretune) | Lentes para preguntas sobre imágenes | No disponible | No disponible | Hugging Face | Citado por el autor como fuente del método de lectura en posición de imagen |
-| `david-vodopija/inkling2-translator-lens` | Lente de traducción | No disponible | No disponible | Hugging Face | Citado por el autor como fuente del método de lectura en posición de imagen |
-| Logit lens de partida del reto | Lente base | No disponible | No disponible | NDIF | Punto de partida del que deriva la lente de texto; se degrada en casillas de imagen |
+| `Inaloop/looped-lens-readers` | Text lens + picture reader | Inkling-2-Mini | Rango 32 por visita (texto), rango 256 por visita (imagen) | 10 tokens por visita; 9.366 palabras en imagen | MIT |
+| `speediedan/looped-lens-*` (interpretune) | Lenses para el challenge | Inkling-2-Mini | No disponible | No disponible | No disponible |
+| `david-vodopija/inkling2-translator-lens` | Translator lens | Inkling-2-Mini | No disponible | No disponible | No disponible |
+
+Los dos ultimos se citan en la model card como fuente de las zonas de lectura para las preguntas sobre imagenes; no se documentan en la informacion disponible sus especificaciones concretas. No hay otros lenses publicados comparables en los datos proporcionados.
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: no puede usarse como chatbot, para generar código ni como agente. Quien busque un modelo para producción debe acudir al modelo base `thinkingmachines/Inkling-2-Mini`.
-- El entrenamiento y la validación se hicieron sobre preguntas propias del autor; no se pública ninguna métrica cuantitativa que muestre la calidad de la lente frente al logit lens plano ni frente a otras entradas del reto.
-- La lista de palabras del lector de imágenes es fija (`vocab`), restringida a tokens que se leen como palabras, y no cubre preguntas abiertas por debajo de esa lista.
-- El enrutado entre texto e imagen depende de un umbral empírico (longitud del embedding de estado 0 inferior a 20) verificado sobre unos 10.000 tokens de texto; pueden existir dominios no comprobados donde el umbral falle.
-- Las visitas 43-46 asumen una profundidad concreta del modelo base; si el modelo cambia de número de capas o de patrón de recurrencia, el lector de imágenes deja de ser aplicable tal como está.
-- Las descripciones de entrenamiento se generaron con el propio modelo evaluado y solo se conservaron los aciertos, lo que introduce un sesgo de selección hacia los casos fáciles para Inkling 2 Mini.
-- El modelo base y su licencia no se detallan en la información disponible; aunque la licencia de este repositorio es MIT, las condiciones de uso del modelo base deben comprobarse por separado antes de cualquier explotación comercial.
-- Los pesos no contienen datos personales ni imágenes, pero las imágenes usadas en el ajuste proceden de COCO 2017 val (Flickr, Creative Commons) y de diagramas del autor; la licencia MIT del repositorio no reextiende derechos sobre ese material original.
-- El repositorio tiene 0 descargas y 0 likes y se publicó el mismo día de esta ficha, por lo que no hay evidencia independiente de funcionamiento fuera del entorno del autor.
+
+- Es un artefacto de interpretabilidad, no un generador: no debe desplegarse como sustituto de un modelo de lenguaje; su utilidad depende del modelo base Inkling 2 Mini y de la version de atencion looped con la que se entrene.
+- El picture reader solo reconoce los tipos de imagen vistos en entrenamiento: entrenado en un dominio, generaliza muy mal a otros (4% en pinturas con solo fotos; 3% en platos con fotos y pinturas; 9% en monumentos con esos tres tipos).
+- Sensibilidad a la escala de la imagen: el acierto cae de 51% a 46% con 0,6x y a 31% con 1,6x en fotos.
+- Discriminador texto/imagen con casos borde: las casillas de gris medio uniforme tienen longitudes de 21 a 57, dentro de un rango que no cumple ni la regla de longitud (menor que 20) ni, en algunos casos, la del coseno con `gate.grey` (0,86 o mas); se documenta la regla de coseno superior a 0,5 para cubrirlos, pero cualquier imagen fuera de esos patrones podria misclasificarse.
+- Las preguntas evaluadas del challenge no se publican, por lo que el rendimiento en el conjunto oficial es desconocido.
+- Vocabulario del picture reader limitado a 9.366 palabras en ingles; no cubre otros idiomas ni palabras fuera de la lista.
+- Text lens entrenado solo en cinco estilos de prompt y en preguntas generadas por plantillas: el rendimiento fuera de ese formato no esta evaluado.
+- Riesgo de alucinacion del lens: es una sonda estadistica; sus tokens no son verificaciones fidedignas del "razonamiento" real del modelo.
+- Licencia MIT del repositorio, pero el uso en produccion esta sujeto a la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, no disponible en los datos proporcionados.
+- Repositorio recien creado (29 de diciembre de 2026), con 0 descargas y 1 like: no hay evidencia de uso comunitario ni mantenimiento continuado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Inaloop/looped-lens-readers
+
+- Modelo en Hugging Face: https://huggingface.co/Inaloop/looped-lens-readers
+- Challenge: https://ndif.us/looped-lens-challenge/
+- Codigo y notas: https://github.com/prajvalrasik/looped-lens-experiments
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de código y notas: https://github.com/prajvalrasik/looped-lens-experiments
-- Looped Lens Challenge (NDIF): https://ndif.us/looped-lens-challenge/
-- Lentes de interpretune: https://huggingface.co/speediedan (perfil; modelos `speediedan/looped-lens-*` citados en la model card)
-- Lente de traducción de David Vodopija: https://huggingface.co/david-vodopija/inkling2-translator-lens
-- Conjunto de imágenes COCO: https://cocodataset.org
-- Artículo relacionado sobre expertos compartidos en MoE: https://arxiv.org/html/2606.16825v1
+- Lenses referenciados: `speediedan/looped-lens-*` y `david-vodopija/inkling2-translator-lens` (repositorios de Hugging Face)
+- Datasets de imagenes usados: cocodataset.org (COCO 2017 val), `davanstrien/wikiart-resized`, `clip-benchmark/wds_food101`, `zguo0525/google-landmarks-v2-mini`

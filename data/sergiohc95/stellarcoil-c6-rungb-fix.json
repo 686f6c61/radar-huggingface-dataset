@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "SergioHC95/stellarcoil-c6-rungb-fix",
+  "slug": "sergiohc95-stellarcoil-c6-rungb-fix",
+  "author": "SergioHC95",
+  "url": "https://huggingface.co/SergioHC95/stellarcoil-c6-rungb-fix",
+  "created_at": "2027-01-01T16:10:38.000Z",
+  "updated_at": "2027-01-01T16:10:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "coilstellaration",
+    "stellarator",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16059504,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

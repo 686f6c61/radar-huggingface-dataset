@@ -2,88 +2,94 @@
 
 ## Resumen
 
-GLaDOS RU — Qwen3-TTS 12Hz 0.6B es un modelo de síntesis de voz (text-to-speech) con clonación de voz, especializado en ruso y basado en `Qwen3-TTS-12Hz-0.6B-Base` de Qwen. Lo publica el usuario FluorByte en Hugging Face y reproduce el timbre de GLaDOS de la localización oficial rusa de Portal 2. El problema que resuelve es la generación de voz en ruso con una identidad de voz concreta y estilo de personaje, algo que los modelos TTS genéricos no cubren sin adaptación fina.
+GLaDOS RU es un modelo de texto a voz (TTS) en ruso, adaptado a la voz del personaje GLaDOS de la localización oficial rusa de Portal 2, sobre la base de Qwen3-TTS-12Hz-0.6B. Lo publica FluorByte en Hugging Face y se distribuye bajo licencia Apache 2.0. El modelo resuelve la síntesis de voz con clonación de referencia para ruso, con soporte secundario de inglés, sobre una arquitectura de tipo talker con cuantización discreta de 12 Hz.
 
-Técnicamente es un fine-tuning con LoRA (r=32, α=64) sobre el modelo base, con el adaptador fusionado de vuelta en `model.safetensors` en formato bf16. El modelo se distribuye en modalidad Base/ICL voice clone: la inferencia exige un audio de referencia (`refs/ref_multi_4lines_22s.wav`) junto con su transcripción, que ya se incluye en el repositorio. El repo ocupa unos 2,5 GB, de los cuales 1,83 GB son pesos del talker y 0,68 GB el tokenizador de voz a 12 Hz.
+Técnicamente es un fine-tune con LoRA (r=32, α=64) integrado en los pesos base, manteniendo congelados el modelo base y el codificador de hablante. El repositorio pesa unos 2,5 GB e incluye el checkpoint en bf16, un tokenizador de voz a 12 Hz y un fichero de audio de referencia obligatorio para la clonación de voz.
 
-Su relevancia ahora es doble: por un lado, demuestra que con un dataset pequeño (1379 réplicas de Portal 2 en ruso) y dos épocas de LoRA se puede obtener un clon de voz utilizable; por otro, deja muy clara la separación entre la licencia del código y los pesos (Apache-2.0) y los derechos del personaje y de la actriz de doblaje (Valve), que no se ceden.
+La relevancia actual reside en que ofrece un TTS ruso con identidad vocal muy concreta (GLaDOS) en un tamaño compacto, desplazable en GPU de consumo con alrededor de 3,5 GB de VRAM, e integrable en pipelines mediante la API de Python de Qwen3-TTS y un runner CLI incluido.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-TTS 12Hz (talker + tokenizador de voz a 12 Hz) con adaptador LoRA fusionado; modalidad Base/ICL voice clone |
-| Parametros totales | No disponible con verificación (el ID del modelo indica 0.6B; el recuento de parámetros no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ruso (principal), inglés |
-| Licencia | Apache-2.0 para código y pesos derivados; el audio de referencia y el personaje GLaDOS quedan fuera de la licencia |
-| Formato de pesos | safetensors (`model.safetensors` en bf16) + `speech_tokenizer/` en 12 Hz |
+| Arquitectura | Talker de Qwen3-TTS (12 Hz) con LoRA integrado sobre el modelo base; incluye `speech_tokenizer` a 12 Hz y codificador de hablante congelado |
+| Parametros totales | no disponible (el nombre del modelo indica 0.6B, sin verificar en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en bf16) |
+| Idiomas soportados | ruso (principal), inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, bf16) + tokenizador de voz en subcarpeta `speech_tokenizer/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen3-TTS-12Hz-0.6B-Base`, un TTS neuronal de Qwen que opera con un tokenizador de voz a 12 Hz (0,68 GB en el repo) y un componente "talker" que genera los tokens de audio. Sobre esa base se entrenó un adaptador LoRA con rango 32 y α=64, tasa de aprendizaje 1e-4, durante 2 épocas sobre 1379 réplicas del doblaje ruso de Portal 2. La base y el `speaker_encoder` se mantuvieron congelados durante el entrenamiento, y el adaptador se fusionó después en `model.safetensors`.
+El modelo parte de `Qwen3-TTS-12Hz-0.6B-Base`, un TTS de Qwen3 que genera tokens de habla a 12 Hz y opera en modo Base/ICL, es decir, con clonación de voz mediante un prompt de referencia (audio más su transcripción). Sobre esa base se aplicó un LoRA con rango 32 y α=64, tasa de aprendizaje 1e-4, durante 2 épocas sobre 1379 réplicas en ruso extraídas de Portal 2. El modelo base y el `speaker_encoder` permanecieron congelados durante el entrenamiento, y los pesos LoRA se fusionaron posteriormente en `model.safetensors`.
 
-El resultado se exporta en modalidad Base (ICL, `tts_model_type=base`), en la que el modelo no tiene una voz fija implícita sino que clona la voz a partir de un audio de referencia y su transcripción. En este repo la referencia es `refs/ref_multi_4lines_22s.wav` (cuatro líneas, unos 22 segundos), acompañada de `refs/manifest.json` con el texto. El repo incluye además `refs/prompt_ref_multi_4lines_22s.pt` como prompt de voice clone ya precalculado. No se documenta el número de tokens de entrenamiento ni el uso de RLHF/DPO.
+No se documentan el número de tokens de habla utilizados ni detalles del dataset más allá de las 1379 réplicas. Tampoco se indica si hubo etapas de alineación preferente (RLHF/DPO) adicionales; el entrenamiento descrito es exclusivamente supervisado con LoRA. El modelo mantiene el formato ICL y requiere en inferencia el fichero `refs/ref_multi_4lines_22s.wav` junto con su texto, que ya se incluyen en el repositorio.
 
 ## Capacidades
 
-- Síntesis de voz en ruso con clonación de una voz concreta a partir de un audio de referencia y su transcripción.
-- Síntesis en inglés además del ruso, según los idiomas declarados.
-- Control por prompt de texto: el texto de entrada se convierte en audio WAV, con modo no streaming (`non_streaming_mode=True`) y control de longitud mediante `max_new_tokens`.
-- Integración mediante API Python (`Qwen3TTSModel`, `create_voice_clone_prompt`, `generate_voice_clone`) y mediante un runner CLI (`run_local.py`) con modo de una frase y modo interactivo.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
-- No se documenta modo de razonamiento ("thinking") ni etiquetas think.
+- Síntesis de voz en ruso a partir de texto, con inglés como idioma secundario.
+- Clonación de voz por referencia (ICL): usa un audio de referencia y su transcripción para reproducir la identidad vocal de GLaDOS.
+- Generación en modo no streaming (`non_streaming_mode=True`) devolviendo arrays de audio y frecuencia de muestreo.
+- Interfaz por línea de comandos mediante `run_local.py`, con modo de frase única e interactivo.
+- Integración programática mediante la API `Qwen3TTSModel` de la librería `qwen-tts` (`create_voice_clone_prompt`, `generate_voice_clone`).
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni visión; es un modelo exclusivamente de TTS.
 
 ## Casos de uso
 
-- Doblaje o locución en ruso con timbre de personaje para vídeos y mods no comerciales: se usa `generate_voice_clone` con la referencia incrustada en `refs/` y el texto en ruso; adecuado para pruebas de doblaje y contenido personal.
-- Pruebas de integración de un TTS con clonación en pipelines de audio: el runner CLI permite generar un WAV por frase y verificar la cadena `qwen_tts` → `soundfile` antes de escalar a otro modelo o a la nube.
-- Asistentes de voz o mods de videojuegos en entorno personal: el modelo mantiene el timbre de GLaDOS con WER ≈ 0,12 y similitud ECAPA ≈ 0,77, suficiente para prototipos de diálogo.
-- Generación de voces de relleno en ruso para prototipos de locución: al ser un TTS en bf16 con ~3,5 GB de pico de VRAM, se puede ejecutar en una GPU de gama media de escritorio.
-- Investigación sobre fine-tuning con LoRA en TTS: el repo sirve de referencia reproducible (r=32, α=64, 2 épocas, 1379 réplicas) para medir cuánto dato y cuántas épocas hacen falta para clonar un timbre.
-- Pruebas de calidad de pronunciación en ruso: el modelo permite medir WER y errores de acento sobre textos controlados, aunque no entiende símbolos de acento.
-- Demostraciones ilegales o impersonación: no es un caso de uso permitido; el autor restringe `refs/` a uso personal no comercial.
+- Doblaje de personajes en escenas concretas: con el audio de referencia del repositorio se generan líneas en ruso manteniendo la voz de GLaDOS, útil para prototipos de localización de contenido audiovisual.
+- Assistentes de voz personalizados en ruso: el modelo permite dotar a un bot de una voz identificable y consistente, con salida WAV generada por lotes en modo interactivo.
+- Prototipado de voces de personaje para videojuegos o mods: al ser un LoRA sobre una base de 0.6B y Apache 2.0, se puede ajustar o reentrenar la voz para nuevos personajes reutilizando el mismo pipeline.
+- Generación de avisos y locuciones en ruso: el runner CLI permite producir ficheros WAV por línea de texto, integrándose en scripts de automatización.
+- Pruebas de calidad de clonación de voz: el repositorio incluye una referencia fija y métricas publicadas (WER ≈ 0.12, similitud ECAPA ≈ 0.77) que permiten comparar resultados frente a otras configuraciones.
+- Experimentación académica en TTS ligero: para estudiar el impacto de LoRA en modelos TTS de 12 Hz o comparar estrategias de clonación en ruso sobre hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas propias de calidad de voz:
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card sí proporciona métricas propias de evaluación de calidad de voz:
 
 | Metrica | Valor |
 |---|---|
-| WER | ≈ 0,12 |
-| Similitud de voz (coseno ECAPA con el centroide del timbre) | ≈ 0,77 (0,81–0,83 en réplicas del dataset) |
-| RTF en GTX 1650 | ≈ 8–9 (sin tiempo real por hardware) |
-| Pico de VRAM (bf16) | ≈ 3,5 GB |
+| WER | ≈ 0.12 |
+| Similitud de voz (coseno ECAPA con centroide) | ≈ 0.77 |
+| Similitud de voz en réplicas vivas del dataset | 0.81–0.83 |
+| RTF en GTX 1650 | ≈ 8–9 |
 
 ## Requisitos de hardware
 
-- VRAM: pico ≈ 3,5 GB en bf16; tras cargar el modelo deben quedar libres al menos ≈ 0,9 GB. No se han documentado cuantizaciones alternativas.
-- GPU: funciona en GTX 1650 (Turing) con `bf16` + `sdpa`; en esa arquitectura fp16 provoca NaN por desbordamiento. En GPU con Tensor Cores el rendimiento será mayor, pero no se documenta cuánto.
-- Consumidor: sí cabe en GPUs de gama de entrada con al menos ~4 GB libres (GTX 1650 o superior); si el escritorio usa GPU para el navegador u otros procesos puede haber OOM.
-- Despliegue: API Python de `qwen_tts` con `Qwen3TTSModel.from_pretrained` y `device_map="cuda:0"`, más el runner `run_local.py` (CLI e interactivo). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia/throughput: RTF ≈ 8–9 en GTX 1650; no hay datos para otras GPU ni para cuantizaciones.
+- VRAM estimada: pico de unos 3,5 GB en bf16; el autor recomienda dejar al menos unos 0,9 GB libres tras la carga del modelo.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte de bf16 y atención SDPA; el autor lo ha probado en una GTX 1650 (Turing). En GPUs con Tensor Cores la generación será más rápida que el RTF ≈ 8–9 citado para Turing.
+- Cabe en GPU de consumo: sí, en bf16 con alrededor de 3,6–4 GB libres; en Turing (GTX 1650) es obligatorio usar bf16 y SDPA, ya que fp16 produce desbordamiento y NaNs.
+- Opciones de despliegue: script `run_local.py` incluido en el repositorio y la librería `qwen-tts` (API `Qwen3TTSModel`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en GTX 1650 el RTF es de aproximadamente 8–9, sin tiempo real por hardware; no se dan cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks ni de modelos comparables en la información proporcionada; se indica como no disponible.
+No se han identificado modelos comparables con información detallada en la documentación disponible. La única referencia directa es el modelo base sobre el que se construye este fine-tune:
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLaDOS RU (este modelo) | ~0.6B (según nombre, sin verificar) | no disponible | ru, en | Apache 2.0 | Hugging Face, repo 2,5 GB |
+| Qwen3-TTS-12Hz-0.6B-Base | ~0.6B (según nombre, sin verificar) | no disponible | no disponible en esta ficha | no disponible en esta ficha | Base upstream de este fine-tune |
 
 ## Limitaciones y advertencias
 
-- El audio de referencia `refs/ref_multi_4lines_22s.wav` y los derechos del personaje GLaDOS pertenecen a Valve y a la actriz de doblaje: quedan fuera de Apache-2.0 y solo se permiten para uso personal no comercial; no se pueden vender, republicar ni usar para suplantación.
-- La licencia Apache-2.0 se aplica al código (`run_local.py`) y a los pesos derivados, no a `refs/` ni a materiales derivados del personaje.
-- Sin la referencia `refs/ref_multi_4lines_22s.wav` la voz resultante es distinta; el autor indica que no se debe borrar `refs/`.
-- Riesgo de alucinación/errores de pronunciación: el modelo comete errores ocasionales de acento; no entiende símbolos de acento y deforma las palabras si se añaden.
-- WER ≈ 0,12 y similitud ECAPA ≈ 0,77: calidad adecuada para prototipos, no se garantiza para producción sin evaluación propia.
-- No hay tiempo real por hardware: RTF ≈ 8–9 en GTX 1650.
-- Solo ruso (principal) e inglés; no se documenta soporte de otros idiomas ni de emociones o prosodia controlada.
-- La ventana de contexto y el límite de longitud del texto de entrada no están documentados.
-- No se documentan cuantizaciones ni formatos distintos de bf16, lo que limita su despliegue en entornos sin GPU.
-- En Turing es obligatorio usar bf16 y `sdpa`; fp16 produce NaN.
+- El modelo depende del fichero de referencia `refs/ref_multi_4lines_22s.wav`; sin él, la voz generada cambia.
+- No admite marcas de acento ni símbolos especiales: la model card indica que los símbolos de acentuación no se interpretan y degradan las palabras.
+- Se documentan errores puntuales en la sílaba tónica.
+- La precisión de transcripción es limitada (WER ≈ 0.12) y la similitud de voz (≈ 0.77) es inferior a la de las réplicas originales (0.81–0.83).
+- Rendimiento lejos de tiempo real en GPU modesta (RTF ≈ 8–9 en GTX 1650).
+- En GPUs Turing es necesario bf16 + SDPA; fp16 provoca NaNs.
+- El uso con memoria GPU parcialmente ocupada puede causar OOM por el pico de ~3,5 GB.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la voz clonada corresponde a un personaje de videojuego y el aviso sobre derechos de la propiedad intelectual del personaje recae en el usuario.
+- La tarjeta no documenta contextos máximos de texto ni límites de longitud de entrada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FluorByte/glados-ru-qwen3-tts-0.6b
-- Qwen3-TTS (base): no disponible en la información proporcionada
-- Otros enlaces relevantes (papers, blogs, repos, demos): no disponibles en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/FluorByte/glados-ru-qwen3-tts-0.6b
+- Documentación e instalación de la librería `qwen-tts` (referida en la model card): no se proporciona enlace en la información disponible.
+- Modelo base `Qwen3-TTS-12Hz-0.6B-Base`: no se proporciona enlace en la información disponible.
+- Paper, blog o demo: no se proporcionan enlaces en la información disponible.

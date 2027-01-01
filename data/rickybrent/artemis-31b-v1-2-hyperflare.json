@@ -9,11 +9,11 @@
   "license": "apache-license-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
-    "flare",
     "hyperflare",
+    "flare",
     "gemma-4",
     "artemis",
     "bf16",

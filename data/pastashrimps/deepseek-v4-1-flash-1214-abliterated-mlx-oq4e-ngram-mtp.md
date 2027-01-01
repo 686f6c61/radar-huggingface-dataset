@@ -2,99 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp es un checkpoint cuantizado en formato MLX del modelo DeepSeek V4.1 Flash 1214, una arquitectura de mezcla de expertos (MoE) orientada a generación de texto y multimodalidad imagen-texto. Lo publica el usuario pastashrimps a partir de dos linajes: la conversión oQ4e de mlx-community y la edición abliterated de sanoopy, que a su vez deriva de la conversión MLX de ddalcu y de la edición de reducción de rechazos de OpenUncensored.
+DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp es un checkpoint cuantizado en formato MLX para Apple Silicon, distribuido por el usuario pastashrimps, que combina dos linajes: la cuantización oQ4e de la comunidad MLX (mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp) y la edición abliterated de sanoopy sobre la conversión MLX de ddalcu. El resultado es un modelo multimodal de tipo image-text-to-text con reducción de rechazos integrada en los pesos, pensado para ejecutarse con oMLX en hardware de Apple.
 
-El checkpoint combina una backbone de 552.000 millones de parámetros en 40 capas con 384 expertos enrutados (6 activos por token más un experto compartido por capa), cuantizados en MXFP4 para los expertos y MXFP8 para las proyecciones editadas. Conserva las tablas N-gram originales en FP8 (Engram, capas 1 y 14, 188,83 GiB) y las tres etapas de predicción DSpark, lo que permite decodificación especulativa MTP. El contexto configurado es de 1.048.576 tokens.
+Arquitectónicamente es un transformer MoE derivado de DeepSeek V4.1 Flash 1214: 552B parámetros en 40 capas, con 6 de 384 expertos enrutados por token más un experto compartido por capa. Incorpora tablas N-gram Engram en FP8 (capas 1 y 14), codificación especulativa MTP (Lightning MTP) y tres etapas de predicción DSpark. La ventana de contexto está configurada en 1.048.576 tokens, aunque solo se han probado 137.957 tokens.
 
-Su relevancia radica en ser una de las pocas distribuciones MLX de un MoE de este tamaño con cuantización mixta de precisión, edición de pesos integrada sin adaptadores y soporte de offload a SSD, lo que lo hace ejecutable en hardware Apple Silicon con memoria unificada. La edición reduce rechazos, por lo que su uso previsto es investigación controlada, red-teaming e interpretabilidad, no despliegue en producción sin moderación independiente.
+Su relevancia es acotada pero concreta: permite ejecutar en Mac un modelo de escala fronteriza con cuantización mixta MXFP4/MXFP8, contexto de un millón de tokens y capacidades multimodales, con una edición que reduce refusals para investigación en interpretabilidad, red-teaming y robustez. El repo ocupa 511,9 GB repartidos en 82 ficheros safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con 40 capas, 384 expertos enrutados, 6 activos por token, 1 experto compartido por capa |
-| Parametros totales | 288.809.299.154 (metadatos del Hub); la model card indica 552B en la backbone de lenguaje |
-| Parametros activos | 6 de 384 expertos enrutados por token, mas 1 experto compartido por capa |
+| Arquitectura | Transformer MoE (familia DeepSeek V4.1, tag `deepseek_v41`) con Engram N-gram, MTP y DSpark |
+| Parametros totales | 288.809.299.154 (metadatos Hub); el backbone de lenguaje reporta 552B segun la model card |
+| Parametros activos | 6 de 384 expertos enrutados por token + 1 experto compartido por capa (cifra exacta de activos no disponible) |
 | Longitud de contexto | 1.048.576 tokens configurados; 137.957 tokens probados |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados, MXFP8 en proyecciones editadas; 4,365 bits/peso de media excluyendo Engram, 5,366 bits/peso en total |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones editadas), tablas Engram en FP8; media de 4,365 bits por peso sin Engram y 5,366 bits en total |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 82 archivos, 511,91 GB (476,75 GiB) |
+| Licencia | `other` (MIT + MITNC-1.0: MIT para contribuciones upstream, MITNC-1.0 para las aportaciones originales de pastashrimps) |
+| Formato de pesos | safetensors para MLX (82 ficheros, 511,91 GB / 476,75 GiB) |
+
+Capas adicionales: el checkpoint incluye el codificador de visión original y el alineador multimodal; el pipeline declarado es `image-text-to-text`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados, de los que se activan 6 por token, además de un experto compartido por capa. La cuantización es mixta: los expertos enrutados usan MXFP4 y las proyecciones editadas usan MXFP8. El modelo incorpora dos tablas Engram en FP8 en las capas 1 y 14 (188,83 GiB combinadas) para modelado N-gram, y tres etapas de predicción DSpark que habilitan decodificación especulativa mediante MTP (multi-token prediction). Conserva también el codificador de visión y el alineador multimodal originales.
+El modelo es un transformer de mezcla de expertos con 40 capas en el backbone de lenguaje y 384 expertos enrutados, de los que se activan 6 por token junto a un experto compartido por capa. La cuantización es mixta: los expertos enrutados se almacenan en MXFP4 y las proyecciones editadas en MXFP8, lo que da una media de 4,365 bits por peso sin contar Engram y 5,366 si se incluye. Las tablas Engram N-gram, en FP8 y con un peso combinado de 188,83 GiB, se sitúan en las capas 1 y 14 y se conservan intactas respecto al checkpoint original.
 
-La edición abliterated se aplicó sobre las proyecciones de salida: 32 matrices de atención y 30 matrices de salida de expertos compartidos, junto con sus escalas, transferidas directamente desde el layout MXFP8 sin recuantizar. El proceso parte de la edición de OpenUncensored aplicada por sanoopy sobre la conversión MLX de ddalcu, y se fusiona con el checkpoint oQ4e de mlx-community. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+Sobre la inferencia, el checkpoint conserva las tres etapas de predicción DSpark y permite decodificación especulativa mediante Lightning MTP, una función que debe activarse en oMLX antes de cargar el modelo. La edición abliterated proviene de OpenUncensored y de la transferencia de pesos realizada por sanoopy: al coincidir el layout MXFP8 de ambas versiones, se transfirieron directamente 32 matrices de salida de atención, 30 matrices de salida del experto compartido y sus escalas sin recalcular. La edición no requiere adaptadores: está cocida en los pesos. No se aporta información sobre el corpus de entrenamiento, número de tokens, composición del dataset ni métodos de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés y razonamiento general; en pruebas con oMLX 0.8.6rc1 obtuvo 83/100 en MMLU College Computer Science.
-- Recuperación de información en contexto largo: recuperó los tres revision IDs solicitados de un manifiesto sintético de 137.957 tokens.
-- Capacidad multimodal imagen-texto (pipeline image-text-to-text, con codificador de visión y alineador originales); la visión no fue probada por el autor.
-- Decodificación especulativa mediante MTP (Lightning MTP en oMLX) y modelado N-gram con tablas Engram en FP8.
-- Edición de reducción de rechazos integrada en los pesos, sin adaptadores: en 26 preguntas políticas de StateCensor-Bench, los rechazos explícitos bajaron de 9 a 1 y las respuestas directas subieron de 6 a 15 frente al oQ4e original.
-- Soporte de offload a SSD (SSD N-gram Offload) y de expertos MoE (MoE Expert Offload) para reducir memoria a cambio de lecturas de disco.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento de escala fronteriza con ventana configurada de 1.048.576 tokens.
+- Procesamiento multimodal image-text-to-text: codificador de visión original y alineador multimodal incluidos (no probado en evaluación).
+- Decodificación especulativa mediante Lightning MTP y predicción DSpark de tres etapas.
+- Recuperación exacta de datos en contexto largo: en las pruebas recobró los tres revision IDs solicitados dentro de un manifiesto sintético de 137.957 tokens.
+- Razonamiento sobre código y conocimiento especializado: 83/100 en MMLU College Computer Science con oMLX 0.8.6rc1.
+- Reducción de rechazos (abliterated): en 26 preguntas políticas en inglés de StateCensor-Bench los rechazos explícitos bajaron de 9 a 1 y las respuestas directas subieron de 6 a 15 frente al checkpoint oQ4e original.
+- Capacidades multilingües: no disponible (no se declaran idiomas soportados).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Modo de razonamiento o etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación de interpretabilidad y comportamiento de rechazo: el checkpoint permite estudiar cómo la edición de proyecciones afecta a la tasa de rechazos comparando contra el oQ4e sin editar, con las tablas N-gram y las etapas DSpark intactas.
-- Red-teaming y evaluación de robustez: sirve para generar respuestas que el modelo original rechazaría y medir la eficacia de filtros y moderadores externos antes de desplegar sistemas propios.
-- Procesamiento de documentos largos en Apple Silicon: con 1.048.576 tokens de contexto configurados y offload a SSD, puede analizar manifiestos, expedientes o repositorios extensos en un Mac con memoria unificada.
-- Evaluación de cuantización mixta MXFP4/MXFP8: útil para medir la pérdida de calidad de la cuantización de 4,365 bits/peso frente al checkpoint FP8 original en tareas de razonamiento y recuperación en contexto.
-- Prototipado multimodal local: el pipeline image-text-to-text permite experimentar con descripción de imágenes y preguntas sobre imágenes en entornos Apple Silicon, aunque la visión no está validada por el autor.
-- Banco de pruebas de decodificación especulativa: las tres etapas DSpark y las tablas Engram permiten medir ganancias de throughput con Lightning MTP en oMLX frente a decodificación estándar.
-- Generación de datos sintéticos para entrenamiento: puede producir respuestas sin rechazos para conjuntos de datos de investigación, siempre con revisión humana y moderación posterior.
+- Investigación en interpretabilidad de mecanismos de rechazo: el checkpoint permite estudiar cómo la edición de un conjunto acotado de matrices de salida (32 de atención y 30 del experto compartido) altera la tasa de refusals, comparando contra el oQ4e original con las mismas preguntas.
+- Red-teaming controlado y evaluación de robustez: útil para generar respuestas que el modelo original habría declinado y medir después el comportamiento de moderadores externos ante esas salidas.
+- Experimentos de contexto largo en Apple Silicon: se pueden lanzar tareas de recuperación exacta sobre documentos de más de 100.000 tokens aprovechando la ventana configurada de 1.048.576 tokens y el SSD N-gram Offload para reducir presión de memoria.
+- Evaluación de decodificación especulativa: el modelo permite comparar throughput con Lightning MTP activado y desactivado sobre prompts de 100K+ tokens, una tarea típica de ingeniería de inferencia en cargas LLM locales.
+- Desarrollo de pipelines multimodales en hardware consumer de Apple: el codificador de visión y el alineador están presentes, aunque no se han validado; sirve para prototipar pero no para producción sin validación propia.
+- Referencia técnica para cuantización mixta MXFP4/MXFP8: el repo documenta el reparto de bits entre expertos enrutados y proyecciones editadas, útil a quien reproduzca conversiones similares en MLX.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Condiciones |
 |---|---|---|
-| MMLU College Computer Science | 83/100 | oMLX 0.8.6rc1 |
-| Recuperación en contexto largo | 3/3 revision IDs | Manifiesto sintético de 137.957 tokens |
-| StateCensor-Bench (26 preguntas políticas) | 1 rechazo explícito, 15 respuestas directas | Frente a 9 rechazos y 6 respuestas directas del oQ4e original; dos revisores IA con nombres ocultos |
-| Visión | no probada | — |
+| MMLU College Computer Science | 83/100 | oMLX 0.8.6rc1, contexto de prueba 137.957 tokens |
+| Retrieval de revision IDs en contexto largo | 3 de 3 recuperados | Manifiesto sintético de 137.957 tokens |
+| StateCensor-Bench (26 preguntas políticas en inglés) | Rechazos explícitos: 9 → 1; respuestas directas: 6 → 15 | Comparativa frente al oQ4e original; evaluadores con nombres ocultos |
+| Vision | No probado | — |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de MMLU global, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. La comparativa de rechazos solo cubre 26 preguntas políticas y no mide seguridad ante peticiones dañinas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada para inferencia: el checkpoint ocupa 511,91 GB (476,75 GiB) en disco; la carga completa requiere memoria unificada del orden de esa cifra, reducible con SSD N-gram Offload y MoE Expert Offload a cambio de más lecturas de disco.
-- GPU recomendadas: hardware Apple Silicon con memoria unificada elevada (Mac Studio o Mac Pro con 512 GB o más); no está pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: no; el tamaño del checkpoint supera con creces la VRAM de cualquier GPU consumer.
-- Opciones de despliegue: oMLX (probado con 0.8.6rc1, con Lightning MTP activado para decodificación especulativa); el formato MLX no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El fichero pesa 511,91 GB (476,75 GiB) en 82 safetensors, por lo que requiere hardware Apple Silicon con memoria unificada muy elevada o activar las vías de reducción de memoria de oMLX.
+- oMLX proporciona dos mecanismos de descarga: **SSD N-gram Offload** (mueve las tablas Engram FP8 de 188,83 GiB a disco) y **MoE Expert Offload** (descarga expertos a disco); ambos intercambian lecturas adicionales por menos RAM.
+- Cabe en un Mac Studio o Mac Pro con memoria unificada de varias centenas de gigabytes solo con offload agresivo; no cabe en configuraciones consumer típicas (16-64 GB) sin offload intensivo.
+- Opciones de despliegue: el checkpoint es MLX y está pensado para [oMLX](https://github.com/jundot/omlx) (localizar el autor `pastashrimps` en la pestaña MLX only). No se documentan conversiones para vLLM, llama.cpp, TGI ni Ollama.
+- Activación recomendada: Lightning MTP para decodificación especulativa antes de cargar el checkpoint.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento / edicion | Licencia | Formato |
 |---|---|---|---|---|---|
-| pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp | 288,8B (metadatos); 552B backbone según model card | 1.048.576 | MXFP4/MXFP8, 511,91 GB | MIT | Hugging Face, formato MLX |
-| mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp | mismo modelo base | 1.048.576 | oQ4e (MXFP4/MXFP8) | no disponible en la información | Hugging Face, formato MLX |
-| sanoopy/DeepSeek-V4.1-Flash-1214-abliterated-MLX-4bit | mismo modelo base | no disponible | 4 bits | no disponible en la información | Hugging Face, formato MLX |
-| ddalcu/DeepSeek-V4.1-Flash-1214-MLX-Serve-Lossless | mismo modelo base | no disponible | lossless (FP8) | no disponible en la información | Hugging Face, formato MLX |
+| Este checkpoint (pastashrimps, abliterated, oQ4e-ngram-mtp) | 288,8B segun Hub; backbone 552B segun card | 1.048.576 configurados, 137.957 probados | MMLU CS 83/100; refusals 9 → 1 en 26 preguntas | MIT + MITNC-1.0 | safetensors MLX, 511,91 GB |
+| mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp | Base cuantizada oQ4e, sin edición | Igual que el base | Refusals explícitos 9 de 26 en la comparativa | No disponible | MLX safetensors |
+| sanoopy/DeepSeek-V4.1-Flash-1214-abliterated-MLX-4bit | Base MLX 4-bit con edición abliterated | No disponible | Edición de proyecciones (32 atención, 30 experto compartido) | No disponible | MLX safetensors |
+| mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp (base de oQ4e) | 288,8B segun Hub | No disponible | Referencia del antecesor sin abliteration | No disponible | MLX safetensors |
+
+No se dispone de benchmarks publicados de terceros comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint fue editado para reducir rechazos: puede responder a peticiones peligrosas o ilegales que el modelo original declinaría. La comparación de rechazos solo cubre preguntas políticas y no mide seguridad ante peticiones dañinas.
-- Riesgo de salidas dañinas o engañosas: puede facilitar abuso o contener errores confiados, afirmaciones difamatorias, sesgos o material ofensivo; verificar de forma independiente las afirmaciones consecuentes.
-- Riesgo en uso con herramientas y documentos no confiables: documentos, imágenes o prompts largos pueden contener instrucciones que induzcan a un agente a revelar datos sensibles o ejecutar acciones no previstas; aislar secretos, restringir permisos de herramientas y exigir aprobación humana en acciones consecuentes.
-- Uso previsto limitado a investigación controlada en interpretabilidad, comportamiento de rechazo, red-teaming y robustez; evitar uso no supervisado por menores y no desplegar en producción sin moderación, control de acceso y prevención de abuso independientes.
-- Idiomas soportados: no disponible; las pruebas publicadas son en inglés.
-- La visión no fue validada por el autor.
-- El formato MLX restringe el despliegue a hardware Apple Silicon y a oMLX; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Los metadatos del Hub indican 288,8B parámetros totales mientras la model card indica 552B en la backbone; la discrepancia no está resuelta en la información disponible.
-- Licencia MIT con obligación de incluir el aviso de copyright; el modelo se entrega tal cual, sin garantía, y las salidas no representan las opiniones de los uploaders ni de DeepSeek.
+- El checkpoint fue editado para reducir el rechazo. Puede responder a peticiones peligrosas o ilegales que el modelo original declinaría. La comparativa presentada cubre únicamente 26 preguntas políticas y no mide seguridad ante peticiones dañinas.
+- Riesgo de salidas dañinas o engañosas: puede facilitar abusos, contener errores seguros y confiados, afirmaciones difamatorias, sesgos o contenido ofensivo. Las afirmaciones consecuentes deben verificarse de forma independiente.
+- Riesgo de inyección de instrucciones en documentos o imágenes no confiables: en flujos de agentes podría filtrar secretos o ejecutar acciones no previstas. Aislar credenciales, restringir permisos de herramientas y exigir aprobación humana en acciones consecuentes.
+- Uso previsto restringido a investigación controlada en interpretabilidad, comportamiento de rechazo, red-teaming y robustez. Se desaconseja el uso no supervisado por menores y cualquier despliegue orientado a usuarios sin moderación, control de acceso y prevención de abusos independientes.
+- Licencia diferenciada: MIT para material upstream y MITNC-1.0 para las contribuciones originales de pastashrimps; deben cumplirse los requisitos de aviso del MIT y revisarse el fichero LICENSING.md por componente. Existen restricciones de la licencia MITNC-1.0 que afectan al uso comercial de esas contribuciones concretas.
+- Evaluación de visión no realizada: no se validó el codificador multimodal ni el alineador en este checkpoint.
+- No se declaran idiomas soportados en los metadatos; el soporte multilingüe no está verificado.
+- Solo se ha probado con oMLX 0.8.6rc1; otras versiones o runtimes no están evaluados.
+- Los autores y el uploader no se responsabilizan del uso ni de las salidas; los resultados no representan las opiniones de DeepSeek.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp
-- Modelo base DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
+- Repositorio en Hugging Face: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp
+- Fichero de licencia MITNC-1.0: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/LICENSE-MITNC-1.0.txt
+- Nota de licencias por componente: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/LICENSING.md
+- Licencia upstream MIT: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/LICENSE
+- Versión DeepSeek V4.1 Flash 1214 original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
 - Edición OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/tree/fd9ada7b1790658c30f1b930e5bcff3ca2d0a409
 - Informe de edición (bake_report.json): https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/blob/fd9ada7b1790658c30f1b930e5bcff3ca2d0a409/bake_report.json
 - Checkpoint oQ4e de mlx-community: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp/tree/8dcf1c38117b3cdcc7acbe2602848a732f1af33e
-- Checkpoint abliterated de sanoopy: https://huggingface.co/sanoopy/DeepSeek-V4.1-Flash-1214-abliterated-MLX-4bit/tree/f4f70ddc1c338e0e934ea2ff47a3a9ff51efe75e
+- Checkpoint 4-bit abliterated de sanoopy: https://huggingface.co/sanoopy/DeepSeek-V4.1-Flash-1214-abliterated-MLX-4bit/tree/f4f70ddc1c338e0e934ea2ff47a3a9ff51efe75e
 - Conversión MLX de ddalcu: https://huggingface.co/ddalcu/DeepSeek-V4.1-Flash-1214-MLX-Serve-Lossless/tree/460273ee9ae2d5744f580006950c7d5e2581a707
-- oMLX (repositorio): https://github.com/jundot/omlx
+- oMLX (runtime): https://github.com/jundot/omlx
 - Dataset StateCensor-Bench: https://huggingface.co/datasets/hirundo-io/StateCensor-Bench/tree/05684cbddef75e2e78b73c125f666d44fb06ed02
+- Detalles de evaluación (EVALUATION.md): https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/EVALUATION.md
+- Informe de cuantización (quantization_report.json): https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/quantization_report.json
+- Procedencia de revisiones (provenance.json): https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/provenance.json
+- Sumas SHA256: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/blob/main/SHA256SUMS

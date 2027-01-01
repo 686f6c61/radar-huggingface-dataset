@@ -2,93 +2,112 @@
 
 ## Resumen
 
-FerrisFeast Needle 3 es un ajuste fino mediante LoRA del modelo Cactus Needle 3, desarrollado por el usuario LLukas22, orientado a la conversion de frases breves en aleman sobre alimentos en llamadas a herramientas de busqueda nutricional. El modelo resuelve un problema acotado: transformar entradas como "200 g Magerquark" en una de cuatro posibles llamadas de funcion (tool calling) dentro de un flujo de busqueda de alimentos.
+FerrisFeast Needle 3 es un ajuste fino mediante LoRA de Cactus-Compute/needle3 orientado a la extraccion de llamadas a herramientas (tool calling) a partir de frases en aleman que mencionan entre uno y cuatro alimentos, por ejemplo "200 g Skyr und 2 TL Honig". El modelo transforma esa entrada en llamadas estructuradas a una herramienta de busqueda de alimentos o, si no detecta ningun alimento, en la herramienta `no_food`. Lo desarrolla LLukas22 y se publica con licencia Apache 2.0.
 
-El modelo parte de Cactus-Compute/needle3 y se ha reexportado en formato `.cact` (W4A8) para ejecutarse en el motor Cactus basado en WebAssembly, lo que permite inferencia en el navegador sin servidor. El repositorio ocupa 0,1 GB y el artefacto principal `needle3.cact` pesa 63 MB, lo que lo hace adecuado para despliegues en dispositivo (on-device) y entornos web.
+Su relevancia practica radica en que esta disenado para ejecutarse en el navegador mediante el motor WebAssembly de Cactus, con un artefacto fusionado de 63 MB (`needle3.cact`) y exportacion W4A8, lo que permite registro dietetico on-device sin enviar texto a servidores externos. El adaptador LoRA tiene rango 16 y alpha 32, y los pesos vienen de un modelo base de Cactus-Compute del que no se detallan parametros en la informacion disponible.
 
-Su relevancia radica en que demuestra un caso de uso especializado de function calling en un idioma y dominio concretos (alimentacion en aleman) con mejoras sustanciales frente al modelo base en la tarea especifica, aunque con degradacion notable en el rechazo de frases fuera de dominio. La licencia es Apache 2.0.
+El repositorio ocupa 0,3 GB e incluye el modelo fusionado, el adaptador `needle3_ferrisfeast_lora.safetensors` y las definiciones `tools.json` necesarias para la inferencia. La evaluacion del autor reporta 136/146 aciertos en el conjunto limpio `de + proposed` y 593/708 en el conjunto de prueba generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptador LoRA rango 16 fusionado sobre Cactus Needle 3 (arquitectura base no detallada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 en el export `.cact`; adaptador LoRA en safetensors |
-| Idiomas soportados | aleman (de) |
+| Arquitectura | Transformer (modelo base Cactus-Compute/needle3; detalles de capas y atencion no disponibles) |
+| Parametros totales | no disponible (artefacto fusionado de 63 MB, 60,50 MiB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usa batching por buckets de 512 y 640 tokens) |
+| Tipos de cuantizacion | W4A8 en la exportacion `cactus-compute` 4.4.1; cuantizacion previa de pesos congelados durante el entrenamiento |
+| Idiomas soportados | aleman (de); se evaluan entradas en ingles y dialecto resueltas de forma deterministica por la aplicacion |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.cact` (motor Cactus), `.safetensors` (adaptador LoRA), `tools.json` (definiciones de herramientas) |
+| Formato de pesos | `needle3.cact` (motor Cactus), `needle3_ferrisfeast_lora.safetensors` (adaptador LoRA) y `tools.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA de rango 16 y alpha 32 sobre Cactus-Compute/needle3. El adaptador se fusiono y se reexporto con `cactus-compute` 4.4.1 en cuantizacion W4A8. El export resultante no incluye cabeza de confianza (`confidence` es `null`). La arquitectura interna del modelo base no se detalla en la informacion disponible, mas alla de que el pipeline es de generacion de texto y que el motor de ejecucion es Cactus (WebAssembly).
+El modelo parte de Cactus-Compute/needle3 y aplica un adaptador LoRA de rango 16 y alpha 32 que se fusiona y reexporta con `cactus-compute` 4.4.1 en formato W4A8. El artefacto resultante se ejecuta en el motor nativo de Cactus, incluida su variante WebAssembly para navegador. La exportacion carece de cabeza de confianza, de modo que el campo `confidence` devuelve `null`. El conjunto de herramientas debe pasarse exactamente como aparece en `tools.json`.
 
-El entrenamiento se realizo con 1.622 frases sinteticas (162 reservadas para validacion) construidas a partir de nombres de alimentos de la base de datos alemana BLS (Bundeslebensmittelschlussel, version 4.0, Max Rubner-Institut, 2025, CC BY 4.0). Se usaron 3 epocas, tamano de lote 4 y tasa de aprendizaje 1e-4. No se emplearon datos de usuarios. Las frases fueron acortadas y combinadas con cantidades para formar las entradas de entrenamiento.
+El entrenamiento emplea 17.041 frases (340 reservadas para validacion), 3 epocas, tamano de lote 16, tasa de aprendizaje 2e-4, computo BF16 con cuDNN FlashAttention, pesos congelados pre-cuantizados y batching por longitud en dos buckets (512 y 640). La ejecucion completa tardo 25 minutos y 56 segundos en una RTX 3090; la perdida de validacion fue 0,0166 en la epoca 1 y 0,0127 en las epocas 2 y 3, conservandose la tercera. No se usaron datos de usuarios. Las frases sin alimentos incluyen peticiones de asistente de voz procedentes de la parte alemana de MASSIVE 1.1 de Amazon (CC BY 4.0). El modelo no genera numeros que no aparezcan literalmente en la entrada.
 
 ## Capacidades
 
-- Generacion de texto orientada a tool calling y function calling sobre definiciones de herramientas proporcionadas en `tools.json`.
-- Conversion de frases breves en aleman sobre alimentos en una de cuatro llamadas de busqueda de alimentos.
-- Ejecucion en dispositivo y en navegador mediante el motor Cactus (WebAssembly).
-- Extraccion de nombre de alimento y cantidad de la frase de entrada (requiere normalizacion previa).
-- Dominio restringido a alimentos y cantidades; no se declaran capacidades generales de razonamiento, codigo, matematicas, vision o audio.
-- Capacidad multilingue limitada al aleman segun la model card.
-- No dispone de cabeza de confianza en el export (el campo `confidence` es `null`).
+- Generacion de llamadas a herramientas de busqueda de alimentos a partir de texto en aleman con entre una y cuatro referencias alimentarias.
+- Emision de la herramienta `no_food` cuando no se identifica ningun alimento en la frase.
+- Extraccion de cantidades y unidades (gramos, mililitros, cucharadas, piezas) asociadas a cada alimento, segun el esquema de `tools.json`.
+- Integracion en inferencia on-device mediante el motor Cactus y su runtime WebAssembly para navegador.
+- Gestion de entradas conversacionales largas y ruidosas: frases divagatorias, errores de transcripcion automatica, palabras erroneas, dialecto aleman y terminos en ingles (evaluados con coincidencia literal de fragmentos).
+- Normalizacion de ortografia canonica, dialectos y mapeo ingles-aleman delegada de forma deterministica a la busqueda BLS en Rust de la aplicacion (`src/basics.rs` y `src/food_variants.tsv`).
+- No dispone de capacidades de vision, audio ni generacion de texto libre fuera del esquema de herramientas.
 
 ## Casos de uso
 
-- Registro de comidas en aplicaciones de nutricion en navegador: el usuario escribe una frase como "200 g Magerquark" y el modelo emite la llamada de busqueda de alimentos correspondiente, ejecutandose en WebAssembly sin backend.
-- Asistentes de dieta en dispositivo (movil o navegador): al correr con el motor Cactus y un artefacto de 63 MB, permite entrada por voz o texto en moviles sin depender de la nube y manteniendo la privacidad de los datos.
-- Prototipado de pipelines de function calling en aleman: las definiciones de herramientas en `tools.json` sirven como plantilla para entrenar adaptadores LoRA equivalentes en otros dominios.
-- Integracion en aplicaciones de seguimiento calorico que necesitan normalizar cantidades: combinado con un paso previo que convierta palabras numericas a digitos y kg/l a g/ml, produce llamadas con nombre y cantidad con una tasa de acierto del 94,0 % en las filas sinteticas de test.
-- Investigacion sobre sobreajuste en fine-tuning de tool calling: las cifras de evaluacion (mejora del 76,9 % al 99,7 % en herramienta correcta, pero caida del 20/20 al 10/20 en rechazo de frases fuera de dominio) sirven de caso practico para analizar el compromiso entre precisión en dominio y rechazo fuera de dominio.
-- Comprobacion en entornos de desarrollo web: el motor WASM permite ejecutar el modelo en el cliente para demos interactivas de busqueda de alimentos en aleman sin infraestructura de GPU.
+- Registro dietetico en navegador: el modelo convierte una frase hablada o escrita como "200 g Skyr und 2 TL Honig" en llamadas de busqueda de alimentos ejecutadas en el cliente con WASM, evitando enviar datos de salud a servidores externos.
+- Aplicacion movil o web de conteo calorico: la salida estructurada con alimento, cantidad y unidad alimenta directamente una base de datos nutricional mediante la busqueda BLS de la propia aplicacion.
+- Integracion con asistentes de voz en aleman: tras la transcripcion (ASR), el modelo extrae los alimentos de frases conversacionales o con errores de reconocimiento, con una resolucion de variantes gestionada por la capa Rust.
+- Diarios de comidas multi-turno: al soportar entre uno y cuatro alimentos por frase y frases divagatorias, permite procesar mensajes naturales de un chat de seguimiento nutricional.
+- Filtrado de peticiones sin comida: la herramienta `no_food` descarta peticiones de asistente de voz o conversacion general antes de invocar la busqueda de alimentos, reduciendo falsos positivos.
+- Demo o producto sin backend de inferencia: el artefacto de 63 MB y la exportacion W4A8 permiten desplegar la funcionalidad completa en el navegador sin GPU ni servicio remoto.
+- Prototipado de pipelines de tool calling en aleman: `tools.json` y el adaptador LoRA permiten reentrenar o extender el esquema con nuevos dominios y evaluar con el arnes `evaluate.py --suite all`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye una evaluacion especifica de la tarea:
+Resultados reportados por el autor con `evaluate.py --suite all` (motor nativo, coincidencia exacta de llamada, nombre, cantidad y unidad):
 
-| Comprobacion | Base | Este modelo |
+| Conjunto | v3 | v4 (literal) |
 |---|---|---|
-| Herramienta correcta (299 filas sinteticas de test, alimentos no vistos en entrenamiento) | 76,9 % | 99,7 % |
-| Herramienta correcta, nombre de alimento y cantidad (mismas filas) | 49,8 % | 94,0 % |
-| Frases cotidianas escritas a mano | 4/16 | 11/16 |
-| Frases fuera de dominio no vistas rechazadas | 20/20 | 10/20 |
+| `de`: unidades | 16/18 | 16/18 |
+| `de`: un alimento | 17/18 | 17/18 |
+| `de`: varios alimentos | 16/17 | 17/17 |
+| `de`: sin alimento | 43/45 | 43/45 |
+| `proposed`: natural | 16/20 | 17/20 |
+| `proposed`: requiere cambio en la app | 8/8 | 8/8 |
+| `proposed`: sin alimento | 18/20 | 18/20 |
+| Total `de + proposed` | 134/146 | 136/146 |
+| `noisy`: fraseo divagatorio | 5/12 | 6/12 |
+| `noisy`: palabras erroneas / STT (fragmento literal) | 14/15 | 12/15 |
+| `noisy`: ingles y dialecto (fragmento literal) | 12/12 | 11/12 |
+| `noisy`: extranos y no vistos | 5/8 | 5/8 |
+| `noisy`: sin alimento divagatorio | 7/10 | 8/10 |
+| Total `noisy` | 43/57 | 42/57 |
+| `generated`: un alimento | 163/211 | 167/211 |
+| `generated`: varios alimentos | 269/320 | 271/320 |
+| `generated`: sin alimento | 135/177 | 155/177 |
+| Total `generated` (708 filas reservadas) | 567/708 | 593/708 |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el artefacto `needle3.cact` ocupa 63 MB en W4A8, por lo que el consumo de memoria es del orden de decenas de MB.
-- GPU recomendadas: no se especifican; el objetivo declarado es ejecucion on-device mediante WebAssembly con el motor Cactus, sin GPU dedicada.
-- Cabe en GPU consumer: si, en cualquier GPU actual, aunque el diseno apunta a CPU/navegador.
-- Opciones de despliegue: motor Cactus (`cactus-compute` 4.4.1) con backend WebAssembly; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- Artefacto fusionado de 63 MB (60,50 MiB) en W4A8: la huella de memoria es lo bastante reducida para ejecutarse en dispositivos de gama baja y en el navegador mediante WebAssembly, aunque no se publica una cifra explicita de VRAM.
+- Inferencia en CPU y en navegador gracias al runtime Cactus WASM; no requiere GPU para el despliegue previsto.
+- Entrenamiento del LoRA: factible en una RTX 3090 (25 min 56 s con 17.041 frases, 3 epocas, batch 16 y BF16 con cuDNN FlashAttention).
+- Opciones de despliegue: motor `cactus-compute` (nativo y WebAssembly). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la fuente proporcionada. La unica comparacion disponible es frente al modelo base:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FerrisFeast Needle 3 | no disponible (63 MB fusionado) | no disponible (buckets 512/640) | Tool calling de alimentos en aleman, on-device | Apache 2.0 | Hugging Face, motor Cactus |
+| Cactus-Compute/needle3 (base) | no disponible | no disponible | Modelo base de Cactus para tool calling | no disponible | Hugging Face |
+| Otros modelos de tool calling multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Contexto | Herramienta correcta (test sintetico) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LLukas22/ferrisfeast-needle3 | no disponible | 99,7 % | Apache 2.0 | Hugging Face (formato `.cact` y LoRA) |
-| Cactus-Compute/needle3 | no disponible | 76,9 % | no disponible | Hugging Face |
-| Otros modelos de tool calling en aleman | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las frases fuera de dominio se confunden a menudo con alimentos: "Vielen Dank" activa una busqueda de alimentos. El rechazo de frases fuera de dominio cae del 20/20 del modelo base al 10/20 en este ajuste. Se recomienda confirmar los resultados con el usuario.
-- Las unidades de taza, vaso y cuchara se interpretan incorrectamente con frecuencia.
-- Las frases deben normalizarse antes de la inferencia: un alimento por frase, digitos en lugar de palabras numericas y conversion de kg/l a g/ml.
-- El export no incluye cabeza de confianza (`confidence` es `null`), por lo que no se puede consultar la confianza de la prediccion.
-- El modelo solo soporta aleman y el dominio de alimentos; no se declaran capacidades generales.
-- Los datos de entrenamiento son 100 % sinteticos y derivados de la base BLS; el rendimiento en frases reales de usuarios es inferior (11/16 en frases escritas a mano).
-- Licencia Apache 2.0: permite uso comercial, pero los nombres de alimentos derivados del BLS 4.0 estan bajo CC BY 4.0 y requieren atribucion al Max Rubner-Institut.
-- El tamano de contexto no esta documentado, lo que limita la planificacion de conversaciones multi-turno largas.
+- Las cucharadas soperas individuales ("ein EL Leinöl", "ein Esslöffel Tahini") pueden devolverse como pieza o cucharadita.
+- Errores ortograficos muy cortos sin contexto ("ich hatte 1 bratwushed") o nombres de platos raros ("Königsberger Klopse") pueden activar `no_food`.
+- En frases largas y divagatorias puede emitirse una palabra no alimentaria adicional ("spazieren", "griechen", "gegessen") junto a los alimentos reales.
+- Alimentos que se quieren comprar o cocinar mas tarde pueden registrarse como consumidos ("wir müssen noch Milch und Eier kaufen").
+- Los fragmentos de alimentos se extraen literalmente; la ortografia canonica, el dialecto y el mapeo ingles-aleman dependen de la busqueda BLS en Rust de la aplicacion (`src/food_variants.tsv` y `src/basics.rs`).
+- Los numeros en palabras deben convertirse a digitos y kg/l a g/ml antes de la entrada; el motor suprime numeros que no aparecen literalmente en el texto.
+- La exportacion no incluye cabeza de confianza: `confidence` es `null`, por lo que no hay puntuacion de seguridad por llamada.
+- Cobertura limitada al aleman como idioma de entrada; el procesamiento de ingles y dialecto es una heuristica de la aplicacion, no del modelo.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las obligaciones de atribucion y avisos; el uso de MASSIVE 1.1 (CC BY 4.0) requiere atribucion a Amazon.
+- El modelo no es un asistente generativo general: fuera del esquema de `tools.json` no debe esperarse texto libre fiable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LLukas22/ferrisfeast-needle3
 - Modelo base: https://huggingface.co/Cactus-Compute/needle3
-- Base de datos BLS 4.0 (Max Rubner-Institut): https://blsdb.de/download
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Conjunto de datos: https://huggingface.co/datasets/LLukas22/ferrisfeast-needle3-data
+- MASSIVE 1.1 (Amazon, CC BY 4.0): https://github.com/alexa/massive

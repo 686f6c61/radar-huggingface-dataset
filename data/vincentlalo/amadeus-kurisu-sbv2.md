@@ -2,94 +2,101 @@
 
 ## Resumen
 
-amadeus-kurisu-sbv2 es un checkpoint de síntesis de voz (text-to-speech) de la familia Style-Bert-VITS2 en su variante JP-Extra, afinado por el usuario vincentlalo para reproducir la voz del personaje Makise Kurisu. El modelo parte del checkpoint base litagin/Style-Bert-VITS2-2.0-base-JP-Extra y ha sido entrenado con el pipeline de datos amadeus/voice a partir de un conjunto de 1.657 enunciados (126,4 minutos de audio a 44,1 kHz en mono).
+amadeus-kurisu-sbv2 es un modelo de síntesis de voz (text-to-speech) en japonés, desarrollado por el usuario vincentlalo, que constituye un fine-tuning de Style-Bert-VITS2 (variante JP-Extra) sobre el modelo base litagin/Style-Bert-VITS2-2.0-base-JP-Extra. Reproduce la voz del personaje Makise Kurisu (de la franquicia Steins;Gate) e incorpora cinco estilos emocionales supervisados: Neutral, Gentle, Flustered, Agitated y Playful.
 
-No es un modelo de lenguaje general: es un modelo acústico que convierte texto japonés en audio, condicionado por un vector de estilo y por un codificador de texto BERT japonés (ku-nlp/deberta-v2-large-japanese-char-wwm). Su relevancia es acotada: se trata de un checkpoint de fans, con 53 descargas y 1 me gusta, publicado en diciembre de 2026, pensado para experimentación personal y educativa en investigación sobre TTS.
+El problema que resuelve es la síntesis de voz expresiva y controlable en japonés para un personaje concreto, con vectores de estilo que permiten modular la entonación y la emoción en inferencia. Su relevancia actual reside en que el checkpoint se ha entrenado con un pipeline reproducible (navi-voice) y se acompaña de una evaluación de cinco ejes con métricas objetivas (CER, similitud de hablante ReDimNet, UTMOSv2, RTF), lo que permite evaluar su calidad antes de integrarlo.
 
-La licencia restringe el uso a fines no comerciales y de investigación, e incluye una advertencia explícita sobre derechos de propiedad intelectual del personaje y de la actriz de doblaje original.
+La arquitectura es Style-Bert-VITS2 con extensión JP-Extra; el repositorio ocupa 0,3 GB e incluye pesos en safetensors, configuración y vectores de estilo. Se entrenó con 1.657 enunciados (7.583,72 segundos, 44,1 kHz mono) durante 20 épocas y 8.340 pasos en una NVIDIA Tesla T4. Su licencia es solo para uso no comercial y de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Style-Bert-VITS2 (variante JP-Extra) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes cuantizadas publicadas) |
+| Arquitectura | Style-Bert-VITS2 (JP-Extra) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors en precisión estándar) |
 | Idiomas soportados | japonés (ja) |
-| Licencia | non-commercial-research-only (licencia "other") |
-| Formato de pesos | safetensors (kurisu_e20_s8340.safetensors) más config.json y style_vectors.npy |
-| Checkpoint | kurisu_e20_s8340.safetensors (20 épocas, 8.340 pasos) |
-| Frecuencia de audio del dataset | 44,1 kHz mono |
-| Tamano del repositorio | 0,3 GB |
-| Estilos | 1 (Neutral) |
-| Hardware de entrenamiento | Kaggle NVIDIA Tesla T4, batch_size=4 |
+| Licencia | non-commercial-research-only (uso no comercial y de investigación) |
+| Formato de pesos | safetensors (kurisu_e20_s8340.safetensors), además de config.json y style_vectors.npy |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Style-Bert-VITS2, un sistema de TTS basado en VITS2 con condicionamiento de estilo y representaciones de texto extraídas de un codificador BERT. La variante JP-Extra emplea el modelo ku-nlp/deberta-v2-large-japanese-char-wwm como codificador de texto para japonés a nivel de carácter, lo que permite manejar la escritura japonesa sin depender de un analizador morfológico externo. No hay datos públicos sobre el número de parámetros del checkpoint en la información disponible.
+El modelo emplea Style-Bert-VITS2, un sistema TTS de tipo VITS con condicionamiento de estilo BERT, en su variante JP-Extra. Los pesos corresponden al checkpoint kurisu_e20_s8340.safetensors, resultado de 20 épocas y 8.340 pasos de entrenamiento con batch_size=4 sobre una GPU Kaggle NVIDIA Tesla T4. El dataset utilizado es el conjunto kurisu en nivel GOLD, compuesto por 1.657 enunciados que suman 7.583,72 segundos (126,4 minutos) a 44,1 kHz en mono, preprocesado con segmentador por energía, ajuste por cruce por cero, fundido coseno alzado y normalización de pico.
 
-El ajuste fino se realizó sobre el checkpoint base litagin/Style-Bert-VITS2-2.0-base-JP-Extra con el conjunto de datos "kurisu" de nivel GOLD: 1.657 enunciados que suman 7.583,72 segundos (126,4 minutos) en mono a 44,1 kHz. El preprocesado incluyó segmentación por energía, ajuste a cruces por cero, fundido de coseno alzado y normalización de pico. El entrenamiento se llevó a cabo en una Tesla T4 de Kaggle con batch_size=4 durante 20 épocas y 8.340 pasos. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa. El resultado es un único vector de estilo extraído (Neutral).
+La innovación principal es el condicionamiento multiestilo mediante cinco vectores almacenados en style_vectors.npy con forma (5, 256): Neutral (id 0), Gentle (id 1), Flustered (id 2), Agitated (id 3) y Playful (id 4). Salvo Neutral, que corresponde al vector medio global de entrenamiento, los demás vectores son centroides recortados de conjuntos de datos etiquetados por emoción (Gentle/Affectionate, Defensive/Flustered, High-Emotion/Agitated y Playful/Teasing) obtenidos con embeddings acústicos de pyannote/wespeaker-voxceleb-resnet34-LM. El modelo soporta un parámetro style_weight para escalar la intensidad del estilo. Para la tokenización y las características de texto en japonés se utiliza el modelo de ku-nlp/deberta-v2-large-japanese-char-wwm, según el código de uso de la model card.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto (pipeline text-to-speech).
-- Condicionamiento por estilo mediante vector de estilo, aunque el checkpoint solo incluye el estilo por defecto Neutral.
-- Prosodia y entonación controladas implícitamente por el codificador BERT de caracteres japonés.
-- Generación de audio en formato de onda a 44,1 kHz mediante la librería Style-Bert-VITS2.
-- Carga mediante la clase TTSModel de Style-Bert-VITS2 con device="cuda".
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales: no es un modelo de lenguaje.
-- No soporta visión, audio de entrada ni idiomas distintos del japonés.
+- Síntesis de voz en japonés con 5 estilos emocionales: Neutral, Gentle, Flustered, Agitated y Playful.
+- Control de intensidad emocional mediante el parámetro style_weight (recomendado 1.0 para Neutral y 2.0-2.5 para el resto de estilos).
+- Generación de audio mono a 44,1 kHz.
+- Inferencia con Style-Bert-VITS2 mediante la clase TTSModel en GPU CUDA o CPU.
+- No dispone de soporte documentado para tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
+- Multilingüe: no; únicamente japonés.
 
 ## Casos de uso
 
-- Doblaje de fans y proyectos personales sin ánimo de lucro: el modelo permite generar líneas de voz del personaje para vídeos o visual novels amateur, siempre que se respete la restricción de uso no comercial.
-- Investigación en TTS: sirve como caso de estudio de ajuste fino de Style-Bert-VITS2 sobre un dataset pequeño (126,4 minutos) y de la influencia de la segmentación por energía en la calidad del habla.
-- Evaluación de pipelines de datos de voz: el repositorio documenta el pipeline amadeus/voice y el preprocesado aplicado, útil para comparar métodos de segmentación y normalización.
-- Pruebas de integración con la librería Style-Bert-VITS2: permite verificar la carga de checkpoints safetensors con config.json y style_vectors.npy en entornos CUDA.
-- Generación de voces para prototipos educativos de japonés: frases cortas en japonés para materiales de aprendizaje, con la advertencia de que la calidad puede degradarse con préstamos ingleses.
-- Benchmark de referencia para comparar checkpoints JP-Extra: al ser un checkpoint pequeño y con metadata detallada (épocas, pasos, dataset), facilita comparaciones reproducibles entre ajustes finos.
+- Prototipado de doblaje de personajes en proyectos no comerciales: el modelo permite generar diálogos con cinco estilos emocionales diferenciados, lo que facilita probar variaciones de interpretación sin grabar a un actor de voz.
+- Investigación en síntesis de voz expresiva: los vectores de estilo y las métricas publicadas (CER, similitud de hablante, UTMOSv2) permiten evaluar técnicas de control emocional y comparar configuraciones de style_weight.
+- Asistentes conversacionales experimentales en japonés con personalidad de personaje: la combinación de estilos permite adaptar el tono de respuesta (Gentle para soporte, Playful para conversación casual) en entornos de laboratorio.
+- Desarrollo de videojuegos o novelas visuales modestas y sin ánimo de lucro: la API TTSModel permite integrar síntesis en tiempo de ejecución o pregenerar líneas de diálogo con consistencia de personaje.
+- Evaluación de pipelines de TTS: el checkpoint sirve como referencia reproducible para comparar el pipeline navi-voice frente a otros métodos de fine-tuning, gracias a los resultados documentados de CER y RTF.
+- Educación y demostraciones sobre entrenamiento de modelos de voz: el repositorio incluye configuración, vectores de estilo y muestras de audio, lo que lo convierte en un material didáctico completo para ilustrar el flujo de fine-tuning de Style-Bert-VITS2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluación de 5 ejes sobre 140 prompts (100 propios y 40 reservados) ejecutada en una RTX 4060:
+
+| Candidato | CER lectura (Whisper) | CER lectura (Reazon-k2) | Fallos >50% | SIM ReDimNet | Margen de hablante | UTMOSv2 | Δ UTMOSv2 | ABX PQ | F0 DTW r | Clip % | RTF |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Grabaciones originales (40) | 0,00 % | 8,83 % | 0,00 % | 0,785 | +0,280 | 2,586 | ref | 7,84 | 1,000 | 0,0 % | — |
+| e20_neutral (length=1.0) | 3,04 % | 4,37 % | 0,71 % | 0,714 | +0,139 | 2,645 | +0,616 | 7,67 | 0,721 | 0,0 % | 0,037 |
+| e20_length_0.9 | 3,12 % | 4,47 % | 0,00 % | 0,721 | +0,145 | 2,573 | +0,544 | 7,62 | 0,742 | 0,0 % | 0,041 |
+
+Verificación de prosodia y calidad multiestilo (10 prompts compartidos):
+
+| Estilo @ style_weight | F0 mediana (Hz) | F0 IQR (st) | RMS (dB) | Duración (s) | Clip % | CER lectura | SIM ReDimNet | UTMOSv2 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Neutral@1.0 | 298,1 | 6,70 | -15,10 | 3,87 | 0,0 % | 2,68 % | 0,715 | 2,509 |
+| Gentle@2.5 | 299,5 | 5,89 | -15,52 | 4,13 | 0,0 % | 3,26 % | 0,715 | 2,536 |
+| Flustered@2.5 | 340,2 | 5,99 | -14,88 | 3,94 | 0,0 % | 3,59 % | 0,708 | 2,613 |
+| Agitated@2.5 | 286,7 | 6,22 | -14,37 | 3,84 | 0,0 % | 1,85 % | 0,705 | 2,525 |
+| Playful@2.5 | 268,8 | 5,25 | -13,79 | 3,80 | 0,0 % | 1,85 % | 0,700 | 2,685 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,3 GB, por lo que el checkpoint cabe holgadamente en GPUs de consumo, aunque el codificador BERT japonés (deberta-v2-large) añade memoria adicional.
-- GPU recomendadas: el autor entrenó en una NVIDIA Tesla T4 con batch_size=4; para inferencia se indica device="cuda" en el ejemplo de uso.
-- Compatibilidad con GPU de consumo: previsiblemente sí en GPUs con varios GB de VRAM (el tamaño del repo es de 0,3 GB), aunque no se documentan requisitos mínimos exactos.
-- Opciones de despliegue: librería Style-Bert-VITS2 (Python) mediante TTSModel; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de esta arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0,3 GB y el entrenamiento se realizó con batch_size=4 en una Tesla T4 (16 GB), lo que sugiere requisitos de memoria moderados.
+- GPU recomendadas: NVIDIA Tesla T4 o superior para entrenamiento; para inferencia se documenta su uso en una RTX 4060 (RTF 0,037-0,041) y también en CPU.
+- Cabe en GPU de consumo: sí, se ha evaluado en una RTX 4060.
+- Opciones de despliegue: biblioteca Style-Bert-VITS2 (clase TTSModel), con el modelo auxiliar ku-nlp/deberta-v2-large-japanese-char-wwm para el procesamiento de texto japonés. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: RTF de 0,037 con length=1.0 y 0,041 con length=0.9 medidos en RTX 4060, lo que implica una generación más rápida que el tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Estilos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| amadeus-kurisu-sbv2 | Style-Bert-VITS2 (JP-Extra) | ja | 1 (Neutral) | non-commercial-research-only | Hugging Face, 53 descargas |
-| litagin/Style-Bert-VITS2-2.0-base-JP-Extra | Style-Bert-VITS2 (JP-Extra) | ja | no disponible | AGPL-3.0 | Hugging Face (modelo base) |
-| Style-Bert-VITS2 (librería, litagin02) | Style-Bert-VITS2 | ja y otros según checkpoint | variable | AGPL-3.0 | GitHub |
+No se dispone de datos de modelos comparables en la información proporcionada (ni de otros checkpoints de Style-Bert-VITS2 con sus métricas ni de alternativas de TTS japonés con cifras verificables). El propio modelo base litagin/Style-Bert-VITS2-2.0-base-JP-Extra puede tomarse como referencia estructural, pero no se han facilitado sus parámetros, contexto ni resultados para establecer una comparación cuantitativa.
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros checkpoints afinados, por lo que la comparación se limita a parámetros y licencia.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| amadeus-kurisu-sbv2 | no disponible | no disponible | CER 3,04 % (Whisper), SIM 0,714, UTMOSv2 2,645 en e20_neutral | non-commercial-research-only | Hugging Face |
+| litagin/Style-Bert-VITS2-2.0-base-JP-Extra | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Idioma único: solo japonés; los préstamos ingleses o el cambio de idioma en una misma frase pueden degradar la pronunciación.
-- Estilo único: el checkpoint solo incluye el estilo Neutral; no hay control multi-emoción.
-- Licencia restrictiva: uso no comercial y de investigación únicamente; prohibida cualquier monetización o redistribución comercial.
-- Propiedad intelectual: el autor no posee derechos sobre el personaje, la obra original ni la voz de la actriz de doblaje; todos los derechos pertenecen a sus titulares.
-- Usos prohibidos: no se permite suplantar a personas reales o actrices de doblaje, ni generar contenido engañoso, fraudulento, difamatorio, de odio, político, NSFW o ilegal.
-- Sin garantías: el modelo se proporciona "tal cual"; el usuario asume toda la responsabilidad sobre las salidas generadas.
-- Riesgo de alucinación acústica: al ser un modelo generativo de audio, puede producir artefactos o prosodia incorrecta en textos fuera de dominio; no se documentan métricas de calidad objetivas.
-- Política de retirada: los titulares de derechos pueden solicitar la eliminación del repositorio mediante la pestaña Community.
-- Dependencias: requiere la librería Style-Bert-VITS2 y el codificador ku-nlp/deberta-v2-large-japanese-char-wwm, con la licencia AGPL-3.0 del modelo base, lo que puede condicionar su integración en productos.
+- Solo japonés: los préstamos del inglés o los prompts con cambio de idioma pueden degradar la precisión de la pronunciación.
+- Los vectores de estilo se derivan de embeddings acústicos de wespeaker, no de un clasificador emocional dedicado; un style_weight superior a 3,0 puede aumentar los artefactos o el CER.
+- Licencia non-commercial-research-only: prohibido el uso comercial, la monetización y la redistribución comercial.
+- Naturaleza no oficial: es un checkpoint hecho por un fan; el autor no posee derechos sobre el personaje, la obra original ni la voz de la actriz de doblaje, que pertenecen a sus respectivos titulares y agencias.
+- Riesgo de alucinación no aplicable (modelo TTS); el riesgo relevante es la degradación de la pronunciación y los artefactos acústicos.
+- Los datos de evaluación son limitados: 140 prompts en la evaluación de 5 ejes y 10 prompts en la verificación multiestilo, lo que reduce la generalización estadística de los resultados.
+- No se documentan parámetros totales ni requisitos exactos de VRAM pico, por lo que el dimensionamiento debe validarse en el entorno de destino.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vincentlalo/amadeus-kurisu-sbv2
 - Modelo base: https://huggingface.co/litagin/Style-Bert-VITS2-2.0-base-JP-Extra
-- Librería Style-Bert-VITS2: https://github.com/litagin02/Style-Bert-VITS2
-- Bert-VITS2 (Fish Audio): https://github.com/fishaudio/Bert-VITS2
-- Codificador de texto: https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm
-- Licencia y créditos (referencia del README): https://huggingface.co/vincentlalo/makise-kurisu-sbv2#license-credits--disclaimer
+- Repositorio Style-Bert-VITS2: https://github.com/litagin02/Style-Bert-VITS2
+- Pipeline de entrenamiento navi-voice: https://github.com/vincentlalo-long/navi-voice
+- Licencia y aviso del autor: https://huggingface.co/vincentlalo/makise-kurisu-sbv2#license-credits--disclaimer
+- Modelo de texto auxiliar: https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm

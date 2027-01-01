@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Naidan-Card-Battle es un LoRA de un solo archivo para generacion de imagenes por difusion, orientado a la creacion de pantallas completas de juegos de cartas: una fila enemiga arriba, una fila aliada en el centro y una mano en abanico abajo, con flechas de ataque, flechas de defensa, reticulos de objetivo, gemas y numeros. Lo publica el usuario Rupert-Griffin12 dentro de su coleccion "Naidan" y se distribuye como safetensors de 234,7 MB, compatible con ComfyUI mediante la libreria `diffusion-single-file`.
+Naidan-Card-Battle (卡牌对战) es un LoRA de generación de imagen texto-a-imagen publicado por Rupert-Griffin12, diseñado para producir capturas de pantalla de juegos de cartas por turnos: fila rival enmarcada en rojo arriba, fila aliada en azul en el centro y mano de cartas en abanico abajo, enlazadas con flechas de ataque, flechas de defensa, retículas de objetivo, gemas y números. El archivo se distribuye como safetensors único de 234,7 MB (el repositorio ocupa 0,2 GB) y está pensado para cargarse sobre el checkpoint Krea 2 en ComfyUI.
 
-El modelo esta disenado para un checkpoint base Krea 2 (en los ejemplos publicados se usa `darkbeast3_krea2_fp8`) y no es un modelo autonomo: requiere ese checkpoint y, en las muestras registradas, otros LoRA adicionales. Su propuesta diferencial es la consistencia de personajes en imagenes con cinco o seis figuras distintas, manteniendo cada personaje dentro de su propio marco de carta y evitando que la interfaz del tablero se llene de texto, algo poco habitual con LoRA genericos.
+El modelo resuelve un problema concreto de generación de arte para videojuegos: mantener coherencia visual entre cinco o seis personajes distintos repartidos en cartas individuales, de modo que las caras no se mezclen, y conseguir que la composición de la interfaz (filas, abanico, flechas y cifras) sea legible sin apenas texto. Es relevante para prototipado rápido de interfaces y arte conceptual de juegos de cartas, no como modelo base.
 
-Es relevante ahora porque los LoRA especializados en interfaces de juego y en escenas con multiples personajes permiten generar arte conceptual y prototipos de UI de forma reproducible sin entrenar un modelo desde cero, aunque su alcance es muy especifico y su comunidad es practicamente inexistente (0 descargas y 0 likes en el momento de la consulta).
+La información disponible es exclusivamente la model card del autor: no se publican datos de arquitectura interna, entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion de texto a imagen (checkpoint base Krea 2); arquitectura detallada del backbone no disponible |
-| Parametros totales | No disponible (el archivo pesa 234,7 MB) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (modelo de imagen) |
-| Tipos de cuantizacion | No disponible; el archivo se destina al checkpoint base en precision fp8 (`darkbeast3_krea2_fp8` en las muestras) |
-| Idiomas soportados | zh, en (prompts) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (archivo unico, `malecardbattle--v3396403.safetensors`) |
+| Arquitectura | LoRA de difusion texto-a-imagen sobre Krea 2 (arquitectura base no detallada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible; el checkpoint de referencia empleado en los ejemplos es `darkbeast3_krea2_fp8` |
+| Idiomas soportados | zh, en |
+| Licencia | MITNC-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (archivo `malecardbattle--v3396403.safetensors`, 234,7 MB) |
+| Variante / version | Krea 2 |
+| Palabra de activacion | `malecardbattle` |
+| Libreria | diffusion-single-file |
+| Tamano del repositorio | 0,2 GB |
+| Descargas / likes | 19 / 1 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA (Low-Rank Adaptation) de difusion para un modelo base de texto a imagen de la familia Krea 2, empaquetado como archivo unico (`diffusion-single-file`) para su carga directa en ComfyUI. El archivo ocupa 234,7 MB y corresponde a la version `v3396403`, tambien publicada en Civitai. No se han publicado datos sobre el numero de pasos de entrenamiento, composicion del dataset, ni sobre si se aplico alguna tecnica de ajuste posterior como DPO o RLHF.
+Se trata de un LoRA (Low-Rank Adaptation) destinado a un modelo de difusión de texto a imagen, Krea 2, cargado a través de la librería `diffusion-single-file` y utilizado en flujos de ComfyUI. No se proporciona información sobre el rango del LoRA, las capas adaptadas, el número de parámetros entrenables ni el tamaño del modelo base.
 
-Los parametros de inferencia registrados en las muestras publicas son: 30 pasos, CFG 1.35, sampler Euler con schedule simple y fuerza de LoRA 0.85, cargando ademas otros LoRA. Estos valores son el punto de partida documentado, no una configuracion obligatoria. El trigger recomendado es `malecardbattle`, extraido de los prompts de las muestras publicas del propio autor, que indica que no es un requisito formal.
+Tampoco se detallan el dataset de entrenamiento, el número de imágenes, el número de pasos de entrenamiento, el método de ajuste ni si hubo curaduría del conjunto. La model card únicamente documenta la configuración de inferencia observada en los ejemplos públicos: checkpoint `darkbeast3_krea2_fp8`, LoRA a intensidad 0,85, 30 pasos, CFG 1,35, sampler Euler con schedule `simple`, y la advertencia de que algunos ejemplos suman otros LoRA además de este.
+
+La innovación práctica declarada es compositiva: los personajes permanecen dentro de sus propios marcos de carta, permitiendo describir cinco o seis individuos distintos (edad, peinado, rostro, rol y vestuario) sin que las caras se fusionen; el tablero solo porta flechas, gemas, iconos y cifras pequeñas, con casi nada de texto.
 
 ## Capacidades
 
-- Generacion de imagenes de texto a imagen de pantallas completas de un juego de cartas, con tres zonas diferenciadas: fila rival (marco rojo), fila aliada (marco azul) y mano en abanico inferior.
-- Representacion de elementos de interfaz de juego: flechas de ataque, flechas de defensa, reticulos de objetivo, gemas e iconos con numeros pequenos.
-- Consistencia de personajes: descripcion independiente de cada carta (edad, peinado, rostro, rol y vestuario) con minima mezcla de identidades entre cinco o seis figuras en una misma imagen.
-- Dos estilos de tablero documentados: mesa fantastica (madera de nogal a la luz de las velas, dorados, pergamino, lacre, faroles de laton) y consola de ciencia ficcion (marco metalico grafito, ventana estrellada, contornos cian luminosos).
-- Vocabulario tematico: caballeros, arqueros, magos, exploradores, ronin, monjes y mercaderes en el estilo fantastico; comandantes, pilotos, medicos, agentes e ingenieros en el estilo de ciencia ficcion.
-- Temas alternativos probados por el autor: dojo japones, ruta comercial del desierto, sala del trono de tormentas y mazmorra.
-- Prompts en ingles y chino.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni otras modalidades (audio o video); es exclusivamente un LoRA de imagen.
+- Generación de capturas de pantalla de juegos de cartas por turnos con disposición fija: rival arriba, aliados al centro, mano en abanico abajo.
+- Generación de iconografía de interfaz: flechas de ataque, flechas de defensa, retículas de mira, gemas, iconos y numerales pequeños.
+- Separación de personajes por carta, con cinco o seis rostros diferenciados en una misma imagen.
+- Dos estilos de tablero: fantasía (mesa de nogal a la luz de velas, remates dorados, pergamino, sellos de lacre, farolillos de latón; cartas de caballeros, arqueros, magos, exploradores, ronin, monjes, mercaderes) y ciencia ficción (marco metálico de grafito, ventana de campo estelar, contornos cian luminosos; cartas de comandantes, pilotos, médicos, agentes, ingenieros).
+- Temas alternativos evaluados por el autor: dojo japonés, ruta comercial del desierto, sala del trono de un rey de tormentas y mazmorra.
+- Indicaciones de prompt bilingües en chino e inglés.
+- No soporta tool calling, ni agentes, ni razonamiento multi-paso, ni visión, ni audio: es un modelo exclusivamente de generación de imagen.
 
 ## Casos de uso
 
-- Prototipado de interfaz para juegos de cartas: generar imagenes de referencia de como se veria una partida en curso, con tablero, mano y flechas de interaccion, para validar la direccion visual antes de diseñar la UI real.
-- Arte conceptual de personajes de juego: al permitir describir cada carta por separado y mantener hasta seis personajes distintos sin mezcla facial, es util para producir una plantilla visual de una plantilla de heroes y enemigos.
-- Ilustracion de documentacion o material promocional: placeholders de partida para paginas de producto, manuales o capturas simuladas de un juego aun no implementado.
-- Direccion de arte para fantasía medieval: el estilo de mesa de madera con pergamino y lacre encaja en juegos de tematica medieval o de tablero; el estilo de consola sirve para ciencia ficcion o estrategia espacial.
-- Muestras para juegos de cartas coleccionables en desarrollo: generar variantes tematicas (dojo, desierto, mazmorra, trono de tormentas) con el mismo esquema compositivo para evaluar el tono antes de invertir en produccion.
-- Comprobacion de composicion para animadores o diseñadores de juego: la estructura de tres zonas es una buena base para maquetas de pantalla de combate por turnos.
-- Generacion de material de rol o mesa: imagenes de partidas ficticias como apoyo visual en sesiones o en fichas de escenario.
+- Prototipado de interfaz de un juego de cartas: generar variantes de pantalla completa de partida para validar la disposición de filas, mano en abanico y flujo de flechas antes de construir la UI real en motor.
+- Arte conceptual de personajes por carta: describir cada carta por separado (edad, peinado, rostro, rol y vestuario) y obtener una lámina con seis personajes diferenciados sin mezcla de rasgos, útil para presentar un elenco al equipo de diseño.
+- Dirección de arte para un juego de cartas de fantasía: fijar el estilo de tablero (mesa de nogal, pergamino, sellos de lacre) y producir una serie consistente de capturas promocionales.
+- Variante de ciencia ficción para el mismo producto: reutilizar la composición con tablero de consola metálica y contornos cian para un reskin temático sin rediseñar el layout.
+- Material de marketing y tienda: capturas de partida en curso generadas a partir de prompts, con flechas y cifras, para páginas de producto y tráilers estáticos.
+- Exploración de temas alternativos: probar ambientaciones (dojo, ruta del desierto, mazmorra, sala del trono) sobre la misma estructura de tablero para evaluar qué estética encaja con el proyecto.
+- Referencia para artistas en producción: usar las salidas como base compositiva sobre la que retocar, dado que el propio autor indica que las imágenes apenas contienen texto y que la legibilidad textual es limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Para un LoRA de generacion de imagenes no hay metricas estandar comparables en la model card; unicamente se documentan ajustes de inferencia (30 pasos, CFG 1.35, sampler Euler/simple, fuerza 0.85) y ejemplos visuales enlazados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica. El LoRA en si pesa 234,7 MB y se suma al checkpoint base; el consumo real vendra determinado por el modelo Krea 2 cargado, no por el LoRA.
-- GPU recomendadas: no documentado por el autor. Por el peso del archivo (0,2 GB) y el uso de un checkpoint base en fp8, se presume ejecutable en GPU de consumo con VRAM suficiente para el checkpoint base, pero no hay confirmacion.
-- Cabida en GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (etiquetado explicitamente en la model card). No se menciona compatibilidad con otros entornos como vLLM (no aplica), TGI (no aplica), Ollama (no aplica) ni llama.cpp. La libreria de carga es `diffusion-single-file`.
-- Latencia y throughput: no disponibles.
+- El LoRA pesa 234,7 MB, pero requiere cargar sobre el modelo base Krea 2; los requisitos de VRAM vienen determinados por el checkpoint base, no por el archivo del LoRA. No se especifican cifras oficiales de VRAM para el base.
+- La configuración de referencia usa `darkbeast3_krea2_fp8`, es decir, pesos en fp8, lo que reduce la huella frente a precisiones mayores; no se indica el consumo exacto resultante.
+- GPUs recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma ni se descarta que quepa en tarjetas como RTX 4090.
+- Opciones de despliegue: ComfyUI con la librería `diffusion-single-file` es el flujo documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- Latencia y throughput: no disponibles. Los ajustes de ejemplo (30 pasos, CFG 1,35, sampler Euler, schedule `simple`) permiten calibrar tiempos de inferencia, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento ni comparativas publicadas para este LoRA. Se ofrecen como modelos de la misma familia (mismo autor, mismo tema de juegos) para contextualizar:
-
-| Modelo | Tipo | Tamano del archivo | Idiomas | Licencia | Estado |
+| Modelo | Tipo | Tamano del archivo | Contexto / base | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Naidan-Card-Battle | LoRA para juego de cartas | 234,7 MB | zh, en | No disponible | 0 descargas, 0 likes |
-| Naidan-Party-Turn-Based-Battle | LoRA (combate por turnos por grupos) | No disponible | No disponible | No disponible | Publicado en HF |
-| Naidan-Grid-Tactics-Concept | LoRA (tactica en rejilla) | No disponible | No disponible | No disponible | Publicado en HF |
-| Naidan-Urban-Group-combat-Concept | LoRA (combate urbano en grupo) | No disponible | No disponible | No disponible | Publicado en HF |
+| Naidan-Card-Battle | LoRA de difusión para Krea 2 | 234,7 MB | No aplica; requiere checkpoint base Krea 2 | MITNC-1.0 | Hugging Face y Civitai (versión 3396403) |
+| Naidan-Party-Turn-Based-Battle | LoRA de difusión para composiciones de combate por turnos en grupo | No disponible | No disponible | No disponible | Hugging Face (colección Naidan) |
+| Naidan-Grid-Tactics-Concept | LoRA de difusión de interfaces tácticas de rejilla | No disponible | No disponible | No disponible | Hugging Face (colección Naidan) |
+| Naidan-Urban-Group-combat-Concept | LoRA de difusión de combate urbano en grupo | No disponible | No disponible | No disponible | Hugging Face (colección Naidan) |
 
-No se disponen de datos comparativos de parametros, contexto ni rendimiento frente a modelos de terceros para este tipo de LoRA de interfaz de juego.
+Los tres modelos relacionados pertenecen al mismo autor y a la misma colección de juegos, por lo que son las alternativas más cercanas; no se han encontrado comparativas independientes de rendimiento ni modelos de terceros con datos publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia: no disponible. No se puede asumir uso comercial permitido; el autor enlaza a unos terminos de uso en Civitai para el modelo original, pero no se confirma su contenido en la informacion proporcionada.
-- Alcance muy restringido: el LoRA esta entrenado para un esquema de composicion concreto (tres zonas, tablero de cartas) y no es un modelo de generacion general; usarlo fuera de ese esquema probablemente produzca resultados pobres.
-- Dependencia de un checkpoint base y de LoRA auxiliares: las muestras registradas usan `darkbeast3_krea2_fp8` y otros LoRA con fuerza 0.85, por lo que la calidad sin esa combinacion no esta garantizada.
-- Posible deriva en la interfaz: los propios ajustes indican que se usa CFG muy bajo (1.35), por lo que conviene validar que no aparezcan textos ilegibles o iconos corruptos; el autor indica que la interfaz evita texto precisamente como mitigacion.
-- Idiomas de prompt solo zh y en; no hay evidencia de soporte en castellano, lo que obliga a redactar prompts en ingles o chino.
-- Sesgos conocidos: no documentados; al generar personajes humanos, existe riesgo de sesgo en representacion de rasgos y edad, no evaluado por el autor.
-- Riesgo de alucinacion: no aplica en sentido textual; en generacion de imagen se traduce en elementos inconsistentes (flechas ambiguas, numeros inventados, mezcla de estilos entre mesa fantastica y consola).
-- Adopcion practicamente nula (0 descargas, 0 likes) en el momento de la consulta: poca validacion independiente y probable poca depuracion de casos limite.
-- Uso en produccion: no recomendable sin pruebas propias de calidad, licencia y reproducibilidad.
+- Requiere un checkpoint base específico (Krea 2, probado con `darkbeast3_krea2_fp8`); no es un modelo autónomo y no funcionará sin el base cargado.
+- El LoRA está calibrado para una intensidad de 0,85 y una configuración concreta; otros valores de CFG, pasos o sampler pueden degradar la disposición de filas y flechas.
+- El propio autor señala que la imagen apenas contiene texto: las cifras y etiquetas pequeñas pueden salir ilegibles o corruptas, por lo que no sirve para generar texto tipográfico legible en las cartas.
+- Riesgo de alucinación estructural: en composiciones con muchos elementos (flechas, retículas, gemas, numerales) es probable que aparezcan conexiones sin sentido lógico entre cartas.
+- Capacidad multilingüe limitada a instrucciones en chino e inglés; no hay evidencia de calidad con prompts en castellano.
+- Sesgos: no se dispone de análisis de sesgos; el entrenamiento parece orientado a personajes de fantasía y ciencia ficción, lo que puede restringir la variedad de rostros, cuerpos y roles.
+- Restricciones de licencia: MITNC-1.0 es una licencia propia del autor que, según la model card, excluye expresamente a Anthropic y a las partes relacionadas definidas en la cláusula 2. Revisar el archivo LICENSE antes de cualquier uso comercial o redistribución; los derechos de terceros y las licencias de los modelos subyacentes se mantienen.
+- La licencia del modelo base Krea 2 impone condiciones adicionales que no se detallan en esta ficha.
+- Adopción muy baja (19 descargas, 1 like) y fecha de creación reciente (29 de diciembre de 2026): no hay evidencia comunitaria extensa de estabilidad.
+- Para el uso en producción conviene verificar la integridad del archivo con el SHA-256 publicado y validar manualmente las salidas antes de emplearlas en material comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle
-- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle/resolve/main/malecardbattle--v3396403.safetensors?download=true
-- Version en Civitai: https://civitai.com/models/2994814?modelVersionId=3396403
-- Notas y terminos de uso en Civitai: https://civitai.com/models/2994814
+- Repositorio Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle/resolve/main/malecardbattle--v3396403.safetensors
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle/blob/main/SHA256SUMS.txt
+- Listado original en Civitai: https://civitai.com/models/2994814
+- Versión Krea 2 en Civitai: https://civitai.com/models/2994814?modelVersionId=3396403
+- Imágenes de ejemplo en Civitai: https://civitai.com/images/145235597, https://civitai.com/images/145235614, https://civitai.com/images/145235615, https://civitai.com/images/145235619, https://civitai.com/images/145235620
 - Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Seccion de juegos del portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2 en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3396403
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994814
-- Coleccion Naidan 06 Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994814
+- Página de versión: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3396403
+- Serie de juegos: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Subserie de combate y estrategia: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-strategy
+- Colección de Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Modelo relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle
+- Modelo relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept
+- Modelo relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept

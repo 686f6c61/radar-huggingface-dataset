@@ -1,92 +1,83 @@
 # mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF
 
 ## Resumen
+`gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF` es un paquete de cuantizaciones GGUF, publicado por mradermacher, del modelo `LLM-Exploring/gemma-4-12B-it-abliterated-negative-emotions`, una variante de 12.000 millones de parametros (11.907.350.576 segun los metadatos del Hub) derivada de la familia Gemma 4 en version instruida y modificada mediante tecnicas de "abliteration" y "steering" de personalidad/emociones para eliminar emociones negativas.
 
-`mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF` es una recopilación de cuantizaciones GGUF (método i1, con fichero imatrix) del modelo `andreafanfani/gemma-4-12B-it-abliterated-negative-emotions`, un derivado de Gemma 4 12B instruct al que se ha aplicado un proceso de "abliteración" (eliminación selectiva de la dirección de rechazo en los pesos) y una modulación de personalidad orientada a reducir la expresividad de emociones negativas. El autor de las cuantizaciones es mradermacher, que publica versiones empaquetadas para su uso con llama.cpp y derivados.
+El modelo juega un papel instrumental: permite ejecutar el modelo base no cuantizado en entornos con recursos limitados mediante llama.cpp y compatibles, con un abanico de cuantizaciones que va desde IQ1_S (3,1 GB, marcado por el autor como "para el desesperado") hasta Q4_K_S (7,1 GB, descrito como tamaño, velocidad y calidad optimos), ademas de ficheros imatrix para generar cuantizaciones propias. El repositorio ocupa 140,4 GB y acumula 28.725 descargas.
 
-El modelo base pesa 11.907.350.576 parámetros según los metadatos del Hub y se distribuye bajo licencia Apache 2.0, con enlace a la licencia de Gemma 4 de Google. El repositorio ocupa 140,4 GB e incluye 23 variantes de cuantización que van desde 3,1 GB (i1-IQ1_S) hasta 7,1 GB (i1-Q4_K_S, i1-Q4_0, i1-IQ4_NL), además del fichero imatrix de 0,1 GB para generar cuantizaciones propias.
-
-Su relevancia radica en que combina dos técnicas de manipulación de comportamiento —abliteración y steering emocional— con un formato de despliegue local eficiente, lo que permite ejecutar un modelo de ~12B en GPUs de consumo. La model card indica que se trata de un modelo con capacidad de visión (los ficheros mmproj, si existen, están en el repositorio estático enlazado).
+Es relevante porque combina dos tendencias practicas: la ingenieria de comportamiento (modelo "abliterated" + steering de emociones con trazabilidad reproducible) y la cuantizacion agresiva con archivos imatrix de tipo i1, lo que permite desplegar un modelo multimodal de 12B en GPU de consumo. Los tags indican que el modelo original es de vision y que los ficheros mmproj, si existen, se publican en el repositorio estatico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4); detalles de capas y atención no disponibles |
-| Parametros totales | 11.907.350.576 (~11,9B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S (23 variantes en total según el listado de tags) |
-| Idiomas soportados | Inglés (tag `en`); resto no disponible |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
-| Formato de pesos | GGUF (cuantizado); el modelo base está en formato Hugging Face/transformers |
+| Arquitectura | Transformer de Gemma 4 (12B, version instruida), modificada con abliteration y steering de emociones; no disponible el detalle de capas y atencion |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 quant con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS, Q6_K disponibles en el repositorio; los quants estaticos estan en el repositorio GGUF estatico |
+| Idiomas soportados | ingles (segun la model card); el resto no disponible |
+| Licencia | apache-2.0 en el repositorio, con enlace a la licencia de Gemma 4 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es una variante de Gemma 4 de 12B en version instruida (`it`), es decir, un transformer ya ajustado con instrucciones. Sobre esa base se ha aplicado una tecnica de "abliteration" (eliminacion de direcciones de activacion asociadas a comportamientos de rechazo) y un steering de emociones orientado a atenuar o eliminar emociones negativas, lo que se refleja en los tags `heretic`, `personality-steering`, `emotion-steering` y `reproducible`. No constan detalles del dataset de entrenamiento, del numero de tokens utilizados, ni de si hubo RLHF/DPO adicional en este paso.
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada: no se especifican número de capas, dimensiones de atención, tipo de atención (global/local, sliding window) ni longitud de contexto. Los metadatos indican que pertenece a la familia Gemma 4 en su variante de 12B parámetros y que es un modelo instruct (`-it`), por lo que se asume un transformer decoder-only con ajuste por instrucciones, aunque este extremo no está confirmado en la información disponible.
-
-El proceso de modificación sí está documentado a nivel de etiquetas: el modelo ha pasado por "abliteración" (eliminación de la dirección de rechazo mediante proyección ortogonal sobre los pesos, técnica habitual para desactivar la negativa a responder) y por "personality-steering" o "emotion-steering", orientado en este caso a suprimir emociones negativas en el estilo de respuesta. La model card menciona la etiqueta `reproducible`, lo que sugiere que el pipeline de modificación está documentado por el autor del modelo base, aunque los detalles concretos (capas intervenidas, coeficientes de steering, datasets de evaluación) no están disponibles en la información proporcionada. No hay datos sobre número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
+Este repositorio no reentrena ni modifica el modelo: aplica cuantizacion GGUF con metodologia i1 basada en ficheros imatrix (el repositorio incluye `gemma-4-12B-it-abliterated-negative-emotions.imatrix.gguf` de 0,1 GB), generando un matriz de importancia por peso para reducir el error de cuantizacion en tipos IQ y Q_K. Los ficheros se han producido con una version de cuantizador 2 y conversion de tipo HF, segun los comentarios de la model card.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, con ajuste por instrucciones (modelo `-it`).
-- Capacidad de visión según la model card ("This is a vision model"), con ficheros mmproj en el repositorio estático enlazado; no se detalla el tipo de codificador visual ni la resolución soportada.
-- Comportamiento modificado por abliteración: se espera menor tasa de rechazos ante peticiones que el modelo original declinaría, aunque no hay métricas publicadas que lo cuantifiquen.
-- Modulación emocional: el steering está orientado a reducir la expresión de emociones negativas, lo que afecta al tono de las respuestas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés (`en`); no hay evidencia de soporte de otros idiomas.
+- Generacion de texto conversacional (tag `conversational`) en ingles.
+- Razonamiento y dialogo multi-turno, heredado del modelo instruido de base.
+- Capacidad multimodal de vision indicada por el autor: el modelo base es de vision y, en su caso, los ficheros mmproj se distribuyen en el repositorio estatico.
+- Soporte de function calling y tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles confirmado; resto no disponible.
+- Comportamiento de personalidad "sin emociones negativas" por steering; adecuado para experimentacion con ingenieria de comportamiento.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`) y con la libreria `transformers` para los ficheros de peso.
 
 ## Casos de uso
-
-- Despliegue local en estación de trabajo con GPU de consumo: las cuantizaciones i1-Q4_K_S (7,1 GB) o i1-IQ4_XS (6,7 GB) permiten ejecutar un modelo de ~12B en GPUs con 8-12 GB de VRAM mediante llama.cpp, con calidad cercana al modelo original según las notas del autor.
-- Investigación sobre técnicas de abliteración y steering emocional: el modelo sirve como caso de estudio reproducible para medir el efecto de la eliminación de la dirección de rechazo y de la modulación de personalidad sobre benchmarks de seguridad y utilidad, comparándolo con el Gemma 4 12B-it original.
-- Evaluación de robustez de salvaguardas: útil para probar hasta qué punto un modelo abliterado mantiene comportamientos seguros en dominios sensibles, como paso previo a decidir si es aceptable en un entorno controlado de investigación.
-- Prototipado de asistentes conversacionales con tono neutro: el steering hacia la supresión de emociones negativas puede encajar en escenarios donde se busca un estilo de respuesta sobrio (por ejemplo, resúmenes técnicos o atención interna), aunque sin garantías de calidad medidas.
-- Análisis multimodal experimental: si se despliega con los ficheros mmproj del repositorio estático, permite probar flujos de imagen + texto en local, siempre que el soporte de visión de Gemma 4 12B esté confirmado en la versión base.
-- Generación de cuantizaciones propias: el fichero imatrix incluido (0,1 GB) permite a desarrolladores generar sus propias cuantizaciones con calibración específica para su dominio, ajustando el equilibrio tamaño/calidad.
-- Benchmarking de cuantizaciones GGUF: el repositorio ofrece 23 variantes del mismo modelo, lo que facilita estudios comparativos de degradación de calidad entre IQ1_S (3,1 GB) y Q4_K_S (7,1 GB) en tareas concretas.
+- Inferencia local en GPU de consumo: con Q4_K_S (7,1 GB) el modelo cabe en tarjetas de 8-12 GB de VRAM y permite ejecutar un 12B con capacidad de vision en un portatil o torre de sobremesa mediante llama.cpp.
+- Prototipado de agentes conversacionales en ingles: el tag `conversational` y la herencia de un modelo `it` permiten construir chats multi-turno para pruebas de concepto sin depender de APIs externas.
+- Investigacion en seguridad y alineamiento: el modelo es util como caso de estudio reproducible de abliteration y steering de emociones, para analizar como cambia la tasa de rechazo y el comportamiento afectivo tras la intervencion.
+- Experimentos de cuantizacion: los ficheros imatrix permiten generar cuantizaciones propias y comparar calidad percibida entre IQ2, IQ3 y Q4, lo que lo hace util en laboratorios de compresion de modelos.
+- Evaluacion comparativa de psicologia de modelos: util para medir el sesgo afectivo (cortesia, empatia, agresividad) frente a la version no modificada de Gemma 4 12B-it.
+- Integracion en pipelines de texto en ingles con presupuesto de memoria estricto: la cuantizacion IQ3_S (5,6 GB) o Q3_K_M (6,2 GB) ofrece un compromiso entre calidad y huella para tareas de generacion de resumenes, clasificacion o generacion de texto.
+- Vision con presupuesto reducido: si el original soporta imagen, combinar el GGUF i1-Q4_K_S con un mmproj adecuado permite prototipos de describimiento de imagenes en local, aunque esta capacidad debe verificarse por el usuario.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de seguridad o de tasa de rechazo, ni tampoco comparativas con el modelo base sin abliterar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparativas de calidad por nivel de cuantizacion; las etiquetas de calidad del autor (por ejemplo, "IQ3_XXS probably better" o "fast, low quality") son orientativas y no cuantitativas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre ~3,1 GB (i1-IQ1_S) y ~7,1 GB (i1-Q4_K_S / i1-Q4_0) solo para pesos, más overhead de contexto KV cache; para contexto largo, el consumo adicional depende de la longitud de contexto real, que no está disponible.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para cuantizaciones Q4 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); para cuantizaciones IQ2/IQ3 basta con 6 GB (RTX 2060 6 GB, GTX 1660 6 GB). En entornos de servidor, A100/H100 no son necesarias para este tamaño, pero permiten mayor throughput con contexto largo.
-- Cabe en GPU de consumo: sí, en la mayoría de modelos con 8 GB o más usando cuantizaciones Q4; las variantes IQ1/IQ2 caben en GPUs de 4-6 GB con calidad muy degradada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y cualquier runtime compatible con GGUF; el repositorio está etiquetado como `endpoints_compatible`. Para el modelo base en formato transformers, vLLM o TGI serían las opciones habituales, aunque no se confirma compatibilidad explícita.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada (inferencia con llama.cpp): aproximadamente igual al tamaño del fichero GGUF mas el espacio para la cache KV y el contexto. Con Q4_K_S (7,1 GB) se estiman 8-10 GB de VRAM; con Q2_K (4,9 GB), 6-7 GB; con IQ1_S (3,1 GB), 4-5 GB; con Q6_K, no disponible en la informacion proporcionada.
+- GPU recomendadas: RTX 4090, RTX 3090, RTX 4070 Ti Super o superiores permiten Q4_K_M, Q5_K_M o Q6_K con holgura; tarjetas de 8 GB (RTX 4060 Ti, RTX 3070) funcionan bien con IQ3_S, Q3_K_M o Q4_K_S segun el contexto.
+- Cabe en GPU de consumo: si, incluso en tarjetas de 6-8 GB con cuantizaciones IQ2 o IQ3; en CPU o sistemas Apple Silicon con memoria unificada tambien es ejecutable mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental) y TGI si se exporta el modelo base a safetensors; el tag `endpoints_compatible` sugiere compatibilidad con servidores de inferencia gestionados.
+- Latencia y throughput: no disponibles. El tamaño del repo (140,4 GB) sugiere que se publica una bateria amplia de cuantizaciones, no un unico fichero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF | ~11,9B | No disponible | Apache 2.0 | GGUF (i1, imatrix) | Abliterado + steering emocional; 23 cuantizaciones |
-| andreafanfani/gemma-4-12B-it-abliterated-negative-emotions | ~11,9B | No disponible | Apache 2.0 | Hugging Face/transformers | Modelo base del que derivan estas cuantizaciones |
-| mradermacher/gemma-4-12B-it-abliterated-negative-emotions-GGUF | ~11,9B | No disponible | Apache 2.0 | GGUF (estático) | Cuantizaciones estáticas del mismo modelo, sin imatrix; incluye mmproj |
-| Gemma 4 12B-it (original de Google) | ~12B | No disponible | Licencia Gemma 4 | Safetensors/GGUF | Sin abliterar ni steering; salvaguardas intactas |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF | 11,9B (12B nominales) | no disponible | apache-2.0 (enlace a licencia Gemma 4) | GGUF i1, multipls cuantizaciones, 140,4 GB de repo | Cuantizaciones i1 con imatrix del modelo abliterated con steering de emociones |
+| LLM-Exploring/gemma-4-12B-it-abliterated-negative-emotions | 11,9B | no disponible | apache-2.0 / licencia Gemma 4 | Modelo base en Hugging Face, formato transformers | Version no cuantizada; base directa de este repo |
+| Gemma 4 12B-it (original) | 12B aprox. | no disponible | licencia Gemma 4 | Modelo oficial de Google | Referencia sin abliteration ni steering de emociones; sirve de control en evaluaciones |
+| Otros GGUF 12-13B de la comunidad (por ejemplo, Llama o Qwen 12-14B) | 12-14B | depende del modelo | variable | amplia en Hugging Face | Alternativas comparables en tamaño, pero no comparten la intervencion de personalidad |
 
 ## Limitaciones y advertencias
-
-- La abliteración elimina la dirección de rechazo de los pesos, lo que previsiblemente reduce las salvaguardas del modelo original; no se han publicado evaluaciones de seguridad que cuantifiquen el riesgo.
-- El steering emocional hacia la supresión de emociones negativas puede producir respuestas excesivamente planas o desatentas ante situaciones que requieren empatía o reconocimiento de problemas.
-- Riesgo de alucinación: no hay datos específicos, pero la modificación de pesos puede degradar la calibración del modelo; se recomienda evaluar en el dominio de uso antes de producción.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea inferior al del modelo original.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificarla empíricamente.
-- Licencia: Apache 2.0 en los metadatos, pero el enlace apunta a la licencia de Gemma 4 de Google; conviene revisar los términos de Gemma 4 antes de uso comercial, ya que pueden imponer restricciones adicionales (uso prohibido, obligaciones de atribución).
-- Las cuantizaciones IQ1 e IQ2 tienen calidad muy baja según las propias notas del autor ("for the desperate", "very low quality"); no son adecuadas para producción.
-- El repositorio ocupa 140,4 GB; descargar el conjunto completo no es necesario, pero conviene seleccionar una sola variante.
-- No hay información sobre tool calling, agentes ni capacidades multilingües; no asumir su disponibilidad.
+- El modelo ha sido sometido a abliteration y a steering para atenuar o eliminar emociones negativas; se espera un sesgo hacia respuestas mas neutras o positivas, pero no existen mediciones publicadas de su efecto en tareas de razonamiento o codigo.
+- La abliteration suele reducir las negativas de rechazo; en produccion puede aumentar el riesgo de respuestas a peticiones inapropiadas y debe complementarse con filtros propios.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) degradan la fidelidad y agravan este riesgo.
+- Idioma: solo ingles confirmado; no hay datos sobre calidad en castellano, por lo que no es recomendable usarlo directamente en producción en espanol sin evaluacion previa.
+- Contexto: la longitud de contexto no se indica en la informacion proporcionada y debe verificarse en la configuracion del modelo.
+- Licencia: el repositorio se identifica como apache-2.0, pero enlaza a la licencia de Gemma 4; conviene revisar las condiciones reales de uso comercial del modelo base de Google.
+- Vision: el autor indica que el modelo es de vision y que los mmproj, si existen, estan en el repositorio estatico; sin ellos no es posible el procesamiento de imagenes.
+- Uso de cuantizaciones muy agresivas (IQ1_S, IQ2_XXS, Q2_K): el propio autor las califica como "desperate" o de baja calidad; deben evitarse en evaluaciones serias.
+- Produccion: no se han publicado latencias, tasas de rechazo, ni evaluaciones de seguridad; falta informacion de contexto y de idiomas, lo que limita su adopcion sin pruebas propias.
 
 ## Enlaces
-
-- Repositorio GGUF i1: https://huggingface.co/mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF
-- Repositorio GGUF estático (incluye mmproj): https://huggingface.co/mradermacher/gemma-4-12B-it-abliterated-negative-emotions-GGUF
-- Modelo base: https://huggingface.co/andreafanfani/gemma-4-12B-it-abliterated-negative-emotions
-- Página de descarga del autor: https://hf.tst.eu/model#gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF
+- Modelo base (no cuantizado): https://huggingface.co/LLM-Exploring/gemma-4-12B-it-abliterated-negative-emotions
+- Repositorio GGUF estatico y mmproj: https://huggingface.co/mradermacher/gemma-4-12B-it-abliterated-negative-emotions-GGUF
+- Pagina de vista rapida de cuants y descargas: https://hf.tst.eu/model#gemma-4-12B-it-abliterated-negative-emotions-i1-GGUF
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- README de referencia sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Referencia de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

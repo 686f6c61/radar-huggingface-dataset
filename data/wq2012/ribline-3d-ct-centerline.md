@@ -2,102 +2,99 @@
 
 ## Resumen
 
-ribline-3d-ct-centerline es un conjunto de checkpoints preentrenados para la librería ribline (v0.3.0), un pipeline híbrido de aprendizaje automático y topología deformable para la extracción automática de líneas centrales (centerlines) de costillas y su numeración anatómica (R01..R12, L01..L12) en tomografías computarizadas (CT) de tórax. Lo desarrolla wq2012 y se describe en el artículo "Hybrid Context Forests and Bilateral Viterbi Matching for 3D Rib Centerline Tracing in CT" (arXiv:2610.16047).
+`ribline-3d-ct-centerline` es el paquete de checkpoints oficiales de **ribline** (v0.3.2), un pipeline híbrido de aprendizaje automático y topología deformable desarrollado por el autor de GitHub **wq2012** para la extracción automática de líneas centrales de costillas y su numeración anatómica (`R01..R12`, `L01..L12`) en tomografías computarizadas (TC) torácicas. El modelo combina tres componentes entrenados: bosques de contexto semántico (SCF) anclados anatómicamente, una 3D U-Net ligera de 339.889 parámetros y un atlas estadístico de caja torácica de 24 costillas, más una etapa final de etiquetado y refinamiento (Stage 3).
 
-No es un modelo de lenguaje: es un conjunto de artefactos de visión por computador médica que combina bosques de contexto semántico (Semantic Context Forests, SCF), una U-Net 3D ligera y un atlas estadístico de caja torácica de 24 costillas. Resuelve el problema de trazar y etiquetar costillas de forma automática y anatómicamente consistente en CT torácico, una tarea relevante para planificación quirúrgica, análisis de fracturas y cuantificación de morfología costal.
+El problema que resuelve es la trazabilidad y numeración de costillas en TC 3D, una tarea clásica en imagen médica con alto coste manual. Los checkpoints se entrenaron con las **47 exploraciones anotadas** (1.116 costillas) del benchmark SCR de TC torácico a 2 mm y se evaluaron sobre **12 exploraciones** (286 costillas tras la corrección documentada del ground truth), alcanzando un LCD de 2,05 ± 0,48 mm y un 97,2 % de precisión de etiquetado en esas 12 exploraciones.
 
-El paquete incluye tres bosques (Pass-1, Pass-2 auto-contexto y anclaje anatómico), un checkpoint de U-Net 3D de 339.889 parámetros y un atlas estadístico. Todos los modelos se entrenaron con los 47 escaneos anotados (1.116 costillas) del benchmark SCR de CT torácico a 2 mm y se evaluaron sobre 12 escaneos (286 costillas tras la corrección documentada de ground truth). La licencia es MIT.
+Es relevante ahora porque el autor ha publicado una corrección importante: el `rib_unet_3d.pth` anterior era una instantánea intermedia que no reproducía los mapas de probabilidad reportados, y se ha sustituido por el checkpoint de la época 20 (md5 `9e456ba9ff81c402a58436c666f152ef`). Todas las métricas se han recalculado con el código publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Semantic Context Forests (random forests con features de contexto) + U-Net 3D de 3 niveles + atlas estadístico de 24 costillas + etapa de etiquetado/refinamiento (Stage 3) |
-| Parametros totales | U-Net 3D: 339.889 parámetros; bosques: 120 árboles (Pass-1), 100 árboles (Pass-2), 150 árboles con profundidad máxima 24 (anatómico); el resto de componentes son estadísticos (atlas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; procesa parches de 64^3 vóxeles) |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch `.pth` y `.joblib`; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (no es un modelo lingüístico) |
+| Arquitectura | Pipeline híbrido: Semantic Context Forests (Pass-1 y Pass-2 auto-context) + 3D U-Net de 3 niveles (16 -> 32 -> 64, Conv-GroupNorm-ReLU x2 por nivel, sin bloques residuales) + atlas estadístico de 24 costillas + Stage 3 de etiquetado y refinamiento ligamentario (Viterbi bilateral) |
+| Parametros totales | 339.889 parámetros en la 3D U-Net; los bosques tienen 120 (Pass-1), 100 (Pass-2) y 150 árboles (anatómicos) con profundidad máxima 24 en el SCF anatómico; el atlas contiene 80 puntos por costilla y una nube de 15.000 puntos para corrección de inclinación |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de imagen médica 3D; parches de 64^3 vóxeles) |
+| Tipos de cuantizacion | no disponible (checkpoints en joblib, PyTorch .pth y JSON; no se distribuyen versiones cuantizadas GGUF) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.joblib` (bosques y atlas) y `.pth` (U-Net 3D, PyTorch) |
+| Formato de pesos | `rib_forest_pass1.joblib`, `rib_forest_pass2.joblib`, `rib_forest_anatomical.joblib`, `rib_unet_3d.pth` (PyTorch), `rib_atlas.joblib`, configuración en JSON (`feature_config_*.json`, `train_config_unet.json`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina tres bosques de contexto semántico con una U-Net 3D y un atlas estadístico. El bosque Pass-1 usa 120 árboles y 228 features: intensidad cruda, 27 features de derivadas gaussianas multiescala (sigma 1/2/4 mm: suavizado, magnitud del gradiente, 6 segundas derivadas, laplaciano) y 200 pares RSID con desplazamientos en [-20, 20] vóxeles (±40 mm). El bosque Pass-2 de auto-contexto usa 100 árboles y 306 features (las 228 de Pass-1 más 28 features multiescala del mapa de probabilidad de Pass-1 y 50 diferencias de probabilidad con desplazamiento aleatorio en [-40, 40] vóxeles). El bosque anclado anatómicamente usa 150 árboles con profundidad máxima 24 y 286 features: 28 features diferenciales estandarizadas en HU, un proxy de tubularidad por curvatura diagonal por escala (sin descomposición eigen de Hessiano ni filtro Frangi), coordenadas canónicas |u|, u, v, w, distancia al pulmón y 250 pares RSID en [-12, 12] vóxeles.
+El sistema se articula en varios componentes. El **Pass-1 forest** usa 120 árboles y 228 características por vóxel: intensidad cruda, 27 características de derivada gaussiana multiescala (sigma 1/2/4 mm: suavizado, magnitud de gradiente, 6 segundas derivadas y laplaciano) y 200 pares RSID con desplazamientos en [-20, 20] vóxeles (±40 mm). El **Pass-2 auto-context forest** añade 28 características multiescala del mapa de probabilidad del Pass-1 y 50 diferencias de probabilidad con desplazamiento aleatorio en [-40, 40] vóxeles (±80 mm), totalizando 306 características con 100 árboles; es una línea base de ablación. El **SCF anclado anatómicamente** emplea 150 árboles, profundidad máxima 24 y 286 características: 28 características diferenciales estandarizadas en HU, un proxy de tubularidad por curvatura diagonal (sin descomposición eigen de Hessian ni filtro de Frangi), coordenadas canónicas `|u|, u, v, w`, distancia al pulmón y 250 pares RSID en [-12, 12] vóxeles (±24 mm).
 
-La U-Net 3D es una red simple de 3 niveles (16 → 32 → 64 canales, bloques Conv-GroupNorm-ReLU x2 por nivel, sin bloques residuales) con 339.889 parámetros. La entrada es el z-score por volumen de las intensidades crudas almacenadas, en parches de 64^3. Se entrenó con pérdida 0,5 soft-Dice + 0,5 BCE, Adam a 1e-3, batch 2, 8 parches por escaneo por época, 20 épocas y sin aumento de datos. El atlas estadístico contiene curvas canónicas medias (80 puntos por costilla), media y desviación típica de un descriptor de 5 dimensiones, estadísticas de espaciado intercostal y una nube de 15.000 puntos de corrección de inclinación; se reproduce exactamente con `python -m ribline.scripts.build_atlas` sobre los 47 escaneos de entrenamiento. El etiquetado y refinamiento final (Stage 3) emplea emparejamiento Viterbi bilateral según el artículo. No se documenta RLHF/DPO (no aplica).
+La **3D U-Net** es una U-Net plana de tres niveles (16 -> 32 -> 64), dos bloques Conv-GroupNorm-ReLU por nivel y sin bloques residuales. Se entrena con parches de 64^3 vóxeles, entrada consistente en z-score por volumen de las intensidades crudas almacenadas, pérdida 0,5 soft-Dice + 0,5 BCE, optimizador Adam a 1e-3, lote de 2, 8 parches por exploración y época, 20 épocas y sin aumento de datos. El **atlas estadístico** contiene curvas canónicas medias de 80 puntos por costilla, medias y desviaciones estándar de descriptores 5D, estadísticas de espaciado intercostal y la nube de 15.000 puntos de corrección de inclinación; se reproduce con `python -m ribline.scripts.build_atlas` sobre las 47 exploraciones de entrenamiento.
 
 ## Capacidades
 
-- Extracción de líneas centrales 3D de costillas en CT torácico.
-- Etiquetado anatómico automático de costillas (R01..R12, L01..L12).
-- Segmentación de estructuras tubulares mediante U-Net 3D sobre parches de 64^3.
-- Modelado estadístico de la caja torácica mediante atlas de 24 costillas con corrección de inclinación.
-- Emparejamiento Viterbi bilateral para trazado consistente de centerlines.
-- Procesamiento en CPU posible con la variante anatómica (CPU-only según la tabla de variantes).
-- Métricas de evaluación integradas: Chamfer distance etiquetada (LCD), clDice etiquetada, accuracy, recall y precision.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Extracción automática de líneas centrales de costillas en TC torácico 3D.
+- Numeración anatómica de costillas en ambos lados (`R01..R12`, `L01..L12`).
+- Segmentación de costillas basada en mapas de probabilidad de la 3D U-Net entrenada con Dice + BCE.
+- Ajuste al atlas estadístico de caja torácica de 24 costillas con corrección de inclinación.
+- Etiquetado y refinamiento con emparejamiento Viterbi bilateral en la etapa Stage 3 del pipeline ribline.
+- Evaluación integrada mediante `ribline.model.metrics.evaluate_subject_ribs` (LCD etiquetada, clDice etiquetado a 3/4 mm, precisión y recall con criterio simétrico de 10 mm).
+- Modelo de imagen médica, no de lenguaje: no dispone de tool calling, razonamiento multilingüe ni otras capacidades textuales.
 
 ## Casos de uso
 
-- Planificación quirúrgica torácica: el pipeline traza y numera automáticamente las costillas para que el cirujano disponga de referencias anatómicas consistentes antes de una resección o fijación.
-- Análisis de fracturas costales: la extracción de centerlines y el etiquetado permiten localizar fracturas por costilla concreta (por ejemplo R07) y cuantificar desplazamientos.
-- Cuantificación de morfología costal: el atlas estadístico y las curvas canónicas permiten medir desviaciones de forma respecto a la media poblacional en estudios longitudinales.
-- Investigación en imagen médica: los checkpoints y los informes de benchmark (benchmark_val12_fixed_gt.json, benchmark_cv5.json) sirven como línea base reproducible para comparar nuevos métodos de trazado de costillas.
-- Automatización de pipelines de radiología: integración en flujos que reciben CT a 2 mm y necesitan generar estructuras costales etiquetadas para sistemas de visualización o PACS.
-- Docencia y validación de algoritmos: la variante CPU-only (ribline-anatomical-scf) permite reproducir resultados sin GPU, útil en entornos académicos con recursos limitados.
-- Control de calidad de segmentaciones: las métricas LCD y clDice integradas permiten auditar la calidad de trazados frente a ground truth en conjuntos propios.
+- **Planificación quirúrgica torácica**: extraer y numerar costillas sobre TC preoperatorio para localizar fracturas, tumores o deformidades por nivel (R01..R12, L01..L12) sin revisión manual exhaustiva; adecuado por la precisión de etiquetado del 97,2 % en 12 exploraciones y el LCD de 2,05 mm.
+- **Automatización de informes radiológicos**: incorporar las líneas centrales y su numeración como capa auxiliar en un pipeline PACS para que el radiólogo verifique niveles sospechosos; reduce tiempo de tipeo anatómico.
+- **Detección de fracturas costales**: usar las líneas centrales como referencia geométrica para cuantificar desplazamiento o discontinuidad de cortical en segmentos etiquetados.
+- **Seguimiento de lesiones entre estudios**: emparejar costillas por etiqueta canónica entre TC longitudinales para medir cambios de tamaño de lesiones óseas.
+- **Investigación en epidemiología ósea**: procesar cohortes retrospectivas con puntuaciones densitométricas o morfométricas por costilla, aprovechando que el pipeline ofrece una etapa CPU-only (variante `ribline-anatomical-scf`) para despliegues sin GPU.
+- **Generación de ground truth asistido**: los checkpoints y los scripts reproducibles (`build_atlas`, métricas) permiten reanotar o auditar datasets de imagen torácica a escala de 47-59 exploraciones con protocolo documentado.
+- **Validación de algoritmos de segmentación ósea**: usar los informes de benchmark incluidos (`benchmark_val12_fixed_gt.json`, `benchmark_cv5.json`) como referencia reproducible de ablación frente a nuevos métodos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 12 escaneos de evaluación (286 costillas tras corrección de ground truth) y validación cruzada de 5 folds sobre 59 escaneos:
-
-| Variante | LCD 12 escaneos (mm) | Accuracy 12 escaneos (%) | LCD CV 5-fold (mm) | Accuracy CV 5-fold (%) |
+| Repositorio / variante | 12-Scan LCD (mm) | 12-Scan Acc (%) | 5-Fold CV LCD (mm) | 5-Fold CV Acc (%) |
 |---|---|---|---|---|
-| Híbrida SCF + 3D U-Net + Stage 3 (suite completa) | 2,05 ± 0,48 | 97,2 | 3,64 ± 3,90 | 91,8 |
-| SCF anclado anatómicamente + Stage 3 (CPU-only) | 2,88 ± 1,32 | 95,1 | 5,28 ± 4,62 | 86,9 |
-| U-Net 3D ligera + Stage 3 | 3,40 ± 1,99 | 92,0 | 7,44 ± 8,93 | 78,2 |
-| SCF auto-contexto de 2 pasadas + Stage 3 (línea base) | 9,36 ± 10,57 | 71,0 | No disponible | No disponible |
+| `wq2012/ribline-3d-ct-centerline` (híbrido SCF + 3D U-Net + Stage 3) | 2,05 ± 0,48 | 97,2 | 3,64 ± 3,90 | 91,8 |
+| `wq2012/ribline-anatomical-scf` (SCF anclado + Stage 3, solo CPU) | 2,88 ± 1,32 | 95,1 | 5,28 ± 4,52 | 86,9 |
+| `wq2012/ribline-3d-unet` (3D U-Net ligera + Stage 3) | 3,40 ± 1,99 | 92,0 | 7,44 ± 8,93 | 78,2 |
+| `wq2012/ribline-scf-pass2-autocontext` (Pass-2 auto-context + Stage 3) | 9,36 ± 10,57 | 71,0 | no disponible | no disponible |
 
-Advertencia del autor: las constantes del código de etiquetado/refinamiento de Stage 3 se ajustaron inspeccionando métricas sobre estos mismos 12 escaneos, por lo que las cifras de ese conjunto no son una estimación limpia de generalización; la validación cruzada de 5 folds es la referencia más conservadora.
+Métricas reportadas en la model card (protocolo de `evaluate_subject_ribs`: LCD sobre todas las costillas de GT con 50 mm de penalización por costillas ausentes, criterio simétrico de 10 mm para el etiquetado correcto, medias de sujeto con SD e IC bootstrap del 95 %). Los informes `benchmark_val12_fixed_gt.json`, `benchmark_cv5.json`, `benchmark_train47.json` y variantes de sensibilidad al ground truth están incluidos en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; la U-Net 3D tiene solo 339.889 parámetros y procesa parches de 64^3, por lo que su huella es muy reducida.
-- GPU recomendadas: no se especifican; por el tamaño del modelo, cualquier GPU consumer moderna es suficiente para la U-Net. La variante anatómica está documentada como CPU-only.
-- Cabe en GPU consumer: sí, con margen amplio, dado el reducido número de parámetros de la red y el uso de bosques basados en CPU (joblib/scikit-learn).
-- Opciones de despliegue: la librería ribline (v0.3.0) sobre PyTorch para la U-Net y joblib para los bosques y el atlas; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM**: no disponible de forma oficial en la model card. Por el tamaño (3D U-Net de 339.889 parámetros; bosques joblib y atlas, fundamentalmente CPU), la inferencia de los modelos es manejable en memoria; la etapa SCF anclado anatómico está declarada como **CPU-only** en la comparativa de variantes.
+- **GPU recomendadas**: no disponibles en la documentación. Cualquier GPU con soporte PyTorch para el `.pth` de la U-Net; el resto del pipeline puede ejecutarse en CPU.
+- **Cabe en consumer GPU**: no se indica VRAM específica; el tamaño del repositorio (0,6 GB) y el número de parámetros de la U-Net permiten esperar ejecución en GPU de gama media o superior, pero no hay confirmación oficial.
+- **Despliegue**: pipeline `ribline` (v0.3.2) con librería `ribline` y módulos `ribline.model.metrics.evaluate_subject_ribs` y `ribline.scripts.build_atlas`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | LCD 12 escaneos (mm) | Accuracy (%) | Licencia |
-|---|---|---|---|---|---|
-| ribline-3d-ct-centerline (suite completa) | 339.889 (U-Net) + bosques | Parches 64^3 | 2,05 ± 0,48 | 97,2 | MIT |
-| ribline-anatomical-scf (CPU-only) | Bosques (150 árboles) | Vóxeles con features anatómicas | 2,88 ± 1,32 | 95,1 | MIT |
-| ribline-3d-unet | 339.889 | Parches 64^3 | 3,40 ± 1,99 | 92,0 | MIT |
-| ribline-scf-pass2-autocontext | Bosques (100 árboles) | Vóxeles con contexto | 9,36 ± 10,57 | 71,0 | MIT |
+| Modelo / variante | Metodología | Parámetros | 12-Scan LCD (mm) | 12-Scan Acc (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `wq2012/ribline-3d-ct-centerline` | SCF + 3D U-Net + Stage 3 | 339.889 (U-Net) | 2,05 ± 0,48 | 97,2 | MIT | HF + GitHub |
+| `wq2012/ribline-anatomical-scf` | SCF anclado anatómicamente + Stage 3 (CPU-only) | Bosques (150 árboles) | 2,88 ± 1,32 | 95,1 | MIT | HF |
+| `wq2012/ribline-3d-unet` | 3D U-Net ligera + Stage 3 | 339.889 | 3,40 ± 1,99 | 92,0 | MIT | HF |
+| `wq2012/ribline-scf-pass2-autocontext` | Pass-2 auto-context SCF + Stage 3 (baseline) | Bosques (100 árboles) | 9,36 ± 10,57 | 71,0 | MIT | HF |
 
-Las tres alternativas son variantes del mismo autor dentro de la colección ribline; no se dispone de comparación con métodos externos en la información proporcionada.
+No se dispone en la información proporcionada de modelos externos comparables de extracción de líneas centrales de costillas.
 
 ## Limitaciones y advertencias
 
-- Las constantes de Stage 3 se ajustaron sobre los 12 escaneos de evaluación, por lo que las métricas de ese conjunto están sesgadas al alza; usar la validación cruzada de 5 folds como referencia.
-- Entrenado únicamente con 47 escaneos del benchmark SCR a 2 mm; la generalización a otros protocolos de adquisición, grosores de corte o equipos no está validada.
-- El modelo es específico de CT torácico para costillas; no debe aplicarse a otras anatomías ni modalidades sin reentrenamiento.
-- Riesgo de fallo en costillas con fracturas severas, implantes metálicos o artefactos que alteren la intensidad y la geometría esperada por el atlas.
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código ni tool calling.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías clínicas; no debe usarse como dispositivo médico sin validación regulatoria.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; conviene verificar la reproducibilidad de los checkpoints frente a la revisión documentada (reemplazo de `rib_unet_3d.pth` por el checkpoint de época 20).
+- **Caveat de protocolo documentado por el autor**: las constantes del código de etiquetado y refinamiento de Stage 3 se ajustaron inspeccionando las métricas sobre estas mismas 12 exploraciones de evaluación, por lo que las cifras de 12-Scan estarían sesgadas al alza respecto a una estimación limpia.
+- **Riesgo de sobreajuste al benchmark**: las evaluaciones se apoyan en un conjunto pequeño (12 exploraciones, 286 costillas tras corrección del ground truth) y en un único dataset (SCR 2 mm); la CV de 5 pliegues sobre 59 exploraciones da LCD de 3,64 mm y exactitud del 91,8 %, sensiblemente peores.
+- **Sensibilidad al ground truth**: el autor documenta una corrección de ground truth (`gt_fix_log.json`, exclusión de la costilla `rib007_R07`) y publica variantes de sensibilidad (`benchmark_gt_original_excl_rib007_R07.json`, `benchmark_noSko.json`); comparar cifras con iteraciones previas requiere tenerlo en cuenta.
+- **Sin evaluaciones fuera de dominio**: no hay datos sobre CT con patología grave, reconstrucciones finas, campos de visión parciales ni anatomía atípica.
+- **Dependencia de la etapa Stage 3**: los números reportados incluyen la etapa de refinamiento; el propio autor advierte que fue ajustada con las métricas de la evaluación.
+- **Restricciones de licencia**: MIT permite uso comercial y modificación con atribución de copyright y aviso de licencia; no se han documentado restricciones adicionales de uso clínico ni regulatorias (MDR/FDA), que el usuario debe verificar por su cuenta antes de cualquier uso diagnóstico.
+- **No es un modelo de lenguaje**: no soporta tool calling, agentes, generación de texto ni multilingüismo; su uso está acotado al procesado de TC torácico con el pipeline `ribline`.
+- **Formato y reproducibilidad**: los checkpoints son joblib y `.pth`; el número de árboles y features está acoplado a los `feature_config_*.json`, por lo que no se puede reemplazar de forma trivial por pesos de otro框架.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wq2012/ribline-3d-ct-centerline
 - Colección ribline en Hugging Face: https://huggingface.co/collections/wq2012/ribline
+- Variante SCF anatómico: https://huggingface.co/wq2012/ribline-anatomical-scf
+- Variante 3D U-Net: https://huggingface.co/wq2012/ribline-3d-unet
+- Variante Pass-2 auto-context: https://huggingface.co/wq2012/ribline-scf-pass2-autocontext
 - Repositorio GitHub: https://github.com/wq2012/ribline
-- Artículo arXiv: https://arxiv.org/abs/2610.16047
-- PDF del artículo: https://arxiv.org/pdf/2610.16047
-- Variante anatómica CPU-only: https://huggingface.co/wq2012/ribline-anatomical-scf
-- Variante U-Net 3D: https://huggingface.co/wq2012/ribline-3d-unet
-- Variante SCF auto-contexto: https://huggingface.co/wq2012/ribline-scf-pass2-autocontext
+- Paper arXiv: https://arxiv.org/abs/2610.16047
+- PDF del paper: https://arxiv.org/pdf/2610.16047

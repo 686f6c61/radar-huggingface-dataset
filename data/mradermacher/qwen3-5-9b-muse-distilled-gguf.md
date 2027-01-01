@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen3.5-9B-Muse-Distilled-GGUF es la version cuantizada en formato GGUF del modelo Qwen3.5-9B-Muse-Distilled, un modelo de 8.953.803.264 parametros (aproximadamente 9B) obtenido por destilacion a partir de la familia Qwen3.5 y afinado con trazas de agente de codigo del dataset `nphearum/muse-coding-agent-traces`. La cuantizacion la realiza el usuario mradermacher, especializado en publicar conversiones GGUF de modelos abiertos para su uso en herramientas de inferencia local como llama.cpp.
+Qwen3.5-9B-Muse-Distilled-GGUF es la version cuantizada en formato GGUF del modelo Qwen3.5-9B-Muse-Distilled, un modelo de lenguaje de 8.953.803.264 parametros (~9B) derivado de la familia Qwen3.5 y sometido a un proceso de destilacion orientado a razonamiento, generacion de codigo, uso de agentes y tool calling. La cuantizacion la ha realizado mradermacher, manteniendo la licencia Apache 2.0 del modelo base.
 
-El modelo esta orientado a razonamiento, generacion de codigo, uso de herramientas (tool calling) y flujos de agente, segun las etiquetas declaradas en la model card (distillation, reasoning, code, agent, tool-use). Su relevancia practica radica en que ofrece un modelo de ~9B parametros con licencia Apache 2.0 distribuido en GGUF, lo que permite desplegarlo en GPU de consumo y en entornos sin acceso a infraestructura de datacenter.
+El modelo original fue destilado por nphearum a partir del dataset `nphearum/muse-coding-agent-traces`, lo que orienta sus capacidades hacia tareas de ingenieria de software asistida por IA y flujos agente-herramienta. Esta version GGUF facilita el despliegue en entornos locales y en hardware de consumo mediante llama.cpp, Ollama y otros runtimes compatibles.
 
-El repositorio ocupa 37.7 GB e incluye cuantizaciones estaticas de distintos niveles de compresion (desde Q2_K hasta f16) y suplementos multimodales mmproj en Q8_0 y f16, lo que sugiere soporte de entrada multimodal en el modelo base. No se dispone de datos publicados sobre ventana de contexto, composicion exacta del entrenamiento ni resultados de benchmarks.
+Su relevancia actual radica en que ofrece un modelo de ~9B con licencia permisiva (Apache 2.0), pesos en multitud de niveles de cuantizacion (desde Q2_K de 4,0 GB hasta f16 de 18,0 GB) y soporte multimodal mediante ficheros mmproj, lo que permite ejecutarlo desde portatiles con GPU consumer hasta servidores con GPUs profesionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5; detalles de capas y atencion no disponibles) |
-| Parametros totales | 8.953.803.264 (~8.95B) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3.5; detalles de arquitectura no especificados en la informacion disponible) |
+| Parametros totales | 8.953.803.264 (~9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; suplementos mmproj-f16 y mmproj-Q8_0 |
-| Idiomas soportados | en (solo ingles declarado) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (transformers/GGUF) |
+| Formato de pesos | GGUF (static quants); el modelo base esta en formato transformers/HF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `nphearum/Qwen3.5-9B-Muse-Distilled` deriva de la familia Qwen3.5 de Alibaba y ha sido sometido a un proceso de destilacion cuyo dataset asociado es `nphearum/muse-coding-agent-traces`, es decir, trazas de ejecucion de agentes de codigo. Las etiquetas de la model card confirman el enfoque en razonamiento, codigo, uso de herramientas y comportamiento de agente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada; el modelo base pertenece a la familia Qwen3.5 y cuenta con 8.953.803.264 parametros. El modelo ha sido sometido a un proceso de destilacion (tag `distillation`) a partir del dataset `nphearum/muse-coding-agent-traces`, lo que sugiere un entrenamiento orientado a trazas de agentes de codigo y uso de herramientas. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La model card citada pertenece a la cuantizacion realizada por mradermacher, por lo que solo documenta el proceso de conversion (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1) y no detalla el entrenamiento del modelo original. Se indican cuantizaciones estaticas, sin cuantizaciones ponderadas o imatrix disponibles en el momento de la publicacion. La presencia de ficheros `mmproj` (f16 y Q8_0) indica que el modelo base admite proyeccion multimodal, aunque no hay detalle sobre que modalidades exactamente.
+La innovacion principal de esta publicacion concreta es la cuantizacion estatica realizada por mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1`, que produce 12 niveles de cuantizacion GGUF mas dos ficheros mmproj para el componente multimodal. Existe tambien una variante con cuantizaciones ponderadas/imatrix en el repositorio `mradermacher/Qwen3.5-9B-Muse-Distilled-i1-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento y resolucion de problemas (etiqueta `reasoning`).
-- Generacion y asistencia de codigo (etiqueta `code`).
-- Uso de herramientas y function calling (etiqueta `tool-use`).
-- Flujos de agente y ejecucion multi-paso (etiqueta `agent`), derivados probablemente del dataset de trazas de agente de codigo.
-- Soporte multimodal en el modelo base, evidenciado por los ficheros `mmproj` incluidos en el repositorio (modalidades exactas no disponibles).
-- Estilo conversacional (`conversational` en las etiquetas del Hub).
-- Compatibilidad con endpoints estandar (`endpoints_compatible`), pensado para servidores tipo OpenAI-compatible.
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento (tag `reasoning`), presumiblemente con soporte de modo de pensamiento, aunque la model card no detalla el formato de las etiquetas think.
+- Generacion de codigo (tag `code`).
+- Uso de agentes (tag `agent`) y razonamiento multi-paso.
+- Tool calling / function calling (tag `tool-use`).
+- Capacidades multimodales: el repositorio incluye ficheros `mmproj-Q8_0` y `mmproj-f16` como suplemento multimodal, lo que indica soporte de entrada visual en el modelo base.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades multilingues limitadas al ingles (`en`) segun los metadatos.
 
 ## Casos de uso
 
-- Asistente de codigo en el IDE: el modelo puede completar y explicar codigo en ingles, integrarse mediante API local con llama.cpp o servidores compatibles y ofrecer respuestas de razonamiento para depurar.
-- Automatizacion de agentes de codigo: gracias a las trazas de agente usadas en el afinado, puede encadenar pasos de planificacion, llamada a herramientas y verificacion de resultados en tareas de programacion.
-- Tool calling en pipelines internos: puede usarse como planificador que decide que herramienta invocar en flujos de automatizacion, siempre que se le proporcione el esquema de funciones.
-- Despliegue local en estaciones de trabajo: la version Q4_K_S (5.5 GB) permite ejecutar el modelo en GPU de consumo, util para prototipos y pruebas sin coste de API.
-- Razonamiento tecnico en documentacion: puede generar explicaciones tecnicas y resumenes de fragmentos de codigo o logs en ingles.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece hasta 12 variantes de cuantizacion con el suplemento multimodal, lo que permite medir perdida de calidad frente a latencia en distintos entornos.
-- Procesamiento de imagenes o entradas multimodales basicas: si se carga el fichero mmproj correspondiente con el GGUF principal, puede aprovechar la proyeccion multimodal del modelo base (aunque no se documenta el caso de uso concreto).
+- Asistente de programacion local: el modelo puede integrarse en editores (VS Code, Neovim) mediante llama.cpp u Ollama para autocompletado, refactorizacion y explicacion de codigo, aprovechando su entrenamiento sobre trazas de agentes de codigo.
+- Agentes autonomos de desarrollo: gracias a sus capacidades de tool calling y razonamiento multi-paso, puede orquestar llamadas a herramientas (shell, navegador, APIs) en pipelines de tareas de ingenieria.
+- Automatizacion de CI/CD con revision de codigo: el modelo puede analizar diffs y sugerir correcciones como paso de un pipeline, ejecutandose en una GPU consumer con cuantizacion Q4_K_M (5,8 GB).
+- Documentacion tecnica y generacion de tests: a partir de fragmentos de codigo, el modelo puede producir tests unitarios y documentacion, aprovechando el modo razonamiento para tareas de varios pasos.
+- Prototipado de asistentes conversacionales en ingles: para demos y entornos de desarrollo donde se requiere un modelo de ~9B con licencia Apache 2.0 y despliegue en local.
+- Analisis multimodal basico: con los ficheros mmproj cargados en un runtime compatible (p. ej. llama.cpp con soporte multimodal), el modelo puede procesar imagenes junto a texto para tareas de descripcion o extraccion de informacion.
+- Evaluacion de destilaciones y trazas de agentes: investigadores que quieran reproducir o comparar el efecto de la destilacion sobre Qwen3.5-9B pueden usar este GGUF como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: alrededor de 3-4 GB para Q2_K/Q3_K_S (tamanos no listados explicitamente en la tabla, pero inferiores a 5.5 GB), ~5.5 GB para Q4_K_S y Q4_K_M, ~6-7 GB para Q5/Q6, ~9-10 GB para Q8_0 y ~18 GB para f16. Los suplementos mmproj anaden 0.7-1.0 GB adicionales si se usa el modo multimodal.
-- GPU recomendadas: en f16, una GPU con >=24 GB como RTX 3090/4090 o A100; en Q4_K_S, cualquier GPU de consumo con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070) cabe holgadamente.
-- Cabe en GPU de consumo: si, en cualquiera con 8 GB o mas usando Q4_K_S; en 8 GB tambien cabe Q5_K_M con cuidado de no superar la ventana de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio; TGI y vLLM probablemente soportan GGUF de forma limitada (no confirmado en la informacion proporcionada). El modelo base en transformers se puede servir con text-generation-inference o vLLM si se usan los pesos originales en safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead del runtime):
+  - Q2_K (~4,0 GB): aproximadamente 4,5-5,5 GB con overhead.
+  - Q4_K_M (~5,8 GB): aproximadamente 6,5-7,5 GB, recomendado para GPUs de 8 GB.
+  - Q6_K (~7,5 GB): aproximadamente 8,5-9,5 GB, recomendado para GPUs de 10-12 GB.
+  - Q8_0 (~9,6 GB): aproximadamente 10,5-11,5 GB, recomendado para GPUs de 12-16 GB.
+  - f16 (~18,0 GB): aproximadamente 19-21 GB con overhead.
+  - mmproj (0,7-1,0 GB adicionales si se usa el componente multimodal).
+- GPUs recomendadas: RTX 4090 (24 GB) permite Q8_0 y f16 con holgura para contexto moderado; RTX 4080/4070 Ti (12-16 GB) para Q6_K y Q8_0; RTX 4060 Ti/3070 (8 GB) para Q4_K_M; A100/H100 para despliegue de alta concurrencia con f16 y contextos largos.
+- Cabe en GPU consumer: si, en GPUs de 8 GB o superiores con cuantizaciones Q4_K_M o inferiores; en GPUs de 24 GB es viable Q8_0 y f16.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base se distribuye para transformers; se menciona compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks ni de especificaciones completas (contexto, arquitectura) de este modelo ni de otros comparables en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-9B-Muse-Distilled-GGUF | ~8.95B | no disponible | Apache 2.0 | GGUF en Hugging Face (mradermacher) |
-| Qwen3.5-9B-Muse-Distilled | ~8.95B | no disponible | Apache 2.0 | pesos originales en Hugging Face (nphearum) |
-| Alternativas de 9B open source | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Muse-Distilled-GGUF (este) | ~9B (8.953.803.264) | no disponible | Apache 2.0 | GGUF (12 cuants + mmproj) | Destilado para codigo, agentes y tool use; idioma en |
+| nphearum/Qwen3.5-9B-Muse-Distilled (base) | ~9B | no disponible | Apache 2.0 | transformers/HF | Modelo original sin cuantizar del que deriva esta publicacion |
+| mradermacher/Qwen3.5-9B-Muse-Distilled-i1-GGUF | ~9B | no disponible | Apache 2.0 | GGUF imatrix | Variante con cuantizaciones ponderadas/imatrix del mismo modelo |
+| Otros modelos Qwen de ~9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado; no se garantiza comportamiento correcto en castellano u otros idiomas.
-- Contexto y arquitectura interna: no disponibles, lo que impide planificar despliegues con ventanas largas sin medir experimentalmente.
-- Destilacion de terceros: al derivar de un dataset de trazas especifico, el modelo puede heredar sesgos del dataset y comportamientos concretos de agente de codigo que no cubran todos los dominios.
-- Riesgo de alucinacion: no evaluado ni documentado; al tratarse de un modelo afinado para codigo y agentes, pueden aparecer llamadas a herramientas inexistentes o codigo incorrecto.
-- Cuantizaciones: las variantes de baja precision (Q2_K, Q3_K_S) degradan la calidad; se recomienda Q4_K_S o superior para uso real.
-- Cuantizaciones ponderadas/imatrix: no disponibles en el momento de la publicacion.
-- Uso multimodal: los ficheros mmproj existen pero no se documenta como cargarlos en herramientas concretas ni que modalidades soporta con fiabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base original (Qwen3.5) para cumplir con sus terminos adicionales si los hubiera.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: muy poca validacion comunitaria.
-- Produccion: sin benchmarks ni garantias de calidad, conviene una evaluacion interna antes de desplegarlo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al estar entrenado principalmente en ingles (`en`), puede mostrar sesgos propios de corpus anglosajones y un rendimiento degradado en otros idiomas.
+- Riesgo de alucinacion: no se ha publicado una evaluacion especifica; como todo LLM, puede inventar APIs, rutas de fichero o resultados de comandos al usarse en flujos agente, por lo que se recomienda validar sus salidas en produccion.
+- Limitaciones de contexto e idioma: la longitud de contexto no se indica en la informacion disponible; el unico idioma declarado es el ingles, por lo que el uso en castellano puede degradarse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones, pero debe conservarse el aviso de licencia y atribucion; verificar si el modelo base impone condiciones adicionales en su model card original.
+- Caveats para produccion: es una cuantizacion estatica; las variantes Q2_K y Q3_K_M tienen calidad reducida segun la propia model card. El componente multimodal requiere cargar los ficheros mmproj y un runtime compatible, y no se garantiza el soporte en todos los back-ends. La publicacion tiene muy pocos likes (1) y 2.880 descargas en el momento de redactar, por lo que carece de validacion comunitaria amplia.
+- El repositorio ocupa 83,5 GB porque incluye todas las cuantizaciones; la descarga selectiva de un fichero concreto es imprescindible para no consumir espacio innecesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-9B-Muse-Distilled-GGUF
+- Hugging Face (este GGUF): https://huggingface.co/mradermacher/Qwen3.5-9B-Muse-Distilled-GGUF
 - Modelo base: https://huggingface.co/nphearum/Qwen3.5-9B-Muse-Distilled
-- Pagina de conveniencia del autor: https://hf.tst.eu/model#Qwen3.5-9B-Muse-Distilled-GGUF
-- Repositorio de peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Dataset: https://huggingface.co/datasets/nphearum/muse-coding-agent-traces
-- README de referencia de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Variante imatrix: https://huggingface.co/mradermacher/Qwen3.5-9B-Muse-Distilled-i1-GGUF
+- Dataset de destilacion: https://huggingface.co/datasets/nphearum/muse-coding-agent-traces
+- Pagina de conveniencia de cuantizaciones: https://hf.tst.eu/model#Qwen3.5-9B-Muse-Distilled-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de calidades de cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests

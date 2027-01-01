@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Russian-Fix-LoRA es un adaptador LoRA de rango 1 desarrollado por Globus-AI sobre el modelo base Qwen/Qwen4-35B-A3B (un MoE de 35.000 millones de parametros totales con 3.000 millones activos, segun la nomenclatura del identificador). Su objetivo es corregir la contaminacion de script en respuestas en ruso: elimina palabras en ingles coladas en frases rusas, caracteres chinos (CJK) y palabras con mezcla de alfabetos latino y cirilico. El adaptador ocupa 0,5 MB y no modifica la velocidad de generacion.
+Qwen4-35B-A3B-Russian-Fix-LoRA es un adaptador LoRA de rango 2 desarrollado por Globus-AI sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. El adaptador actua unicamente sobre la capa de salida (`lm_head`) y su objetivo es corregir un defecto concreto de la generacion en ruso: la aparicion de palabras en ingles sueltas, caracteres chinos y palabras con alfabetos mezclados dentro de respuestas rusas.
 
-La relevancia del proyecto esta en que el problema que aborda (deriva hacia el ingles o el chino en respuestas en ruso) es comun en modelos MoE multilingues, y la solucion propuesta es muy ligera: un unico adaptador aplicado solo a la capa de salida (`lm_head`), sin reentrenar el modelo. En las pruebas publicadas, los errores reales en 55 preguntas en ruso bajan del 68 % (base sin ajuste) al 1 % con este LoRA, y en la misma evaluacion otros LoRAs de correccion publicados por la comunidad quedan en un 12 % (version rusa de 0xHgageface) y un 57 % (version multilingue de LPFchan).
+El mecanismo no es un ajuste fino convencional de todas las capas: se anaden al logit dos terminos `(a₁ · h) × b₁ + (a₂ · h) × b₂`, donde `a₁` y `a₂` son vectores obtenidos por regresion ridge que detectan si el modelo esta escribiendo ruso y si la ultima letra fue cirilica, y `b₁`, `b₂` son tablas de penalizacion por token para latino, otras escrituras y mezclas de alfabetos. El adaptador pesa aproximadamente 1 MB y no altera la velocidad de generacion.
+
+Es relevante porque resuelve un problema de calidad muy visible en produccion para aplicaciones en ruso sin coste apreciable en conocimiento general: en MMLU-ProX en ruso la precision pasa de 74,5 % a 73,9 % (−0,6 ±0,6 puntos porcentuales) mientras las respuestas con caracteres chinos bajan de 511 a 8 sobre 11.759 respuestas. La licencia es Apache 2.0 y el adaptador se distribuye en formato GGUF para llama.cpp y como modulo PEFT para vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de rango 1 sobre la capa de salida (`lm_head`) de un modelo MoE (Qwen4-35B-A3B); transformer de mezcla de expertos segun el modelo base |
-| Parametros totales | No disponible para el LoRA (0,5 MB en disco). Modelo base: designado por nombre como 35B-A3B; el recuento no se ha verificado |
-| Parametros activos | No disponible para el LoRA. Modelo base: designado por nombre como 3B activos; no verificado |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Probada sobre GGUF UD-IQ4_XS; el repositorio del LoRA incluye formato PEFT y GGUF (`qwen4-35b-a3b-russian-fix.gguf`) |
-| Idiomas soportados | Ruso (`ru`), ingles (`en`) |
-| Licencia | Apache 2.0 (enlazada a la licencia del modelo base Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | `safetensors` (PEFT/adaptador) y GGUF (para llama.cpp) |
+| Arquitectura | LoRA (rango 2) sobre la capa de salida `lm_head` de un modelo MoE Qwen4-35B-A3B |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina Qwen4-35B-A3B (35.000 millones segun nomenclatura, dato no verificado en la informacion disponible) |
+| Parametros activos | No disponible (aplica al modelo base MoE) |
+| Longitud de contexto | No disponible (en las pruebas se uso un limite de 8192 tokens de razonamiento) |
+| Tipos de cuantizacion | El adaptador se ofrece en GGUF; el modelo base dispone de variantes GGUF (se menciona UD-IQ4_XS) y una variante W4A16 AutoRound publicada aparte |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) y safetensors/PEFT (`peft/`), segun las etiquetas del repositorio |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA de rango 1 restringida a la matriz de proyeccion de salida. No dirige la atencion ni las capas intermedias: su efecto se inspira en un determinante de idioma de dos componentes. El vector `a` (2048 numeros) estima, a partir del estado oculto final del modelo, la probabilidad de que el modelo este escribiendo texto en ruso; se ajusta por regresion de cresta sobre respuestas en ruso, textos en ingles, razonamientos, codigo y llamadas a herramientas, con un 0,6 % de error en conversaciones retenidas. El vector `b` contiene un vector de penalizaciones por token: -8 para palabras latinas ordinarias, -4 para secuencias de 1-2 letras latinas, -3 para mayusculas latinas, -1,5 para terminos o marcas conocidas y -11 para caracteres CJK. La correccion anadida al logit es `(a · h) × b`.
+El adaptador es un LoRA de rango 2 restringido a la capa de salida del modelo base. La correccion se aplica en el espacio de logits: `(a₁ · h) × b₁ + (a₂ · h) × b₂`. `a₁` es un detector de "se esta escribiendo ruso" sobre el estado oculto `h` y `a₂` detecta "la ultima letra fue cirilica"; ambos se obtuvieron mediante regresion ridge. `b₁` contiene penalizaciones por token: −8 para palabras latinas normales, entre −5 y −10 para fragmentos cortos en latino, −14 para escrituras extranas, −1,5 para terminos o marcas conocidas. `b₂` aplica un −4 adicional a una letra latina inmediatamente posterior a una cirilica. Los token cirilicos, digitos, signos y tokens especiales no se penalizan.
 
-Fuera de texto ruso, el determinante se aproxima a cero y la salida en ingles, codigo y JSON no se ve alterada, segun los 18 controles descritos en la model card (correo en ingles, traduccion, Python, SQL, bash, JSON, terminos, marcas, aleman y chino). No se documenta el volumen de datos ni el proceso de entrenamiento del modelo base; los datos del adaptador proceden de una calibracion especifica de 55 preguntas en ruso (40 generales y 15 sobre IT) no usadas en el ajuste, evaluadas con cuantizacion UD-IQ4_XS y en llama.cpp.
+Esta es la segunda version del adaptador. La primera, de rango 1, carecia de penalizaciones para arabe, tailandes y otras escrituras, asi como de reglas contra concatenaciones del tipo "временныеworkerы". No se informa del volumen de datos de entrenamiento, del procedimiento de optimizacion del LoRA ni de si se empleo RLHF o DPO; el enfoque se basa en los detectores y tablas de penalizacion calculados sobre el modelo base, no en un ajuste supervisado clasico. El autor atribuye el enfoque (detector de idioma en la capa de salida y penalizaciones por token) a LPFchan, con un antecedente de correccion rusa de 0xHgageface.
 
 ## Capacidades
 
-- Eliminacion de palabras en ingles, caracteres CJK y palabras de alfabeto mixto en respuestas en ruso, aplicando un determinante de idioma en la capa de salida del modelo.
-- Conserva sin cambios la generacion en ingles, la generacion de codigo (Python, SQL, bash), JSON y el razonamiento intermedio.
-- Soporte de tool calling / function calling del modelo base intacto, ya que el adaptador se limita a la capa de salida.
-- Capacidad multilingue limitada a ruso e ingles; otros idiomas con alfabeto cirilico no se han verificado.
-- No aporta vision, audio ni modo de pensamiento propios; esas capacidades dependen exclusivamente del modelo base Qwen4-35B-A3B.
-- No modifica la velocidad de generacion ni los requisitos de memoria, al ser un adaptador de 0,5 MB aplicado solo a la salida.
+- Generacion de texto en ruso y en ingles con el modelo base Qwen/Qwen4-35B-A3B.
+- Supresion de insertos en latino, caracteres chinos y palabras de alfabetos mezclados en respuestas en ruso.
+- Disminucion de caracteres de escrituras extranas (chino, arabe, tailandes, etc.) en texto ruso.
+- No modifica capacidades de razonamiento del modelo base; se mantiene el modo con razonamiento (thinking), aunque el adaptador no lo evalua en detalle.
+- Capacidades de conocimiento general medidas con MMLU-ProX en ruso e ingles.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni generacion de codigo especificas del adaptador.
 
 ## Casos de uso
 
-- Atencion al cliente en ruso: el modelo mantiene conversaciones multi-turno con el LoRA activo, evitando que aparezcan palabras sueltas en ingles como "debtor" o terminos chinos en medio de respuestas rusas, lo que da una experiencia mas natural y reduce la intervencion manual.
-- Traduccion y correccion de textos en ruso: como el adaptador reduce la contaminacion de script, se puede usar en flujos de reescritura o edicion de documentos en ruso donde la fidelidad de idioma es critica.
-- Generacion de codigo en produccion: el modelo base conserva Python, SQL y bash intactos, y el determinante de ruso se desactiva al salir del ruso, por lo que se puede integrar en pipelines de CI/CD o agentes de codigo sin riesgo de degradar la salida tecnica.
-- Despliegue local en llama.cpp: el LoRA se aplica con `--lora` sobre cualquier GGUF del modelo base sin cambiar la cuantizacion ni el rendimiento, ideal para despliegues en consumer GPU con presupuesto de memoria limitado.
-- Integracion en vLLM con `lm_head` fusionado: un solo archivo del modelo se reescribe (`lm_head.weight` sin cuantizar) para servir el modelo en un servicio de produccion con latencia y throughput del modelo base.
-- Sistemas de agentes y tool calling en ruso: el adaptador no afecta a las llamadas a herramientas ni al formato JSON, por lo que se puede usar en agentes que atiendan usuarios rusos sin romper los protocolos de funcionamiento.
-- Evaluaciones o benchmarking multilingue en ruso: al reducir la deriva de script, el modelo produce respuestas mas limpias para medir calidad sin interferencias de idioma en tareas de MMLU en ruso.
+- Atencion al cliente en ruso: el adaptador elimina palabras en ingles sueltas y caracteres chinos que aparecen de forma espontanea en respuestas conversacionales, lo que reduce la post-edicion manual y evita respuestas que parezcan rotas o incoherentes ante el usuario final.
+- Generacion de contenido editorial en ruso: articulos, descripciones de producto y textos de marketing se benefician de la supresion de palabras mixtas como "временныеworkerы", que son especialmente visibles en contenido publicado.
+- Traduccion y localizacion asistida: en pipelines que generan texto en ruso a partir de fuentes en ingles, el adaptador reduce la fuga de terminos en latin no deseados, manteniendo terminos tecnicos conocidos gracias al umbral de −1,5 para marcas y terminos de referencia.
+- Asistentes tecnicos y documentacion: con `--lora` en llama.cpp o el modulo PEFT integrado en vLLM, el adaptador se anade a despliegues existentes del modelo base sin recalibrar velocidad ni consumo, lo que permite corregir el defecto en produccion con un coste de 1 MB de pesos adicionales.
+- Evaluacion academica y benchmarks multilingues: el modelo corregido mantiene el rendimiento en MMLU-ProX (ruso 73,9 %, ingles 79,3 %), por lo que resulta util en tareas de evaluacion comparativa en las que la mezcla de escrituras distorsiona las metricas.
+- Sistemas de moderacion y filtrado de contenido en ruso: al reducir la presencia de escrituras extranas no intencionadas, se simplifican las reglas de validacion posteriores y se reducen falsos positivos en detectores de idioma.
+- Integracion en pipelines con vLLM: el autor documenta la fusion del adaptador en `lm_head` mediante `merge_lm_head.py`, lo que permite servir el modelo corregido en un unico archivo de pesos con `lm_head.weight` sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en 55 preguntas en ruso (40 generales y 15 de IT) no usadas en el ajuste, con cuantizacion UD-IQ4_XS y llama.cpp, entre respuestas con texto y sin llamadas a herramientas:
+| Prueba | Modelo base | Con adaptador | Diferencia |
+|---|---:|---:|---:|
+| MMLU-ProX ruso (11.759 preguntas) | 74,5 % | 73,9 % | −0,6 ±0,6 p.p. |
+| MMLU-ProX ingles | 79,0 % | 79,3 % | +0,3 ±0,6 p.p. |
+| MMLU-ProX ruso e ingles combinados | 76,8 % | 76,6 % | −0,2 ±0,4 p.p. |
+| Respuestas en ruso con caracteres chinos (11.759 respuestas) | 511 | 8 (todos legitimos) | no procede |
+| Respuestas en ruso con palabras de alfabetos mezclados | 599 | 9 | no procede |
+| Preguntas de chat en ruso, temperatura 1,0, sin razonamiento: respuestas con alfabetos mezclados | 21 de 30 | 0 de 100 | no procede |
+| Preguntas de chat en ruso, temperatura 1,0, sin razonamiento: respuestas con caracteres extranos | 21 de 30 | 0 de 100 | no procede |
+| Preguntas de chat en ruso con razonamiento: respuestas con algun error real | no medido | 14 de 410 (3,4 %) | no procede |
 
-| | Sin ajuste | LPFchan v3.2 (multilingue) | 0xHgageface (ruso) | Este LoRA |
-|---|---:|---:|---:|---:|
-| Respuestas con texto | 47 | 46 | 49 | 93 (dos ejecuciones) |
-| Con error real (revision manual) | 32 (68 %) | 26 (57 %) | 6 (12 %) | 1 (1 %) |
-| Contador: palabras ajenas | 34 (72 %) | 28 (61 %) | 12 (24 %) | 6 (6 %) |
-| Contador: caracteres CJK | 15 (32 %) | 1 (2 %) | 1 (2 %) | 0 |
-| Contador: palabras de alfabeto mixto | 11 (23 %) | 12 (26 %) | 2 (4 %) | 1 (1 %) |
-| Respuesta completa en ingles | 0 | 2 | 0 | 0 |
-
-El contador es estricto y penaliza latino que no esta en una lista de terminos; por eso la fila principal es la revision manual, hecha por un modelo de lenguaje no a ciegas, y el propio autor advierte que las cifras son orientativas. La unica error real detectado en este LoRA fue "временныеworkerы".
-
-Comprobacion de que no se pierde calidad (temperatura 0, sin razonamiento):
-
-| | Sin ajuste | Con este LoRA |
-|---|---:|---:|
-| Global-MMLU en ruso, 360 preguntas | 292 | 286 |
-| GSM8K, 40 tareas | 39 | 40 |
-
-La diferencia en MMLU no es estadisticamente significativa (p = 0,36), aunque el autor advierte que con esa muestra no se puede excluir una perdida de un par de puntos porcentuales.
+Detalles metodologicos: MMLU-ProX con lm_eval 0,4,13, 5 ejemplos, temperatura 0, sin razonamiento; la respuesta se considera correcta si la letra elegida coincide, con independencia del formato. Con el analisis estandar de lm_eval los valores son distintos: ruso 73,1 % → 72,4 % y ingles 76,2 % → 74,4 %. Las pruebas de chat se realizaron en RTX 4090 con vLLM 0.36.0 y una compilacion W4A16 AutoRound con la correccion integrada en `lm_head`. Para las dos primeras lineas de chat el adaptador se ajusto sobre las mismas 30 preguntas, por lo que el resultado es favorable por construccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El adaptador pesa 0,5 MB y no altera la memoria del modelo base; el requisito de VRAM viene determinado por Qwen/Qwen4-35B-A3B en la cuantizacion elegida (la unica probada es UD-IQ4_XS).
-- GPU recomendadas: no disponibles. Se heredan las del modelo base; no se especifican en la informacion proporcionada.
-- Compatibilidad con consumer GPU: no disponible. La prueba publicada se ha hecho en llama.cpp con GGUF UD-IQ4_XS, formato compatible con GPU de consumo, pero no se indica el hardware concreto usado.
-- Opciones de despliegue: llama.cpp (`llama-server -m ...gguf --lora qwen4-35b-a3b-russian-fix.gguf --jinja`), con la escala ya fijada sin necesidad de `--lora-scaled`; vLLM tras fusionar el adaptador en `lm_head` con `merge_lm_head.py` (requiere `lm_head.weight` sin cuantizar).
-- Latencia y throughput: no disponible; el autor indica que la velocidad de generacion no cambia respecto al modelo base.
+- VRAM: no disponible para el adaptador en si (pesa aproximadamente 1 MB); depende del modelo base Qwen4-35B-A3B y de su cuantizacion.
+- GPU recomendadas para el modelo base: el autor evalua en RTX 4090 (24 GB) con una variante W4A16 y publica la version fusionada Qwen4-35B-A3B-W4A16-Russian-Fix pensada para tarjetas de 24 GB.
+- Cabe en GPU de consumo: si, segun la informacion disponible, con la compilacion W4A16 en una RTX 4090.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--lora qwen4-35b-a3b-russian-fix.gguf --jinja`, usando un GGUF del modelo base como `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`) y vLLM (fusionando `peft/` en `lm_head` con `merge_lm_head.py`).
+- Nota sobre vLLM: `lm_head.weight` debe almacenarse sin cuantizar.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad de generacion no cambia respecto al modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en ruso (error real) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B-A3B (segun nombre, no verificado) | No disponible | 68 % | Apache 2.0 | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA v3.2 | LoRA sobre el mismo base | No disponible | 57 % | No disponible | Hugging Face |
-| 0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA | LoRA sobre el mismo base | No disponible | 12 % | No disponible | Hugging Face |
-| Globus-AI/Qwen4-35B-A3B-Russian-Fix-LoRA | LoRA de rango 1 (0,5 MB) | No disponible | 1 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Russian-Fix-LoRA (Globus-AI) | LoRA rango 2 sobre `lm_head` | Adaptador ~1 MB; base MoE 35B-A3B | No disponible | Apache 2.0 | Hugging Face, GGUF y PEFT |
+| Qwen4-35B-A3B-Multilingual-Fix-LoRA (LPFchan) | LoRA de correccion multilingue | No disponible | No disponible | No disponible | Hugging Face (citado como origen del enfoque) |
+| Qwen4-35B-A3B-Russian-Fix-LoRA (0xHgageface) | LoRA de correccion rusa, version previa en el tiempo | No disponible | No disponible | No disponible | Hugging Face (citado como antecedente) |
+| Qwen4-35B-A3B (Qwen) | Modelo base MoE | 35B totales / 3B activos segun nomenclatura, dato no verificado | No disponible | Apache 2.0 | Hugging Face, GGUF y safetensors |
 
-Nota: los LoRAs de LPFchan y 0xHgageface son los predecesores directos de este adaptador y se comparan sobre la misma prueba de 55 preguntas en ruso; la licencia de los mismos no se detalla en la informacion proporcionada.
+Los tres adaptadores comparten el mismo modelo base y atacan el mismo defecto de mezcla de escrituras; la diferencia documentada es que esta version anade penalizaciones para arabe, tailandes y otras escrituras, ademas de reglas contra concatenaciones de cirilico y latino. Los datos de parametros, contexto y licencia de los adaptadores alternativos no se detallan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es una penalizacion, no una prohibicion: pueden aparecer inserciones raras; en 360 respuestas de MMLU se encontro un caracter CJK (10 sin el adaptador).
-- Un termino ingles legitimo dentro de texto ruso tambien se selecciona con menos frecuencia si no esta en la lista de terminos conocidos.
-- El determinante de idioma se ha calibrado y probado solo en ruso; otros idiomas con alfabeto cirilico no se han verificado.
-- Las pruebas se han hecho solo sobre una cuantizacion (UD-IQ4_XS) en llama.cpp; la version de vLLM con `lm_head` fusionado no se ha evaluado.
-- Riesgo de alucinacion: no documentado para el modelo base en la informacion disponible.
-- Sesgos: no documentados en la model card; el comportamiento del modelo base Qwen4-35B-A3B no se detalla en el repositorio del LoRA.
-- En la evaluacion del propio autor la revision manual fue asistida por un modelo de lenguaje no ciego, lo que puede sesgar las cifras hacia el resultado esperado.
-- No se documenta el contexto maximo, la licencia de los LoRAs comparados ni los requisitos de hardware del modelo base; conviene consultar la model card de Qwen/Qwen4-35B-A3B para esos datos.
+- Es una penalizacion, no una prohibicion: pueden seguir apareciendo inserciones raras de forma residual.
+- No penaliza letras de alfabetos cirilicos distintos del ruso (ucraniano, bielorruso, etc.) dentro del texto ruso.
+- El detector de ruso puede aceptar parcialmente ucraniano, bielorruso y kazajo como ruso; en varias pruebas las respuestas en esos idiomas se mantuvieron en su idioma, pero el autor no lo verifico en detalle.
+- 3 de 11.759 respuestas en ingles de MMLU-ProX se generaron integramente en chino con el adaptador, frente a ninguna sin el adaptador; se desconoce si es aleatorio.
+- Un termino ingles legitimo en texto ruso se elige con menor frecuencia si no figura en la lista de terminos permitidos.
+- La correccion no arregla errores factuales, refranes inventados, repeticiones ni espacios en blanco omitidos.
+- Errores residuales documentados: "postепенное", "Usилие", "удар в abdomen" y la letra ucraniana "і" en "радість".
+- Riesgo de alucinacion heredado del modelo base; no se proporcionan datos especificos sobre sesgos.
+- Restricciones de licencia: Apache 2.0, con enlace a la licencia del modelo base Qwen4-35B-A3B.
+- Los resultados de las dos primeras filas de la tabla de chat estan sesgados a favor del adaptador porque se ajusto sobre las mismas 30 preguntas.
+- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de la nomenclatura "35B-A3B".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Globus-AI/Qwen4-35B-A3B-Russian-Fix-LoRA
-- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia Apache 2.0 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- LoRA multilingue de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- LoRA ruso de 0xHgageface: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Version fusionada para tarjetas de 24 GB: https://huggingface.co/Globus-AI/Qwen4-35B-A3B-W4A16-Russian-Fix
+- Origen del enfoque (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Antecedente de correccion rusa (0xHgageface): https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
+- Conjunto de evaluacion MMLU-ProX: https://huggingface.co/datasets/li-lab/MMLU-ProX

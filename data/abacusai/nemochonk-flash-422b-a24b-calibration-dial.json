@@ -41,5 +41,11 @@
   "renamed_to": "abacusai/Smaug-NemoChonk-Flash-422B-A24B-calibration-dial",
   "renamed_at": "2026-12-31T07:36:48.742Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Abacus AI",
+      "url": "https://abacusai.com/",
+      "snippet": "Abacus AI is a specialist consultancy based in London providing Knowledge Graph development for AI applications If you are …"
+    }
+  ]
 }

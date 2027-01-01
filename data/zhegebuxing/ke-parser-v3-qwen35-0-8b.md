@@ -2,106 +2,98 @@
 
 ## Resumen
 
-KE-Parser v3 es un modelo de 0,8 mil millones de parámetros derivado de Qwen/Qwen3.5-0.8B, desarrollado por el usuario zhegebuxing como parte de un trabajo de fin de grado sobre un sistema de recomendación de ejercicios basado en el dominio de puntos de conocimiento (Knowledge Engine). Su función concreta es convertir texto de exámenes y materiales de estudio —procedente de PDF digital o de OCR (RapidOCR + XY-Cut++)— en un array JSON estrictamente válido con 7 tipos de pregunta, y devolver un array vacío ante textos que no son exámenes (libros de texto, apuntes técnicos, temarios, hojas de respuesta en blanco).
+KE-Parser v3 (Qwen3.5-0.8B) es un modelo de 0.8B parámetros ajustado por el usuario zhegebuxing a partir de `Qwen/Qwen3.5-0.8B` para la extracción estructurada de exámenes y materiales de estudio en chino. Recibe el texto plano generado por un pipeline de layout RapidOCR + XY-Cut++ y devuelve un array JSON estrictamente válido con preguntas, etiquetas de siete tipos, opciones, subpreguntas, respuestas y explicaciones; para documentos que no son exámenes (capítulos de libro, apuntes, guiones de laboratorio, temarios, ficheros README, hojas de respuestas en blanco) devuelve exactamente `[]`.
 
-El modelo se entrenó con una ruta de tres fases: SFT a parámetros completos (v2), SFT incremental con aumento de posiciones genéricas (v2.1) y 80 pasos de RLVR/GRPO con recompensas verificables por reglas (v3). Es relevante para despliegues locales de bajo coste en el ámbito educativo: con la cuantización Q8_0 (774,24 MB) alcanza F1 de 97,3-98,4 % en conjuntos no vistos y OCR real, con 0 % de falsos positivos en negativos, sobre un portátil con RTX 4060 Laptop.
+El modelo se entrenó en tres etapas: SFT de parámetros completos (v2), SFT incremental con aumento de posiciones de respuesta (v2.1, etapa 3a) y 80 pasos de RLVR/GRPO con recompensa verificable por reglas (v3, etapa 3b). Es relevante ahora porque demuestra que un parser de texto de 0.8B, combinado con un front-end OCR que conserva el orden de lectura, supera al enfoque de usar un modelo visión-lenguaje del mismo tamaño para esta tarea, con F1 del 98.4 % y JSON estricto del 97.0 % sobre 100 exámenes OCR reales (808 preguntas), y con un 0.0 % de falsos positivos en 100 negativos duros.
 
-La arquitectura hereda la de Qwen3.5-0.8B (condicional generativa con soporte de imagen y texto, etiqueta `image-text-to-text` en HF), aunque el uso principal documentado es la generación de texto estructurado en chino e inglés.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-0.8B (transformador condicional; clase `Qwen3_5ForConditionalGeneration`) |
-| Parámetros totales | 0,8 B (según el nombre del modelo base; recuento no verificado) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens en la configuración de servicio de `llama.cpp` documentada; máximo nativo no disponible |
-| Tipos de cuantización | bf16 (safetensors), GGUF Q8_0 y GGUF Q4_K_M |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer (familia Qwen3.5, `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 0.8B (según nombre del modelo y model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16, GGUF Q8_0, GGUF Q4_K_M |
+| Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B y se entrena en tres fases secuenciales: primero SFT a parámetros completos (v2), después un SFT incremental orientado a la generalización de posiciones con cuatro marcadores de respuesta retrocompatibles (`（答：A）`, `[Ans:A]`, `<答:A>`, `★A★`) que no se solapan con la plantilla `【A】` del conjunto `test_unseen` (v2.1), y finalmente 80 pasos de RLVR/GRPO con recompensas verificables por reglas (v3).
+Modelo de texto derivado por fine-tuning de `Qwen/Qwen3.5-0.8B` (Apache-2.0). La model card no detalla la arquitectura interna del backbone ni el número de tokens de entrenamiento; sí documenta el pipeline de tres etapas: SFT de parámetros completos (v2), SFT incremental con aumento de posiciones de respuesta (v2.1, etapa 3a) y RLVR/GRPO de 80 pasos con una recompensa multobjetivo definida por reglas verificables (`reward_v3.py`, etapa 3b). El objetivo de la recompensa incluye validez estricta del JSON, fidelidad estructural y acierto en la respuesta.
 
-No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información disponible. La innovación destacada es doble: el aumento de posiciones genéricas, que eleva la precisión de respuesta en la plantilla `prefix_bracket` de 20,7 % a 77,2 %, y el posterior refinamiento con GRPO hasta 81,9 % (conjunto `test_unseen`: 72,6 % → 91,2 %, +18,64 pp). El modelo también maneja el modo de razonamiento nativo de Qwen (etiquetas think), que se desactiva mediante `think: false` o `--reasoning-budget 0` en despliegue.
+La innovación destacable es el diseño del contrato de salida: el modelo no hace OCR ni visión, sino que consume el texto ya ordenado por RapidOCR + XY-Cut++ y emite JSON determinista validado contra un esquema. La etapa 3a añadió modos de posición de respuesta; la generalización al modo no visto `prefix_bracket` pasó del 20.7 % (v2) al 81.9 % (v3) sin solapamiento literal entre los marcadores de aumento y la plantilla `【A】` del conjunto de test. En 100 negativos duros, el modelo mantuvo un 0.0 % de tasa de falsos positivos (la línea base de reglas `rules_v2` daba 15.0 %).
 
 ## Capacidades
 
-- Generación de texto y salida JSON estricta: devuelve un array JSON con 7 categorías de pregunta y rechaza negativos con `[]`.
-- Extracción de campos de examen: enunciado, tipo de pregunta, opciones y respuesta correcta.
-- Razonamiento moderado por RLVR/GRPO, con las etiquetas think desactivables en inferencia.
-- Capacidades multilingües limitadas a chino e inglés.
-- Formato conversacional, compatible con endpoints de texto.
-- Entrada opcional multmodal (etiqueta `image-text-to-text` heredada del modelo base; uso documentado solo con texto procedente de OCR).
-- Despliegue en Transformers, vLLM, llama.cpp y Ollama; compatibilidad con GGUF Q8_0 y Q4_K_M.
+- Generación de texto y extracción estructurada con salida JSON estricta (array de preguntas).
+- Clasificación de preguntas en siete tipos, con opciones, subpreguntas, respuestas y explicaciones.
+- Detección de documentos que no son exámenes y respuesta exacta `[]` (rechazo de negativos duros).
+- Razonamiento en modo conversacional/text-generation; etiquetas think mencionadas en la documentación del modelo base, no verificadas en esta ficha.
+- Manejo de distintas posiciones de respuesta en el texto OCR, incluido el modo `prefix_bracket`.
+- Capacidades multilingües limitadas a chino e inglés (el dominio de la tarea es chino).
+- No dispone de visión, audio ni tool calling documentados; el pipeline recomendado es OCR externo + parser de texto.
 
 ## Casos de uso
 
-- Indexación de exámenes previos: procesar PDFs digitales con `llama.exe serve -c 8192 --reasoning-budget 0` para obtener JSON válido de las preguntas y alimentar la base de datos del sistema recomendador; en pruebas, `digital.pdf` tarda 3,37 s y `true-double-digital.pdf` 1,58 s con Q8_0.
-- Extracción desde fotos o escaneos: al encadenar RapidOCR + XY-Cut++ y KE-Parser v3, el conjunto `test_real_ocr` alcanza F1 98,4 %, 87,2 % de opciones completas y 96,5 % de respuestas correctas, cubriendo material fotografiado con ruido de OCR.
-- Detección de negativos en pipelines de captación masiva: libros de texto, temarios y hojas de respuesta en blanco se descartan con 0 % de falsos positivos en `test_negative`, evitando contaminar el repositorio de preguntas.
-- Recomendación de ejercicios por tema: las 7 categorías y respuestas extraídas alimentan directamente el motor de dominio de puntos de conocimiento para calcular aciertos por materia.
-- Análisis en dispositivo de bajo consumo: GGUF Q4_K_M ocupa 509,94 MB y corre en CPU a 66,8-70,4 tok/s con 8 hilos, útil para procesar material en portátiles sin GPU.
-- Asistencia a profesorado para bancos de preguntas: carga de un lote de exámenes en Ollama con un Modelfile Q8_0 y temperatura 0 para preclasificar preguntas en categorías estandarizadas antes de revisión humana.
-- Integración en pipelines de evaluación educativa: la salida JSON estricto (96,0-97,0 % estricto, 98,0 % tolerante en `test_real_ocr`) permite validar automáticamente, sin post-procesado heurístico, si un documento ha sido importado correctamente.
+- Digitalización masiva de exámenes en chino: pasar el texto de RapidOCR + XY-Cut++ por el modelo para obtener un JSON con preguntas, opciones y respuestas; encaja porque el modelo está entrenado específicamente sobre esa distribución (test_real_ocr, F1 98.4 %).
+- Banco de preguntas para plataformas de e-learning: ingesta de PDFs de exámenes de años anteriores y volcado a base de datos con esquema fijo; la tasa de JSON estricto del 97.0 % reduce el trabajo de reparación posterior.
+- Corrección automática y generación de explicaciones: el modelo devuelve la respuesta correcta y explicación por pregunta, aprovechable para feedback personalizado en tutores.
+- Filtrado de documentos no-examen en pipelines de ingesta: el rechazo con `[]` y 0.0 % de FPR evita contaminar el corpus con capítulos de libro, apuntes o hojas en blanco.
+- Preparación de material para el examen 408 (informática) y otras oposiciones: el tag `408` y la etiqueta `education` indican uso previsto en temarios técnicos chinos.
+- Despliegue local en portátil u ordenador de oficina: con GGUF Q8_0 (774.24 MB) y 1,583 MB de VRAM pico en una RTX 4060 Laptop de 8 GB, sirve para herramientas de escritorio de escaneo y estudio sin GPU dedicada de datacenter.
+- Integración en CI/CD de pipelines documentales: el formato GGUF permite usar llama.cpp u Ollama como paso de validación de esquema antes de publicar contenidos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. La evaluación se realizó con `eval_v2.py` sobre 4 conjuntos: `test_seen` (150 exámenes, 1232 preguntas), `test_unseen` (150 exámenes, 1209), `test_real_ocr` (100, 808) y `test_negative` (100 negativos difíciles).
+| Benchmark / métrica | Resultado v3 | Contexto |
+|---|---|---|
+| F1 de extracción estructural (real OCR) | 98.4 % | 100 pruebas reales, 808 preguntas; Recall 97.3 %, Precision 99.6 % |
+| Acierto de respuesta (real OCR) | 96.5 % | +3.34 pp sobre v2 (93.2 %) |
+| JSON estricto / tolerante (real OCR) | 97.0 % / 98.0 % | 3 fallos estrictos de 100 documentos, 1 reparable |
+| Acierto de respuesta en test_unseen | 91.2 % | +18.64 pp sobre v2 (72.6 %), +1.35 pp sobre v2.1 (89.9 %) |
+| Modo `prefix_bracket` no visto | 81.9 % | v2 20.7 % → v2.1 77.2 % → v3 81.9 % |
+| Rechazo de negativos duros | 0.0 % FPR | 100 negativos; `rules_v2` 15.0 % |
+| Despliegue local Q8_0 (RTX 4060 Laptop 8 GB) | VRAM pico 1,583 MB; tg512 230.9 tok/s; pp2048 17,478.3 tok/s | GGUF Q8_0 (774.24 MB) |
 
-| Test | Modelo | F1 | Precisión | Recall | Exactitud de opciones | Respuesta correcta | JSON estricto |
-|---|---|---:|---:|---:|---:|---:|---:|
-| test_seen | v2 (SFT) | 98,8 % | 99,7 % | 98,0 % | 96,1 % | 96,7 % | 98,0 % |
-| test_seen | v3 (SFT+GRPO) | 98,1 % | 99,8 % | 96,4 % | 94,1 % | 95,9 % | 96,0 % |
-| test_unseen | v2 (SFT) | 97,2 % | 99,1 % | 95,3 % | 95,0 % | 72,6 % | 96,7 % |
-| test_unseen | v3 (SFT+GRPO) | 97,3 % | 99,1 % | 95,5 % | 93,7 % | 91,2 % | 96,0 % |
-| test_real_ocr | v2 (SFT) | 97,3 % | 99,7 % | 94,9 % | 83,4 % | 93,2 % | 95,0 % |
-| test_real_ocr | v3 (SFT+GRPO) | 98,4 % | 99,6 % | 97,3 % | 87,2 % | 96,5 % | 97,0 % |
-| test_negative | v2/v2.1/v3 | — | — | — | — | — | FPR 0,0 % |
-
-Comparación con modelos y pipelines:
-- Reglas heurísticas: F1 65,8 % (`test_seen`), 27,7 % (`test_unseen`), 67,3 % (`test_real_ocr`), FPR 15,0 % en negativos. KE-Parser v3 supera a la regla con claridad en no vistos y OCR.
-- Qwen3-0.6B v1 (solo preguntas de opción única, sin la misma arquitectura): F1 95,9 % (`test_seen`), 91,7 % (`test_unseen`), respuesta 85,6 % en no vistos, JSON estricto 85,3 %-93,3 %.
-- Rendimiento end-to-end con GGUF (`llama.cpp b13741`, Q8_0, RTX 4060 Laptop): `unseen_0000` → recall 100 % y respuesta 100 % en 7,98 s; `real_ocr_0000` → recall 100 % y respuesta 100 % en 7,20 s. Con Q4_K_M en GPU: `true-double-digital.pdf` se rechaza indebidamente (0 preguntas), y la exactitud cae a 54,5 % en `unseen_0000` y 80,0 % en `real_ocr_0000`.
-- Velocidad de generación: Q8_0 en GPU 229,6-230,9 tok/s (tg128/tg512); Q4_K_M en GPU 310,1-312,7 tok/s; Q8_0 en CPU-8T 49,7 tok/s; Q4_K_M en CPU-8T 70,4 tok/s.
+No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada con Q8_0: pico de 1.583 MB en GPU (por debajo de 2 GB); con Q4_K_M, pico de 1.319 MB.
-- Memoria RAM para ejecución en CPU: peak RSS de 1.311 MB (Q8_0) o 1.054 MB (Q4_K_M).
-- GPU recomendadas: RTX 4060 Laptop 8 GB como referencia documentada; cualquier GPU con ≥2 GB para Q8_0 o ≥4 GB de RAM libre.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más, y también en un portátil de 8 GB de VRAM. En CPU de 8 hilos logra 50-70 tok/s.
-- Despliegue: Transformers/vLLM con safetensors bf16 (1.627 MB); llama.cpp desde el build b13741; Ollama con `ollama create ke-parser-v3 -f Modelfile.Q8_0`; el Modelfile desactiva el pensamiento por defecto.
-- Latencia medida en RTX 4060 Laptop: 3,37 s (`digital.pdf`), 1,58 s (`true-double-digital.pdf`), 7,98 s (`unseen_0000`), 7,20 s (`real_ocr_0000`) con `-c 8192 --reasoning-budget 0`.
-- Preprocesado opcional: RapidOCR + XY-Cut++ para PDFs escaneados.
+- VRAM estimada: ~1.6 GB en pico con GGUF Q8_0 (según la model card, 1,583 MB en una RTX 4060 Laptop de 8 GB); Q4_K_M ocupa ~264 MB menos en disco/VRAM.
+- GPU recomendadas: RTX 4060 Laptop 8 GB (medida publicada); cualquier GPU con ≥2 GB de VRAM para Q8_0; bf16 requiere ~1.6-2 GB adicionales por pesos y activaciones no detalladas.
+- Consumer GPU: sí, cabe en tarjetas de gama media y en portátiles con 8 GB o menos.
+- Despliegue: llama.cpp, Ollama, GGUF, Hugging Face `transformers`; vLLM y TGI no se mencionan en la model card.
+- Latencia y throughput: con Q8_0 en RTX 4060 Laptop, 230.9 tok/s en generación (tg512) y 17,478.3 tok/s en prefill (pp2048).
+- Recomendación del autor: usar Q8_0 GGUF porque el Q4_K_M muestra degradación medible en muestras límite.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 en no vistos/OCR | Respuesta correcta (no vistos) | Licencia | Despliegue |
-|---|---|---:|---:|---:|---|---|
-| **KE-Parser v3** (Qwen3.5-0.8B) | 0,8 B (recuento no verificado) | 8.192 en servicio | 97,3 % / 98,4 % | 91,2 % | Apache-2.0 | Transformers, GGUF, llama.cpp, Ollama |
-| KE-Parser v2 (Qwen3.5-0.8B) | 0,8 B | 8.192 (servicio) | 97,2 % / 97,3 % | 72,6 % | Apache-2.0 | ídem |
-| Qwen3-0.6B v1 (solo opción única) | 0,6 B | No disponible | 91,7 % / no medido | 85,6 % | No disponible | GGUF |
-| Reglas heurísticas v2 | No aplica | No aplica | 27,7 % / 67,3 % | 2,6 % | No disponible | Pipeline determinista |
+| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KE-Parser v3 (Qwen3.5-0.8B) | 0.8B | no disponible | F1 98.4 %, JSON estricto 97.0 % en real OCR | Apache-2.0 | Hugging Face y ModelScope |
+| KE-Parser v2.1 (Qwen3.5-0.8B) | 0.8B | no disponible | test_unseen 89.9 % (v3 91.2 %) | Apache-2.0 | no confirmada en la ficha |
+| KE-Parser v2 (Qwen3.5-0.8B) | 0.8B | no disponible | test_unseen 72.6 %, `prefix_bracket` 20.7 % | Apache-2.0 | no confirmada en la ficha |
+| Línea base de reglas `rules_v2` | no aplica | no aplica | 15.0 % FPR en negativos duros | no disponible | no disponible |
 
-No se dispone de comparativas con otros modelos de extracción documental de 0,8 B en la información proporcionada.
+No hay comparativas publicadas frente a modelos de visión-lenguaje de 0.8B con cifras en esta ficha; la model card solo menciona una ablación visión end-to-end frente a la ruta OCR + parser de texto sin tabular resultados aquí.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos adicionales; el dominio de entrenamiento se limita a exámenes en chino e inglés, por lo que el comportamiento fuera de ese ámbito está sin evaluar.
-- Alucinación: el conjunto `test_unseen` registra un 0,25 % de alucinaciones en v3 (0 % en v2 y en `test_seen`/`test_real_ocr`); el modo pensamiento nativo debe desactivarse para tareas de extracción para no degradar la salida JSON.
-- Degradación con cuantización baja: con Q4_K_M en GPU, `true-double-digital.pdf` se clasifica erróneamente como negativo (`[]`) y la respuesta correcta en `unseen_0000` cae al 54,5 %; se recomienda Q8_0 (774,24 MB) o bf16 para producción.
-- Ligera regresión frente a v2 en `test_seen` (F1 98,8 % → 98,1 %, respuesta 96,7 % → 95,9 %), compensada por la ganancia en no vistos y OCR (respuesta en `test_unseen`: 72,6 % → 91,2 %).
-- Efecto de plantilla: v2.1 y v3 se entrenaron sin exposición a `【A】`; variantes de formato de respuesta diferentes a las 4 plantillas del entrenamiento podrían bajar la precisión de extracción.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.5-0.8B y de los datos del dataset de entrenamiento, no disponibles en la card.
-- Advertencias para producción: el recuento de parámetros no está verificado; los datos de rendimiento provienen de un único entorno (RTX 4060 Laptop 8 GB / CPU 8 hilos, llama.cpp b13741) y no hay medición vLLM en la información disponible.
-- Idiomas soportados limitados a chino e inglés; textos en castellano no están evaluados.
+- Dominio restringido: el modelo está entrenado para exámenes en chino; su uso fuera de ese dominio (preguntas genéricas, documentos fiscales, textos en inglés) no está evaluado.
+- Idiomas: solo zh y en; para contenido en castellano no hay evidencias de rendimiento.
+- Riesgo de alucinación: la model card declara 0.0 % de alucinación en `test_real_ocr` y 0.0 % FPR en negativos duros, pero son mediciones sobre 100 documentos; no hay garantía fuera de esa distribución.
+- JSON no siempre estricto: 3 de 100 documentos fallan el JSON estricto (1 reparable con parser tolerante); en producción conviene un paso de validación de esquema.
+- Dependencia del front-end OCR: el resultado depende de la calidad del texto y del orden de lectura que produzca RapidOCR + XY-Cut++.
+- Licencia Apache-2.0: permite uso comercial con atribución; revisar las condiciones de la licencia del modelo base `Qwen/Qwen3.5-0.8B`.
+- Cuantización: el Q4_K_M muestra degradación medible en muestras límite frente a Q8_0.
+- Tamaño del repo: 3.1 GB, más de lo habitual para 0.8B por los múltiples formatos incluidos.
+- No hay datos sobre longitudes de contexto ni comportamiento con documentos muy extensos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhegebuxing/ke-parser-v3-qwen35-0.8b
+- Mirror en ModelScope: https://www.modelscope.cn/models/yaoxuexia/ke-parser-v3-qwen35-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Archivos GGUF (Q8_0 y Q4_K_M) y `Modelfile.Q8_0`: disponibles en el repositorio del modelo de la HF.
-- No se han encontrado paper, blog, demo ni repositorio adicionales en la información proporcionada.
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

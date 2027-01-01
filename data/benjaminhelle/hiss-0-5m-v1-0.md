@@ -1,106 +1,92 @@
 # BenjaminHelle/HISS-0.5M-V1.0
 
 ## Resumen
+HISS-0.5M-V1.0 es un modelo de lenguaje causal de tipo base (pretrained), desarrollado por Benjamin Helle, que forma parte de la familia HISS (High Intelligence Small Size). Con 502.475 parámetros (aproximadamente 0,5 millones), es un modelo extremadamente compacto entrenado desde cero para experimentación con modelos de lenguaje por debajo del millón de parámetros. No está ajustado a instrucciones: su función es continuar texto, no mantener conversaciones.
 
-HISS-0.5M-V1.0 es un modelo de lenguaje causal de tipo base (pretrained, no ajustado a instrucciones) de apenas 502.475 parámetros, desarrollado por Benjamin Helle dentro de la familia HISS ("High Intelligence Small Size"). Emplea una arquitectura Transformer decoder-only personalizada con bloques en bucle (*looped*), pensada para experimentación a escala sub-1M en hardware muy limitado, incluida CPU convencional o dispositivos como un ESP32.
+El modelo utiliza una arquitectura transformer decoder-only personalizada con bloques en bucle ("looped"), atención multi-query (MQA) con QK-Norm y RoPE, SwiGLU, RMSNorm y embeddings de entrada y salida compartidos. Tiene una longitud de contexto de 512 tokens y un vocabulario de 1.984 tokens BPE a nivel de bytes. Se entrenó sobre 399.769.600 tokens con un corpus que combina DCLM-Baseline, Cosmopedia-v2, FineWeb-Edu-Dedup y datos curados de Wikipedia y razonamiento sintético.
 
-El modelo se entrenó desde cero con 399.769.600 tokens sobre un corpus educativo y web (DCLM-Baseline, Cosmopedia-v2, FineWeb-Edu-Dedup y Wikipedia más texto sintético de razonamiento/QA). Su utilidad principal es servir como banco de pruebas y punto de partida para *fine-tuning* de modelos extremadamente pequeños, no como asistente conversacional: continúa texto, no sigue instrucciones.
-
-Es relevante ahora por su propuesta radical de eficiencia: demuestra que es posible entrenar e inferir un LM con arquitectura propia (atención multi-query, RoPE, QK-Norm, SwiGLU, RMSNorm, embeddings atados) en una única GPU de consumo (AMD RX 7600) y publicarlo con 0,0 GB de repositorio y licencia Apache-2.0. Su contexto es de 512 tokens y su vocabulario de 1.984 tokens (BPE a nivel de byte).
+Su relevancia radica en ser un caso de estudio reproducible de entrenamiento desde cero en hardware de consumo (una única AMD RX 7600), y en su utilidad como punto de partida para fine-tuning o despliegue en dispositivos muy limitados, como microcontroladores. Por su tamaño, su rendimiento en tareas de conocimiento es muy bajo (media de 38,17% en los benchmarks publicados), por lo que debe entenderse como una herramienta de experimentación, no como un modelo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only personalizado con bloques en bucle (looped); 12 capas efectivas (2 prelude + 4x2 core en bucle + 2 coda; 8 bloques únicos) |
+| Arquitectura | Transformer decoder-only con arquitectura personalizada y bloques en bucle (looped); 12 capas efectivas (2 de preludio + 4×2 de núcleo en bucle + 2 de coda; 8 bloques únicos) |
 | Parametros totales | 502.475 (~0,5M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; compatible con cuantización posterior vía herramientas estándar) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos exportados en float32; no se documentan cuantizaciones GGUF/INT8/INT4) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, float32 |
-| Vocabulario | BPE a nivel de byte de 1.984 tokens con dígitos aislados |
-| Tamaño oculto | 64 |
-| Atención | 2 cabezas de query / 1 de key-value (MQA), dimensión de cabeza 32, con QK-Norm y RoPE |
-| Tamaño feed-forward | 176 |
-| Tokens de entrenamiento | 399.769.600 |
-| Checkpoint | Paso 12.200; pérdida de validación 3.1506 |
-| Librería | transformers (requiere `trust_remote_code=True`) |
+| Formato de pesos | Safetensors (float32) |
+
+Otros datos técnicos proporcionados: tamaño oculto de 64, 2 cabezas de consulta y 1 de clave-valor (MQA, dimensión de cabeza 32), tamaño de feed-forward 176, vocabulario de 1.984 tokens BPE a nivel de bytes con dígitos aislados, checkpoint en el paso 12.200 con pérdida de validación de 3,1506, y embeddings de entrada y salida compartidos.
 
 ## Arquitectura y entrenamiento
+HISS-0.5M-V1.0 emplea un transformer decoder-only con una arquitectura personalizada de bloques en bucle: 12 capas efectivas compuestas por 2 capas de preludio, un núcleo de 4 bloques que se ejecuta dos veces (4×2) y 2 capas de coda, lo que da 8 bloques únicos. Incorpora atención multi-query (MQA) con 2 cabezas de consulta y 1 de clave-valor (dimensión de cabeza 32), QK-Norm y RoPE, SwiGLU en el feed-forward (tamaño 176) y RMSNorm. Además, usa un kernel de mezcla causal depthwise y embeddings de entrada y salida compartidos. La dimensión oculta es de 64.
 
-HISS-0.5M-V1.0 es un Transformer causal decoder-only de arquitectura propia con bloques en bucle, lo que le permite tener 12 capas efectivas con solo 8 bloques únicos: 2 de preludio, un núcleo de 4 bloques repetido dos veces y 2 de coda. El tamaño oculto es de 64 y el tamaño de la capa feed-forward de 176. Usa atención multi-query (2 cabezas de query y 1 de key-value, dimensión de cabeza 32) con QK-Norm y RoPE, activaciones SwiGLU, normalización RMSNorm, un kernel de mezcla causal *depthwise* y embeddings de entrada y salida atados.
-
-Se entrenó desde cero en una única AMD RX 7600 con un pipeline propio de PyTorch: 12.200 pasos, optimizador AdamW, tasa de aprendizaje coseno de 4e-3 a 2e-4, precisión bfloat16 y una etapa final de *annealing* sobre el 15% de los pasos con un split de 70M tokens (50% web educativa limpia y 50% texto curado de razonamiento, QA y lecciones). El corpus de 399.769.600 tokens se reparte en DCLM-Baseline (140M, 35%), Cosmopedia-v2 (100M, 25%), FineWeb-Edu-Dedup (80M, 20%) y Wikipedia más texto sintético de razonamiento/QA/lecciones (80M, 20%). No se indica uso de RLHF ni DPO. La implementación exportada se verificó frente al modelo de entrenamiento para paridad exacta en el *forward pass*.
+El entrenamiento se realizó desde cero en una única GPU AMD RX 7600 con un pipeline personalizado en PyTorch: 12.200 pasos, optimizador AdamW, tasa de aprendizaje coseno (de 4e-3 a 2e-4), precisión bfloat16 y una fase final de annealing del 15% de los pasos sobre un split de 70M tokens (50% web educativa limpia y 50% texto curado de razonamiento/QA/lecciones). El corpus total consta de 399.769.600 tokens: 35% de DCLM-Baseline (140M), 25% de Cosmopedia-v2 (100M), 20% de FineWeb-Edu-Dedup (80M) y 20% de Wikipedia curada más razonamiento/QA/lecciones sintéticos (80M). No se documenta RLHF ni DPO; es un modelo base sin ajuste por alineamiento. La implementación exportada de código remoto se verificó frente al modelo de entrenamiento para garantizar paridad exacta en el forward pass.
 
 ## Capacidades
-
-- Generación y continuación de texto corto en inglés.
-- Continuación de texto educativo o científico breve (estilo lecciones, QA con formato `Q: ...\nA:`).
-- Razonamiento básico guiado por formato de prompt (`Q: ...\nReasoning:`).
-- Capacidad multilingüe: únicamente inglés.
-- No dispone de ajuste a instrucciones (no es modelo de chat).
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
-- Inferencia sobre CPU y dispositivos embebidos (el autor menciona ESP32 como objetivo).
+- Generación de texto por continuación: completa frases, párrafos o texto educativo y científico corto.
+- Razonamiento básico y respuestas de estilo QA, con prompts en formato `Q: ...\nA:` o `Q: ...\nReasoning:`.
+- Finalización de texto tipo lección o artículo a partir de un título o una frase inicial.
+- Capacidad multilingüe: solo inglés; no se documenta soporte para otros idiomas.
+- No soporta tool calling ni function calling.
+- No soporta comportamiento de agentes ni razonamiento multi-paso estructurado.
+- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- No es un modelo ajustado a instrucciones: no sigue órdenes de estilo chat.
 
 ## Casos de uso
-
-- Experimentación local con modelos sub-1M: cargar el modelo en un portátil o incluso en una CPU sin GPU para estudiar el comportamiento de arquitecturas en bucle y técnicas MQA/QK-Norm a escala mínima.
-- Investigación didáctica sobre entrenamiento desde cero: replicar el pipeline (AdamW, coseno, annealing) para docencia o pruebas comparativas de optimización con muy pocos parámetros.
-- Punto de partida para *fine-tuning* en dominio: ajustar el modelo con un corpus pequeño y específico (por ejemplo, textos médicos breves o normas internas) para prototipos de continuación de frases en tareas restringidas.
-- Validación de despliegue embebido: uso como prueba de concepto para ejecutar inferencia en dispositivos tipo ESP32 o microcontroladores con vista a optimizar tamaño y cuantización.
-- Benchmark académico de referencia: evaluación zero-shot con `lm-eval` sobre ARC, HellaSwag, PIQA y SciQ para medir la línea base de modelos ultrapequeños y comparar futuras arquitecturas.
-- Completado de plantillas y prompts con formato específico: generar continuaciones de titulares o preguntas cerradas cuando se controla estrictamente el formato `Q: ...\nA:` y no se requiere fiabilidad factual.
-- Pruebas de cajas de arena para pipelines de tokenización: por su vocabulario BPE de 1.984 tokens con dígitos aislados, sirve para testear pipelines de tokenización, decodificación y *packing* de datos.
+- Experimentación local con modelos sub-1M: permite probar arquitecturas personalizadas de transformer muy pequeñas en un entorno controlado, con una sola GPU de consumo o incluso CPU, para estudiar dinámicas de entrenamiento a escala reducida.
+- Fine-tuning didáctico y prototipado: al ser un base model con licencia Apache 2.0 y pesos en safetensors, sirve como punto de partida para ajustes en tareas concretas de dominio (clasificación de texto corto, completado de plantillas educativas) en entornos académicos.
+- Despliegue en dispositivos muy limitados: con 0,5M parámetros y 512 tokens de contexto, el modelo está pensado para ejecutarse en hardware embebido como ESP32, donde un modelo de varios miles de millones de parámetros sería inviable.
+- Generación de texto educativo corto: a partir de prompts tipo `Q: ...\nA:` o títulos de lección, puede producir continuaciones breves de textos didácticos o científicos, siempre con supervisión humana por su alta tasa de error.
+- Evaluación de pipelines de inferencia personalizados: su código remoto y su formato float32 permiten validar flujos de carga con `trust_remote_code=True`, exportación de safetensors y verificación de paridad de forward pass.
+- Investigación sobre tokenizadores a nivel de bytes: el vocabulario de 1.984 tokens BPE con dígitos aislados puede emplearse para estudiar efectos de tokenización en modelos muy pequeños, comparando con frameworks estándar de LM.
 
 ## Benchmarks y rendimiento
+Evaluación zero-shot con `acc_norm` sobre los splits completos usando `lm-eval` 0.4.13, tal y como publica el autor:
 
-Evaluación zero-shot con `acc_norm` sobre los splits completos, ejecutada con `lm-eval` 0.4.13. La model card no incluye comparación con modelos similares; los valores comparativos siguientes se limitan a los de este modelo.
-
-| Benchmark | Score |
+| Benchmark | HISS-0.5M-V1.0 |
 |---|---:|
-| ARC-Easy | 28,70% |
+| ARC-Easy | 28,79% |
 | ARC-Challenge | 21,93% |
-| HellaSwag | 27,61% |
-| PIQA | 53,05% |
+| HellaSwag | 27,57% |
+| PIQA | 53,16% |
 | SciQ | 59,40% |
-| Media | 38,14% |
+| Media | **38,17%** |
 
-Pérdida de validación final: 3,1506 (paso 12.200). No hay datos de otros modelos publicados en la información disponible para comparar.
+No se han publicado resultados de benchmarks frente a modelos comparables en la información disponible; las cifras anteriores son las únicas reportadas por el autor. El modelo registra una pérdida de validación de 3,1506 en el paso 12.200.
 
 ## Requisitos de hardware
-
-- VRAM estimada: inferior a 10 MB en float32 dado el tamaño (0,5M parámetros), y aún menor en cuantizaciones de 8 o 4 bits; cabe cómodamente en cualquier GPU, iGPU o CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU convencional, AMD RX 7600 (usada por el autor), y cabe incluso en ESP32 según la model card.
-- Cabe en GPU de consumo: sí, en todas (RTX 4090, GTX 1660, etc.) e incluso en placas integradas o microcontroladores.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía oficial; no se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible (no se publican datos medidos).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 502.475 parámetros en float32 el peso de los pesos es de aproximadamente 2 MB, por lo que la huella de memoria es mínima.
+- GPU recomendadas: cualquier GPU; el autor indica que "funciona en cualquier cosa, incluida una CPU".
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo, y también en CPU. El caso de uso destacado es ESP32, es decir, microcontroladores.
+- Opciones de despliegue: el modelo se distribuye en safetensors y requiere `trust_remote_code=True` en Transformers por su arquitectura personalizada. No se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
+No se dispone en la información proporcionada de resultados comparativos con alternativas de la misma categoría. La model card únicamente menciona que el corpus de entrenamiento es idéntico al de HISS-1M-V1.0, otro modelo de la misma familia con mayor tamaño:
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| HISS-0.5M-V1.0 | 502.475 | 512 | en | Apache-2.0 | Hugging Face, transformers con `trust_remote_code` |
-| HISS-1M-V1.0 (misma familia del autor) | ~1M (no detallado) | no disponible | en | no disponible en la información | Mencionado en la model card; datos insuficientes para comparar rendimiento |
-| Otros modelos sub-1M (p. ej. arquitecturas educativas) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-
-No se dispone de datos comparativos fiables de benchmarks ni de disponibilidad de modelos alternativos en la información consultada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HISS-0.5M-V1.0 | 502.475 | 512 tokens | Apache 2.0 | Hugging Face (`BenjaminHelle/HISS-0.5M-V1.0`) |
+| HISS-1M-V1.0 | ~1M (según nombre) | no disponible | no disponible en esta ficha | Misma familia, mencionado por el autor |
+| Otros modelos sub-1M | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Capacidad muy limitada: con ~0,5M parámetros se esperan respuestas incorrectas, repeticiones y continuaciones incoherentes.
-- Es un modelo base: no sigue instrucciones de chat ni de asistente.
-- Ventana de contexto corta: 512 tokens, lo que excluye tareas de contexto largo.
-- Solo inglés: no ofrece cobertura multilingüe.
-- Riesgo de alucinación alto en consultas factuales; no debe usarse donde la corrección importe.
-- Los datos de entrenamiento pueden contener errores, sesgos, material inseguro o contenido sujeto a derechos de autor heredados de sus fuentes.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código remoto del repositorio; conviene revisar y fijar una revisión (commit) concreta antes del despliegue.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero no incluye garantías.
-- Aunque las métricas zero-shot (media 38,14%) están por encima del azar en algunas tareas (PIQA, SciQ), no son suficientes para aplicaciones de producción exigentes.
+- Capacidad muy limitada: con ~0,5M parámetros es esperable obtener respuestas erróneas, repeticiones y continuaciones incoherentes.
+- Es un modelo base, no ajustado a instrucciones: no responde a peticiones en formato chat; debe usarse como continuación de texto.
+- Ventana de contexto de solo 512 tokens: no es apto para tareas de contexto largo.
+- No utilizable para búsqueda factual ni para tareas donde la exactitud sea crítica.
+- Solo inglés: no hay soporte documentado para castellano u otros idiomas.
+- Riesgo de alucinación elevado por el tamaño y el tipo de entrenamiento (corpus web y sintético).
+- Los datos de entrenamiento (DCLM-Baseline, Cosmopedia-v2, FineWeb-Edu-Dedup, Wikipedia y texto sintético) pueden contener errores, sesgos, contenido inseguro o material con derechos de autor heredados de las fuentes.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de la licencia (incluir avisos y la licencia), pero el modelo no ofrece garantías de calidad para producción.
+- Requiere ejecución de código remoto (`trust_remote_code=True`), lo que implica auditar el código personalizado antes de desplegarlo en entornos sensibles.
+- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento estructurado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/BenjaminHelle/HISS-0.5M-V1.0
-- Perfil del autor: https://huggingface.co/BenjaminHelle
-- No se han encontrado en la búsqueda web otros enlaces (papers, repositorios, blogs o demos) asociados a este modelo.
+- Hugging Face: https://huggingface.co/BenjaminHelle/HISS-0.5M-V1.0
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

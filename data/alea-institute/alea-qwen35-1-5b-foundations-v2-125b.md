@@ -1,87 +1,78 @@
 # alea-institute/alea-qwen35-1.5b-foundations-v2-125b
 
 ## Resumen
+ALEA Qwen 3.5 1.5B (`d2048_12L_32E`) es un checkpoint de lenguaje experimental publicado por alea-institute, entrenado como parte de la curriculum ALEA Foundations v2 (125B). El modelo sigue una arquitectura híbrida MoE de 12 capas que combina 3 bloques GatedDeltaNet con 1 bloque de atención completa por grupo (repetido 3 veces), con 32 expertos enrutados (top-2, `ff=384`) más un experto compartido (`ff=768`), y un vocabulario de 65.536 tokens con embeddings no atados (SW64K).
 
-ALEA Qwen 3.5 1.5B (`d2048_12L_32E`) — Foundations v2 (125B) es un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por alea-institute, entrenado desde cero sobre el dataset alea-foundations v2 con un currículo de tipo smoothstep y un presupuesto de 125 000 millones de tokens. Cuenta con 1 465 484 800 parámetros totales y 616 138 240 parámetros activos (347,7 millones activos no de embedding), con una anchura oculta de 2048, 12 capas y 32 expertos enrutados con top-2 más un experto compartido.
+El checkpoint corresponde a la actualización 150.000 tras 25.466.359.394 tokens renderizados. Su etiqueta `experimental` y su naturaleza de pretraining lo orientan a investigación en arquitecturas híbridas de estado-espacio y MoE, más que a despliegue directo como asistente de conversación en producción.
 
-El modelo emplea una arquitectura híbrida denominada qwen3_5_moe que alterna bloques GatedDeltaNet con bloques de atención completa en un patrón `[3x GatedDeltaNet, 1x FullAttn] x 3`, lo que combina atención lineal con atención cuadrática clásica. Su relevancia actual reside en que es un experimento abierto de preentrenamiento limpio desde el paso 0, con receta de entrenamiento documentada (packing aislado por documento, balanceo MoE sin auxiliares, AdamW fusionado y Z-loss), lo que lo hace útil para investigadores que estudian estabilidad y dinámica de entrenamiento de arquitecturas híbridas MoE a escala reducida.
-
-Se publica etiquetado como experimental, sin información de licencia ni de idiomas en la model card, y con soporte nativo de tokens especiales SW64K para chat y documentos.
+Es relevante ahora porque documenta una receta de entrenamiento v2.1 minuciosamente especificada (packing aislado por documento, máscaras FlexAttention, balanceo auxiliar-free de MoE, AdamW fusionado en 3 grupos y Z-loss) sobre un modelo compacto de 1,47B parámetros totales y 616M activos, útil para estudiar dinámicas de entrenamiento de arquitecturas híbridas con estado recurrente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts hibrida qwen3_5_moe: `[3x GatedDeltaNet, 1x FullAttn] x 3`, 12 capas, d=2048 |
-| Parametros totales | 1 465 484 800 |
-| Parametros activos | 616 138 240 (347,7 M activos no de embedding) |
-| Longitud de contexto | 32 768 (`max_position_embeddings=32768`) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Híbrida: `[3x GatedDeltaNet, 1x FullAttn] x 3`, MoE (top-2 de 32 expertos enrutados + 1 compartido), `d2048_12L_32E_ff384` |
+| Parametros totales | 1.465.487.520 |
+| Parametros activos | 616.140.960 (347,7M activos no-embedding) |
+| Longitud de contexto | 32.768 (`max_position_embeddings=32768`, `rope_theta=1e7`) |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
 | Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (carga con transformers y `trust_remote_code=False`) |
+| Formato de pesos | safetensors (repo de 87,9 GB) |
 
-Detalles adicionales de la arquitectura: 16 cabezas de consulta y 4 cabezas KV (`head_dim=128`), 16/16 cabezas GDN, 32 expertos enrutados con top-2 y `ff=384` más un experto compartido con `ff=768`, embeddings SW64K sin atar de 65 536 entradas y `rope_theta=1e7`.
+Otros datos de arquitectura: ancho oculto 2.048, 16 cabezas Q / 4 KV (`head_dim=128`), 16/16 cabezas GDN, vocabulario SW64K de 65.536 tokens con embeddings no atados.
 
 ## Arquitectura y entrenamiento
+La arquitectura alterna capas GatedDeltaNet (un mecanismo de estado recurrente con conv1d causal y decaimientos) y capas de atención completa con GQA (16 Q / 4 KV). El bloque Mixto de Expertos usa enrutado top-2 sobre 32 expertos con `ff=384` más un experto compartido de `ff=768`, con balanceo "auxiliary-free" de MoE de proporción centrada en cero (`gamma=1.5e-4`, `decay=1e-3`, annealing a 0 en el último 10% del entrenamiento).
 
-El modelo es un transformer híbrido con bloques GatedDeltaNet (un mecanismo de atención lineal con estado recurrente y convolución causal `causal_conv1d`) intercalados con bloques de atención completa con GQA, en proporción 3:1. La alimentación se resuelve mediante una capa MoE con 32 expertos enrutados top-2 y un experto compartido, sumada a un vocabulario SW64K sin ataduras de embedding.
-
-El entrenamiento parte del paso 0 / shard 0 de foundations-v2 sobre el dataset alea-institute/alea-foundations con un currículo smoothstep de 125B de tokens. La receta v2.1 incluye packing de secuencias aislado por documento con resets de estado (`cu_seqlens`) para GatedDeltaNet y `causal_conv1d`, máscaras causales en bloque diagonales mediante `FlexAttention(enable_gqa=True)` para la atención completa, y reseteo de `position_ids` por documento. El balanceo MoE usa un esquema proporcional centrado en cero sin términos auxiliares (`gamma=1.5e-4`, `decay=1e-3`, anealing a 0 en el 10 % final). El optimizador es AdamW fusionado en tres grupos con `wd=0.1` para pesos ocultos y expertos, `wd=0.01` para embedding y `lm_head`, y `wd=0.0` para `A_log`, `dt_bias`, `conv1d`, normalizaciones y routers. Se añaden Z-loss fusionado de LM-head (`1e-4`) y de router (`1e-4`). El `peak_lr` es 3.0e-4 con 2000 pasos de warmup y cooldown `1 - sqrt(t)` hasta 0.01x entre el 80 % y el 100 % del entrenamiento, con `beta2=0.98`. Los hashes de la agenda (manifest y tape) están fijados y documentados.
+El entrenamiento aplica packing aislado por documento: reinicio de estado en GatedDeltaNet/`causal_conv1d` mediante `cu_seqlens`, máscaras causales en bloque diagonal nativas vía `FlexAttention(enable_gqa=True)` y reinicio de `position_ids` por documento. El optimizador es AdamW fusionado en 3 grupos (`wd=0.1` en hidden/expertos, `wd=0.01` en embedding/lm_head, `wd=0.0` en `A_log`, `dt_bias`, `conv1d`, normas y routers), con `peak_lr=3.0e-4`, 2.000 pasos de warmup y cooldown `1 - sqrt(t)` hasta 0,01× sobre el tramo 80–100%, con `beta2=0.98`. Añade Z-loss fusionado de LM-head (`1e-4`) y de router (`1e-4`). El checkpoint corresponde a la actualización 150.000 tras 25.466.359.394 tokens renderizados.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva con pipeline `text-generation`.
-- Preentrenamiento base: no se indica ajuste por instrucciones ni RLHF, por lo que el modelo se presenta como checkpoint de preentrenamiento.
-- Soporte nativo de plantilla de chat mediante tokens especiales (`<|start|>`, `<|end|>`, `<|pad|>`, `<|eot|>`, `<|system|>`, `<|user|>`, `<|assistant|>`).
-- Contexto de hasta 32 768 tokens.
-- Arquitectura hibrida con atención lineal (GatedDeltaNet) y atención completa con GQA.
-- MoE con 32 expertos enrutados top-2 y experto compartido, con enrutamiento documentado.
-- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento explícito: no disponibles en la informacion proporcionada.
+- Generación de texto autoregresiva: pretraining en 25B+ tokens con pipeline `text-generation`.
+- Estructura conversacional: tokens especiales nativos `<|start|>`, `<|end|>`, `<|pad|>`, `<|eot|>`, `<|system|>`, `<|user|>`, `<|assistant|>` y configuración de `eos_token_id=[7, 1]` / `pad_token_id=2`.
+- Ventana de contexto de 32.768 tokens con RoPE de `theta=1e7`.
+- Capacidades multilingües: no disponibles / no declaradas.
+- No se documentan tool calling, agentes, visión, audio ni etiquetas think en la información disponible.
+- Tokenizer SW64K con pre-tokenizador de superwords multi-palabra, cuyo producto se puede verificar con `tok.encode(" 2", add_special_tokens=False) == [572]`.
 
 ## Casos de uso
-
-- Investigacion sobre estabilidad de entrenamiento MoE: reproducir la receta v2.1 (balanceo sin auxiliares, Z-loss, AdamW en tres grupos) usando los hashes de manifest y tape fijados para comparar curvas de pérdida y comportamiento del router.
-- Estudio de arquitecturas hibridas GatedDeltaNet/FullAttn: el checkpoint permite medir el efecto de la proporción 3:1 entre atención lineal y completa en tareas de memoria de contexto largo dentro de 32 768 tokens.
-- Linea base para experimentos de preentrenamiento a escala 1.5B: sirve como referencia de paso 0/shard 0 en barridos de hiperparametros sobre el dataset alea-foundations.
-- Evaluacion de tokenizacion SW64K: los tokens especiales de documento y chat permiten probar packing por documento y reseteo de estado en pipelines de entrenamiento propio.
-- Despliegue experimental en entornos de investigacion con transformers: carga directa mediante `AutoModelForCausalLM` y `PreTrainedTokenizerFast` sin `trust_remote_code`, con `eos_token_id=[7, 1]` y `pad_token_id=2` preconfigurados en `generation_config.json`.
-- Analisis de eficiencia computacional: al activar solo 616M parametros de 1 465M, permite medir el equilibrio entre calidad y coste de activacion en comparacion con modelos densos de tamaño similar.
+- Investigación de arquitecturas híbridas estado-espacio/MoE: el checkpoint permite ablar el efecto de las 12 capas GatedDeltaNet frente a las 3 capas FullAttn en memoria de estado y degradación a contexto largo, cargando los pesos con `trust_remote_code=False`.
+- Fine-tuning experimental de bajo coste: al tener solo 616M parámetros activos, sirve para probar recetas de post-entrenamiento (SFT, DPO) sobre el vocabulario SW64K sin necesidad de GPUs de gama alta.
+- Evaluación de tokenización: gracias al superword pre-tokenizer y al assert `[572]`, es un caso de prueba útil para validar pipelines que dependen de `transformers 5.x` y de la lista `MODELS_WITH_INCORRECT_HUB_TOKENIZER_CLASS`.
+- Estudio de balanceo MoE auxiliary-free: los valores `gamma=1.5e-4` y `decay=1e-3` con annealing a 0 permiten reproducir curvas de carga por experto en ecosistemas de investigación.
+- Aplicaciones de texto con contexto medio (hasta 32K) en prototipos internos: generación de documentos completos a partir de prompts estructurados usando los tokens `<|system|>`/`<|user|>`/`<|assistant|>`.
+- Evaluación de receptividad del packing por documento: el reinicio de estado en GatedDeltaNet facilita experimentos con secuencias concatenadas de varios documentos, típicos de pipelines de preentrenamiento.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 1 465 484 800 parametros totales, las estimaciones por cuantizacion deberian calcularse en el momento del despliegue; la model card no publica cifras.
-- GPU recomendadas: no disponible.
-- Capacidad en GPU de consumo: no disponible.
-- Opciones de despliegue: la model card documenta carga con la libreria transformers (`AutoModelForCausalLM.from_pretrained(..., dtype="auto")` y `PreTrainedTokenizerFast`), con `trust_remote_code=False`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM de inferencia (estimaciones según arquitectura, no publicadas por el autor): 1.465.487.520 parámetros totales en BF16 ≈ 2,9 GB de pesos; con cuantización de 8 bits ≈ 1,5 GB; en 4 bits ≈ 0,7–0,8 GB, más el overhead de estado recurrente (`cu_seqlens`, `causal_conv1d`) y de caché de contexto. El repo, que incluye datos de entrenamiento, ocupa 87,9 GB.
+- GPU recomendadas: una RTX 4090 (24 GB) o incluso GPUs consumer de 8 GB han de ser suficientes en cuantización, no hay datos oficiales al respecto.
+- Cabe en GPU consumer: probablemente sí en cuantización 4/8 bits; no hay valores oficiales.
+- Despliegue: `transformers` con `PreTrainedTokenizerFast.from_pretrained(...)` o `AutoTokenizer.from_pretrained("alea-institute/alea-sw64k-tokenizer")`; en vLLM, SGLang o lm-eval debe pasarse `--tokenizer alea-institute/alea-sw64k-tokenizer` junto con el repo del modelo y `trust_remote_code=False`. llama.cpp/Ollama no se mencionan en la información.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas en la información disponible. El modelo pertenece a la categoría de MoE compactos con atención híbrida (estado-espacio + atención completa) y 32K de contexto; no se dispone de datos fiables de otros modelos en la información proporcionada.
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alea-institute/alea-qwen35-1.5b-foundations-v2-125b | 1 465 484 800 / 616 138 240 | 32 768 | Sin benchmarks publicados | no disponible | Hugging Face (transformers) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada.
+| Modelo | Params totales | Params activos | Contexto | Licencia |
+|---|---|---|---|---|
+| ALEA Qwen 3.5 1.5B (`d2048_12L_32E`) Foundations v2 (125B) | 1,47B | 616M | 32.768 | no disponible |
+| Modelo alternativo | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo etiquetado como experimental por el propio autor; no debe tratarse como modelo listo para produccion.
-- Es un checkpoint de preentrenamiento (paso 0 / shard 0 de foundations-v2): no hay evidencia de ajuste por instrucciones, RLHF ni DPO en la informacion disponible.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido.
-- Idiomas soportados no declarados: no se garantiza cobertura multilingue.
-- No se han publicado benchmarks, por lo que no hay evaluacion cuantitativa de calidad, sesgos o alucinacion.
-- El contexto maximo documentado es 32 768 tokens; no hay datos sobre comportamiento mas alla de esa longitud.
-- Las etiquetas de plantilla de chat usan tokens especiales propios (SW64K); un uso incorrecto del tokenizador o de los `position_ids` por documento puede degradar la generacion.
-- No se especifica el formato de pesos ni opciones de cuantizacion, lo que complica el despliegue en entornos sin transformers.
+- Modelo experimental de pretraining: no se ha post-entrenado como asistente conversacional por lo que se deduce de la etiqueta `pretraining` y `experimental`; no debe usarse tal cual como chatbot.
+- Sesgos y calidad en idiomas no evaluados, al no declararse idiomas soportados.
+- Riesgo de alucinación inherente a un modelo de 616M parámetros activos entrenado solo en pretraining; no hay benchmarks para cuantificarlo.
+- Licencia no disponible: no se acredita permiso para uso comercial; hay que consultar al autor antes de producción.
+- Advertencia crítica de carga en `transformers >= 5.x`: usar `AutoTokenizer.from_pretrained("alea-institute/alea-qwen35-1.5b-foundations-v2-125b")` directamente reemplaza el pre-tokenizador SW64K por un regex de una sola palabra y degrada perplejidad y resultados de QA. Usar `PreTrainedTokenizerFast` o el repo `alea-sw64k-tokenizer`.
+- Repo de 87,9 GB (incluye otros artefactos aparte de los pesos): verificar espacio antes de descargar.
+- Sin datos de cuantización ni de rendimiento en vLLM/SGLang; la compatibilidad con ecosistemas llama.cpp/Ollama no está confirmada.
+- Seed y hashes fijados en la receta de entrenamiento para reproducibilidad, pero los benchmarks y la evaluación final no se publican.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/alea-institute/alea-qwen35-1.5b-foundations-v2-125b
-- Dataset alea-foundations (revision fijada): https://huggingface.co/datasets/alea-institute/alea-foundations/tree/747b78e711e6dab6367ef55469c99da25ed3c1dd
-- Resultados web no relevantes (empresas de mobiliario, sitio de matemáticas y enciclopedia sobre el término "aléa"), sin relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/alea-institute/alea-qwen35-1.5b-foundations-v2-125b
+- Dataset de entrenamiento: https://huggingface.co/datasets/alea-institute/alea-foundations/tree/747b78e711e6dab6367ef55469c99da25ed3c1dd
+- Tokenizer independiente: https://huggingface.co/alea-institute/alea-sw64k-tokenizer (referenciado en la model card)
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a empresas y juegos con el nombre "Alea" (aleaoffice.com, mathalea.fr, aleaonline.com) y no guardan relación con este modelo.

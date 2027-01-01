@@ -2,104 +2,99 @@
 
 ## Resumen
 
-AX-Muse-Glimmer-1.5-30B-NVFP4 es un repack GGUF sin pérdida (bit-exact) de los pesos QAT oficiales de Meta `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicado por el usuario `karwin7664`. El checkpoint mantiene la cuantización NVFP4 original (4,50 bpw) y contabiliza 27.854.794.814 parámetros en los metadatos del Hub, con un tamaño de repositorio de 15,7 GB.
+AX-Muse-Glimmer-1.5-30B-NVFP4 es un reempaquetado en formato GGUF, declarado por su autor como 100 % bit-exacto y sin pérdida, de los pesos oficiales QAT (quantization-aware training) de `meta-models/Muse-Glimmer-1.5-30B-NVFP4` de Meta. Lo publica el usuario `karwin7664` bajo la marca "Xceed" y está orientado a ejecución en GPU NVIDIA mediante el ecosistema de motores CUDAXceed (fork AdaXceed-Dense para `sm_89`).
 
-El objetivo del release es ofrecer una ruta de ejecución a plena velocidad nativa en GPUs Ada Lovelace (`sm_89`, como la RTX 4090 de 24 GB o la RTX 4080 de 16 GB en Linux) mediante el motor AdaXceed-Dense, con compatibilidad declarada con las variantes Blackwell (`sm_120`) y el hub unificado CUDAXceed. Frente a otro checkpoint del mismo autor (`BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ`), esta versión elimina la re-cuantización VTQ de las capas FFN y mantiene la calidad QAT completa.
+El checkpoint conserva la cuantización nativa NVFP4 de 4 bits del modelo base (`4.50 bpw`, archivo de aproximadamente 14,61 GiB en disco y unos 13,89 GiB de VRAM activa con embeddings residentes en host), de modo que no se aplica re-cuantización VTQ sobre las capas FFN, a diferencia del tier mixto NVFP4 + VTQ_T3P5 de 12,50 GiB publicado antes por el mismo autor. Su relevancia ahora es que permite ejecutar un modelo denso de 27,85 GiB de parámetros en GPUs de consumo de 24 GB (RTX 4090) con calidad QAT completa y decodificación especulativa DFlash-2 opcional.
 
-Es relevante ahora porque combina un modelo denso de unos 30B parámetros con un formato de pesos de 4 bits pensado para Tensor Cores de última generación, lo que permite inferencia con contexto de 32.768 tokens dentro de una GPU de consumo de 24 GB. La model card cifra el archivo principal en unos 14,61 GiB y el uso activo de VRAM en unos 13,89 GiB si los embeddings residen en RAM del host.
+Los metadatos del Hub indican 27.854.794.814 parámetros de pesos completos, 1.384 descargas y un tamaño de repositorio de 15,7 GB; el autor no declara pipeline, idiomas soportados ni longitud de contexto en la model card, más allá del ejemplo de ejecución con `--ctx 32768`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (tag `adaxceed-dense`; sin detalles de capas publicados) |
-| Parametros totales | 27.854.794.814 (según metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (valor usado en los ejemplos de la model card) |
-| Tipos de cuantizacion | NVFP4 (4,50 bpw); cuantización QAT oficial de 4 bits; sidecars: MXFP8/NVFP4 para el proyector de visión y NVFP4 para el drafter DFlash-2 |
-| Idiomas soportados | No disponible |
-| Licencia | Other (etiqueta `license: other`; sin texto de licencia detallado en la información disponible) |
-| Formato de pesos | GGUF (con etiquetas NVFP4 y GGUF; el repo ocupa 15,7 GB) |
+| Arquitectura | Transformer denso (calificado como "dense" en AdaXceed-Dense / BlackwellXceed-Dense) |
+| Parametros totales | 27.854.794.814 (metadatos del Hub); nombre comercial: 30B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de ejecución usa 32.768 tokens |
+| Tipos de cuantizacion | NVFP4 (formato nativo QAT, 4 bits, ~4,50 bpw); tiers auxiliares MXFP8/NVFP4 para el proyector de visión |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia de "otro" tipo, sin texto detallado en la información disponible) |
+| Formato de pesos | GGUF (reempaquetado bit-exacto) + safetensors en el modelo base NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible identifica el modelo como denso (etiqueta `adaxceed-dense`), derivado del checkpoint QAT oficial `meta-models/Muse-Glimmer-1.5-30B-NVFP4` de Meta. Este repositorio no re-entrena ni re-cuantiza: empaqueta los pesos y las escalas (`weight_scale`, `weight_scale_2`) del checkpoint QAT en GGUF con correspondencia bit a bit, de modo que el formato resultante conserva exactamente los valores numéricos del original. No se publican detalles sobre número de capas, dimensión de atención, tamaño del diccionario ni composición del dataset de entrenamiento.
+La model card identifica el modelo base como un NVFP4 oficial de Meta sometido a QAT, pero no describe la arquitectura interna, el número de capas, el tamaño de la ventana de atención ni la composición del dataset de entrenamiento. El autor tampoco detalla si hubo RLHF, DPO ni el protocolo de cuantización-aware training seguido por Meta. Lo que sí se especifica es que el reempaquetado en GGUF preserva de forma bit-exacta los tensores de peso y sus escalas (`weight_scale`, `weight_scale_2`) del checkpoint oficial, sin modificar la cuantización de las capas FFN (a diferencia del tier VTQ previo).
 
-Como innovaciones operativas, la model card destaca tres elementos. Primero, una ruta de prefill "full-rate" sobre Ada con formato FP8 `F16Block128`, que el autor cifra en 660,6 TFLOPS. Segundo, decodificación especulativa opcional con un drafter DFlash-2 (`muse_glimmer_1_5_30b_dflash2_nvfp4.gguf`, 1,42 GiB), descrita como sin pérdida para temperaturas T=0.0 y T=0.7. Tercero, una ruta de cuantización "NVFP4 -> FP8 QMMA bridge" en la variante AdaXceed para GPUs Ada que no ejecutan NVFP4 de forma nativa. No hay datos sobre si el modelo base recibió RLHF o DPO.
+Las innovaciones documentadas se sitúan en el stack de inferencia: prefill nativo de FP8 `F16Block128` a plena velocidad en Ada Lovelace (660,6 TFLOPS), decodificación especulativa con un drafter DFlash-2 de 1,42 GiB (sin pérdida a `T=0.0` y `T=0.7` según el autor), proyector de visión de 1,61 GiB y ejecución con embeddings residentes en memoria de host para reducir la VRAM activa a ~13,89 GiB. El motor está disponible para los segmentos de arquitectura `sm_61..sm_121a`, con builds específicos para Ada (`sm_89`), Hopper (`sm_90a`) y Blackwell (`sm_100a/103a/120a/121a`).
 
 ## Capacidades
 
-- Generación de texto autoregresiva con contexto de 32.768 tokens.
-- Razonamiento y generación de código: la model card incluye ejemplos con prompts del tipo "Write a C++20 binary search".
-- Capacidades multimodales (visión): el ecosistema requiere un proyector de visión separado (`muse_glimmer_1_5_vision_qat_mxfp8_nvfp4.gguf`, 1,61 GiB), lo que indica soporte VLM, aunque no se detallan tareas concretas.
-- Decodificación especulativa opcional mediante drafter DFlash-2, con soporte declarado sin pérdida en T=0.0 y T=0.7.
-- Ejecución en GPUs NVIDIA Ada Lovelace (`sm_89`), Blackwell (`sm_100a/103a/120a/121a`) y Hopper (`sm_90a`, mediante la rama W4A8-FP8).
-- Compatibilidad con motores de la familia Xceed (CUDAXceed, AdaXceed-Dense, BlackwellXceed-Dense, HopperXceed-Dense y variantes MoE), además de la etiqueta `endpoints_compatible` del Hub.
-- No se documenta soporte de tool calling, function calling, modo de razonamiento explícito (etiquetas think), audio ni agentes multi-paso.
+- Generación de texto autoregresiva mediante el motor AdaXceed-Dense (`adx dense run`).
+- Capacidad multimodelo (visión-lenguaje): el autor menciona un proyector de visión separado `muse_glimmer_1_5_vision_qat_mxfp8_nvfp4.gguf`, lo que implica soporte de entrada visual.
+- Decodificación especulativa opcional con drafter DFlash-2 compatible, con modo sin pérdida a temperatura 0.0 y 0.7.
+- Ejecución con contexto de hasta 32.768 tokens en el ejemplo proporcionado.
+- Compatibilidad con endpoints mediante el tag `endpoints_compatible` del Hub.
+- Tool calling / function calling: no disponible (no se documenta).
+- Modo de razonamiento tipo thinking: no disponible (no se documenta).
+- Idiomas y capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de código local en una estación de trabajo con RTX 4090 de 24 GB: el checkpoint cabe con unos 13,89 GiB de VRAM activa y permite generar código en un ciclo de retroalimentación corto; la decodificación especulativa con DFlash-2 reduce la latencia por token en flujos interactivos.
-- Generación de código en pipelines de CI/CD: al ser un modelo de 30B denso con cuantización de 4 bits, se puede ejecutar en un único nodo con GPU de consumo para revisión automatizada de parches, generación de pruebas o documentación técnica, sin depender de API externas.
-- Procesamiento de documentos largos en local: la ventana de 32.768 tokens permite resumir informes, contratos o registros de incidencias de decenas de miles de tokens en una sola pasada, útil para entornos con requisitos de privacidad.
-- Análisis de capturas de pantalla o diagramas: con el proyector de visión de 1,61 GiB, el modelo puede gestionar tareas VLM sobre una GPU de 24 GB siempre que la memoria restante cubra el proyector y el KV cache.
-- Investigación en cuantización: el repositorio sirve como referencia verificada (repack bit-exact) para comparar el rendimiento de NVFP4 QAT frente a otras cuantizaciones de 4 bits sobre el mismo modelo base.
-- Inferencia en entornos sin acceso a formatos propietarios: el GGUF generado se ejecuta en los motores Xceed sin convertir pesos, lo que simplifica el despliegue en clústeres heterogéneos con GPUs Ada, Hopper y Blackwell.
-- Pruebas de decodificación especulativa: el par modelo + drafter DFlash-2 permite medir el impacto del speculative decoding en comparativa de throughput sobre hardware Ada sin sacrificar calidad a T=0.0.
+- Programación asistida en estación de trabajo con una RTX 4090 de 24 GB: el ejemplo oficial de la model card es generar C++20 con `--ctx 32768`, un escenario adecuado porque el checkpoint cabe íntegro en VRAM sin descargar capas a RAM.
+- Servicios de generación de código en un entorno de laboratorio o POC: al ser un GGUF bit-exacto del NVFP4 oficial, se evita la pérdida de calidad de otras cuantizaciones y se puede validar comportamiento antes de escalar a un despliegue mayor.
+- Análisis de documentos e imágenes: con el proyector de visión MXFP8/NVFP4 de 1,61 GiB se pueden montar flujos de VQA o transcripción de capturas manteniendo el modelo de lenguaje en QAT puro.
+- Inferencia interactiva de baja latencia con spec decoding: la combinación del modelo principal y el drafter DFlash-2 permite acelerar tareas de autocompletado o chat en un único nodo, con modo sin pérdida cuando se necesita reproducibilidad a temperatura 0.
+- Evaluación comparativa de cuantizaciones: útil para investigadores que quieran medir el efecto de NVFP4 puro frente al tier VTQ_T3P5 de 12,50 GiB en las mismas tareas y hardware.
+- Integración en pipelines con API compatible: el tag `endpoints_compatible` facilita conectar el modelo a plataformas de despliegue gestionadas, aunque requiere que el backend entienda el formato NVFP4.
+- Investigación sobre decodificación especulativa: los dos ficheros (modelo + drafter) permiten reproducir experimentos de aceptación de tokens y medir el impacto en throughput en `sm_89` y `sm_120`.
 
 ## Benchmarks y rendimiento
 
-La información disponible indica un dato de rendimiento del prefill FP8 `F16Block128` sobre Ada: 660,6 TFLOPS. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
-
-| Metric | Valor | Nota |
-|---|---|---|
-| Prefill FP8 F16Block128 (Ada) | 660,6 TFLOPS | Cifra declarada en la model card |
-| Latencia de decodificación | No disponible | |
-| Throughput de generación | No disponible | |
-| Benchmarks de calidad | No disponible | |
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato numérico de rendimiento que aporta la model card es el prefill FP8 `F16Block128` de 660,6 TFLOPS en Ada Lovelace; no se muestran MMLU, HumanEval, GSM8K ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 13,89 GiB activos según la model card, con los embeddings residiendo en RAM del host; el autor la asocia a GPUs de 24 GB o más, y a GPUs de 16 GB en Linux.
-- Tamaño del archivo principal: aproximadamente 14,61 GiB; el repositorio completo ocupa 15,7 GB.
-- Sidecars opcionales: drafter DFlash-2 de 1,42 GiB (decodificación especulativa) y proyector de visión de 1,61 GiB (funcionalidad VLM), ambos reutilizables desde el repositorio `BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ`.
-- GPUs objetivo declaradas: Ada Lovelace `sm_89` (RTX 4090 24 GB, RTX 4080 16 GB Linux, RTX 6000 Ada, L40S); compatibles Blackwell `sm_120` y Hopper `sm_90a`.
-- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB de forma holgada y en RTX 4080 de 16 GB en Linux, según la model card.
-- Motores de despliegue: CUDAXceed (hub principal, `sm_61..sm_121a`), AdaXceed-Dense, AdaXceed (con puente NVFP4 -> FP8 QMMA), HopperXceed-Dense/HopperXceed, BlackwellXceed-Dense/BlackwellXceed.
-- Latencia y throughput: no disponibles (solo el dato de 660,6 TFLOPS de prefill).
+- VRAM estimada para inferencia: ~13,89 GiB activos con embeddings en host (archivo de pesos de ~14,61 GiB / repositorio de 15,7 GB).
+- GPU recomendadas: RTX 4090 24 GB, RTX 4080 16 GB (Linux), RTX 5090, RTX 6000 Ada y L40S para el tier Ada (`sm_89`); Blackwell (`sm_100a/103a/120a/121a`) mediante BlackwellXceed-Dense; Hopper (H100/H200/GH200) mediante HopperXceed-Dense con puente W4A8-FP8.
+- GPU de consumo: sí cabe en RTX 4090 24 GB en VRAM completa; en RTX 4080 16 GB requiere Linux según el autor (en el tier previo de 16 GB Windows WDDM se usaba un checkpoint mixto NVFP4 + VTQ_T3P5 distinto).
+- Opciones de despliegue: CUDAXceed (hub unificado), AdaXceed-Dense (`adx`), HopperXceed-Dense, BlackwellXceed-Dense, AdaXceed, HopperXceed y BlackwellXceed. No se menciona soporte de llama.cpp, Ollama, vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles, salvo la cifra de prefill de 660,6 TFLOPS en Ada FP8 y la aceleración cualitativa de la decodificación especulativa DFlash-2.
+- Espacio en disco: 15,7 GB el repositorio; 14,61 GiB el GGUF principal; 1,42 GiB el drafter y 1,61 GiB el proyector de visión (estos dos reutilizables desde el repositorio VTQ hermano).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AX-Muse-Glimmer-1.5-30B-NVFP4 (este) | 27.854.794.814 | 32.768 tokens (ejemplos de la card) | NVFP4 4,50 bpw, GGUF | Other | Hugging Face, motores Xceed |
-| BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ | Derivado del mismo base de 30B | No disponible | NVFP4 + VTQ_T3P5, 12,50 GiB | Other (misma familia) | Hugging Face, orientado a Windows 16 GB WDDM |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B (nombre del modelo) | No disponible | NVFP4 QAT oficial | No disponible | Hugging Face (checkpoint base) |
+| AX-Muse-Glimmer-1.5-30B-NVFP4 (este) | 27,85 B | no disponible (ejemplo a 32.768) | NVFP4 puro QAT (~4,50 bpw) | other | HF, motores CUDAXceed |
+| BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ | no disponible (mismo base) | no disponible | NVFP4 + VTQ_T3P5 (12,50 GiB) | other | HF, orientado a Windows WDDM 16 GB |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | no disponible | no disponible | NVFP4 oficial QAT (safetensors) | other | HF (modelo base) |
+| Otros modelos de ~30 B densos en 4 bits | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables de otros fabricantes con resultados de benchmarks en la información proporcionada.
+La comparación relevante dentro del ecosistema es entre este checkpoint NVFP4 puro y el tier híbrido VTQ del mismo autor: el primero sacrifica huella (14,61 GiB frente a 12,50 GiB) para evitar la re-cuantización del FFN, mientras el segundo entra en GPUs Windows de 16 GB. Frente al checkpoint oficial en safetensors, la ventaja es la integración con los motores CUDAXceed y el formato GGUF; la desventaja es que depende de ese stack y no está documentado soporte en runtimes estándar.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" sin texto detallado en la información disponible; es imprescindible consultar la licencia del repositorio base de Meta antes de cualquier uso comercial o redistribución.
-- No se publica información sobre idiomas soportados ni sobre sesgos conocidos; el comportamiento multilingüe o cultural del modelo base no está documentado en esta ficha.
-- El formato NVFP4 y la etiqueta GGUF de este repositorio parecen orientados a los motores Xceed propios (CUDAXceed, AdaXceed y variantes); la compatibilidad con runners GGUF estándar (llama.cpp, Ollama) no está confirmada en la información disponible.
-- La cuantización de 4 bits introduce degradación potencial frente al modelo en precisión completa, aunque el autor afirma que el repack es bit-exact respecto al checkpoint QAT oficial y sin re-cuantización VTQ en las capas FFN.
-- Las funcionalidades de visión y decodificación especulativa requieren archivos sidecar adicionales; sin ellos, esas capacidades no están disponibles.
-- El destacado de rendimiento (660,6 TFLOPS de prefill FP8 en Ada) es una cifra declarada por el autor y no está verificada de forma independiente en la información disponible.
-- El factor de contexto de 32.768 tokens se deduce de los ejemplos de uso de la model card; no hay confirmación explícita de la ventana máxima configurable.
+- El repositorio no documenta longitud de contexto, idiomas, benchmark ni pipeline: cualquier planificación de producción debe validar comportamiento con pruebas propias.
+- La licencia es `other` y no se incluye el texto de la misma en la información disponible; es imprescindible revisar las condiciones de uso comercial en el modelo base de Meta antes de desplegar.
+- El modelo depende de motores no estándar (CUDAXceed y sus forks): sin ellos no hay ruta de ejecución documentada, lo que implica riesgo de mantenimiento y de composición de la cadena de suministro del software.
+- La model card mezcla contenido promocional (banner de patrocinadores, referencias cruzadas a un repositorio de GitHub personalizado y enlaces de afiliado a proveedores de GPU): conviene tratar las afirmaciones de rendimiento como no verificadas.
+- Riesgo de alucinación y sesgos: no disponibles; al ser un modelo base QAT de terceros sin informe de evaluación publicado, no hay datos sobre sesgos ni tasas de alucinación.
+- La ejecución del proyector de visión y del drafter requiere descargar ficheros de otro repositorio del mismo autor; hay que verificar su procedencia y versiones antes de integrarlos en un pipeline.
+- El número de parámetros de los metadatos (27,85 B) no coincide con el nombre comercial (30B): usar el dato de metadatos para planificación de memoria, aunque el checkpoint cuantizado reempaquetado es la cifra relevante para VRAM (13,89 GiB activos).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/karwin7664/AX-Muse-Glimmer-1.5-30B-NVFP4
-- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Simulador y configuración de GPU CUDAXceed: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks de CUDAXceed: https://github.com/wjsghk7664/CUDAXceed/discussions
-- AdaXceed-Dense (principal, `sm_89`): https://github.com/wjsghk7664/AdaXceed-Dense
-- AdaXceed (`sm_89`, MoE + Dense, puente NVFP4 -> FP8): https://github.com/wjsghk7664/AdaXceed
-- HopperXceed-Dense (`sm_90a`): https://github.com/wjsghk7664/HopperXceed-Dense
-- HopperXceed: https://github.com/wjsghk7664/HopperXceed
-- BlackwellXceed-Dense (`sm_100a/103a/120a/121a`): https://github.com/wjsghk7664/BlackwellXceed-Dense
-- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Cuenta en X (Twitter): https://x.com/CudaXceed
-- Repositorio hermano con sidecars reutilizables (drafter y proyector de visión): https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ
-- Checkpoint base oficial: meta-models/Muse-Glimmer-1.5-30B-NVFP4 (accesible desde los metadatos del Hub)
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/AX-Muse-Glimmer-1.5-30B-NVFP4
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Checkpoint hermano (VTQ 16 GB): https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ
+- Motor CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Simulador y configuración de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks del motor: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Plantilla de despliegue cloud: https://github.com/wjsghk7664/cudaxceed-cloud
+- Perfil en X: https://x.com/CudaXceed

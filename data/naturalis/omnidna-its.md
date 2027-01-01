@@ -1,97 +1,93 @@
 # naturalis/OMNIDNA-ITS
 
 ## Resumen
+OMNIDNA-ITS es un modelo de clasificación taxonómica de hongos basado en ADN, desarrollado por el Naturalis Biodiversity Center (Países Bajos) mediante ajuste fino del modelo genómico Omni-DNA-20M (zehui127). Clasifica secuencias del marcador molecular Internal Transcribed Spacer 2 (ITS2) de forma jerárquica en cinco rangos taxonómicos: filo, clase, orden, familia y género.
 
-OMNIDNA-ITS es un modelo de clasificación taxonómica de hongos basado en secuencias de la región ITS2 del ADN ribosomal, desarrollado por el Naturalis Biodiversity Center. Se construye sobre el encoder genómico Omni-DNA-20M (de zehui127) mediante fine-tuning supervisado y una cabeza de clasificación multi-nivel (MultiHeadTaxonomyModel) que predice simultáneamente cinco rangos taxonómicos: phylum, class, order, family y genus.
+El modelo resuelve un problema clásico de metabarcoding y biodiversidad: asignar taxonomía fiable a secuencias fúngicas obtenidas de muestras ambientales. Frente a clasificadores basados en comparación contra bases de datos (BLAST, asignación por similitud), emplea un transformer preentrenado sobre genomas que captura patrones de secuencia sin necesidad de alinear contra referencias, lo que resulta útil cuando las especies presentes no están bien representadas en las bases de datos.
 
-El modelo resuelve el problema de la asignación taxonómica jerárquica de hongos a partir de secuencias de ITS2, una tarea central en estudios de biodiversidad y metabarcoding ambiental. Frente a clasificadores taxonómicos tradicionales basados en alineamiento (como BLAST o clasificadores k-mer), emplea un transformer preentrenado sobre ADN, lo que permite capturar patrones de secuencia sin necesidad de alineamiento explícito y con una ventana de hasta 1024 tokens.
+Es relevante porque demuestra que un modelo genómico de escala reducida (20 millones de parámetros) puede alcanzar precisión cercana al 99 % en rangos altos (99,86 % en filo, 97,05 % en familia) y del 92,29 % en género sobre un conjunto de test de 11.208 secuencias, con licencia MIT y pesos publicados en formato PyTorch.
 
-Es relevante porque combina un encoder genómico compacto (20M parámetros) con un dataset curado de más de 100.000 secuencias procedentes de UNITE, alcanzando métricas altas en rangos superiores (99,86 % de accuracy en phylum) y manteniendo un rendimiento razonable en genus (92,29 %), lo que lo hace viable para despliegue en infraestructura modesta. El modelo se publica bajo licencia MIT.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (Omni-DNA-20M) con cabeza de clasificación multi-nivel (MultiHeadTaxonomyModel) |
-| Parámetros totales | 20M en el encoder base; parámetros adicionales de las cabezas no disponibles |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (max_seq_length usado en fine-tuning) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (etiqueta de la model card); entrada basada en secuencias ACGT |
+| Arquitectura | Transformer (encoder Omni-DNA-20M) con cabeza multicapa personalizada (`MultiHeadTaxonomyModel`) y una cabeza de clasificación por rango |
+| Parametros totales | 20 millones (modelo base Omni-DNA-20M); el número exacto tras añadir las cabezas de clasificación no está disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | 1.024 tokens (`max_seq_length=1024` durante el ajuste fino) |
+| Tipos de cuantizacion | no disponible (solo se publica checkpoint PyTorch en precisión de entrenamiento) |
+| Idiomas soportados | inglés (metadatos); la entrada son secuencias de ADN en bases ACGT |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (`omnidna_ITS.pt`, diccionario con `model_state_dict`, `encoder_name`, `num_classes_per_level`, `encoder_revision`) y `labelencoders.json` |
+| Formato de pesos | PyTorch (`omnidna_ITS.pt`, v1) + `labelencoders.json` con los mapeos de etiquetas |
 
 ## Arquitectura y entrenamiento
+El clasificador envuelve el encoder `zehui127/Omni-DNA-20M` en una arquitectura de múltiples cabezas (`MultiHeadTaxonomyModel`), con una salida independiente para cada uno de los cinco rangos taxonómicos. Requiere `trust_remote_code=True` para cargar el tokenizador del encoder y debe instanciarse desde la clase incluida en el repositorio `naturalis-taxonomy-classifier-mlops`. El checkpoint guarda `model_state_dict`, `encoder_name`, `num_classes_per_level` y `encoder_revision`.
 
-El modelo envuelve el encoder Omni-DNA-20M en una clase personalizada `MultiHeadTaxonomyModel`, que requiere `trust_remote_code=True` para cargar el tokenizador y el modelo base. La cabeza multi-cabeza emite predicciones independientes para los cinco rangos taxonómicos (phylum, class, order, family, genus), con un número de clases por nivel definido en `num_classes_per_level` y mapeos deterministas de nombres a índices en `labelencoders.json`. El entorno requiere Python 3.10, `torch>=2.2,<2.5`, `transformers>=4.46`, `accelerate>=1.1` y `einops`.
-
-El entrenamiento parte de un dataset curado derivado de UNITE (snapshot del 19 de febrero de 2025): de 1.500.000 registros brutos se eliminaron 27.694 entradas no fúngicas y se extrajo la subregión ITS2 mediante recorte con cebadores fITS7 (GTGARTCATCGAATCTTTG) e ITS4 (TCCTCCGCTTATTGATATGC), permitiendo hasta dos mismatches. Las secuencias se normalizaron a bases ACGT en mayúsculas, se filtraron con un máximo del 5 % de bases ambiguas y se limpiaron con el formato `default_v1`, obteniendo 199.126 secuencias fúngicas curadas que abarcan 18 phyla, 74 clases, 255 órdenes, 731 familias, 3.373 géneros y 15.146 especies. Tras deduplicación exacta (76.841 hashes únicos) y descarte de 7.632 hashes con anotaciones conflictivas (`conflict_policy: drop`), el conjunto sin conflictos quedó en 102.075 secuencias, particionadas por muestreo estratificado a nivel de familia en entrenamiento (81.123; 79,47 %), validación (9.744; 9,55 %) y test (11.208; 10,98 %). El fine-tuning se realizó durante 10 épocas con `max_seq_length=1024`.
+El conjunto de entrenamiento deriva de la release pública de UNITE (`UNITE_public_all_19.02.2025.fasta`, 19 de febrero de 2025). De 1.500.000 registros brutos se eliminaron 27.694 entradas no fúngicas; se extrajo la región ITS2 con los cebadores fITS7 (`GTGARTCATCGAATCTTTG`) e ITS4 (`TCCTCCGCTTATTGATATGC`) permitiendo hasta 2 desapareamientos; se estandarizaron las bases a ACGT en mayúsculas con un máximo de 5 % de bases ambiguas y se limpió la taxonomía con el formato `default_v1`, obteniendo 199.126 secuencias fúngicas curadas (18 filos, 74 clases, 255 órdenes, 731 familias, 3.373 géneros y 15.146 especies). Tras deduplicación exacta (76.841 hashes únicos) y descarte de 7.632 hashes con anotaciones taxonómicas conflictivas (`conflict_policy: drop`), el conjunto final quedó en 102.075 secuencias: 81.123 de entrenamiento (79,47 %), 9.744 de validación (9,55 %) y 11.208 de test (10,98 %), particionadas de forma estratificada por familia sin colapsar géneros o especies raras. El ajuste fino se realizó durante 10 épocas con longitud máxima de 1.024 tokens, alcanzando una pérdida final de entrenamiento de 3,6719 y de validación de 4,1241. No se menciona uso de RLHF ni DPO (no aplica a una tarea de clasificación).
 
 ## Capacidades
-
-- Clasificación taxonómica jerárquica de secuencias ITS2 de hongos en cinco rangos simultáneos (phylum, class, order, family, genus).
-- Predicción determinista mediante mapeos de etiquetas incluidos en el repositorio.
-- Procesamiento de secuencias de ADN normalizadas (bases ACGT, hasta 1024 tokens).
-- Integración como pipeline reproducible de MLOps mediante el repositorio `naturalis-taxonomy-classifier-mlops`.
-- Carga mediante `transformers` y `trust_remote_code=True`, compatible con PyTorch y `accelerate`.
-- No soporta generación de texto, tool calling, agentes ni capacidades multimodales: es un clasificador, no un modelo generativo conversacional.
+- Clasificación jerárquica de secuencias ITS2 fúngicas en cinco rangos simultáneos: filo, clase, orden, familia y género.
+- Decodificación determinista de etiquetas mediante `labelencoders.json`, que mapea nombres taxonómicos estandarizados a índices enteros por rango.
+- Procesamiento de secuencias de hasta 1.024 tokens con tokenización específica del encoder Omni-DNA-20M.
+- Inferencia en CPU o GPU con PyTorch (`torch>=2.2,<2.5`, `transformers>=4.46`, `accelerate>=1.1`, `einops`).
+- No es un modelo generativo: no produce texto libre, no soporta tool calling, ni agentes, ni modo de razonamiento, ni capacidades multimodales de visión o audio.
 
 ## Casos de uso
-
-- Metabarcoding ambiental: clasificar amplicones ITS2 obtenidos de muestras de suelo, agua o aire para caracterizar comunidades fúngicas a nivel de género, aprovechando la ventana de 1024 tokens y la predicción multi-rango en una sola pasada.
-- Monitorización de biodiversidad fúngica: procesar conjuntos de secuencias de estudios ecológicos para asignar taxonomía estandarizada y alimentar bases de datos de biodiversidad del tipo UNITE.
-- Control de calidad de anotaciones existentes: detectar discrepancias entre etiquetas taxonómicas previas y las predicciones del modelo, útil para curar datasets públicos.
-- Diagnóstico fitosanitario y agrícola: identificar hongos asociados a muestras de cultivos o tejidos vegetales a partir de secuencias ITS2, con especial atención a rangos familia/género donde el modelo mantiene F1 alto.
-- Análisis de microbiomas: enriquecer pipelines de análisis de comunidades microbianas con clasificación fúngica sin necesidad de alineamiento contra bases de referencia.
-- Integración en pipelines MLOps de investigación: desplegar el checkpoint `omnidna_ITS.pt` junto con el código del repositorio para reproducir entrenamiento e inferencia en entornos controlados (Python 3.10, torch 2.2–2.4).
-- Filtrado y triaje de secuencias: descartar o priorizar secuencias ambiguas en estudios a gran escala usando las probabilidades por rango como señal de confianza.
+- Metabarcoding de muestras ambientales: clasificar miles de secuencias ITS2 procedentes de ADN ambiental (suelo, aire, agua) en los cinco rangos taxonómicos para caracterizar comunidades fúngicas en estudios de biodiversidad.
+- Monitorización de salud del suelo y de ecosistemas: detectar cambios en la composición de hongos (por ejemplo, presencia de géneros indicadores) en series temporales de muestras de campo, aprovechando la cabeza de género con 92,29 % de precisión.
+- Control de calidad en bases de datos taxonómicas: reanotar o verificar entradas de UNITE y otras bases frente a la predicción del modelo, usando el rango de filo (99,86 % de precisión) como filtro de descarte de anotaciones erróneas.
+- Diagnóstico fitosanitario preliminar: cribar secuencias obtenidas de tejido vegetal o material sospechoso para orientar la identificación de hongos patógenos antes de confirmar con métodos moleculares específicos.
+- Investigación en ecología microbiana: asignar taxonomía a secuencias de estudios de micobioma con presupuestos de cómputo reducidos, dado que el modelo de 20 millones de parámetros se ejecuta en una CPU o en una GPU de consumo.
+- Integración en pipelines MLOps de colecciones biológicas: el repositorio `naturalis-taxonomy-classifier-mlops` permite reproducir el preprocesado y el entrenamiento, y el checkpoint serializado facilitaría el despliegue como servicio de clasificación por lotes en infraestructura institucional.
+- Docencia y prototipado en bioinformática: ejemplo reproducible de ajuste fino de un modelo genómico para una tarea taxonómica concreta, con particiones estratificadas y métricas por rango publicadas.
 
 ## Benchmarks y rendimiento
+Resultados de validación publicados en la model card (precisión y macro-F1 por rango):
 
-Resultados de validación tras 10 épocas de fine-tuning (`train_loss=3.6719`, `val_loss=4.1241`):
-
-| Rango | Accuracy | Macro-F1 |
+| Rango taxonomico | Accuracy | Macro-F1 |
 |---|---|---|
-| phylum | 99,86 % | 0,9586 |
-| class | 99,61 % | 0,9867 |
-| order | 98,75 % | 0,9171 |
-| family | 97,05 % | 0,8880 |
-| genus | 92,29 % | 0,7579 |
+| Filo (phylum) | 99,86 % | 0,9586 |
+| Clase (class) | 99,61 % | 0,9867 |
+| Orden (order) | 98,75 % | 0,9171 |
+| Familia (family) | 97,05 % | 0,8880 |
+| Genero (genus) | 92,29 % | 0,7579 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc., no aplicables a este modelo) ni comparativas frente a baselines en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con modelos externos (MMLU, HumanEval, GSM8K u otros benchmarks estándar no son aplicables a esta tarea).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la documentación; con un encoder de 20M parámetros y secuencia de 1024 tokens, la inferencia en precisión completa es compatible con GPUs de gama media, aunque no se han publicado cifras concretas.
-- GPU recomendadas: no disponibles; por tamaño del modelo es previsible que funcione en GPUs consumer y profesionales sin necesidad de A100/H100.
-- Compatibilidad con GPU consumer: no confirmada explícitamente; el tamaño del checkpoint (repo de 0,4 GB) sugiere que cabe en tarjetas con al menos unos pocos GB de VRAM.
-- Opciones de despliegue: inferencia directa con PyTorch y `transformers` (`trust_remote_code=True`) más el código del repositorio `naturalis-taxonomy-classifier-mlops`; no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI (el checkpoint es PyTorch, no GGUF).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión FP32 para un modelo de 20 millones de parámetros y secuencias de 1.024 tokens; el repositorio ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada moderna puede ejecutar la inferencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual; también es viable en CPU para lotes moderados.
+- Opciones de despliegue: PyTorch con `transformers` (requiere `trust_remote_code=True` y la clase `MultiHeadTaxonomyModel` del repositorio de Naturalis). No se publican pesos GGUF ni integración con vLLM, llama.cpp, Ollama o TGI (no disponibles para este checkpoint).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se proporcionan en la información disponible modelos comparables directos para clasificación fúngica ITS2 con encoder genómico. Como referencia del encoder base:
+| Aspecto | OMNIDNA-ITS | Clasificadores por similitud (BLAST / UNITE) | Omni-DNA-20M (base) |
+|---|---|---|---|
+| Parametros | ~20 M + cabezas de clasificacion | no aplica (no es un modelo neuronal) | 20 M |
+| Contexto | 1.024 tokens | no aplica | no disponible |
+| Tarea | Clasificacion taxonomica jerarquica ITS2 en 5 rangos | Asignacion por mejor coincidencia contra base de datos | Representaciones genomicas generales |
+| Rendimiento | 99,86 % filo; 92,29 % genero (validacion) | Depende de la cobertura de la base de datos; no disponible | no disponible |
+| Licencia | MIT | segun la base de datos (UNITE tiene sus propios terminos) | no disponible |
+| Disponibilidad | Hugging Face + GitHub de Naturalis | herramientas de uso extendido | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OMNIDNA-ITS (naturalis) | 20M (encoder) + cabezas | 1024 tokens | Clasificación taxonómica fúngica ITS2 (5 rangos) | MIT | Hugging Face (0 descargas, 0 likes en el momento del snapshot) |
-| Omni-DNA-20M (zehui127) | 20M | No disponible | Encoder genómico base | No disponible en la información | Hugging Face |
-| Clasificadores UNITE basados en BLAST/k-mer | No aplica | No aplica | Clasificación taxonómica fúngica | Variable | Herramientas públicas |
+No se dispone de datos comparativos directos frente a otros modelos neuronales de clasificación fúngica en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo está especializado en ITS2 de hongos (Kingdom Fungi); no debe usarse con otras regiones genéticas ni con secuencias no fúngicas.
-- La caída de rendimiento en genus (92,29 % accuracy, macro-F1 0,7579) indica mayor incertidumbre en rangos bajos; las predicciones de género deben tratarse con cautela.
-- La model card reporta métricas solo en validación; no se publican métricas de test en la información disponible.
-- Riesgo de sesgo derivado del dataset UNITE: la distribución taxonómica y geográfica del conjunto de entrenamiento condiciona el rendimiento en taxones poco representados.
-- El uso requiere `trust_remote_code=True` y cargar el estado en la clase `MultiHeadTaxonomyModel` del repositorio externo; no es un uso estándar de `AutoModel`.
-- La versión de `torch` está restringida (`>=2.2,<2.5`) y requiere Python 3.10, lo que puede complicar la integración en entornos más recientes.
-- No se documentan cuantizaciones soportadas ni formatos GGUF/ONNX.
-- La licencia MIT permite uso comercial, pero no se especifican términos adicionales sobre los datos de entrenamiento derivados de UNITE.
+- Clasificación únicamente sobre el marcador ITS2: secuencias fuera de esa región o con cebadores distintos no deben introducirse sin el preprocesado correspondiente.
+- La precisión cae de forma marcada al descender de rango: 99,86 % en filo frente a 92,29 % en género, y el macro-F1 de género (0,7579) indica un rendimiento desigual en géneros poco representados.
+- El conjunto de entrenamiento está estratificado por familia sin colapsar géneros o especies raras, por lo que la cobertura de taxones con pocas secuencias en UNITE es limitada.
+- Dependencia del snapshot de UNITE del 19 de febrero de 2025: taxones descritos con posterioridad no estarán representados.
+- Riesgo de asignación errónea en secuencias divergentes o nuevos taxones no presentes en la base: el modelo fuerzan una etiqueta por rango y no indica de forma explícita incertidumbre ni "taxón desconocido".
+- Requiere `trust_remote_code=True` y una clase personalizada externa al repositorio de Hugging Face, lo que añade dependencia de código de terceros en producción.
+- Vanos de 2 desapareamientos en el recorte con cebadores fITS7/ITS4 pueden introducir ruido en los extremos de secuencia.
+- Licencia MIT: permite uso comercial y modificación, siempre que se conserve el aviso de copyright correspondiente.
+- El modelo no genera explicaciones ni trazabilidad de las predicciones más allá de los índices de clase y `labelencoders.json`.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/naturalis/OMNIDNA-ITS
+- Repositorio en Hugging Face: https://huggingface.co/naturalis/OMNIDNA-ITS
 - Modelo base: https://huggingface.co/zehui127/Omni-DNA-20M
-- Repositorio de código y pipeline: https://github.com/naturalis/taxonomy-classifier-mlops
-- Resultados de búsqueda web no relacionados con el modelo (dominios naturalis.fr, naturalis.website, cbcbiogard.fr): no aplicables, corresponden a entidades homónimas sin relación con el Naturalis Biodiversity Center ni con este modelo.
+- Código y pipeline de entrenamiento: https://github.com/naturalis/taxonomy-classifier-mlops
+- Release de UNITE citada: `UNITE_public_all_19.02.2025.fasta` (snapshot del 19 de febrero de 2025)
+- Cita sugerida (BibTeX) en la model card: `@misc{madhuanand_2026_omnidna_its, ...}`

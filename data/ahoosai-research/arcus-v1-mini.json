@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AhoosAI-Research/Arcus-v1-Mini",
+  "slug": "ahoosai-research-arcus-v1-mini",
+  "author": "AhoosAI-Research",
+  "url": "https://huggingface.co/AhoosAI-Research/Arcus-v1-Mini",
+  "created_at": "2027-01-01T09:31:53.000Z",
+  "updated_at": "2027-01-01T15:16:38.000Z",
+  "license": "aam-v1",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "fa",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "text-generation",
+    "mixture-of-experts",
+    "multimodal",
+    "conversational",
+    "fa",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5302814774,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

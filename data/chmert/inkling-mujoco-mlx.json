@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "chmert/Inkling-MuJoCo-mlx",
+  "slug": "chmert-inkling-mujoco-mlx",
+  "author": "chmert",
+  "url": "https://huggingface.co/chmert/Inkling-MuJoCo-mlx",
+  "created_at": "2027-01-01T07:54:53.000Z",
+  "updated_at": "2027-01-01T12:56:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "robotics",
+    "libero",
+    "robot-manipulation",
+    "simulation",
+    "en",
+    "dataset:physical-intelligence/libero",
+    "base_model:mlx-community/Inkling-2-Mini-4bit",
+    "base_model:adapter:mlx-community/Inkling-2-Mini-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3275220624,
+  "storage_human": "3.3 GB",
+  "context_length": null,
+  "base_model": "mlx-community/Inkling-2-Mini-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

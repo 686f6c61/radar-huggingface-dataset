@@ -2,123 +2,107 @@
 
 ## Resumen
 
-Vox Mens Index (`vox-foundation/vox-mens-index`) es un punto de entrada del ecosistema Vox Mens, un conjunto de modelos abiertos afinados sobre checkpoints Qwen para asistir en el desarrollo de Vox, un lenguaje que compila un unico fichero full-stack (tablas, consultas, mutaciones, vistas de UI y flujos de trabajo) a Rust y TypeScript. El repositorio pertenece a la organizacion `vox-foundation` y esta etiquetado con los identificadores `vox`, `vox-mens`, `qwen3-5`, `qwen3-8`, `qlora`, `code`, `conversational` e `index`.
+Vox Mens Index es el punto de entrada del proyecto Vox Mens, un conjunto de modelos afinados por vox-foundation para escribir y reparar codigo en Vox (`.vox`), un lenguaje que compila a Rust y TypeScript. El repositorio actua como indice y guia de enrutado de la familia, que incluye variantes de 0.8B, 2B, 4B, 9B y 27B construidas sobre bases Qwen (etiquetadas como qwen3-5 en los repos de 0.8B a 9B y qwen3-8 en el de 27B).
 
-El planteamiento tecnico es una arquitectura de "hub and spoke": un modelo base fijado en memoria por tamano y adaptadores LoRA/QLoRA especializados que se cargan solo para la tarea que los requiere. Cada adaptador se evalua frente a su base sin adaptar en comprobaciones de tarea en vivo; si no supera el umbral, el enrutado permanece en el modelo base. La familia cubre rangos de 0,8B a 27B y declara comprobaciones de compilador, tipos y razonamiento antes de publicar un checkpoint.
+El problema que aborda es concreto: un modelo de codigo generico sin adaptar apenas produce `.vox` valido, ya que tiende a introducir sintaxis de Rust y JSX; la model card reporta 0/52 en comprobaciones de compilacion para un modelo de 0.8B sin adaptar. Tras el ajuste con QLoRA y datos verificados por compilador, incluso el checkpoint de 0.8B alcanza un 82.7% de compilacion a la primera en 52 tareas no vistas, y el de 27B llega al 86.5%.
 
-Es relevante ahora porque propone un patron de despliegue poco habitual: varios adaptadores pequenos sobre un unico base en memoria, con cache de prompt compartida (reduccion del 35,9% en tiempo mediano de respuesta, de 1,8 s a 1,2 s, con 7680 tokens reutilizados) y enrutado condicionado por evaluacion. No obstante, la propia model card advierte de que ningun checkpoint de Vox Mens ha completado la verificacion de release en `vox-foundation`, y el repositorio index tiene 0 descargas, 0 likes y un tamano de 0,0 GB.
+La relevancia actual reside en su estrategia de despliegue: una unica base fijada en memoria con adaptadores LoRA pequenos que se intercambian en caliente, de modo que el modelo base responde directamente cuando ya supera al especialista. El repositorio es un indice, no un conjunto de pesos: su tamano es de 0.0 GB y no contiene checkpoints descargables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (checkpoints Qwen afinados con QLoRA); arquitectura exacta del base no disponible |
-| Parametros totales | No disponible para el indice; la familia Vox Mens cubre 0,8B-27B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (se mencionan 7680 tokens de prompt cacheado reutilizados, no el maximo) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Transformer (bases Qwen; el indice agrega adaptadores LoRA/QLoRA sobre bases fijadas) |
+| Parametros totales | No disponible en este repositorio (la familia cubre 0.8B, 2B, 4B, 9B y 27B en repos separados) |
+| Parametros activos | No aplica (no se describe arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible explicitamente; se menciona QLoRA para el ajuste |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 0,0 GB; libreria `vox`, no se declara safetensors ni GGUF) |
+| Formato de pesos | No aplica a este repositorio (0.0 GB); los modelos de la familia se publican como Safetensors independientes con PEFT y, en el caso de 27B, PEFT con adaptador Candle |
 
 ## Arquitectura y entrenamiento
 
-Vox Mens se organiza como un hub de modelos base con spokes o adaptadores. Segun la documentacion, un unico modelo base fijado permanece en memoria por cada tamano y los adaptadores especialistas se cargan solo cuando la tarea los necesita. El afinado se realiza con QLoRA sobre checkpoints Qwen (se citan `Qwen/Qwen3.5-9B`, `Qwen/Qwen3.5-4B` y el tag `qwen3-8`). Los adaptadores publicados o en evaluacion son `vox-lang` (escritura y reparacion de ficheros Vox full-stack), `oratio` (dictado de desarrollador a transcripcion o codigo Vox), `vox-arch` (crates Rust del workspace Vox), `harness` (bucle de agente con tool calling, reparacion de esquemas, condensacion de sesiones y bloqueo de inyeccion de prompts), `ui-interop` (puentes entre vistas web Vox e islas TypeScript tipadas) y `predict` (prediccion estructurada de siguiente edicion y acciones de flujo). Los spokes `rust`, `tool-selection` y `argument-generation` estan retirados o fusionados en `harness`. El `embedder` usa `Qwen/Qwen3-Embedding-0.6B` en `POST /v1/embeddings` para rankear herramientas y skills.
+Vox Mens se organiza como un esquema de hub y spokes: una base Qwen fijada permanece cargada y los adaptadores LoRA especializados se activan solo cuando superan a la base en pruebas en vivo. Los adaptadores se entrenaron con QLoRA sobre programas `.vox` verificados por compilador. El enrutado es restrictivo: cada adaptador debe superar a su base sin adaptar en un test de dominio de 108 tareas, mantener el resultado en un conjunto sellado de 36 tareas y conservar el rendimiento en matematicas y logica (etiquetas think) en 384 problemas emparejados. Si la base ya gana, el adaptador no se usa.
 
-El mecanismo de seleccion es una evaluacion head-to-head: cada adaptador se puntua contra su base sin adaptar en comprobaciones de tarea en vivo y, si no supera la barra, el enrutado se queda en el base. El estado publicado indica que `harness`, `ui-interop` y `predict` usan el modelo base porque sus adaptadores no superaron el gate, mientras que `vox-lang`, `oratio` y `vox-arch` tienen adaptadores publicados. Se menciona tambien una cache de prompt compartida que reutiliza el prompt de sistema: el tiempo mediano de respuesta baja de 1,8 s a 1,2 s (1,56x, 35,9% de reduccion) con 12/12 salidas identicas. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Entre las innovaciones tecnicas documentadas destaca una cache de prompt compartida: reutilizar el prompt de sistema en cache reduce el tiempo mediano de respuesta un 35.9% (de 1.8 s a 1.2 s, 1.56x mas rapido) con 7680 tokens cacheados reutilizados y 12/12 salidas identicas. El spoke `vox-lang` se publica como adaptador para generar tablas, consultas, mutaciones, vistas web y flujos de trabajo en Vox. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y codigo en dominio especifico Vox (`.vox`, Rust del workspace, TypeScript de interop).
-- Razonamiento con modo think: la documentacion cita `math500_think_init` y `gsm8k` con inicializacion en modo thinking, lo que implica soporte de etiquetas think.
-- Tool calling y function calling en bucle de agente multi-turno (spoke `harness`), con reparacion de deriva de esquema y condensacion de sesiones largas.
-- Bloqueo de inyeccion de prompts dentro del bucle de agente (funcion declarada del spoke `harness`).
-- Generacion estructurada: prediccion de siguiente edicion y acciones de flujo con validacion de JSON en `POST /serve` (spoke `predict`).
-- Recuperacion semantica de herramientas y skills mediante `Qwen/Qwen3-Embedding-0.6B` en `/v1/embeddings`.
-- Transcripcion y limpieza de dictado tecnico (spoke `oratio`).
-- Capacidad multilingue limitada: solo ingles declarado; no hay soporte de espanol ni de otros idiomas en la ficha del modelo.
-- No se declara vision, audio ni multimodalidad del propio modelo generador.
+- Generacion de codigo en Vox (`.vox`) verificado por el compilador `vox check`, con sintaxis propia de tablas, consultas, mutaciones, vistas web y flujos.
+- Reparacion de codigo y correccion de errores de compilacion en archivos `.vox`.
+- Generacion de codigo en Rust y TypeScript como destino de compilacion.
+- Conversacion multi-turno (etiqueta `conversational`).
+- Razonamiento matematico y logico: la model card cita comprobaciones con etiquetas think en 384 problemas emparejados.
+- Capacidades de tool calling documentadas solo de forma indirecta: se menciona un adaptador de tool calls y una prueba de 72 tareas donde `Qwen3.5-9B` base lidera; no se detalla el protocolo.
+- Intercambio en caliente de adaptadores (dictado de voz, tool calls, vistas web, Rust de compilador).
+- Soporte multilingue limitado al ingles segun la metadata del repositorio.
 
 ## Casos de uso
 
-- Generacion y reparacion de codigo Vox en local: el adaptador `vox-lang` escribe ficheros full-stack Vox sin adivinar sintaxis Rust o TypeScript, lo que encaja en un flujo de edicion donde el modelo debe emitir codigo que pase el compilador. En el canary de 0,8B (`v12.2`), `heldout_bench` pasa de 0/52 a 16/52 (30,8%) y `humaneval_vox_control` de 2/48 a 16/48 (+29,2 pp).
-- Bucle de agente con herramientas: el spoke `harness` ejecuta tool calls, corrige esquemas y condensa sesiones largas en un unico bucle, adecuado para agentes que alternan lectura de codigo, ejecucion de comandos y edicion de ficheros. El base `Qwen3.5-9B` obtiene 61/72 (84,7%) en tareas de herramientas multi-turno.
-- Dictado tecnico a codigo: `oratio` convierte dictado de desarrollador en transcripcion limpia o codigo Vox compilable sin tocar comandos explicitos (canary 0,8B: 18/108 a 72/108, +50,0 pp), util en entornos de desarrollo manos libres.
-- Mantenimiento de crates Rust del workspace Vox: `vox-arch` escribe y repara crates a traves de fronteras de secretos, criptografia, firewall de evaluacion y pases de compilador (canary 0,8B: 19/108 a 36/108, +15,7 pp).
-- Puente entre vistas web Vox e islas TypeScript tipadas: `ui-interop` genera primitivas de layout y tipado de interop, aunque su adaptador sigue retenido en el base hasta que un tamano 2B/4B supere el gate (canary 0,8B: 0/108 a 25/108).
-- Prediccion de siguiente edicion y acciones de flujo: `predict` emite JSON estructurado de siguiente edicion y acciones de flujo, con canary 0,8B de 78/108 a 105/108 (+25,0 pp) y validacion de JSON en `/serve`.
-- Despliegue en hardware modesto o endpoint alojado: al cubrir de 0,8B a 27B con adaptadores QLoRA y hub compartido, permite servir un base unico en memoria y cargar adaptadores por tarea, con ahorro de tiempo mediano del 35,9% por cache de prompt reutilizada.
+- Desarrollo de aplicaciones full-stack en Vox: el modelo genera archivos `.vox` con esquema de base de datos, consultas y mutaciones en una sola unidad tipada que compila a Rust y TypeScript, reduciendo el ciclo de iteracion al evitar errores de sintaxis prestada de Rust o JSX.
+- Reparacion automatizada de errores de compilacion en CI: dada la salida de `vox check`, el adaptador `vox-lang` reescribe el fragmento defectuoso; el enrutado por compuertas garantiza que solo se sirve un adaptador que supera a la base en pruebas de dominio.
+- Asistente de codigo local en equipos con poco hardware: el checkpoint de 0.8B compila el 82.7% de las tareas a la primera con 13341 MiB de memoria pico durante el ajuste, lo que permite ejecutarlo en estaciones de trabajo sin GPU de datacenter.
+- Despliegue multi-proposito con una sola base en memoria: mantener una base Qwen caliente y alternar adaptadores de dictado de voz, tool calls, vistas web y Rust evita cargar seis modelos de varios gigabytes simultaneamente.
+- Servicio de inferencia en produccion con vLLM, Ollama o Hugging Face Inference Providers: los checkpoints de 0.8B a 9B se publican como Safetensors independientes con PEFT y se pueden servir sin pasos de conversion adicionales.
+- Evaluacion comparativa de modelos de codigo especializados: el indice documenta la metodologia de compuertas (108 tareas de dominio, 36 tareas selladas, 384 problemas de matematicas y logica) para medir si un ajuste compensa frente a la base sin adaptar.
+- Demostracion interactiva en el Playground Space: comparar en vivo todos los tamanos (0.8B a 27B) y los especialistas lado a lado antes de descargar pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo `vox-mens-index` como tal; se recogen los datos del ecosistema Vox Mens publicados en la model card, con la advertencia de que corresponden a canaries de 0,8B y a los modelos base, no a un checkpoint verificado de este repo.
+Datos de la model card (held-out pass@1 sobre 52 tareas de compilacion `vox check` no vistas, sin modo de razonamiento):
 
-| Modelo / checkpoint | Tarea | Resultado |
-|---|---|---|
-| `Qwen/Qwen3.5-9B` (base) | 72 tareas de herramientas multi-turno | 61/72 (84,7%) |
-| `microsoft/FrogNano-4B-2609` | 72 tareas de herramientas multi-turno | 55/72 (76,4%) |
-| `Qwen/Qwen3.5-4B` | 72 tareas de herramientas multi-turno | 54/72 (75,0%) |
-| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | 72 tareas de herramientas multi-turno | 26/72 (36,1%) |
-| `Qwen/Qwen3.5-9B` (base) | 40 tareas Rust | 30/40 (75,0%) |
-| `microsoft/FrogNano-4B-2609` | 40 tareas Rust | 22/40 (55,0%) |
-| `Qwen/Qwen3.5-4B` | 40 tareas Rust | 20/40 (50,0%) |
-| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | 40 tareas Rust | 17/40 (42,5%) |
-| Vox Mens 0,8B `v12.2` canary, `vox-lang` | `heldout_bench` | 0/52 a 16/52 (30,8%) |
-| Vox Mens 0,8B `v12.2` canary, `vox-lang` | `humaneval_vox_control` | 2/48 a 16/48 (+29,2 pp) |
-| Vox Mens 0,8B, `vox-lang` | VUV v2 | 0/108 a 10/108 (por debajo del suelo 0,25) |
-| Vox Mens 0,8B, `vox-lang` | `math500_think_init` | 100,0% a 88,3% |
-| Vox Mens 0,8B canary, `oratio` | Tarea propia | 18/108 a 72/108 (+50,0 pp; sealed 24/36) |
-| Vox Mens 0,8B canary, `vox-arch` | Tarea propia | 19/108 a 36/108 (+15,7 pp; sealed 13/36) |
-| Vox Mens 0,8B canary, `harness` | Tarea propia | 2/108 a 48/108 (+42,6 pp; sealed 17/36) |
-| Vox Mens 0,8B canary, `harness` | `taubench` | 8/108 a 35/108 |
-| Vox Mens 0,8B canary, `ui-interop` | Tarea propia | 0/108 a 25/108 (+23,1 pp; sealed 9/36) |
-| Vox Mens 0,8B canary, `predict` | Tarea propia | 78/108 a 105/108 (+25,0 pp; sealed 36/36) |
-| Vox Mens 0,8B canary, `predict` | `gsm8k_think_init` | 94,5% a 96,9% |
-| Vox Mens 0,8B canary, `rust` (retirado) | Tarea propia | 10/108 a 10/108 (sealed 3/36) |
-| Vox Mens `tool-selection` (fusionado) | 72 tareas de herramientas multi-turno | 28/72 (38,9%) |
-| Vox Mens `argument-generation` (fusionado) | 72 tareas de herramientas multi-turno | 44/72 (61,1%) |
-| Adaptador tool de `Qwen3.5-9B` | 72 tareas de herramientas multi-turno | 57/72 (79,2%) |
-| Adaptador Rust de `Qwen3.5-9B` | 40 tareas Rust | 23/40 (57,5%) |
-| Adaptador tool de `Qwen3.5-4B` | 72 tareas de herramientas multi-turno | 55/72 (76,4%) |
+| Modelo | Held-out pass@1 | Memoria pico | VRAM de servicio | Version publicada |
+|---|---|---|---|---|
+| Vox Mens 0.8B | 43/52 (82.7%) | 13341 MiB | No registrada | v4 |
+| Vox Mens 2B | 39/52 (75.0%) | 22537 MiB | No registrada | v3 |
+| Vox Mens 4B | 42/52 (80.8%) | 42708 MiB | No registrada | v2 |
+| Vox Mens 9B | 40/52 (76.9%) | 45865 MiB | No registrada | v2 |
+| Vox Mens 27B | 45/52 (86.5%) | 28492 MiB | No registrada | v2 |
+
+Comparacion indirecta reportada: un modelo de codigo de 0.8B sin adaptar obtiene 0/52; un modelo base de 27B sin adaptar queda por debajo del 0.8B ajustado. Para el spoke `vox-lang` en la variante de 2B, la model card reporta 0/108 a 0/108 (+0.0 pp) en el test de dominio, 1/36 en el conjunto sellado y una mejora en la comprobacion de compilacion de 0/52 a 20/52 (38.5%) sin stubs de relleno. No se publican resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el indice. Como referencia de la familia, los rangos declarados van de 0,8B a 27B; el base activo documentado es `Qwen/Qwen3.5-9B`, y los adaptadores son QLoRA, lo que anade solo decenas o centenas de MB sobre el base segun el spoke.
-- GPU recomendadas: no disponible en la informacion proporcionada. No se citan A100, H100 ni RTX 4090.
-- Aptitud para GPU de consumo: no confirmada; el rango de 0,8B a 4B de la familia sugiere viabilidad en consumer GPU, pero no hay datos de VRAM publicados.
-- Opciones de despliegue: la model card menciona un servidor compatible con endpoints `/v1/embeddings` y `/serve` (HTTP 200 verificado en canaries) y una `Vox Mens Playground Space` en Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: con cache de prompt compartida y 7680 tokens reutilizados, el tiempo mediano de respuesta baja de 1,8 s a 1,2 s (1,56x, 35,9% de mejora) con 12/12 salidas identicas. No hay datos de throughput en tokens por segundo.
-- Nota: el repositorio del indice ocupa 0,0 GB, por lo que no contiene pesos desplegables por si mismo.
+- VRAM en inferencia: no disponible (la model card distingue un valor "Serving VRAM" que aparece como "not recorded" para todos los tamanos).
+- Memoria pico durante el ajuste QLoRA: 13341 MiB (0.8B), 22537 MiB (2B), 42708 MiB (4B), 45865 MiB (9B) y 28492 MiB (27B, adaptador Candle).
+- GPU recomendadas: no disponibles. Por los valores de memoria pico de ajuste y el hecho de que el 0.8B se presenta como ejecutable en hardware modesto, los tamanos pequenos son compatibles con GPU de consumo; no se especifican modelos concretos como RTX 4090, A100 o H100.
+- Opciones de despliegue: Ollama, vLLM, Hugging Face Inference Providers (para los checkpoints independientes con Safetensors y PEFT) y el comando propio `vox mens serve`; la descarga local se hace con `vox mens hub download --repo ... --output-dir ...`.
+- Latencia y throughput: con cache de prompt compartida, el tiempo mediano de respuesta baja un 35.9% (1.8 s a 1.2 s, 1.56x mas rapido) reutilizando 7680 tokens de prompt de sistema, con 12/12 salidas identicas. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Tool tasks multi-turno (72) | Rust (40) | Contexto | Contexto de comparacion |
+| Modelo | Parametros | Contexto | Rendimiento en Vox | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vox-foundation/vox-mens-index` | Apache 2.0 | No disponible (index) | No disponible (index) | No disponible | Repo de indice, sin pesos (0,0 GB) |
-| `Qwen/Qwen3.5-9B` | Apache 2.0 | 61/72 (84,7%) | 30/40 (75,0%) | No disponible | Base activo de Vox Mens; su adaptador tool (57/72) quedo retenido |
-| `Qwen/Qwen3.5-4B` | Apache 2.0 | 54/72 (75,0%) | 20/40 (50,0%) | No disponible | Base activo de Vox Mens en rango 4B |
-| `microsoft/FrogNano-4B-2609` | Apache 2.0 | 55/72 (76,4%) | 22/40 (55,0%) | No disponible | Base activo de Vox Mens; su adaptador tool (52/72) quedo retenido |
-| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | MIT | 26/72 (36,1%) | 17/40 (42,5%) | No disponible | Evaluado y descartado como base |
-| Vox Mens 0,8B canary (spokes) | Apache 2.0 | No disponible | No disponible | No disponible | Canaries por tarea propia, no comparables en las mismas 72/40 tareas |
+| Vox Mens 0.8B | 0.8B | No disponible | 43/52 (82.7%) | Apache 2.0 | Hub, Ollama, vLLM, Playground |
+| Vox Mens 27B | 27B | No disponible | 45/52 (86.5%) | Apache 2.0 | Hub (PEFT + adaptador Candle) |
+| Modelo de codigo base sin adaptar (0.8B) | 0.8B | No disponible | 0/52 | No disponible | Referencia de la model card |
+| Modelo base sin adaptar de 27B | 27B | No disponible | Inferior al 0.8B ajustado | No disponible | Referencia de la model card |
+
+No se dispone de datos de otros lenguajes derivados comparables (alternativas tipo StarCoder o DeepSeek-Coder evaluadas en Vox) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de release: la model card advierte explicitamente de que ningun checkpoint de Vox Mens ha completado la verificacion de release en `vox-foundation`; este repo index no es un modelo desplegable.
-- Repositorio vacio: tamano de 0,0 GB, 0 descargas y 0 likes; no contiene pesos ni cuantizaciones.
-- Rendimiento en 0,8B por debajo de umbral en varios spoke: `vox-lang` VUV v2 queda en 10/108 por debajo del suelo 0,25 y `ui-interop` en 25/108, por lo que el enrutado permanece en el modelo base en esos casos.
-- Regresion en razonamiento: el canary `vox-lang` de 0,8B baja `math500_think_init` de 100,0% a 88,3%, lo que indica posible perdida de capacidad matematica tras el afinado.
-- Idiomas: solo ingles declarado; no hay soporte documentado de espanol ni de otros idiomas para generacion.
-- Alucinacion: no se publican tasas de alucinacion; el uso en codigo Vox depende de comprobaciones de compilador, tipos y razonamiento como red de seguridad, no de garantias del modelo.
-- Sesgos: no se documenta evaluacion de sesgos en la informacion proporcionada.
-- Licencia Apache 2.0 permitida para uso comercial, pero la ausencia de release verificado y de pesos en este repo impide su uso en produccion tal cual.
-- Dependencia de dominio: los adaptadores estan afinados para Vox y su toolchain (Rust, TypeScript de interop); su rendimiento fuera de ese dominio no esta documentado.
-- Advertencia de seguridad: el bloqueo de inyeccion de prompts existe como funcion declarada del spoke `harness`, pero no se han publicado resultados de eval de guardas en este repo; no asumir proteccion en produccion.
+- El repositorio `vox-mens-index` no contiene pesos (0.0 GB): es un indice y guia de enrutado; los pesos estan en los repos individuales de la familia.
+- Idioma restringido a ingles segun la metadata; no se documenta cobertura en castellano u otros idiomas.
+- Las metricas de compilacion se miden sobre un conjunto fijo de 52 tareas; el conjunto sellado y los tests de dominio muestran resultados muy superiores a la base pero limitados en tamano (por ejemplo, 1/36 en el conjunto sellado para el especialista de 2B).
+- Los adaptadores solo se sirven si superan a la base: para algunas capacidades (tool calling en 72 tareas, Rust general en 40 tareas) la base Qwen3.5-9B es la que responde, no un adaptador entrenado.
+- No se han publicado resultados en benchmarks estandar de NLP (MMLU, HumanEval, GSM8K); la evaluacion es especifica del lenguaje Vox.
+- El ajuste con QLoRA puede degradar capacidades de proposito general no medidas; la model card solo documenta comprobaciones de matematicas y logica en 384 problemas emparejados.
+- Se desconoce la longitud de contexto y la VRAM de servicio, datos relevantes para planificar despliegues en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan las licencias y condiciones de las bases Qwen subyacentes en la informacion disponible, que deben verificarse en cada repositorio de la familia.
+- Riesgo de alucinacion en sintaxis y API de Vox fuera de los patrones cubiertos por `vox check`; la model card recomienda validar siempre con compilador, y el propio diseno de compuertas depende de ello.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vox-foundation/vox-mens-index
-- Space de comparacion: https://huggingface.co/spaces/vox-foundation/vox-mens-playground
-- Web del lenguaje Vox: https://voxlang.org
-- Que es MENS: https://voxlang.org/reference/mens-models/#what-mens-is
-- Capability lanes: https://voxlang.org/reference/mens-models/#hub-and-spoke
-- Checks de release: https://voxlang.org/reference/mens-models/#gating
+- Repositorio Hugging Face: https://huggingface.co/vox-foundation/vox-mens-index
+- Playground Space: https://huggingface.co/spaces/vox-foundation/vox-mens-playground
+- Vox Mens 0.8B: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-0.8b
+- Vox Mens 2B: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-2b
+- Vox Mens 4B: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-4b
+- Vox Mens 9B: https://huggingface.co/vox-foundation/vox-mens-qwen3.5-9b
+- Vox Mens 27B: https://huggingface.co/vox-foundation/vox-mens-qwen3.8-27b
+- Documentacion del lenguaje Vox: https://voxlang.org
+- Referencia de modelos MENS (que es MENS): https://voxlang.org/reference/mens-models/#what-mens-is
+- Referencia de modelos MENS (capability lanes): https://voxlang.org/reference/mens-models/#hub-and-spoke
+- Referencia de modelos MENS (release checks): https://voxlang.org/reference/mens-models/#gating

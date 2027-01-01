@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/MedEmbed-large-v0.1-mlx-6bit",
+  "slug": "tiendat88-medembed-large-v0-1-mlx-6bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/MedEmbed-large-v0.1-mlx-6bit",
+  "created_at": "2027-01-01T12:50:38.000Z",
+  "updated_at": "2027-01-01T12:51:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "6-bit",
+    "sentence-similarity",
+    "en",
+    "base_model:abhinand/MedEmbed-large-v0.1",
+    "base_model:quantized:abhinand/MedEmbed-large-v0.1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 335141888,
+  "parameters_human": "335.1M",
+  "storage_bytes": 272764488,
+  "storage_human": "273 MB",
+  "context_length": null,
+  "base_model": "abhinand/MedEmbed-large-v0.1",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

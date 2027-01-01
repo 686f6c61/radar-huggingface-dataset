@@ -2,86 +2,79 @@
 
 ## Resumen
 
-MOSS-Image-SFT-NPU2 es una conversión del modelo de generación de imágenes OpenMOSS-Team/MOSS-Image-SFT, adaptada para ejecutarse sobre las NPU AMD XDNA2 que integran los procesadores Ryzen AI 300 y posteriores. No se trata de un modelo nuevo ni reentrenado: el autor, saddam213, ha reempaquetado los pesos originales en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que operan en paralelo. La licencia se mantiene en Apache 2.0, heredada del modelo original.
+MOSS-Image-SFT-NPU2 es una conversión del modelo de generación de imágenes OpenMOSS-Team/MOSS-Image-SFT para ejecutarse sobre NPUs AMD XDNA2 (Ryzen AI 300 series y posteriores) mediante el paquete .NET `TensorStack.FastFlowLM`. No es un modelo nuevo ni reentrenado: el autor, saddam213, ha reempaquetado los pesos en los formatos de bloque que leen los kernels del NPU, incluyendo los pesos del codificador de texto (text encoder) y del decodificador (decoder) que se ejecutan junto al modelo principal.
 
-Su relevancia es acotada pero específica: permite ejecutar un modelo de texto a imagen en hardware de PC con NPU integrada en lugar de depender exclusivamente de GPU dedicadas o de la nube. La conversión está pensada para el paquete .NET `TensorStack.FastFlowLM`, que carga el directorio del repositorio como `FastFlowLMOptions.ModelPath`. El repositorio ocupa 22,1 GB y contiene 8 archivos (20,5 GB de pesos), incluyendo `model.config` y el tokenizador.
-
-No hay información pública sobre el número de parámetros, la arquitectura interna ni el contexto del modelo original en la documentación disponible.
+El objetivo es habilitar inferencia de texto-a-imagen local en hardware AMD Ryzen AI con NPU integrada, evitando la dependencia de GPU. El repositorio ocupa 22,1 GB (20,5 GB en 8 ficheros de pesos, configuración y tokenizador) y se distribuye bajo Apache 2.0. La model card impone una restricción territorial: no puede descargarse ni usarse desde California (EE. UU.) ni el Reino Unido, alegando normativa de gobernanza de IA (California Assembly Bill 853 y Senate Bill 1000).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de difusión texto a imagen según la model card) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos reempaquetados en formatos de bloque para kernels XDNA2) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Formatos de bloque propietarios de TensorStack para NPU AMD XDNA2 (no safetensors ni GGUF estándar) |
+| Arquitectura | no disponible (modelo de difusion texto-a-imagen convertido para NPU AMD XDNA2; no se detalla en la model card) |
+| Parametros totales | no disponible (repo de 22,1 GB; no se desglosa el numero de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos reempaquetados en formatos de bloque para kernels NPU XDNA2; no se especifica la precision) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 (con restriccion territorial adicional: no usar en California ni Reino Unido) |
+| Formato de pesos | propietario TensorStack.FastFlowLM (repackeados para NPU XDNA2); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como una conversión del modelo OpenMOSS-Team/MOSS-Image-SFT: los pesos originales se han reempaquetado en los formatos de bloque que consumen los kernels de la NPU AMD XDNA2, e incluye los pesos del codificador de texto y del decodificador que se ejecutan junto al modelo principal. No se aportan detalles sobre la arquitectura subyacente (tipo de backbone, número de capas, mecanismo de atención o esquema de difusión), ni sobre el proceso de entrenamiento del modelo original (tokens, composición del dataset, uso de RLHF o DPO).
+No se dispone de informacion sobre la arquitectura interna del modelo base OpenMOSS-Team/MOSS-Image-SFT en los datos proporcionados mas alla de que es un modelo de texto-a-imagen. La conversion consiste en reempaquetar los pesos originales en los formatos de bloque que consumen los kernels del NPU AMD XDNA2, junto con los pesos del text encoder y del decoder que operan en paralelo durante la inferencia. El autor aclara explicitamente que no se ha reentrenado ni modificado el modelo original: es una conversion de pesos.
 
-La innovación técnica del repositorio es exclusivamente de despliegue: adaptar un modelo de texto a imagen a la NPU integrada de los Ryzen AI 300 mediante el runtime `TensorStack.FastFlowLM` en .NET. La model card advierte explícitamente de que no se trata de un modelo nuevo ni reentrenado y de que no funciona en otros runtimes distintos del previsto.
+No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (texto a imagen), según la descripción de la model card.
-- Ejecución sobre NPU AMD XDNA2 (Ryzen AI 300 series y posteriores) mediante el paquete .NET `TensorStack.FastFlowLM`.
-- Carga autocontenida: el repositorio incluye `model.config`, pesos y tokenizador, y se usa apuntando `FastFlowLMOptions.ModelPath` al directorio descargado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el modelo es de generación de imágenes, no de comprensión multimodal.
+- Generacion de imagenes a partir de texto (pipeline texto-a-imagen).
+- Ejecucion sobre NPU AMD XDNA2 (Ryzen AI 300 series y posteriores) a traves de `TensorStack.FastFlowLM`.
+- No soporta tool calling, function calling ni modo agente: es un modelo de imagen.
+- Capacidades multilingues: no disponibles.
+- Otras capacidades (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Generación de imágenes en portátiles y equipos con Ryzen AI 300: el modelo se ejecuta sobre la NPU integrada mediante `TensorStack.FastFlowLM`, lo que permite generar imágenes sin GPU dedicada ni conexión a la nube, aprovechando el bloque XDNA2 del procesador.
-- Prototipado de aplicaciones .NET de texto a imagen: al integrarse como paquete NuGet en un proyecto .NET, se puede cargar el directorio del modelo con `FastFlowLMOptions.ModelPath` y exponer la generación dentro de una aplicación de escritorio o servicio local.
-- Creación de activos gráficos en entornos con requisitos de privacidad: al ejecutarse localmente sobre la NPU, las prompts y las imágenes generadas no salen del equipo, lo que resulta adecuado para flujos con datos sensibles.
-- Pruebas de concepto de inferencia en NPU para investigación de hardware: el repositorio sirve para evaluar el rendimiento de kernels XDNA2 con un modelo de difusión real y comparar latencias frente a ejecuciones en CPU o GPU.
-- Educación y demostraciones de IA en el borde: permite mostrar generación de imágenes en un portátil estándar con Ryzen AI, sin infraestructura adicional, en talleres o aulas.
-- Integración en pipelines de generación de contenido por lotes en local: al ser un directorio autocontenido de 20,5 GB de pesos, se puede copiar a un equipo con NPU compatible y lanzar trabajos por lotes mediante el runtime .NET.
+- Generacion de imagenes local en portatiles AMD Ryzen AI 300: el modelo corre en la NPU integrada, lo que permite crear ilustraciones o prototipos visuales sin GPU dedicada ni conexion a servicios en la nube.
+- Pipelines .NET de generacion visual: al integrarse mediante el paquete `TensorStack.FastFlowLM`, puede llamarse desde aplicaciones .NET para generar assets en tiempo de ejecucion (iconos, banners, placeholders).
+- Prototipado de interfaces y contenido en entornos con restricciones de red: ejecucion completamente offline en el dispositivo, util cuando no se puede enviar el prompt a un servicio externo.
+- Educacion y demostraciones de IA en hardware: permite ilustrar inferencia de difusion sobre NPU en cursos o talleres sin depender de GPUs NVIDIA.
+- Generacion de variaciones de imagenes para diseno iterativo: al ejecutarse en local, la latencia no depende de cuotas de API, lo que facilita generar muchas variantes por prompt.
+- Aplicaciones de escritorio human-in-the-loop: integracion en herramientas .NET de escritorio donde el usuario ajusta prompts y regenera imagenes sin salir de la aplicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA2 integrada en procesadores Ryzen AI 300 series o posteriores; es el único backend soportado según la model card.
-- VRAM estimada: no disponible. El modelo está orientado a ejecutarse en la NPU, no en GPU, y no se detalla el consumo de memoria de la NPU ni de la RAM del sistema.
-- GPU recomendadas: no aplica; la model card indica que no funciona en otros runtimes distintos de `TensorStack.FastFlowLM` sobre XDNA2.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible; el artefacto está empaquetado para kernels de NPU.
-- Opciones de despliegue: paquete .NET `TensorStack.FastFlowLM`, cargando el directorio del repositorio como `FastFlowLMOptions.ModelPath`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requiere una NPU AMD XDNA2: Ryzen AI 300 series o posteriores. No ejecuta en otras runtimes ni GPUs segun la model card.
+- El repositorio ocupa 22,1 GB, por lo que se necesita al menos ese espacio en disco para alojar los pesos y ficheros auxiliares.
+- VRAM: no disponible. La inferencia se realiza en la NPU, no en GPU.
+- GPU recomendadas: no aplica; la model card indica que no funciona en otras runtimes.
+- Capacidad en GPUs de consumo: no aplica (modelo para NPU AMD).
+- Opciones de despliegue: unicamente `TensorStack.FastFlowLM` (paquete .NET), configurando la carpeta del repositorio como `FastFlowLMOptions.ModelPath`.
 - Latencia y throughput estimados: no disponibles.
-- Almacenamiento: 22,1 GB de repositorio (20,5 GB de pesos en 8 archivos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Plataforma | Parametros | Licencia | Restriccion de uso | Disponibilidad |
 |---|---|---|---|---|---|
-| saddam213/MOSS-Image-SFT-NPU2 | Conversión para NPU AMD XDNA2 | No disponible | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| OpenMOSS-Team/MOSS-Image-SFT | Modelo original de texto a imagen | No disponible | No disponible | Apache 2.0 | Hugging Face (modelo base referenciado) |
-| Otras conversiones TensorStack para XDNA2 | Conversiones de modelos a NPU | No disponible | No disponible | Variable | No disponible en la información proporcionada |
-
-La comparación se limita al modelo original y a su conversión, ya que no se dispone de datos de parámetros, contexto ni benchmarks de ninguno de los dos.
+| saddam213/MOSS-Image-SFT-NPU2 | NPU AMD XDNA2 (Ryzen AI 300+) | no disponible | Apache 2.0 | No usar en California ni Reino Unido | Hugging Face |
+| OpenMOSS-Team/MOSS-Image-SFT (modelo base) | no disponible | no disponible | Apache 2.0 | no disponible | Hugging Face |
+| Otros modelos texto-a-imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es una conversión, no un modelo nuevo: cualquier limitación del modelo original OpenMOSS-Team/MOSS-Image-SFT se hereda íntegramente.
-- Dependencia estricta del runtime: solo funciona con el paquete .NET `TensorStack.FastFlowLM` sobre NPU AMD XDNA2 (Ryzen AI 300 o posterior); no es portable a otros runtimes ni a GPU.
-- Requiere hardware específico: sin una NPU XDNA2 compatible, el artefacto no es utilizable.
-- Sin datos de rendimiento: no hay benchmarks, latencias ni métricas de calidad publicadas para esta conversión.
-- Sin información sobre sesgos, riesgo de alucinación visual, idiomas soportados ni limitaciones de contexto; no disponible.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero se deben conservar los avisos de copyright y la atribución al modelo original; la model card indica que todos los derechos permanecen en los autores originales.
-- La model card no documenta el proceso de conversión ni garantiza equivalencia numérica con el modelo original.
+- Restriccion territorial explicita en la model card: prohibido su descarga, acceso y uso por personas localizadas o residentes en California (EE. UU.) o el Reino Unido.
+- Solo funciona en NPU AMD XDNA2 con `TensorStack.FastFlowLM`; no es portable a otros runtimes ni GPUs.
+- Es una conversion de pesos, no un modelo reentrenado; la calidad de generacion depende integramente del modelo base OpenMOSS-Team/MOSS-Image-SFT.
+- No hay informacion sobre sesgos, idiomas, resolucion de imagen soportada ni precision efectiva de los pesos reempaquetados.
+- Riesgo de alucinacion visual y de generar contenido inapropiado o inexacto no documentado: al no haber guia de seguridad en la model card, debe validarse en produccion.
+- La licencia Apache 2.0 no incluye garantias; el uso comercial esta permitido por la licencia pero sujeto a la restriccion territorial mencionada.
+- Repositorio sin descargas ni likes en el momento de la ficha: poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/saddam213/MOSS-Image-SFT-NPU2
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- [Hugging Face: saddam213/MOSS-Image-SFT-NPU2](https://huggingface.co/saddam213/MOSS-Image-SFT-NPU2)
+- [Modelo base: OpenMOSS-Team/MOSS-Image-SFT](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT)

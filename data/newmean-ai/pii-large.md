@@ -2,113 +2,113 @@
 
 ## Resumen
 
-newmean-pii-large es un modelo de reconocimiento de entidades nombradas (NER) especializado en detección de información personal identificable (PII), desarrollado por newmean-ai. Su función es localizar datos personales en texto libre para poder enmascararlos antes de que ese texto se envíe a un LLM de terceros (OpenAI, Anthropic, etc.), ya sea en el navegador o en el propio dispositivo. Forma parte de una familia de cuatro niveles (nano, small, medium, large) que da soporte al SDK de código abierto newmean-pii.
+newmean-ai/pii-large es un modelo de etiquetado de tokens (token classification) orientado a la deteccion y enmascarado de informacion personal (PII) en texto multilingue. Lo desarrolla newmean-ai y forma parte del SDK open source newmean-pii, disponible para navegador (WebAssembly), Node.js, Python, iOS, Android, Flutter y Rust. Su proposito es identificar datos personales antes de que el texto llegue a un LLM de terceros (OpenAI, Anthropic, etc.), de modo que se pueda redactar en el propio dispositivo o en el navegador.
 
-El modelo es un transformer encoder de 6 capas con 24,4 millones de parámetros, destilado a partir de mMiniLMv2-L6-H384 con el vocabulario de XLM-R podado a 35.298 piezas. Detecta 11 etiquetas a nivel de carácter (PERSON, EMAIL, PHONE, ADDRESS, ID_NUMBER, FINANCIAL, ORG, USERNAME, URL, DATE_OF_BIRTH y SECRET) en 54 idiomas. Se distribuye en formato ONNX con cuantización de 4 bits, con un tamaño de descarga de 15,5 MB en su variante por defecto.
+El modelo se presenta como la variante "large" de una familia de cuatro niveles (nano, small, medium y large) y cuenta con 24,4 millones de parametros, un peso de descarga de 15,5 MB en cuantizacion de 4 bits y soporte para 54 idiomas. Deriva de mMiniLMv2-L6-H384 con vocabulario XLM-R podado a 35.298 piezas, y se distribuye en formato ONNX cuantizado, con la licencia permisiva Apache-2.0, lo que lo hace apto para uso comercial.
 
-Su relevancia actual radica en que resuelve el problema de privacidad en pipelines de LLM sin requerir infraestructura de servidor: el modelo corre en WebAssembly dentro del navegador o en dispositivos móviles, con licencia Apache-2.0 que permite uso comercial sin restricciones. La versión 1.1 incorpora mejoras específicas para textos cortos y exportaciones de encuestas, un caso de uso habitual en procesamiento de formularios.
+Su relevancia actual radica en que cubre un hueco de privacidad en pipelines de LLM: la deteccion de PII en el borde (edge) con un modelo lo bastante pequeno para ejecutarse en WebAssembly, con 11 etiquetas a nivel de caracter y un enfoque de ventana deslizante de 256 tokens con stride de 64.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (6 capas), destilado de mMiniLMv2-L6-H384 |
-| Parámetros totales | 24,4 M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de 256 tokens con stride de 64 |
-| Tipos de cuantización | 4 bits (pesos y embeddings: `model_q4e.onnx`; solo pesos: `model_q4.onnx`) |
-| Idiomas soportados | 54 idiomas (ar, az, bg, bn, ca, cs, da, de, el, en, es, et, fa, fi, fr, ga, he, hi, hr, hu, id, is, it, ja, ka, kk, km, ko, lt, lv, mr, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sq, sr, sv, sw, te, th, tl, tr, uk, ur, uz, vi, zh) |
+| Arquitectura | Transformer derivado de mMiniLMv2-L6-H384 (6 capas, embeddings completos podados) |
+| Parametros totales | 24,4 millones |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Ventanas de 256 tokens con stride de 64 (configuracion de ventana en `config.json`) |
+| Tipos de cuantizacion | 4 bits en pesos y embeddings (`model_q4e.onnx`, 15,5 MB, por defecto); 4 bits en pesos (`model_q4.onnx`, 20,7 MB) |
+| Idiomas soportados | 54: ar, az, bg, bn, ca, cs, da, de, el, en, es, et, fa, fi, fr, ga, he, hi, hr, hu, id, is, it, ja, ka, kk, km, ko, lt, lv, mr, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sq, sr, sv, sw, te, th, tl, tr, uk, ur, uz, vi, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_q4e.onnx` 15,5 MB, `model_q4.onnx` 20,7 MB); tokenizer en `tokenizer.web.json` y `tokenizer.json` |
+| Formato de pesos | ONNX (`model_q4e.onnx`, `model_q4.onnx`); tokenizador Unigram compacto (`tokenizer.web.json`, `tokenizer.json`) |
+| Etiquetas de salida | 11 etiquetas (PERSON, EMAIL, PHONE, ADDRESS, ID_NUMBER, FINANCIAL, ORG, USERNAME, URL, DATE_OF_BIRTH, SECRET) con esquema BIO; personas y URLs llevan nivel (1 = identificacion directa, 2 = indirecta); las IP se aprenden como ID_NUMBER |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 6 capas con embeddings completos podados, derivado de mMiniLMv2-L6-H384-distilled-from-XLMR-Large. El vocabulario de XLM-R se redujo a las 35.298 piezas que aparecen en los datos de entrenamiento, lo que reduce el tamaño del modelo sin perder cobertura lingüística. La tarea es token-classification con esquema BIO: el modelo recibe `input_ids` y `attention_mask` y devuelve logits BIO para las etiquetas definidas en `config.json`. Las personas y las URLs llevan un nivel asociado (1 = identificador directo, 2 = indirecto); las direcciones IP se aprenden como ID_NUMBER.
+El modelo parte de nreimers/mMiniLMv2-L6-H384-distilled-from-XLMR-Large, un transformer encoder de 6 capas, al que se le aplica un vocabulario XLM-R podado a las 35.298 piezas mas frecuentes en los datos de entrenamiento, ademas de podar los embeddings completos. El resultado son 24,4 millones de parametros, distribuidos en un unico fichero ONNX cuantizado a 4 bits. La entrada son `input_ids` y `attention_mask` y la salida son logits BIO para las etiquetas definidas en `config.json`, procesadas por ventanas de 256 tokens con stride de 64.
 
-El entrenamiento se realizó mediante destilación a partir de dos modelos profesor privados de mayor tamaño (mDeBERTa-v3-base y XLM-R-large), ajustados específicamente para esta tarea. Los datos consisten en aproximadamente 1,31 millones de textos sintéticos en 54 idiomas, generados con modelos Claude a partir de una guía de etiquetado escrita; la versión 1.1 añadió 240.498 textos cortos (títulos de columna, opciones de respuesta, palabras sueltas, nombres y valores aislados, filas de encuestas). No se utilizaron datos personales reales ni conjuntos de datos externos para el entrenamiento.
+El entrenamiento se basa en destilacion a partir de dos modelos profesores privados mas grandes: mDeBERTa-v3-base y XLM-R-large, ambos afinados para la tarea. Los datos son aproximadamente 1,31 millones de textos sinteticos en 54 idiomas generados con modelos Claude a partir de unas directrices de etiquetado escritas; la version v1.1 anadio 240.498 textos adicionales. Segun la model card, la version v1.1 mejora de forma notable la tasa de falsos positivos sobre textos cortos (7,9 % de items sin PII enmascarados frente al 30,6 % de v1.0) y sobre encuestas (6,6 % de celdas sin PII frente al 24,9 %). No se informa de RLHF ni DPO.
 
 ## Capacidades
 
-- Detección de PII a nivel de carácter con 11 etiquetas: PERSON, EMAIL, PHONE, ADDRESS, ID_NUMBER, FINANCIAL, ORG, USERNAME, URL, DATE_OF_BIRTH y SECRET.
-- Clasificación de personas y URLs por nivel de identificabilidad (1 = directo, 2 = indirecto).
-- Detección de direcciones IP, aprendidas como ID_NUMBER.
-- Soporte multilingüe en 54 idiomas, incluidos español, catalán, gallego, euskera (no listado explícitamente), árabe, chino, japonés, coreano, hindi y la mayoría de lenguas europeas.
-- Funcionamiento en navegador mediante WebAssembly (onnxruntime-web o el motor propio del SDK) y en dispositivo.
-- Integración con un vault opcional del SDK que permite restaurar los valores reales en la respuesta del LLM tras el enmascaramiento.
-- Capa opcional de patrones (correo, URL, tarjeta/cuenta, teléfono, número de residente coreano), desactivada por defecto.
-- Modo tabla con contexto de cabecera para exportaciones de encuestas y formularios.
-- No soporta tool calling, agentes ni generación de texto: es exclusivamente un modelo de etiquetado.
+- Deteccion de PII por caracter en 54 idiomas con 11 etiquetas: PERSON, EMAIL, PHONE, ADDRESS, ID_NUMBER, FINANCIAL, ORG, USERNAME, URL, DATE_OF_BIRTH y SECRET.
+- Distincion de nivel para personas y URLs (nivel 1 directo, nivel 2 indirecto) y aprendizaje de direcciones IP como ID_NUMBER.
+- Redaccion mediante el SDK newmean-pii (API `createRedactor`, `redact`), con enmascarado y recuperacion de valores reales mediante un vault.
+- Ejecucion en WebAssembly en navegador (onnxruntime-web o el motor propio del SDK) y en Node.js, Python, iOS, Android, Flutter y Rust.
+- Funcionamiento en textos cortos y datos estructurados tipo encuestas o celdas de hoja de calculo, con un modo de tabla opcional (`context: "header"`).
+- Capa opcional de patrones regex en el SDK (e-mail, URL, tarjeta/cuenta, telefono, numero de residente coreano), desactivada por defecto.
+- No es un modelo generativo: no ofrece razonamiento, generacion de codigo, tool calling ni capacidades agente.
 
 ## Casos de uso
 
-- **Enmascaramiento previo a LLM en el navegador**: el SDK descarga el modelo una vez, verifica su SHA-256 y redacta el texto del usuario antes de enviarlo a una API de terceros. Es adecuado por su tamaño reducido (15,5 MB) y su ejecución en WebAssembly sin servidor.
-- **Cumplimiento de RGPD en formularios web**: el modelo detecta nombres, correos, teléfonos y direcciones en los campos de un formulario antes de que los datos salgan del cliente, lo que reduce la superficie de exposición de datos personales.
-- **Redacción de logs y trazas de aplicación**: se puede integrar en pipelines de logging para enmascarar PII en texto de logs, JSON o mensajes de error antes de almacenarlos o enviarlos a un sistema de observabilidad.
-- **Procesamiento de exportaciones de encuestas**: el modo tabla con `context: "header"` reduce la tasa de PII no enmascarada al 1,44 % en 556 exportaciones de encuestas y formularios en 54 idiomas (frente al 6,17 % del modo tabla solo).
-- **Anonimización de transcripciones de voz**: al aceptar texto de transcripciones ASR, permite enmascarar nombres, teléfonos y direcciones en actas de reuniones o llamadas de atención al cliente antes de su análisis.
-- **Procesamiento de correos electrónicos**: detección de remitentes, firmas, teléfonos y direcciones en cuerpos de correo para su clasificación o resumen automático sin exponer datos personales.
-- **Aplicaciones móviles y de escritorio**: el SDK ofrece paquetes para iOS, Android, Flutter y Rust, lo que permite redactar PII en el propio dispositivo en aplicaciones nativas.
-- **Extracción de datos de OCR**: el modelo está diseñado para texto de OCR, por lo que puede enmascarar PII en documentos escaneados antes de su procesamiento posterior.
+- Redaccion previa a llamadas a LLM de terceros: se ejecuta el modelo sobre el prompt del usuario antes de enviarlo a OpenAI o Anthropic, enmascarando nombres, correos o telefonos y reinsertando los valores originales en la respuesta con el vault. Es su proposito principal y encaja por su tamano reducido y su ejecucion local.
+- Aplicaciones web en el navegador: mediante WebAssembly y el paquete `@newmean-ai/pii`, se redactan formularios y chats sin enviar datos a un servidor; el modelo de 15,5 MB es viable como activo descargable en front-end.
+- Aplicaciones moviles nativas (iOS, Android, Flutter): el SDK cubre estas plataformas, lo que permite redactar transcripciones de voz, notas y mensajes antes de sincronizarlos con un backend o un asistente LLM.
+- Procesamiento de registros y trazas (logs): la ventana de 256 tokens con stride de 64 permite recorrer ficheros de log largos y redactar IPs, correos, usuarios y numeros de identificacion antes de almacenarlos o analizarlos.
+- Higiene de datos en hojas de calculo y encuestas: el modo de tabla con `context: "header"` reduce los falsos positivos y permite redactar exportaciones CSV o XLSX en lote, un escenario con resultados publicados (1,44 % de caracteres PII no enmascarados en 556 exportaciones).
+- Extraccion de texto OCR y documentos escaneados: al detectar PII por caracter y no depender de estructura gramatical, puede aplicarse sobre texto extraido por OCR de facturas, DNI o correspondencia antes de almacenarlo.
+- Cumplimiento normativo y auditoria: servir como filtro intermedio en pipelines de ingesta para marcar contenido que contenga datos personales o secretos (`SECRET`) y derivarlo a un flujo de revision.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo solo (sin capa de patrones), archivo por defecto, onnxruntime en CPU. "Miss" = proporción de caracteres de PII no enmascarados (menor es mejor); "over" = proporción de caracteres no PII enmascarados.
+Los resultados publicados en la model card se expresan en tasas de "miss" (porcentaje de caracteres de PII no enmascarados, cuanto menor, mejor) y "over" (porcentaje de caracteres no-PII enmascarados), con el modelo solo, sin la capa de patrones, usando el fichero por defecto en onnxruntime sobre CPU:
 
-| Conjunto de evaluación | Miss % / Over % |
-|---|---|
-| newmean-pii-dataset (test público, 54 idiomas, 17.058 filas) | 1,6 / 0,5 (F1 exacto 0,80) |
-| KDPII (coreano) | 9,6 / 1,7 |
-| OpenPII 1.5M (30 idiomas) | 4,9 / 4,1 |
-| Nemotron-PII (inglés) | 6,1 / 1,6 |
-| Gretel finance (7 idiomas) | 21,4 / 5,5 |
+| Conjunto de evaluacion | Miss % / over % | Notas |
+|---|---|---|
+| newmean-pii-dataset (test publico, 54 idiomas, 17.058 filas) | 1,6 / 0,5 | F1 exacto 0,80; datos en distribucion |
+| KDPII (coreano) | 9,6 / 1,7 | Externo |
+| OpenPII 1.5M (30 idiomas) | 4,9 / 4,1 | Externo |
+| Nemotron-PII (ingles) | 6,1 / 1,6 | Externo |
+| Gretel finance (7 idiomas) | 21,4 / 5,5 | Externo |
 
-En el conjunto privado de 20.691 ítems cortos en 54 idiomas y 228 archivos CSV de encuestas (v1.1): enmascara el 7,9 % de los ítems sin PII (v1.0: 30,6 %) y el 6,6 % de las celdas sin PII en modo celda a celda (v1.0: 24,9 %); encuentra el 99,0 % de los nombres escritos aislados.
+Rendimiento adicional observado:
 
-Con SDK 1.2, los textos con emoji enmascarados caen del 23,95 % (modelo solo) al 0,87 %. El modo tabla con `context: "header"` falla el 1,44 % de los caracteres de PII en 556 exportaciones de encuestas y formularios en 54 idiomas (modo tabla solo: 6,17 %) y enmascara el 12,30 % de sus celdas sin PII.
-
-Velocidad en CPU de una VM Colab L4 (Xeon 2,20 GHz, onnxruntime): 88 ms por texto con un hilo, 23 ms con 12 hilos, sobre los textos del test público.
-
-En el test público, el detector público más cercano de los ocho comparados (gliner-pii-edge, 176 MB) falla el 19,6 %. El conjunto público de newmean-pii-dataset se generó con el mismo diseño y guía que los datos de entrenamiento, por lo que estos modelos tienen ventaja in-distribution en él; los conjuntos externos nunca se usaron para entrenamiento.
+- Conjunto privado de 20.691 items cortos en 54 idiomas y 228 CSV de encuestas (v1.1): enmascara el 7,9 % de los items sin PII (v1.0: 30,6 %) y el 6,6 % de las celdas sin PII (v1.0: 24,9 %); detecta el 99,0 % de los nombres aislados.
+- Con el SDK 1.2, los textos con emoji pasan de un 23,95 % enmascarado (solo modelo) a un 0,87 %.
+- Velocidad en CPU de una VM Colab L4 (Xeon a 2,20 GHz): 88 ms por texto con un hilo y 23 ms con 12 hilos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB en cualquiera de las cuantizaciones disponibles (15,5 MB en disco para `model_q4e.onnx`, 20,7 MB para `model_q4.onnx`).
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una GPU integrada; también funciona en CPU sin GPU.
-- GPU recomendadas: no requiere GPU dedicada; una A100 o H100 solo tiene sentido para servir muchas peticiones concurrentes.
-- Despliegue: onnxruntime (CPU o GPU), onnxruntime-web (WebAssembly en navegador), SDK `@newmean-ai/pii` (npm), paquetes para Python, iOS, Android, Flutter y Rust. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de token-classification.
-- Latencia: 88 ms por texto con un hilo de CPU y 23 ms con 12 hilos en un Xeon a 2,20 GHz (textos del test público).
-- Throughput: no disponible.
+- Inferencia en CPU: es el escenario de diseno. Con 15,5 MB de pesos cuantizados a 4 bits, funciona en CPU de escritorio y portatil; los datos publicados son de 23 a 88 ms por texto en un Xeon a 2,20 GHz.
+- VRAM: no requiere GPU. No hay cifras de VRAM publicadas porque la inferencia objetivo es en CPU y WebAssembly.
+- GPU recomendadas: no se especifican; cualquier GPU capaz de ejecutar onnxruntime acelerado puede servir, pero no es el caso de uso previsto.
+- Consumer GPU: no aplica en la practica; cabe en cualquier dispositivo por su huella de 15,5-20,7 MB.
+- Despliegue: onnxruntime (Python, Node.js), onnxruntime-web en navegador, el motor propio del SDK newmean-pii, y SDKs para iOS, Android, Flutter y Rust. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: 88 ms por texto con un hilo y 23 ms con 12 hilos en un Xeon a 2,20 GHz (Colab L4). No se publica throughput agregado (textos por segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Tamaño |
+| Modelo | Parametros | Idiomas | Licencia | Descarga | Rendimiento (referencia) |
 |---|---|---|---|---|---|
-| newmean-pii-large | 24,4 M | 256 tokens (ventana) | 54 | Apache-2.0 | 15,5 MB (q4e) |
-| gliner-pii-edge | no disponible | no disponible | no disponible | no disponible | 176 MB |
-| newmean-pii-medium | no disponible | no disponible | 54 | Apache-2.0 | no disponible |
-| newmean-pii-small | no disponible | no disponible | 54 | Apache-2.0 | no disponible |
+| newmean-ai/pii-large | 24,4 M (4 bits) | 54 | Apache-2.0 | 15,5 MB | Miss 1,6 % en su test publico; 4,9 % en OpenPII |
+| Piiranha-v1 | 278 M (32 bits) | 6 | CC BY-NC-ND 4.0 (no comercial) | 1,1 GB | No disponible en la informacion facilitada |
+| gliner-pii-edge | No disponible | No disponible | No disponible | 176 MB | Miss 19,6 % en el test publico de newmean-pii-dataset |
 
-El único comparable con datos en la información proporcionada es gliner-pii-edge: en el test público de newmean-pii-dataset falla el 19,6 % de los caracteres de PII, frente al 1,6 % de newmean-pii-large, con un tamaño de 176 MB frente a 15,5 MB. La comparación completa, por etiqueta y por idioma, está en el informe técnico y en el leaderboard del proyecto. Los datos de los niveles medium, small y nano no se detallan en la información disponible.
+La model card incluye una comparativa directa con Piiranha-v1 y con gliner-pii-edge. Otras alternativas de la familia del mismo autor (newmean-pii-nano, small y medium) estan disponibles en Hugging Face como niveles de distinto tamano. Para las alternativas, los datos de arquitectura y benchmarks solo estan parcialmente presentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ningún detector encuentra todo: el propio autor advierte que el resultado debe usarse para reducir lo que se envía, no como garantía de anonimato.
-- El rendimiento cae en dominios alejados del entrenamiento: en Gretel finance (7 idiomas) la tasa de PII no enmascarada sube al 21,4 %.
-- El conjunto público de evaluación comparte diseño y guía con los datos de entrenamiento, por lo que las cifras in-distribution sobreestiman el rendimiento real; los conjuntos externos son la referencia más fiable.
-- El modelo está entrenado exclusivamente con datos sintéticos generados por modelos Claude; puede tener sesgos de distribución respecto a texto real de producción.
-- La ventana de contexto es de 256 tokens con stride de 64; textos más largos requieren fragmentación y pueden perder entidades en los límites.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La licencia Apache-2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre la exhaustividad de la detección.
-- Los conjuntos de evaluación privados (ítems cortos y exportaciones de encuestas) son sintéticos y no publicados, por lo que no son verificables de forma independiente.
+- En el test publico de newmean-pii-dataset la evaluacion esta en distribucion (generado con el mismo diseno que el entrenamiento), lo que favorece al modelo; los conjuntos externos (KDPII, Nemotron-PII, Gretel finance) muestran tasas de miss superiores, hasta el 21,4 % en Gretel finance.
+- Existe riesgo de falsos positivos: sobre el conjunto de test publico se enmascara el 0,5 % de caracteres no-PII, y en encuestas privadas se enmascara el 12,30 % de las celdas sin PII.
+- Los conjuntos de evaluacion de v1.1 sobre textos cortos y encuestas son privados y sinteticos, por lo que su reproducibilidad externa no esta garantizada.
+- En textos con emoji el modelo funciona mejor si estos se eliminan previamente (el SDK lo hace con el SDK 1.2), de modo que usar el modelo en crudo implica peor precision.
+- El modelo no es generativo ni semantico: no razona sobre el contenido y puede fallar en PII implicita o en contextos estructurados poco frecuentes en el entrenamiento.
+- Licencia Apache-2.0: sin restricciones para uso comercial, pero con las obligaciones habituales de atribucion y distribucion del aviso.
+- La ventana de 256 tokens con stride de 64 implica riesgo de cortar entidades en los bordes de ventana; el SDK gestiona el solape.
+- Los datos de entrenamiento son sinteticos generados con modelos Claude, lo que puede introducir sesgos propios de esos generadores y de las directrices de etiquetado.
+- La deteccion de IP como ID_NUMBER o los niveles de persona/URL dependen de etiquetas definidas por el autor; conviene revisar `config.json` antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/newmean-ai/pii-large
+- Variante media: https://huggingface.co/newmean-ai/pii-medium
+- Variante small: https://huggingface.co/newmean-ai/pii-small
+- Variante nano: https://huggingface.co/newmean-ai/pii-nano
+- Modelo base: https://huggingface.co/nreimers/mMiniLMv2-L6-H384-distilled-from-XLMR-Large
 - Repositorio del SDK: https://github.com/newmean-ai/pii
 - Paquete npm: https://www.npmjs.com/package/@newmean-ai/pii
 - Demo en navegador: https://pii.newmean.ai
-- Dataset público: https://huggingface.co/datasets/newmean-ai/pii-dataset
+- Dataset: https://huggingface.co/datasets/newmean-ai/pii-dataset
 - Leaderboard: https://huggingface.co/spaces/newmean-ai/pii-leaderboard
-- Informe técnico: https://github.com/newmean-ai/pii/blob/main/docs/report/REPORT.md
-- Modelo base: https://huggingface.co/nreimers/mMiniLMv2-L6-H384-distilled-from-XLMR-Large
-- Niveles medium, small y nano: https://huggingface.co/newmean-ai/pii-medium, https://huggingface.co/newmean-ai/pii-small, https://huggingface.co/newmean-ai/pii-nano
+- Informe tecnico: https://github.com/newmean-ai/pii/blob/main/docs/report/REPORT.md

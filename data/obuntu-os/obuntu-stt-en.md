@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Obuntu STT English (`obuntu-os/obuntu-stt-en`) es un modelo de reconocimiento automatico del habla (ASR) en ingles, desarrollado por obuntu-os, pensado para transcripcion local y sin conexion en entornos de escritorio, comandos de voz y dictado en ingles britanico o general. Se distribuye en formato CTranslate2 para su uso con `faster-whisper`, con un tamano de 168 MB, y deriva de `distil-whisper/distil-small.en` mediante un ajuste con LoRA.
+OSmund STT English (`obuntu-os/obuntu-stt-en`) es un modelo de reconocimiento automático del habla (ASR) en ingles, distribuido en formato CTranslate2 para su uso con `faster-whisper`. Lo desarrolla obuntu-os (anteriormente Obuntu, ahora OSmund), y deriva de `distil-whisper/distil-small.en` mediante un ajuste fino con LoRA orientado a comandos de voz de escritorio y dictado en ingles britanico y general.
 
-El modelo esta orientado a un caso de uso muy concreto: dictado y comandos de voz de baja latencia en equipos de escritorio, con requisitos de recursos reducidos. Su licencia MIT y su formato optimizado para CPU/GPU de consumo lo hacen relevante para aplicaciones offline y despliegues ligeros donde no se puede depender de servicios en la nube. El repositorio ocupa aproximadamente 0,2 GB y solo soporta el idioma ingles.
+El modelo ocupa 168 MB en disco (0,2 GB de repositorio) y se publica bajo licencia MIT, lo que permite uso comercial sin restricciones. Su relevancia practica reside en que ofrece inferencia local y offline con una huella minima de memoria, mejorando ligeramente las metricas de error de palabra del modelo base en los tres benchmarks publicados.
+
+Al tratarse de una variante destilada de Whisper, no es un transformer de gran escala: prioriza velocidad y consumo reducido frente a la cobertura multilingue, ya que solo soporta ingles. Es una opcion adecuada para integraciones en aplicaciones de escritorio o sistemas embebidos donde el coste computacional y la privacidad son prioritarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Whisper destilado (distil-whisper), exportado a CTranslate2 |
-| Parametros totales | no disponible |
+| Arquitectura | Whisper destilado (encoder-decoder transformer), exportado a CTranslate2 |
+| Parametros totales | no disponible (derivado de distil-small.en, tamano de pesos 168 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper, valor exacto no indicado) |
-| Tipos de cuantizacion | no disponible (formato CTranslate2; cuantizaciones int8/float16 tipicas del runtime no confirmadas en la model card) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | no disponible (ventana de audio tipica de Whisper destilado small: 30 s por segmento) |
+| Tipos de cuantizacion | no disponible (formato CTranslate2; el repo indica 168 MB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (compatible con `faster-whisper`) |
+| Formato de pesos | CTranslate2 (`faster-whisper`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distil-whisper/distil-small.en`, una variante destilada de la familia Whisper de OpenAI orientada a ASR en ingles con menor coste computacional que los modelos Whisper completos. Sobre esa base se aplico un ajuste con LoRA (Low-Rank Adaptation) para mejorar el rendimiento en comandos de voz de escritorio y dictado en ingles britanico y general. El resultado se exporto al formato CTranslate2, que optimiza la inferencia en CPU y GPU mediante el runtime `faster-whisper`.
+El modelo parte de `distil-whisper/distil-small.en`, una version destilada de Whisper Small en la que se reduce el numero de capas del decoder para acelerar la decodificacion manteniendo la calidad del encoder. Sobre esa base se aplico un ajuste fino con LoRA (adaptadores de bajo rango) segun la model card, dirigido especificamente a comandos de voz de escritorio y dictado en ingles britanico y general.
 
-La model card no detalla el numero de tokens de audio utilizados en el ajuste, la composicion del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO. La unica informacion de entrenamiento disponible es la derivacion desde `distil-small.en` mediante LoRA y la optimizacion posterior a CTranslate2.
+La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La unica informacion de entrenamiento verificable son los resultados comparativos frente al modelo base en LibriSpeech y MINDS-14, que indican una ganancia moderada en WER.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto).
-- Optimizado para comandos de voz de escritorio y dictado en ingles britanico y general.
-- Ejecucion local y offline mediante `faster-whisper` y CTranslate2.
-- Inferencia ligera apta para CPU y GPU de consumo.
-- No dispone de soporte multilingue (solo ingles).
-- No se indica soporte de tool calling, agentes, vision ni audio generativo.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en ingles.
+- Optimizado para comandos de voz cortos de escritorio y dictado continuo.
+- Mejora especifica en ingles britanico (`MINDS-14 en-GB`), segun los benchmarks publicados.
+- Inferencia local y offline mediante `faster-whisper`/CTranslate2.
+- Soporte de tool calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no aplica (modelo ASR).
+- Capacidades multilingues: no, solo ingles.
+- Capacidades especiales (modo thinking, vision, audio adicional): no disponible.
 
 ## Casos de uso
 
-- Dictado en escritorio: el modelo transcribe voz a texto en tiempo real en aplicaciones de notas o editores, aprovechando su tamano reducido (168 MB) y su ejecucion offline para evitar dependencias de red.
-- Comandos de voz locales: integracion en asistentes de escritorio para interpretar ordenes habladas en ingles sin enviar audio a servidores externos, gracias a su ajuste especifico para comandos de voz.
-- Transcripcion de reuniones en ingles: procesamiento por lotes de grabaciones con `faster-whisper`, adecuado por su bajo consumo de recursos y su rendimiento en LibriSpeech (3,80% WER en test-clean).
-- Subtitulado de contenido en ingles: generacion de transcripciones para videos o podcasts en ingles britanico, donde el modelo muestra una mejora de 0,83 puntos en MINDS-14 en-GB frente a la base.
-- Aplicaciones de accesibilidad: conversion de voz a texto en herramientas de accesibilidad que deben funcionar sin conexion y con hardware modesto.
-- Prototipado de pipelines ASR: uso como componente ligero en entornos de desarrollo o CI para validar flujos de transcripcion antes de escalar a modelos mayores.
+- Dictado de escritorio en ingles: el modelo transcribe voz a texto en tiempo real con una huella de 168 MB, adecuado para aplicaciones de productividad que requieren funcionamiento offline y baja latencia.
+- Comandos de voz para sistemas operativos o asistentes locales: su ajuste LoRA esta orientado a frases cortas de comando, lo que reduce errores en entradas breves y repetitivas.
+- Subtitulado de grabaciones en ingles britanico: la mejora documentada en `MINDS-14 en-GB` (30,65 % frente a 31,48 % del base) lo hace preferible al modelo original para contenido con acento britanico.
+- Integracion en aplicaciones de privacidad estricta: al ejecutarse completamente offline en CTranslate2, no requiere enviar audio a servicios en la nube, cumpliendo requisitos de proteccion de datos.
+- Sistemas embebidos y dispositivos de bajo consumo: el tamano reducido permite desplegarlo en Raspberry Pi o mini-PC con CPU, usando `faster-whisper` con cuantizacion disponible en el ecosistema CTranslate2.
+- Transcripcion por lotes en pipelines de datos: el formato CTranslate2 ofrece buen throughput en CPU y GPU, util para procesar archivos de audio en tareas de indexacion o busqueda.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (WER, menor es mejor) | Base `distil-small.en` | Obuntu STT | Delta |
+| Benchmark publico (WER, menor es mejor) | Base `distil-small.en` | OSmund STT (`obuntu-stt-en`) | Delta |
 |---|---:|---:|---:|
-| LibriSpeech `test-clean` | 3,98% | 3,80% | -0,18 pts |
-| LibriSpeech `test-other` | 8,96% | 8,69% | -0,27 pts |
-| MINDS-14 `en-GB` | 31,48% | 30,65% | -0,83 pts |
+| LibriSpeech `test-clean` | 3,98 % | 3,80 % | -0,18 pts |
+| LibriSpeech `test-other` | 8,96 % | 8,69 % | -0,27 pts |
+| MINDS-14 `en-GB` | 31,48 % | 30,65 % | -0,83 pts |
 
-Los datos provienen de la model card del autor. No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que se trata de un modelo ASR y esas tareas no aplican.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo pesa 168 MB en CTranslate2, por lo que la huella en memoria es reducida.
-- GPU recomendadas: no disponible; por su tamano, cabe en GPU de consumo como RTX 3060, RTX 4090 o superiores, aunque el autor no lo especifica.
-- Cabe en GPU de consumo: si, dado el tamano del modelo (168 MB); la model card no detalla modelos concretos.
-- Opciones de despliegue: `faster-whisper` sobre CTranslate2 (formato nativo del modelo). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16/float32 dado el tamano de 168 MB de pesos; con cuantizacion int8 puede reducirse a unos pocos cientos de MB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) con margen sobrado; tambien funciona en GPU de datacenter (A100, H100) aunque es sobredimensionada para este modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: `faster-whisper` (formato nativo CTranslate2), servidores compatibles con CTranslate2; tambien puede convertirse a otros formatos si se requiere.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el formato CTranslate2 y la destilacion de Whisper Small suelen ofrecer decodificacion notablemente mas rapida que Whisper Small completo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `obuntu-os/obuntu-stt-en` | no disponible (168 MB en CTranslate2) | no disponible | LibriSpeech test-clean 3,80% WER | MIT | Hugging Face |
-| `distil-whisper/distil-small.en` | no disponible | no disponible | LibriSpeech test-clean 3,98% WER | no disponible en la informacion | Hugging Face |
-| Whisper small | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| `obuntu-os/obuntu-stt-en` | no disponible (168 MB) | 30 s por segmento (Whisper) | en | MIT | Hugging Face |
+| `distil-whisper/distil-small.en` | no disponible (~166 M aprox., no confirmado) | 30 s por segmento | en | MIT | Hugging Face |
+| `openai/whisper-small` | 244 M | 30 s por segmento | multilingue | MIT | Hugging Face |
+| `openai/whisper-tiny` | 39 M | 30 s por segmento | multilingue | MIT | Hugging Face |
 
-La comparativa se limita al modelo base indicado en la model card; no se dispone de datos suficientes para comparar con otras alternativas de la misma categoria.
+El modelo de obuntu-os mejora al base `distil-small.en` en los benchmarks publicados y comparte licencia MIT. Frente a `whisper-small` ofrece menor tamano y presumiblemente mayor velocidad, pero pierde cobertura multilingue. Frente a `whisper-tiny` es mas preciso a costa de mayor tamano. No hay datos publicados que permitan comparar WER con modelos de otras familias en la informacion disponible.
 
 ## Limitaciones y advertencias
 
 - Solo soporta ingles; no es adecuado para transcripcion multilingue.
-- El WER en MINDS-14 en-GB (30,65%) indica un rendimiento notablemente inferior en audio con acento britanico o condiciones menos limpias que en LibriSpeech.
-- Riesgo de alucinacion en segmentos de audio con ruido, silencios largos o habla solapada, comportamiento comun en modelos Whisper destilados.
-- No se dispone de informacion sobre sesgos especificos del ajuste LoRA.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones de la licencia del modelo base `distil-small.en` antes de desplegar en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion en produccion es limitada.
-- No se especifican cuantizaciones ni requisitos de hardware verificados; el rendimiento real puede variar segun el runtime y el hardware.
+- Al ser un modelo destilado de Whisper Small, su precision en audio ruidoso o acentos no incluidos en el ajuste puede ser inferior a modelos mayores (medium, large-v3).
+- Riesgo de alucinacion en transcripciones: los modelos Whisper pueden generar texto plausible en silencios o audio de baja calidad; conviene aplicar deteccion de actividad de voz (VAD).
+- El ajuste LoRA se centro en comandos de escritorio e ingles britanico; el rendimiento en otros dominios (reuniones largas, jerga tecnica, musica) no esta documentado.
+- Limitacion practica de contexto: la ventana tipica de Whisper es de 30 segundos por segmento, por lo que audios largos requieren segmentacion externa.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion, sin restricciones adicionales conocidas.
+- El nombre del modelo conserva "obuntu" aunque el proyecto haya pasado a llamarse OSmund; no es un error, sino compatibilidad hacia atras.
+- No hay informacion publicada sobre sesgos especificos ni evaluaciones de robustez.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/obuntu-os/obuntu-stt-en
-- Repositorio de codigo y recetas: https://github.com/obuntu-os/obuntu-ai
+- Repositorio GitHub: https://github.com/osmund-os/obuntu-ai
+- Sitio del proyecto: https://osmund.uk
 - Modelo base: https://huggingface.co/distil-whisper/distil-small.en

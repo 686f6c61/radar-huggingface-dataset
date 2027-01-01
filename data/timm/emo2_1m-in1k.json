@@ -5,7 +5,7 @@
   "author": "timm",
   "url": "https://huggingface.co/timm/emo2_1m.in1k",
   "created_at": "2026-12-01T15:50:34.000Z",
-  "updated_at": "2026-12-01T15:50:36.000Z",
+  "updated_at": "2027-01-01T04:53:33.000Z",
   "license": "unknown",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 221,
+  "downloads_30d": 219,
   "trending_score": 0,
   "parameters": 1469556,
   "parameters_human": "1.5M",

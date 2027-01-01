@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "anudit/scribe-title-falcon",
+  "slug": "anudit-scribe-title-falcon",
+  "author": "anudit",
+  "url": "https://huggingface.co/anudit/scribe-title-falcon",
+  "created_at": "2027-01-01T15:33:29.000Z",
+  "updated_at": "2027-01-01T15:34:15.000Z",
+  "license": "falcon-llm-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "falcon_h1",
+    "text-generation",
+    "en",
+    "dataset:PleIAs/YouTube-Commons",
+    "base_model:tiiuae/Falcon-H1-Tiny-Multilingual-100M-Base",
+    "base_model:finetune:tiiuae/Falcon-H1-Tiny-Multilingual-100M-Base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 107908288,
+  "parameters_human": "107.9M",
+  "storage_bytes": 431675080,
+  "storage_human": "432 MB",
+  "context_length": null,
+  "base_model": "tiiuae/Falcon-H1-Tiny-Multilingual-100M-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

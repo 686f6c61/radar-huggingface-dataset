@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-multilingual es un merge de pesos publicado por el usuario queve-ai que combina la cuantización FP8 oficial de Qwen4-35B-A3B (modelo mixto de arquitectura MoE de Qwen) con una LoRA correctora de idioma de LPFchan, ya fusionada en los pesos. El objetivo es resolver un problema concreto: el modelo base mezcla ocasionalmente palabras en otros idiomas (casi siempre chino o inglés) dentro de respuestas en español, y la LoRA reduce esa tasa de mezcla del 68,8 % al 10,0 % en pruebas de texto libre en español sin razonamiento.
+Qwen4-35B-A3B-FP8-multilingual es una variante fusionada del modelo Qwen4-35B-A3B en cuantización FP8 de Qwen, a la que se ha incorporado la LoRA de corrección multilingüe LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA directamente en los pesos. El objetivo es disponer de un modelo que reduzca las mezclas de idiomas (palabras en chino o inglés intercaladas en respuestas en español) sin depender de que el motor de inferencia cargue LoRA sobre una arquitectura Mixture of Experts. El autor del repositorio, queve-ai, reconoce explícitamente que no es suyo el modelo base, ni la cuantización, ni la LoRA: solo realiza la fusión y la medición.
 
-El merge se hace porque algunos motores de inferencia no cargan LoRA sobre modelos MoE, de modo que integrar la corrección en los pesos permite desplegarlo directamente en vLLM u otros motores compatibles. El modelo conserva las capacidades del base: pipeline image-text-to-text, contexto declarado de hasta 131 072 tokens en la configuración de ejemplo, y soporte de tool calling y modo de razonamiento con parsers específicos `qwen4`. Está pensado para equipos que despliegan Qwen4-35B-A3B en producción y necesitan respuestas más limpias en español sin renunciar al formato FP8.
+El modelo es multimodal (image-text-to-text), con una arquitectura MoE, 56.823.261.843 parámetros totales según los metadatos del Hub y 3.000 millones de parámetros activos (según la nomenclatura A3B). El contexto máximo declarado en los ejemplos de despliegue es de 131.072 tokens. Está pensado para despliegue en servidores con vLLM y ofrece soporte de tool calling, agentes, modo de razonamiento y decodificación especulativa mediante Multi-Token Prediction (MTP).
 
-Es relevante ahora porque muestra un patrón práctico de adaptación de modelos abiertos: fusionar LoRA de corrección lingüística sobre cuantizaciones ya existentes sin recuantizar, con medición explícita de mejoras y de efectos secundarios (el inglés con razonamiento empeora). La licencia es Apache 2.0 y el repo ocupa 60,2 GB.
+Es relevante ahora porque demuestra un flujo práctico de corrección de calidad lingüística en modelos MoE cuantizados: la fusión se limita a `lm_head`, que permanece en BF16 y no se recuantiza, de modo que no se degrada la cuantización FP8 del resto de capas. La medición publicada indica una reducción de respuestas con mezcla de idiomas en español del 68,8 % al 10,0 % sin razonamiento, aunque advierte de un empeoramiento en inglés con razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) de tipo transformer, familia qwen4_moe |
-| Parametros totales | 56 823 261 843 (metadatos del Hub); el nombre indica 35B totales y 3B activos |
-| Parametros activos | aproximadamente 3B (según el nombre del modelo, no confirmado en metadatos) |
-| Longitud de contexto | hasta 131 072 tokens en la configuración de ejemplo de vLLM |
-| Tipos de cuantizacion | FP8 en los pesos principales; `lm_head` en BF16 (no cuantizado); KV cache en FP8 en el ejemplo |
-| Idiomas soportados | español e inglés (medidos por el autor del merge); la LoRA declara corrección multilingüe según su autora |
+| Arquitectura | Mixture of Experts (MoE) multimodal image-text-to-text, tipo `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); nomenclatura comercial 35B |
+| Parametros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de vLLM; no confirmado como máximo del modelo) |
+| Tipos de cuantizacion | FP8 en los pesos publicados; `lm_head` en BF16; KV cache en FP8 (opción de despliegue) |
+| Idiomas soportados | es, en (medición del LoRA solo en español e inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 archivos, uno de ellos modificado por el merge) |
+| Formato de pesos | safetensors (33 archivos; `model-00032-of-00033.safetensors` modificado por la fusión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un modelo de mezcla de expertos de Qwen con 35B parámetros totales y aproximadamente 3B activos por token, distribuido en formato FP8. La model card no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; esos datos no están disponibles en la información proporcionada.
+La arquitectura es Qwen4 MoE multimodal, identificada en los tags como `qwen4_moe` y con pipeline `image-text-to-text`, lo que indica soporte de entrada de imagen y texto. Con 56.823 M de parámetros totales y 3 B activos, se trata de una arquitectura dispersa: en cada token se activa una fracción pequeña de expertos, lo que reduce el coste de inferencia frente a un modelo denso de tamaño similar. Incluye Multi-Token Prediction (MTP) para decodificación especulativa: el ejemplo de vLLM configura `num_speculative_tokens: 3` con `index_share_for_mtp_iteration`, y el autor indica que la fusión del LoRA no altera la aceptación de MTP.
 
-La innovación de esta publicación no está en la arquitectura sino en el procedimiento de merge: se parte de `Qwen/Qwen4-35B-A3B-FP8` (revisión `96ea0a8503cae69ab63ba4710bce595e50d2998e`) y se aplica la LoRA `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (revisión `b34eb577a3a488f593a992c8f7a2f82cbf940a67`, v3.2) con la fórmula `W + scale · (alpha / r) · B · A` y `scale = 1.0`. La LoRA solo afecta a `lm_head`, que en esta cuantización permanece en BF16, por lo que no se recuantizó ningún peso. El único archivo modificado es `model-00032-of-00033.safetensors` (SHA-256 antes: `3673dc5c3af753b83c52a1e654b7c5fd2337f9d8d43b5d90b406050f73293c6e`; después: `b7769ebfe4e57501ab41b5b4540b0fefffe8917cf35566efbe5796ecabef6cfa`). El componente de decodificación especulativa MTP se conserva y su tasa de aceptación no cambia según el autor.
+El proceso de construcción no es un entrenamiento nuevo: se parte de `Qwen/Qwen4-35B-A3B-FP8` (revisión `96ea0a8503cae69ab63ba4710bce595e50d2998e`) y se fusiona la LoRA v3.2 `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` (revisión `b34eb577a3a488f593a992c8f7a2f82cbf940a67`) mediante la fórmula `W + scale · (alpha / r) · B · A` con escala 1,0. La LoRA solo afecta a `lm_head`, que no está cuantizado; por tanto, no se recuantizó ningún peso. El único archivo modificado es `model-00032-of-00033.safetensors`. No se usaron datos propios: la fusión de LoRA no lo requiere. No se dispone de información sobre el dataset de entrenamiento original de Qwen4-35B-A3B, ni sobre si recibió RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-- Generación de texto en español e inglés con menor tasa de mezcla de idiomas que el modelo base.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
-- Modo de razonamiento con parser `qwen4` en vLLM.
-- Tool calling y elección automática de herramientas (`--enable-auto-tool-choice`, `--tool-call-parser qwen4`).
-- Decodificación especulativa mediante MTP (multi-token prediction) con 3 tokens especulativos en la configuración de ejemplo.
-- Capacidades de agente y razonamiento multi-paso: en la medición en NVFP4 del mismo merge se resolvieron 212 de 216 tareas de agente.
-- Caché de prefijos y KV cache en FP8 soportados en vLLM.
+- Generación de texto y razonamiento con modo de razonamiento (el ejemplo de vLLM usa `--reasoning-parser qwen4`).
+- Procesamiento multimodal image-text-to-text: entrada de imagen junto con texto.
+- Tool calling y function calling nativos, con `--enable-auto-tool-choice` y `--tool-call-parser qwen4` en vLLM.
+- Uso en agentes y tareas multi-paso: el autor reporta pruebas en NVFP4 donde se resolvieron 212 de 216 tareas de agente con la LoRA, frente a 208 sin ella.
+- Multilingüe en español e inglés, con corrección específica de mezcla de idiomas en español.
+- Decodificación especulativa MTP, con tres tokens especulativos configurados en el ejemplo oficial.
+- Compatible con KV cache en FP8 y prefix caching en vLLM.
 
 ## Casos de uso
 
-- Atención al cliente en español: el modelo gestiona conversaciones multi-turno con hasta 131 072 tokens de contexto y reduce la aparición de palabras en chino o inglés, lo que mejora la coherencia de respuestas largas en producción.
-- Generación de código asistida: con tool calling y modo de razonamiento, puede integrarse en pipelines de CI/CD como generador de parches o revisor de cambios, siempre que el idioma de trabajo sea español o inglés.
-- Agentes autónomos multi-paso: los 212/216 tareas resueltas en la medición en NVFP4 indican viabilidad para flujos de agente con varias herramientas encadenadas.
-- Análisis de documentos con imagen: al ser un modelo image-text-to-text, puede extraer información de capturas, formularios o diagramas y responder en español.
-- Asistente de soporte técnico bilingüe español-inglés: el merge está medido en ambos idiomas sin razonamiento, adecuado para bases de conocimiento mixtas.
-- Despliegue con decodificación especulativa: el MTP conservado permite reducir latencia en entornos vLLM con `--speculative-config` y 3 tokens especulativos.
-- Sustitución directa de Qwen4-35B-A3B-FP8 en motores que no cargan LoRA sobre MoE: al estar fusionada, se despliega como un checkpoint único en vLLM.
+- Generación de texto en español para producto: la reducción de mezcla de idiomas del 68,8 % al 10,0 % en respuestas sin razonamiento lo hace adecuado para interfaces, asistentes y contenido en español donde una palabra en chino o inglés rompe la percepción de calidad.
+- Asistentes conversacionales multi-turno: con 131.072 tokens de contexto configurados, se pueden mantener conversaciones largas con historial extenso y prefix caching para reducir coste de recomputación.
+- Atención con imágenes y texto: el soporte de entrada de imagen permite flujos de tipo captura de pantalla más pregunta, o análisis de documentos escaneados acompañados de prompt en español.
+- Automatización de agente con tool calling: el modelo está probado en 216 tareas de agente en NVFP4, por lo que encaja en pipelines donde el modelo elige herramientas y encadena llamadas.
+- Servicio de inferencia en producción con vLLM y API compatible OpenAI: el repositorio incluye un comando completo de Docker con `vllm/vllm-openai`, parsers de razonamiento y tool calling y límites de memoria de GPU, lo que acelera el despliegue.
+- Generación con prosa técnica en inglés sin razonamiento: aunque el LoRA está pensado para el español, la fusión no requiere cargar LoRA en MoE y mantiene un único artefacto de pesos, útil en entornos donde el motor no soporta adaptadores LoRA sobre MoE.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Sin LoRA | Con LoRA (estos pesos) |
-|---|---|---|
-| Español sin razonamiento, respuestas con alguna palabra de otro idioma (`presence_penalty` 0) | 68,8 % | 10,0 % |
-| Tareas de agente resueltas (medido en NVFP4, mismo merge) | 208 / 216 | 212 / 216 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican mediciones propias de mezcla de idiomas y de tareas de agente:
 
-Notas de medición aportadas por el autor: 80 respuestas por condición en español, preguntas de texto libre; el inglés y las respuestas con razonamiento no se midieron en FP8. En NVFP4 con la misma LoRA, el español con razonamiento pasa de 29,4 % a 7,7 % y el inglés con razonamiento empeora de 6,2 % a 11,5 %. Con `scale = 1.5` no hubo diferencia clara en español (5,2 % frente a 6,7 %, p = 0,13) y el daño en inglés con razonamiento casi se duplicó (21,5 % frente a 11,5 %). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Sin LoRA | Con LoRA (estos pesos) | Notas |
+|---|---|---|---|
+| Respuestas en español con alguna palabra de otro idioma (sin razonamiento, presencia_penalty=0) | 68,8 % | 10,0 % | 80 respuestas por condición, texto libre, medido en FP8 |
+| Respuestas en español con razonamiento (NVFP4) | 29,4 % | 7,7 % | Medido en NVFP4, no en FP8 |
+| Respuestas en inglés con razonamiento (NVFP4) | 6,2 % | 11,5 % | El LoRA empeora el resultado |
+| Tareas de agente resueltas (NVFP4) | 208 / 216 | 212 / 216 | Sin diferencia apreciable de calidad |
+
+El autor señala que el inglés y las respuestas con razonamiento no se midieron en FP8, y que la calidad con y sin LoRA no se comparó en esta cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 60,2 GB en safetensors FP8; el autor reporta despliegue en H100 de 94 GB con `--gpu-memory-utilization 0.94`, `--max-model-len 131072`, `--max-num-seqs 512` y KV cache FP8.
-- GPU recomendadas: H100 de 94 GB para el caso completo con contexto máximo; en NVFP4 el mismo merge se cargó en una GB10 con 33,5 GB de memoria compartida en uso.
-- Cabe en GPU de consumo: no hay datos publicados para este FP8 en GPU de consumo; el autor menciona una medición en Tesla V100S solo para NVFP4.
-- Memoria del host: vLLM mantiene la tabla de n-gramas del modelo (unos 20 GB) en RAM del sistema, no en GPU.
-- Opciones de despliegue: vLLM con imagen que incluya los parsers `qwen4` (la versión 0.35.0 no los tiene); requiere `--trust-remote-code`.
-- Latencia y throughput: no disponibles; solo se indica que la tasa de aceptación del MTP no cambia respecto al base.
+- VRAM estimada: el repositorio ocupa 60,2 GB (safetensors en FP8). El ejemplo oficial se ejecuta en una H100 de 94 GB con `--gpu-memory-utilization 0.94`, `--max-model-len 131072` y KV cache en FP8.
+- La tabla de n-gramas del modelo (unos 20 GB) se mantiene en memoria del host, no de la GPU: se midieron 33,5 GB de memoria compartida en uso con NVFP4 sobre GB10. Para FP8, contar con al menos ~60-70 GB de RAM del host además de la VRAM.
+- GPU recomendadas: H100 de 94 GB para la configuración de contexto completo y `max-num-seqs 512`. No hay datos publicados de ejecución en RTX 4090, A100 de 40 GB o consumer GPU en FP8 en la información disponibles; por el tamaño del repo (60,2 GB) no cabe en GPU consumer de 24 GB sin una cuantización adicional.
+- Opciones de despliegue: vLLM (recomendado por el autor; se necesita una imagen con parsers `qwen4`, ya que la versión 0.35.0 no los incluye). También se menciona compatibilidad con `transformers` por la librería declarada, y endpoints compatibles por el tag del Hub.
+- Latencia y throughput: no se publican valores de tokens por segundo. Se confirma que MTP con 3 tokens especulativos mantiene su tasa de aceptación tras la fusión, lo que preserva el beneficio de velocidad de la decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Mezcla de idiomas en español (sin razonamiento) | Disponibilidad |
+| Modelo | Parametros | Contexto | LoRA multilingüe fusionada | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8 (base) | 35B totales / ~3B activos, FP8 | 131 072 tokens en configuración de ejemplo | Apache 2.0 | 68,8 % | Hugging Face |
-| Qwen4-35B-A3B-NVFP4-multilingual (mismo merge en NVFP4) | 35B / ~3B activos, NVFP4 | no disponible | Apache 2.0 | 7,7 % con razonamiento (medido en NVFP4) | Hugging Face |
-| Qwen4-35B-A3B-FP8-multilingual (este) | 56,8B según metadatos / ~3B activos declarados, FP8 | 131 072 tokens | Apache 2.0 | 10,0 % | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA sobre el base | depende del base | según autora (no disponible en detalle) | reduce la mezcla; requiere motor con soporte LoRA en MoE | Hugging Face |
+| queve-ai/Qwen4-35B-A3B-FP8-multilingual (este) | 56,8 B totales / 3 B activos | 131.072 tokens configurados | Sí (lm_head, escala 1,0) | Apache 2.0 | safetensors FP8 |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 56,8 B totales / 3 B activos | no disponible | No | Apache 2.0 | safetensors FP8 |
+| queve-ai/Qwen4-35B-A3B-NVFP4-multilingual | no disponible | no disponible | Sí (misma LoRA, medida en NVFP4) | Apache 2.0 | NVFP4 (no especificado) |
+
+La diferencia clave frente al base es la tasa de mezcla de idiomas en español (10,0 % frente a 68,8 % sin razonamiento). Frente a la variante NVFP4, el FP8 de este repositorio es más grande y pesado, pero ofrece una cuantización más cercana a precisión completa.
 
 ## Limitaciones y advertencias
 
-- La LoRA reduce la mezcla de idiomas pero no la elimina: queda un 10,0 % de respuestas con alguna palabra de otro idioma en español sin razonamiento.
-- En inglés con razonamiento el merge empeora respecto al base: 11,5 % frente a 6,2 % en la medición en NVFP4. El autor recomienda usar el original si el uso principal es inglés con razonamiento.
-- El efecto en idiomas distintos del español y el inglés no está medido; solo lo afirma la autora de la LoRA.
-- La calidad con y sin LoRA no se comparó en FP8; la comparación de calidad (212 frente a 208 tareas de agente) es en NVFP4.
-- `presence_penalty` debe quedar en 0: con 1,5 la mezcla de idiomas aumenta según la medición en NVFP4.
-- Riesgo de alucinación: no se han publicado evaluaciones de alucinación en la información disponible.
-- Restricción de licencia: Apache 2.0 permite uso comercial con las obligaciones habituales de atribución; no hay restricciones adicionales declaradas.
-- Requiere `--trust-remote-code` y una versión de vLLM con parsers `qwen4`; la versión 0.35.0 no los incluye.
-- Consumo extra de RAM del host (unos 20 GB) por la tabla de n-gramas del modelo en vLLM.
-- El modelo no es de queve-ai: el base es de Qwen y la LoRA de LPFchan; queve-ai solo realizó el merge.
-- No hay datos públicos de benchmarks estándar ni de latencia/throughput.
+- La corrección no es total: quedan un 10,0 % de respuestas en español con alguna palabra de otro idioma en la medición publicada.
+- En inglés con razonamiento el LoRA empeora el resultado: 11,5 % frente a 6,2 % en NVFP4. El autor recomienda usar el modelo original si el uso principal es inglés con razonamiento.
+- No se midieron inglés ni respuestas con razonamiento en FP8, solo en NVFP4; los datos de FP8 son exclusivamente de español sin razonamiento.
+- No se comparó la calidad con y sin LoRA en FP8. En NVFP4 las tareas de agente mejoran ligeramente (212 frente a 208 de 216), pero no hay evidencia equivalente para FP8.
+- Dejar `presence_penalty` a 0: con 1,5 la mezcla de idiomas aumenta (medido en NVFP4).
+- Solo se optimizó y midió español e inglés; el comportamiento en otros idiomas depende de lo que declare el autor de la LoRA.
+- Requiere una imagen de vLLM con parsers `qwen4`; la versión 0.35.0 no los incluye, y el tokenizer se toma del repo original con una revisión concreta.
+- Se necesita RAM del host significativa (unos 20 GB para la tabla de n-gramas) además de la VRAM.
+- Licencia Apache 2.0, sin restricciones comerciales declaradas; los cambios respecto al original se limitan a `lm_head` y a la página del repositorio.
+- Riesgo de alucinación: no hay datos publicados específicos en la información disponibles; debe evaluarse en el dominio de uso antes de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/queve-ai/Qwen4-35B-A3B-FP8-multilingual
+- Modelo en Hugging Face: https://huggingface.co/queve-ai/Qwen4-35B-A3B-FP8-multilingual
 - Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Modelo base (sin FP8): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- LoRA correctora: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Versión NVFP4 del merge: https://huggingface.co/queve-ai/Qwen4-35B-A3B-NVFP4-multilingual
-- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Variante NVFP4 con la misma LoRA: https://huggingface.co/queve-ai/Qwen4-35B-A3B-NVFP4-multilingual
+- Guía de motores y modelos del autor: https://queve-ai.github.io/engines-models/latest/
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

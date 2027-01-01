@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Star1xr/gpt-3.5-turbo-0301-GGUF",
+  "slug": "star1xr-gpt-3-5-turbo-0301-gguf",
+  "author": "Star1xr",
+  "url": "https://huggingface.co/Star1xr/gpt-3.5-turbo-0301-GGUF",
+  "created_at": "2027-01-01T17:54:15.000Z",
+  "updated_at": "2027-01-01T18:19:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "llama",
+    "gpt-3.5-turbo",
+    "gpt-3.5-turbo-0301",
+    "chatgpt-2023",
+    "text-generation",
+    "conversational",
+    "en",
+    "tr",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 4038757248,
+  "storage_human": "4.0 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

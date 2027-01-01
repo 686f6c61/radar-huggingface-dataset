@@ -1,93 +1,94 @@
 # ProprietaryLegal/Volta-4X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4xV100-SXM2-TP4
 
 ## Resumen
-Volta-4X-AmPLIfy (rebautizado como V100 Megaspeed Honeypot V-4) es una conversión y empaquetado del modelo MoE DeepSeek-V4.1-Flash-1214 para servirlo desde una placa de cuatro GPU Tesla V100-SXM2 de 32 GB conectadas por NVLink con tensor parallelism de grado 4. El desarrollo lo firma el autor "ProprietaryLegal" para su proyecto PLI Labs, y no es un checkpoint de uso general, sino un formato específico dividido en ficheros binarios y GGUF parciales consumidos exclusivamente por el motor propio documentado en su repositorio.
 
-El modelo base tiene 15 360 expertos enrutados, un total de 40 capas y tablas Engram en las capas 1 y 14. Como los pesos de expertos cuantizados ocupan 260 GiB y las cuatro tarjetas suman 128 GiB, la mayor parte de los expertos residen en memoria host y aproximadamente dos quintas partes permanecen también en GPU para acelerar la generación. El repositorio pesa 421 GB y no incluye el tower de visión, por lo que es exclusivamente texto.
+Volta-4X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4xV100-SXM2-TP4 es un empaquetado cuantizado y rediseñado de DeepSeek-V4.1-Flash-1214, un modelo MoE de DeepSeek, publicado por el usuario ProprietaryLegal (PLI Labs). Su particularidad es que permite servir los 15.360 expertos enrutados del modelo base desde un único nodo con cuatro Tesla V100-SXM2 de 32 GB (arquitectura Volta, sm70, de 2018), mediante una combinación de cuantización NVFP4/MXFP4, offload a RAM del host y tensor parallelism a 4 vías.
 
-Es relevante ahora porque demuestra una vía poco explorada para ejecutar un modelo de billones de parámetros sobre hardware legacy SM70 sin perder expertos ni cuantizar por debajo del formato NVFP4/mxfp4 original, empleando descarga de expertos a CPU y decodificación especulativa con un drafter DSpark propio.
+El reto técnico que resuelve es de memoria: los expertos ocupan 260 GiB y las cuatro tarjetas suman 128 GiB, de modo que todos los expertos residen en memoria del sistema, aproximadamente dos quintas partes se mantienen también en GPU y el resto lo calcula la CPU allí donde reside. El repo pesa 421 GB e incluye un drafter DSpark para decodificación especulativa. Es relevante como prueba de concepto de inferencia de modelos MoE de frontera sobre hardware antiguo, pero **no es un checkpoint de propósito general**: los ficheros están troceados y dispuestos para un motor concreto y no se pueden cargar con Transformers, llama.cpp, Ollama ni LM Studio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tablas Engram (capas 1 y 14) |
-| Parámetros totales | No disponible de forma explícita; 15 360 expertos enrutados en 40 capas |
-| Parámetros activos | No disponible |
-| Longitud de contexto | Hasta 524 288 tokens (3 chats simultáneos) |
-| Tipos de cuantización | NVFP4 / mxfp4 en expertos enrutados; FP8 en seis matrices por capa; pesos densos en GGUF |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | MoE (transformer) con expertos enrutados, tablas Engram y drafter DSpark para decodificación especulativa |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (15.360 expertos enrutados) |
+| Longitud de contexto | 524.288 tokens (hasta 3 chats concurrentes de esa longitud) |
+| Tipos de cuantizacion | NVFP4/MXFP4 (4 bits) en expertos; FP8 en seis matrices por capa; copias en 4 bits de tablas Engram |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF, binarios personalizados de expertos (por capa y tarjeta), ficheros `engram.bin` + `engram.json` |
+| Formato de pesos | safetensors, GGUF (dense.gguf), binarios propios (experts/*.bin, engram.bin) y drafter propio |
 
 ## Arquitectura y entrenamiento
-El modelo base, DeepSeek-V4.1-Flash-1214, es un transformer de mezcla de expertos con 40 capas y 15 360 expertos enrutados. Esta conversión no entrena el modelo: reorganiza el checkpoint para que el kernel de inferencia pueda mantener los expertos enrutados en memoria host y transferir por NVLink únicamente la cuarta parte correspondiente a cada tarjeta. Los expertos conservan la cuantización original de DeepSeek en NVFP4/mxfp4, con un factor de escala por cada 32 elementos en lugar de uno FP8 por cada 16; el autor indica que los valores no se redondean. Las seis matrices por capa que DeepSeek publicó en FP8 se copian tal cual en `DeepSeek-V4.1-Flash-1214-dense8.safetensors` y se superponen a las copias parciales del `dense.gguf`.
 
-Se añaden dos tablas Engram (110,6 GB) en las capas 1 y 14, un drafter DSpark de 7,93 GB para decodificación especulativa y una tabla de ranking de 55 MB para la cabeza del drafter. No se dispone de información sobre el corpus de entrenamiento, el número de tokens, si hubo RLHF o DPO, ni detalles arquitectónicos internos del modelo base más allá de los citados.
+El modelo base es un MoE de DeepSeek (deepseek-ai/DeepSeek-V4.1-Flash-1214) con 40 capas y 15.360 expertos enrutados. Este paquete no entrena nada: redistribuye los pesos del checkpoint NVFP4 de LibertAIDAI, manteniendo los valores de los expertos con una potencia de dos por cada 32 elementos en lugar de una escala FP8 por cada 16 (sin redondeo), copia las seis matrices por capa en FP8 de DeepSeek y reorganiza las dos tablas Engram (capas 1 y 14) en filas de 144 bytes. Los expertos se reparten en 160 ficheros (40 capas × 4 tarjetas).
+
+El despliegue es híbrido GPU-CPU: los pesos densos (atención, routers, embedding y cabeza) van en `dense.gguf` (7,47 GB); los expertos se enrutan por capa y tarjeta; y la fracción que no cabe en VRAM se ejecuta en CPU con offload. Se incluye un drafter DSpark de 7,93 GB para decodificación especulativa y una tabla de ranking (`coarse-head/`, 55 MB) que el servidor ya no usa desde el 29 de diciembre de 2026.
 
 ## Capacidades
-- Generación de texto en inglés de un solo turno y conversaciones multi-turno.
-- Contexto largo hasta 524 288 tokens con tres conversaciones simultáneas en la configuración de referencia.
+
+- Generación de texto y razonamiento en inglés (tareas de chat multi-turno, código y contexto largo).
+- Modo de razonamiento desactivable (la model card reporta tiempos de primera palabra con "thinking off").
 - Decodificación especulativa mediante el drafter DSpark incluido.
-- Modo de razonamiento opcional (thinking) controlable, ya que las mediciones citadas distinguen "thinking off".
-- Descarga selectiva de expertos a CPU con cálculo en el procesador cuando el experto no está residente en GPU.
-- No se documenta soporte de tool calling, function calling, agentes ni capacidades multimodales en la model card.
-- Visión no soportada: el tower de visión no se incluye en el repositorio.
+- Soporte de contexto largo de hasta 524.288 tokens por chat.
+- Capacidad de concurrencia: hasta 3 chats simultáneos de 524.288 tokens.
+- No incluye la torre de visión: el modelo es solo texto.
+- No disponible: soporte de tool calling, agentes o capacidades de audio no documentados en la información disponible.
 
 ## Casos de uso
-- Servicio de chat de contexto muy largo sobre equipos V100 ya amortizados: la ventana de 524 288 tokens permite cargar manuales técnicos o bases de código extensas en una sola conversación, con tres sesiones concurrentes por placa.
-- Investigación sobre ejecución híbrida CPU/GPU de modelos MoE masivos: el repositorio permite reproducir exactamente el esquema de descarga de expertos y medir latencia y throughput con un drafter especulativo propio.
-- Evaluación de cuantización NVFP4/mxfp4 en hardware SM70: útil para comparar pérdida de calidad frente al checkpoint FP8 de DeepSeek sin recompilar kernels.
-- Demos internas de razonamiento de un solo idioma en entornos con restricciones de adquisición de H100 o A100, aprovechando las V100 SXM2 en placa NVLink.
-- Benchmarking de redes NVLink de cuatro tarjetas: las métricas de aceleración de lectura de prompts de 128K en 19 segundos sirven como referencia de ancho de banda efectivo.
-- Sustitución de un servicio en la nube para prototipos de generación de texto en inglés en los que la licencia MIT del paquete de conversión no genere trabas internas, siempre que se disponga del hardware descrito.
+
+- **Análisis de repositorios completos en un solo prompt**: con 524.288 tokens de contexto, permite cargar el código fuente de un proyecto mediano y hacer preguntas cruzadas sobre él sin trocear en RAG.
+- **Chat de atención técnica con coherencia a largo plazo**: la ventana de contexto permite mantener conversaciones de soporte muy extensas (manuales, históricos de incidencia) sin perder el hilo.
+- **Generación de código en pipelines locales**: la velocidad medida (132,6 tokens/s en código) y el drafter especulativo permiten usar el modelo como asistente de código en un entorno aislado sin GPU moderna.
+- **Razonamiento documental extenso (legal, contractual)**: el modo thinking permite respuestas razonadas sobre documentos largos, aunque en inglés.
+- **Evaluación de cuantización NVFP4 en Volta**: el repo sirve como banco de pruebas para investigar la viabilidad de MXFP4/NVFP4 en sm70 y el offload de expertos a CPU.
+- **Reproducción de resultados de inferencia híbrida GPU-CPU**: útil para investigación sobre enrutado de expertos y planificación de memoria en sistemas con VRAM limitada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento del servidor de referencia:
 
-| Métrica (4× V100-SXM2 32 GB, 200 W, Threadripper PRO 12 núcleos, temperatura 0) | Valor |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos de rendimiento de inferencia reportados por el autor, medidos el 2026-12-26 sobre 4× V100-SXM2 32 GB a 200 W con un Threadripper PRO de 12 núcleos y temperatura 0:
+
+| Metrica | Valor |
 |---|---|
-| Escritura según tipo de texto | 114 a 133 tokens/s |
-| Lectura de prompt de 128K tokens | 19 s |
-| Primera palabra de seguimiento en chat de 128K (pregunta corta, thinking off) | 0,33 s |
-| Chats simultáneos (hasta 524 288 tokens cada uno) | 3 |
+| Escritura tras prompts cortos (mediana) | 114–133 tokens/s (132,6 en código) |
+| Lectura de prompt de 128K tokens | 6.804 tokens/s (19,1–19,5 s) |
+| Primera palabra en follow-up de chat largo (thinking off) | 0,33 s |
+| Chats concurrentes (hasta 524.288 tokens cada uno) | 3 |
 
 ## Requisitos de hardware
-- Cuatro Tesla V100-SXM2 de 32 GB en una placa NVLink con tensor parallelism de grado 4. No hay soporte oficial para otras configuraciones.
-- 308 GiB de RAM host mínimo, 411 GiB recomendado, porque los 15 360 expertos residen en memoria.
-- CPU con ocho núcleos y AVX2 mínimo.
-- Controlador NVIDIA entre la versión 550 y la 580.
-- 455 GB de espacio en disco aproximadamente.
-- No cabe en GPU consumer (RTX 4090, etc.): los ficheros son específicos de cuatro V100 y no se pueden cargar en transformers, llama.cpp, Ollama, LM Studio ni vLLM estándar.
-- Despliegue únicamente con el motor y los scripts del repositorio de GitHub del autor (instalación vía `scripts/install.sh`).
-- Throughput estimado: 114-133 tokens/s por chat en escritura y primera palabra en 0,33 s tras prompt de 128K con el modo thinking desactivado.
+
+- **GPU**: exactamente 4× Tesla V100-SXM2 de 32 GB en una placa NVLink (protocolo TP4). No es portable a otras tarjetas.
+- **Memoria del host**: mínimo 308 GiB de RAM (411 GiB recomendado); 8 núcleos de CPU con AVX2.
+- **Almacenamiento**: unos 455 GB en SSD, preferiblemente NVMe.
+- **Driver NVIDIA**: entre 550 y 580; entorno Ubuntu 24.04.
+- **Cabe en GPU consumer**: no; los ficheros están troceados para este motor concreto y no son compatibles con llama.cpp, Ollama, LM Studio ni Transformers.
+- **Despliegue**: exclusivamente con el motor y los kernels del repositorio de GitHub, instalados mediante `scripts/install.sh`.
+- **Latencia y throughput**: ver la tabla de benchmarks (de 114 a 133 tokens/s en generación y 0,33 s de latencia al primer token en chat largo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento servidor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Volta-4X-AmPLIfy (esta conversión) | 15 360 expertos en 40 capas | 524 288 | 114-133 tokens/s en 4× V100 | MIT en el paquete | Solo Hugging Face y repo del autor |
-| DeepSeek-V4.1-Flash-1214 (checkpoint original) | No disponible en esta ficha | No disponible | No disponible | No disponible en esta ficha | huggingface.co/deepseek-ai |
-| LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4 | Mismos pesos que el original | No disponible | No disponible | No disponible | Hugging Face |
+| Volta-4X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4xV100-SXM2-TP4 | no disponible (15.360 expertos) | 524.288 | 132,6 tokens/s en código sobre 4×V100 | MIT | Solo motor propio (repo 421 GB) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Checkpoint oficial HF |
+| LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4 | no disponible | no disponible | no disponible | no disponible | Pack NVFP4 en HF |
 
 ## Limitaciones y advertencias
-- El paquete no es un checkpoint general: transformers, llama.cpp, Ollama, LM Studio y vLLM convencional no pueden cargarlo. Solo funciona con el motor del repositorio del autor.
-- Requisitos de hardware muy estrechos: exactamente cuatro V100-SXM2 32 GB en NVLink; otras tarjetas o configuraciones no están soportadas.
-- Solo inglés; no hay garantía de comportamiento en otros idiomas.
-- Sin capacidad multimodal: el tower de visión no se incluye.
-- No constan benchmarks de calidad, por lo que el impacto de la conversión en la precisión es desconocido.
-- El modelo base puede alucinar habitualmente en tareas de hechos, matemáticas y código; no hay evaluación publicada que lo cuantifique.
-- La licencia MIT aplica al paquete de conversión; la licencia y las condiciones del modelo base y del pack NVFP4 de LibertAIDAI deben verificarse antes de uso comercial.
-- La tolerancia a fallos es alta en espacio y movimiento de memoria: se necesitan 308-411 GiB de RAM host y latencias de NVLink estables.
-- El nombre cambió de "Volta 4X AmPLIfy" a "V100 Megaspeed Honeypot V-4" el 28 de diciembre de 2026; enlaces antiguos pueden romperse.
+
+- **No es un checkpoint estándar**: los ficheros solo los carga el motor del repositorio del autor; incompatible con Transformers, llama.cpp, Ollama y LM Studio.
+- **Solo texto**: no incluye la torre de visión del modelo original.
+- **Solo inglés**: la tarjeta declara únicamente el idioma `en`.
+- **Hardware obligatorio**: requiere 4× V100-SXM2 en placa NVLink y más de 300 GiB de RAM; no es portable a otras configuraciones.
+- **Caveats de cuantización**: los expertos usan NVFP4/MXFP4 y las tablas Engram una copia en 4 bits, lo que puede degradar la calidad respecto al checkpoint original en FP8.
+- **Riesgo de alucinación**: no documentado; sin benchmarks públicos no es posible cuantificar la pérdida de calidad.
+- **Licencia MIT**: permite uso comercial, pero el modelo hereda las condiciones del checkpoint base de DeepSeek (no detalladas en la información disponible).
+- **Etiqueta "megaspeed-honeypot"**: el propio autor describe el proyecto como honeypot; conviene verificar el código del motor antes de usarlo en producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-4X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4xV100-SXM2-TP4
-- Repositorio GitHub del motor y scripts: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4
-- Tablas de velocidad: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4/blob/main/docs/speed.md
-- Sitio del creador: https://proprietarylegal.ai y https://proprietarylegal.ai/labs.html
-- Checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pack NVFP4 de referencia: https://huggingface.co/LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4
-- Banner: https://raw.githubusercontent.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4/main/docs/img/banner.png
-- Gráfica de velocidad (claro): https://raw.githubusercontent.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4/main/docs/img/speed-light.svg
-- Gráfica de velocidad (oscuro): https://raw.githubusercontent.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4/main/docs/img/speed-dark.svg
+
+- [Hugging Face: modello](https://huggingface.co/ProprietaryLegal/Volta-4X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4xV100-SXM2-TP4)
+- [GitHub: motor y scripts](https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-4-DeepSeek-V4.1-Flash-1214-NVFP4-RAM-4x32GB-TP4)
+- [Checkpoint base DeepSeek](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
+- [Pack NVFP4 de LibertAIDAI](https://huggingface.co/LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4)
+- [PLI Labs](https://proprietarylegal.ai/labs.html)
+- [proprietarylegal.ai](https://proprietarylegal.ai)

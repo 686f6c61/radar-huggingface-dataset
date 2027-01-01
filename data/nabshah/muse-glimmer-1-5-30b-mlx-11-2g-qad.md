@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-MLX-11.2G-QAD es una cuantizacion mixta de precision en formato nativo MLX, generada por el usuario nabshah, del modelo base `meta-models/Muse-Glimmer-1.5-30B`. Emplea una tecnica de destilacion consciente de cuantizacion (QAD, Quantization-Aware Distillation) para reducir el peso del modelo a 11,17 GiB (12,00 GB), entre 5 y 7 GiB menos que las build estandar de 4 bits en MLX (16,2-18,2 GiB).
+Muse-Glimmer-1.5-30B-MLX-11.2G-QAD es una cuantizacion mixta en formato nativo MLX del modelo meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario nabshah. Se trata de un build de 11,17 GiB (12,00 GB) obtenido mediante destilacion consciente de cuantizacion (QAD, Quantization-Aware Distilled) con precision mixta y orientado a Apple Silicon a traves de MLX y mlx-lm. El backbone de texto del modelo base tiene 27,7B parametros segun la model card.
 
-El objetivo practico de esta version es hacer viable la inferencia local de un modelo de aproximadamente 27,7B parametros de columna vertebral de texto en Macs Apple Silicon con 16-24 GB de RAM unificada, usando los kernels Metal nativos de MLX sin la sobrecarga de conversion a `llama.cpp`. El autor reporta un KLD de 0,23309 frente al maestro en BF16, un 35,6% inferior al de cuantizaciones MLX por debajo de 10 GiB como PokeBench oQe-9.2G.
+El modelo resuelve el problema de desplegar un modelo de 30B de la familia Muse-Glimmer (meta-models) en Macs con 16-24 GB de memoria unificada. Frente a los builds estandar de 4 bits en MLX, que ocupan 16,2-18,2 GiB, este build reduce el tamano entre 5 y 7 GiB y declara una KLD un 35,6% inferior respecto a cuantizaciones sub-10 GiB.
 
-Su relevancia radica en que las etiquetas del repositorio lo orientan a razonamiento, generacion de codigo y uso de herramientas (tool use), lo que convierte esta build en una opcion para desarrolladores que necesitan capacidades de agente o codigo en equipos de sobremesa personal, sin GPU dedicada NVIDIA. La licencia declarada es Apache 2.0.
+Es relevante ahora por dos motivos: por un lado, pone al alcance de hardware consumer de Apple un modelo de razonamiento, codigo y uso de herramientas; por otro, la QAD con precision mixta y las metricas de fidelidad frente al teacher BF16 (KLD, acuerdo top-1 y perplejidad) permiten evaluar el coste real de la cuantizacion, no solo su tamano. La ficha se refiere al artefacto cuantizado; las especificaciones de arquitectura, contexto y entrenamiento no se detallan en la informacion disponible y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 27,7B en la columna vertebral de texto (segun la model card); cifra del recuento de parametros sin verificar |
+| Arquitectura | no disponible (familia Muse-Glimmer; backbone de texto de 27,7B parametros segun la model card) |
+| Parametros totales | no disponible (recuento de parametros sin verificar; tamano del repo: 12,0 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mezcla de precision mixta orientada a QAD, con etiqueta de 4 bits; el repo indica aproximadamente 11,17 GiB en formato MLX |
+| Longitud de contexto | no disponible (el evaluador usa ventanas de 512 tokens) |
+| Tipos de cuantizacion | 4 bits con precision mixta y QAD (destilacion consciente de cuantizacion) |
 | Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato nativo MLX (libreria `mlx`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato nativo MLX (libreria mlx, compatible con mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura del modelo base: no se especifica si es transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o mecanismo de attention. Tampoco se aporta informacion sobre el corpus de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO.
+No se dispone de detalles sobre la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (tipo de transformer, atencion, contextualizacion ni composicion del dataset) en la informacion proporcionada. La model card indica que el backbone de texto tiene 27,7B parametros y que el artefacto cuantizado ocupa 11,17 GiB (12,00 GB), frente a los 16,2-18,2 GiB de los builds estandar de 4 bits en MLX.
 
-Lo que si documenta la model card es que este repositorio es una cuantizacion realizada mediante Quantization-Aware Distillation (QAD) sobre el checkpoint BF16 de `meta-models/Muse-Glimmer-1.5-30B`. La cuantizacion es de precision mixta y produce un unico fichero de pesos de aproximadamente 11,17 GiB. El autor reporta incluir el `generation_config.json` con los dos tokens EOS de Muse-Glimmer (identificadores 200001 y 200008) para un cierre de turno limpio en `mlx-lm`. Como referencia complementaria, la model card cita una build GGUF mas pequena del mismo autor (`nabshah/Muse-Glimmer-1.5-30B-GGUF-8.2G-MCKP-QAD`) de 8,15 GiB con un 90,0% de acierto (27/30) en AIME 2026, pero no aporta detalles tecnicos del entrenamiento del modelo base.
+La innovacion tecnica documentada es el proceso de cuantizacion: precision mixta combinada con QAD (Quantization-Aware Distilled), esto es, ajuste del modelo cuantizado para aproximar la distribucion del teacher BF16. El autor incluye un `generation_config.json` con los dos tokens EOS de Muse-Glimmer (`[200001, 200008]`) para el cierre correcto de turnos en mlx-lm. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`).
-- Razonamiento, segun las etiquetas del repositorio (`reasoning`).
-- Generacion de codigo, segun las etiquetas del repositorio (`coding`).
-- Uso de herramientas (function calling), segun las etiquetas del repositorio (`tool-use`).
-- Capacidades multilingues: no disponible (no se declaran idiomas soportados).
-- Capacidad de vision o audio: no disponible.
-- Modo de pensamiento explicito: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento segun las etiquetas del modelo (reasoning), sin detalle del esquema de modo pensamiento en la model card.
+- Generacion de codigo (etiqueta coding).
+- Uso de herramientas y function calling (etiqueta tool-use).
+- Capacidades multilingues: no disponibles; la model card no declara idiomas.
+- Ejecucion nativa en Apple Silicon mediante kernels Metal de MLX, sin conversion a llama.cpp.
+- Terminacion limpia de turnos gracias a la configuracion de los dos tokens EOS.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistentes de codigo en local en Mac Apple Silicon: la build cabe en 16-24 GB de RAM unificada gracias a sus 11,17 GiB y las etiquetas `coding` y `tool-use`, lo que permite integrarla en flujos de autocompletado o generacion de parches en editores sin depender de la nube.
-- Agentes con uso de herramientas en portatil: el soporte de `tool-use` y la ventana de contexto no especificada pero respaldada por un backbone de ~27,7B parametros permite encadenar llamadas a APIs locales, ejecucion de comandos y razonamiento multi-paso en un entorno de desarrollo personal.
-- Prototipado de pipelines de razonamiento antes de desplegar en GPU: al mantener el checkpoint en formato MLX nativo, se puede validar en Mac el comportamiento de un modelo grande antes de mover el mismo modelo base a servidores con NVIDIA.
-- Analisis y resumen de documentos largos moderados: si el modelo base soporta contextos extendidos (dato no especificado en esta ficha), la build puede usarse para resumir y responder preguntas sobre contratos o informes tecnicos en escritorio.
-- Evaluacion comparativa de cuantizaciones: investigadores que estudian el impacto de QAD sobre modelos grandes pueden usar esta build junto con las metricas publicadas (KLD, Top-1 Agreement, PPL) como referencia reproducible para comparar su propio metodo de cuantizacion.
-- Generacion de codigo en pipelines de CI/CD en entornos locales: por su tamano, puede levantarse como servidor MLX dentro de un runner con memoria unificada, generando tests o revisando diffs sin depender de servicios externos.
-- Aprendizaje y educacion: al estar bajo Apache 2.0 y caber en hardware consumer, es util para demostraciones docentes de los efectos de la cuantizacion en la fidelidad de un modelo grande.
+- Asistente de codigo local en Mac: con 11,17 GiB el modelo cabe en Macs de 16-24 GB y permite autocompletado y generacion de funciones en el editor sin depender de la nube; las etiquetas coding y tool-use indican soporte para integrarlo en flujos agente-editor.
+- Automatizacion de agentes con herramientas: la capability tool-use permite orquestar llamadas a APIs y scripts desde una maquina personal con Apple Silicon, con el modelo actuando como planificador de pasos.
+- Prototipado de aplicaciones conversacionales: mlx-lm expone una CLI simple (`mlx_lm.generate`) y una API de Python, adecuada para iterar en prototipos de chatbot antes de migrar a produccion.
+- Evaluacion de cuantizaciones: investigadores que comparan estrategias de cuantizacion pueden usar este build como referencia por sus metricas publicas de fidelidad frente al teacher BF16 (KLD, top-1 y PPL en WikiText-2).
+- Razonamiento y resolucion de problemas en local: la etiqueta reasoning y la ventana de contexto (no disponible) permiten tareas de analisis y redaccion tecnica sin envio de datos a terceros.
+- Educacion e investigacion con hardware modesto: un modelo de la clase 30B en 12 GB hace viable la experimentacion en aulas y laboratorios con Macs de gama alta, evitando GPUs dedicadas.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local, es apto para borradores de documentos o analisis de codigo propietario que no pueden salir de la organizacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados), medidos sobre WikiText-2 con contexto de 512 tokens en modo full-vocab exacto:
+Datos declarados por el autor en el model-index (no verificados). La evaluacion mide fidelidad de cuantizacion con contexto de 512 tokens y vocabulario completo exacto sobre WikiText-2 (Salesforce/wikitext), frente al teacher BF16.
 
-| Metrica | Valor | Referencia |
+| Metrica | Valor | Referencia teacher / comparativa |
 |---|---|---|
-| Forward KLD vs BF16 (menor es mejor) | 0,23309 | Un 35,6% inferior que PokeBench oQe-9.2G-MLX (0,36214) |
-| Top-1 Agreement (%) | 83,10% | Precisado en la model card; no se indica la metrica del comparador para este dato |
-| Perplexity en WikiText-2 | 9,7158 | Maestro BF16: 7,9477 |
+| Forward KLD vs BF16 | 0,23309 | -35,6% frente a PokeBench oQe-9.2G-MLX (0,36214) |
+| Top-1 Agreement | 83,1% | 76,52% en PokeBench 9.2G |
+| WikiText-2 PPL | 9,7158 | Teacher BF16: 7,9477 |
 
-La model card menciona ademas que la build GGUF hermana obtiene 27/30 (90,0%) en AIME 2026, pero no se publican en este repositorio resultados del modelo base ni de esta build concreta en tareas de razonamiento, codigo o matemeticas (MMLU, HumanEval, GSM8K, etc.).
+No hay resultados publicados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor menciona para su build GGUF hermano un resultado de 27/30 (90,0%) en AIME 2026, pero no aplica a este artefacto MLX y no se incluye como metrica de este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: aproximadamente 11,17 GiB solo para los pesos; la model card indica que la build esta pensada para Macs Apple Silicon con 16-24 GB de RAM unificada.
-- GPU compatibles: exclusivamente Apple Silicon (M-series), ya que la libreria es `mlx` y los kernels son Metal nativos. No es una build para GPU NVIDIA o AMD.
-- Cabe en GPU consumer: si, en Macs con 16 GB o mas de memoria unificada; en Macs de 16 GB conviene dejar margen para KV y sistema operativo (el autor sugiere su build GGUF de 8,15 GiB para esos casos).
-- Opciones de despliegue: `mlx-lm` (libreria nativa indicada). No se anuncia soporte formal para vLLM ni Ollama; llama.cpp solo aplicaria a la build GGUF hermana, no a este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada: 11,17 GiB (12,00 GB) de pesos; la model card indica que cabe en Macs Apple Silicon de 16-24 GB. No se detalla el consumo adicional de la cache KV.
+- GPU recomendadas: Apple Silicon (M-series) con Metal; no se mencionan GPU NVIDIA en la model card.
+- Cabe en GPU consumer: si, en Macs de 16 GB o mas de memoria unificada; el autor recomienda el build GGUF de 8,15 GiB si se necesita margen de mas de 4 GiB para la cache KV en Macs de 16 GB.
+- Opciones de despliegue: mlx-lm (libreria nativa MLX); no se mencionan vLLM, TGI, Ollama ni llama.cpp para este artefacto MLX (el autor ofrece un GGUF separado para llama.cpp).
+- Latencia y throughput: no disponibles.
+- Instalacion: `pip install -U mlx-lm`; ejemplo de generacion con `mlx_lm.generate --model nabshah/Muse-Glimmer-1.5-30B-MLX-11.2G-QAD --temp 1.0 --top-p 0.95 --top-k 64`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad vs BF16 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Rendimiento declarado |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-MLX-11.2G-QAD | aproximadamente 27,7B (base) | no disponible | KLD 0,23309; Top-1 83,10% | Apache 2.0 | Hugging Face (MLX) |
-| Muse-Glimmer-1.5-30B-GGUF-8.2G-MCKP-QAD | aproximadamente 27,7B (base) | no disponible | no disponible en esta ficha; 27/30 en AIME 2026 segun el autor | Apache 2.0 | Hugging Face (GGUF, mismo autor) |
-| PokeBench oQe-9.2G-MLX | no disponible | no disponible | KLD 0,36214 (peor) | no disponible | Hugging Face |
-| Builds MLX 4 bits estandar del mismo base | aproximadamente 27,7B (base) | no disponible | no disponible | Apache 2.0 (base) | Hugging Face (16,2-18,2 GiB) |
-
-La comparativa se limita a las alternativas citadas en la model card; no se dispone de datos de otros modelos de tamano equivalente para comparar rendimiento en razonamiento o codigo.
+| Muse-Glimmer-1.5-30B-MLX-11.2G-QAD (este) | backbone de 27,7B (total no disponible) | no disponible | MLX safetensors, 11,17 GiB | apache-2.0 | KLD 0,23309; top-1 83,1%; PPL 9,7158 |
+| Muse-Glimmer-1.5-30B (base, meta-models) | backbone de 27,7B | no disponible | BF16 (teacher) | apache-2.0 (segun el derivado) | PPL 7,9477 (teacher) |
+| Builds estandar de 4 bits MLX del mismo base | no disponible | no disponible | MLX 4-bit, 16,2-18,2 GiB | no disponible | no disponibles |
+| PokeBench oQe-9.2G-MLX (referencia del autor) | no disponible | no disponible | MLX, ~9,2 GiB | no disponible | KLD 0,36214; top-1 76,52% |
+| Muse-Glimmer-1.5-30B-GGUF-8.2G-MCKP-QAD (companero) | no disponible | no disponible | GGUF, 8,15 GiB (8,76 GB) | no disponible | 27/30 (90,0%) en AIME 2026 |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados en el `model-index`.
-- No se publican datos de la arquitectura del modelo base ni de su corpus de entrenamiento, lo que complica evaluar sesgos o comportamiento fuera de generacion de texto.
-- Riesgo de alucinacion: no cuantificado; al ser una cuantizacion, la fidelidad cae respecto al maestro BF16 (PPL 9,7158 frente a 7,9477).
-- La cuantizacion mixta QAD no tiene evaluacion publica en tareas agenticas ni de codigo en esta ficha; las etiquetas `tool-use` y `coding` provienen del modelo base, no de resultados medidos en esta build.
-- Idiomas soportados no declarados: no se garantiza cobertura multilingue.
-- La build requiere Apple Silicon y `mlx-lm`; no es portable a servidores con GPU dedicada sin otro formato.
-- Licencia Apache 2.0: permite uso comercial siempre que se cumplan las obligaciones de atribucion y distribucion del aviso de licencia. No se ofrecen clausulas adicionales especificas para esta cuantizacion.
-- En Macs de 16 GB de RAM unificada conviene medir el margen para KV cache; el propio autor recomienda su build GGUF de 8,15 GiB en ese escenario.
+- El recuento de parametros esta sin verificar y no debe inferirse el tamano de pesos ni el consumo de VRAM a partir de el; el unico dato fiable es el tamano del repositorio (12,0 GB).
+- Las metricas del model-index estan marcadas como no verificadas y solo cubren fidelidad de cuantizacion a 512 tokens sobre WikiText-2; no hay evidencia publica de rendimiento en tareas de razonamiento, codigo o tool calling para este artefacto.
+- Al ser una cuantizacion de 4 bits con precision mixta, cabe esperar degradacion respecto al BF16: la PPL sube de 7,9477 a 9,7158 y el acuerdo top-1 es del 83,1%, lo que implica un 16,9% de discrepancias en la prediccion de siguiente token.
+- No se declaran idiomas soportados; el comportamiento multilingue no esta documentado.
+- La longitud de contexto no esta disponible y la evaluacion solo cubre 512 tokens; no se debe asumir soporte de contextos largos.
+- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible; aplican los riesgos habituales de modelos generativos de este tamano.
+- La licencia declarada es apache-2.0, pero la informacion sobre la licencia del modelo base no se detalla en la model card; conviene verificarla antes de uso comercial.
+- La model card menciona un resultado de AIME 2026 (27/30) que corresponde a otro artefacto (el GGUF de 8,2G) y no debe atribuirse a este build MLX.
+- El despliegue esta restringido al ecosistema MLX/Apple Silicon; no se documenta compatibilidad con GPUs NVIDIA ni con otros runtimes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nabshah/Muse-Glimmer-1.5-30B-MLX-11.2G-QAD
+- Hugging Face (este artefacto): https://huggingface.co/nabshah/Muse-Glimmer-1.5-30B-MLX-11.2G-QAD
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Build GGUF hermana (8,15 GiB): https://huggingface.co/nabshah/Muse-Glimmer-1.5-30B-GGUF-8.2G-MCKP-QAD
+- Build GGUF companion del mismo autor: https://huggingface.co/nabshah/Muse-Glimmer-1.5-30B-GGUF-8.2G-MCKP-QAD
 - Dataset de evaluacion: https://huggingface.co/datasets/Salesforce/wikitext
+- Libreria de ejecucion: mlx-lm (https://github.com/ml-explore/mlx-lm)

@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Kordon-Teacher-BGE es un modelo de etiquetado de tokens (token classification) especializado en deteccion de informacion personal identificable (PII) y secretos, desarrollado por Roman Khomutov (Winvestor, DSTU) y Artem Parshin (DSTU) dentro de la familia Kordon. Se construye sobre el backbone multilingue BAAI/bge-m3, un XLM-RoBERTa de 568 millones de parametros con tokenizacion SentencePiece, al que se anade una cabeza BIOES-CRF fusionada implementada con kernels Triton de coste lineal O(T·L).
+Kordon-Teacher-BGE es un modelo de etiquetado de tokens (token classification) especializado en deteccion de informacion personal identificable (PII) y secretos, desarrollado por Roman Khomutov (Winvestor, DSTU) y Artem Parshin (DSTU) bajo el proyecto Kordon. Se construye sobre el encoder `BAAI/bge-m3` (568 millones de parametros, backbone XLM-RoBERTa con atencion completa y tokenizacion SentencePiece) al que se anade una cabeza BIOES-CRF para etiquetado de secuencias.
 
-El modelo cumple el rol de "teacher" ortogonal dentro del ensamblaje Kordon-3Ens, donde aporta diversidad de tokenizacion y atencion completa junto a backbones hibridos Qwen3.5, con un peso de 0,30 en la combinacion final. En evaluacion independiente sobre cuatro conjuntos de retencion publicos sin fuga de datos alcanza un 97,90 % de Macro AnyF1 y un 93,35 % de StrictF1, y dentro del ensamblaje eleva el rendimiento en la clase GOV_ID de RedMadRobot en 14,8 puntos porcentuales.
+Su proposito dentro del proyecto es actuar como uno de los tres "teachers" del ensemble `Kordon-3Ens` (con peso `w=0.30`), sirviendo como referencia para destilar modelos mucho mas pequenos (entre 12 MB y ~1 GB) que puedan ejecutarse en CPU en menos de 30 ms por documento. El modelo aborda el problema de detectar PII y secretos en documentos en ruso e ingles con alta precision y baja tasa de fugas, un requisito critico para pipelines de produccion que procesan datos sensibles.
 
-Su relevancia actual reside en que ofrece un detector de PII bilingue (ruso e ingles) con etiquetado BIOES de 73 etiquetas sobre 18 clases, entrenado con un corpus curado de 167.230 documentos (Kordon-Corpus-159K) bajo protocolo estricto de cero fuga, y publicado con licencia Apache-2.0 para uso comercial.
+Es relevante ahora porque, evaluado de forma individual sobre cuatro holdouts publicos, alcanza un 97,90% de Macro AnyF1 y un 93,35% de StrictF1, con una tasa de fuga de solo 1,8% en el holdout CastelStudio RU y 0,7% en eGemma Secrets. Su licencia Apache-2.0 y el corpus de entrenamiento abierto (`Kordon-Corpus-159K`, 167.230 documentos) facilitan su reproduccion y auditoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (BAAI/bge-m3) con cabeza BIOES-CRF fusionada en Triton |
-| Parametros totales | 568M (backbone bge-m3); repo de 1,1 GB |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer encoder XLM-RoBERTa (base `BAAI/bge-m3`) con cabeza BIOES-CRF |
+| Parametros totales | 568 millones (encoder base) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (repo de 1,1 GB en Hugging Face) |
+| Tipos de cuantizacion | No disponible (pesos publicados en precision completa; tamano de repo 1,1 GB) |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Apache-2.0 (modelo base `BAAI/bge-m3` bajo MIT) |
+| Formato de pesos | No disponible (repo de 1,1 GB; no se indica formato GGUF ni safetensors explicitamente) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BAAI/bge-m3, un encoder XLM-RoBERTa de 568 millones de parametros con tokenizacion SentencePiece, y le superpone una cabeza de etiquetado de secuencias BIOES-CRF. La innovacion tecnica declarada es una implementacion fusionada de la CRF con kernels Triton de complejidad O(T·L), es decir, lineal en la longitud de la secuencia T y el numero de etiquetas L, lo que hace viable el etiquetado BIOES completo (73 etiquetas) sin el coste cuadratico habitual en la decodificacion CRF clasica.
+El modelo parte del encoder `BAAI/bge-m3`, un XLM-RoBERTa de 568 millones de parametros con self-attention completa y tokenizacion SentencePiece, y le anade una cabeza de etiquetado BIOES con capa CRF. La innovacion tecnica destacada es un kernel Triton fusionado que calcula la perdida y los gradientes de la CRF en complejidad `O(T·L)` (T tokens, L etiquetas), lo que reduce el coste de entrenamiento frente a una implementacion CRF ingenua.
 
-El entrenamiento se realizo sobre Kordon-Corpus-159K, un corpus bilingue ruso/ingles de 167.230 documentos en Parquet con 18 clases de PII y 73 etiquetas BIOES, generado y curado mediante un proceso de "LLM-healed" bajo un protocolo estricto de cero fuga. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se emplearon tecnicas de RLHF o DPO en esta variante concreta (el documento tecnico de la familia menciona GRPO a nivel de documento para el miembro MoE, no para este teacher).
+El entrenamiento se realizo sobre el dataset `Kordon-Corpus-159K` (167.230 documentos en ruso e ingles, 18 clases de PII y secretos, 73 etiquetas BIOES, en formato Parquet), con split de 159.107 documentos de entrenamiento, 2.993 de validacion y 5.130 de test. La anotacion fue revisada por un modelo de lenguaje local para resolver anotaciones disputadas, y una auditoria encontro 0 duplicados exactos o casi duplicados entre entrenamiento y evaluacion. Al coexistir en el ensemble con otros teachers de backbone Qwen3.5 Hybrid, las predicciones se alinean por offset de caracteres antes de combinarse. No se documenta el uso de RLHF ni DPO en esta ficha.
 
 ## Capacidades
 
-- Deteccion de PII en texto bilingue ruso/ingles con etiquetado BIOES de 73 etiquetas sobre 18 clases.
-- Deteccion de secretos (secrets-detection) integrada en el mismo pipeline de clasificacion de tokens.
-- Clasificacion de secuencias de nivel industrial: 97,90 % Macro AnyF1 y 93,35 % StrictF1 en cuatro holdouts publicos no vistos.
-- Funcion de teacher en destilacion de ensamblajes: aporta diversidad de tokenizacion y atencion completa junto a backbones Qwen3.5 Hybrid.
-- Rendimiento por conjunto: CastelStudio RU 99,3 % F1 (1,8 % fuga), eGemma Secrets 99,3 % F1 (0,7 % fuga, 0,0 % FPR), Hivetrace 98,1 % F1 (2,7 % fuga, 2,4 % FPR), RedMadRobot 94,9 % F1 (5,1 % fuga).
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un modelo discriminativo de etiquetado de tokens.
+- Deteccion de PII y secretos en documentos en ruso e ingles mediante etiquetado de secuencias BIOES (73 etiquetas, 18 clases).
+- Etiquetado de spans con fronteras y clase, medido por AnyF1 (solapamiento) y StrictF1 (fronteras y etiqueta exactas).
+- Salida compatible con pipelines de `token-classification` de Hugging Face.
+- Uso como teacher en destilacion y en ensembles de alineacion por offset de caracteres.
+- Capacidad de servir como componente de referencia (`w=0.30`) en `Kordon-3Ens`.
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Redaccion automatica de datos sensibles en logs de produccion: el modelo identifica entidades PII y secretos en flujos de texto ru/en para sustituirlos o enmascararlos antes de persistirlos en sistemas de observabilidad.
-- Cumplimiento normativo y auditoria de documentos: clasificar documentos bilingues para localizar nombres, identificadores fiscales, direcciones o credenciales y generar informes de exposicion de datos.
-- Deteccion de secretos en repositorios y pipelines CI/CD: filtrar commits, diffs y artefactos de texto para bloquear claves, tokens y credenciales antes de fusionar cambios.
-- Destilacion de un detector ligero para CPU: usar este teacher junto al resto de Kordon-3Ens para entrenar y calibrar los modelos pequenos (Probe-12M, 0.6B-Full) que se despliegan en servidores sin GPU.
-- Enriquecimiento de DLP en pasarelas de correo: analizar asuntos y cuerpos de mensajes en ruso e ingles para marcar envios con datos personales o secretos corporativos.
-- Anonimizacion de datasets para investigacion: procesar corpus ru/en antes de su publicacion o comparticion academica, aprovechando el bajo FPR declarado (0,0 % en eGemma Secrets) para no destruir texto valido.
-- Evaluacion de terceros como benchmark de referencia: al ser un teacher publicado con metricas sobre holdouts publicos, sirve como linea base ortogonal para comparar otros detectores de PII.
+- Filtrado de PII en pipelines de ingesta de datos: el modelo etiqueta tokens sensibles en documentos rusos e ingleses antes de almacenarlos o entrenar con ellos, reduciendo el riesgo de fuga (1,8% de fuga en CastelStudio RU y 0,7% en eGemma Secrets sobre documentos sensibles).
+- Deteccion de secretos en repositorios y logs: con su cabeza CRF sobre 73 etiquetas, permite marcar credenciales, claves y tokens en texto plano dentro de flujos de CI/CD o revision de codigo antes de publicar.
+- Generacion de etiquetas para destilacion de modelos ligeros: al ser un teacher de `Kordon-3Ens`, se usa para producir pseudo-etiquetas de alta calidad que entrenen detectores de 12 MB a ~1 GB desplegables en CPU.
+- Auditoria de conjuntos de datos anotados: comparar sus predicciones con anotaciones humanas para localizar anotaciones omitidas o erroneas (la metrica Leak mide la proporcion de documentos sensibles con al menos una anotacion perdida).
+- Validacion de modelos de deteccion en produccion: su StrictF1 del 93,35% (exactitud de fronteras y etiqueta) permite usarlo como referencia de evaluacion frente a detectores mas rapidos.
+- Conformidad en entornos regulados rusos e ingleses: el corpus y las evaluaciones cubren holdouts como RedMadRobot o Hivetrace, relevantes para empresas que procesan datos personales en ambos idiomas.
+- Ensemble multi-arquitectura: combinado con los teachers Qwen3.5 Hybrid (`Kordon-Teacher-9B`, `w=0.45`), el ensemble alcanza un 98,40% de Macro AnyF1, con una mejora reportada de +14,8 pp en `GOV_ID` de RedMadRobot al incluir BGE.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | AnyF1 | StrictF1 | Fuga | FPR |
-|---|---:|---:|---:|---:|
-| Media 4 holdouts | 97,90 % | 93,35 % | — | — |
-| CastelStudio RU | 99,3 % F1 | no disponible | 1,8 % | no disponible |
-| eGemma Secrets | 99,3 % F1 | no disponible | 0,7 % | 0,0 % |
-| Hivetrace | 98,1 % F1 | no disponible | 2,7 % | 2,4 % |
-| RedMadRobot | 94,9 % F1 | no disponible | 5,1 % | no disponible |
+Resultados individuales sobre los cuatro holdouts publicos (Macro AnyF1: 97,90%; StrictF1: 93,35%):
 
-Como referencia de la familia Kordon, el modelo dentro de Kordon-3Ens alcanza 98,40 % Macro AnyF1 y mejora en +14,8 pp la clase GOV_ID de RedMadRobot frente a la composicion sin este teacher. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Holdout | AnyF1 | Leak |
+|---|---:|---:|
+| CastelStudio RU | 99,3% | 1,8% |
+| eGemma Secrets | 99,3% | 0,7% |
+| Hivetrace | 98,1% | 2,7% |
+| RedMadRobot | 94,9% | 5,1% |
+
+Falsos positivos sobre documentos limpios: 0,0% en eGemma Secrets y 2,4% en Hivetrace. En el ensemble `Kordon-3Ens`, el Macro AnyF1 combinado es del 98,40%, y se reporta una ganancia de +14,8 pp en `GOV_ID` sobre RedMadRobot al incorporar BGE.
 
 ## Requisitos de hardware
 
-- Backbone de 568M parametros: alrededor de 1,1 GB en punto flotante de 16 bits (coherente con el tamano de repo de 1,1 GB).
-- GPU recomendadas: cualquier GPU consumer con 8 GB de VRAM o mas es suficiente para inferencia en BF16; modelos como RTX 4090, A100 o H100 no son necesarios para este modelo concreto.
-- Inferencia en CPU: no se publican cifras para este miembro; en la familia Kordon los modelos destilados alcanzan latencias de 22-60 ms por documento y ~2.023 tok/s en CPU AVX2, pero el teacher BGE no tiene medicion propia en la informacion disponible.
-- Opciones de despliegue: Hugging Face Transformers con pipeline token-classification; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI (son motores orientados a generacion y no aplican a un encoder de clasificacion, salvo uso via Transformers).
-- Latencia y throughput especificos de este modelo: no disponible.
+- El repo de pesos pesa 1,1 GB (1.083 MB), coherente con un encoder de 568M de parametros en precision completa.
+- Inferencia en GPU: un encoder de 568M se ejecuta con comodidad en GPUs de 16 GB o superiores; los datos concretos de VRAM no estan disponibles en la informacion proporcionada.
+- Cabida en GPU consumer: previsiblemente si en tarjetas de 8-16 GB en precision completa, pero no se han publicado mediciones especificas de VRAM.
+- Despliegue: el modelo expone el pipeline `token-classification` de Hugging Face; no se documentan opciones especificas (vLLM, llama.cpp, Ollama, TGI) para este teacher.
+- Latencia y throughput: no disponibles para este modelo; las cifras publicadas de 22,3 ms y 2.023 tok/s corresponden a otros modelos del proyecto (Kordon-0.6B-Full y Kordon-Probe-12M), no a Kordon-Teacher-BGE.
+- El ensemble del que forma parte esta orientado a despliegue en CPU, pero este teacher concreto es la referencia de mayor coste del conjunto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura / Rol | Tamano | Macro AnyF1 | Licencia |
-|---|---|---:|---:|---|
-| Kordon-Teacher-BGE | bge-m3 (XLM-R, 568M) + BIOES-CRF | 1.083 MB | 97,90 % | Apache-2.0 |
-| Kordon-Teacher-9B | pplx-9b Hybrid + LoRA r=64 + BIOES-CRF | 307 MB adaptador | 97,73 % | Apache-2.0 |
-| Kordon-Probe-12M | pplx-0.6b congelado + BiGRU+CRF | 12,5 MB | 97,80 % | Apache-2.0 |
-| Kordon-0.6B-Full | Qwen3.5 Hybrid + CRF | 239M activos | 97,70 % | Apache-2.0 |
-
-Ademas de estos miembros de la propia familia, no se identifican en la informacion proporcionada modelos externos comparables con datos de benchmarks equivalentes; para PII bilingue ru/en con etiquetado BIOES no se dispone de referencias cuantitativas.
+| Modelo | Arquitectura | Tamano | Macro AnyF1 (4 holdouts) | Licencia | Rol |
+|---|---|---|---:|---|---|
+| Kordon-Teacher-BGE | `BAAI/bge-m3` (XLM-R, 568M) + BIOES-CRF | 1.083 MB | 97,90% | Apache-2.0 | Teacher en `Kordon-3Ens` (`w=0.30`) |
+| Kordon-Teacher-9B | `pplx-9b` Hybrid + LoRA `r=64` + BIOES-CRF | 307 MB adapter | 97,73% | No disponible | Teacher en `Kordon-3Ens` (`w=0.45`) |
+| Kordon-0.6B-Full | Qwen3.5 Hybrid 12 capas + CRF | 239M activos; 480 MiB Q8 / 366 MiB Q4 | 97,70% BF16 / 97,28% CPU Q8 | No disponible | Estudiante desplegable en GPU o CPU |
+| Kordon-Probe-12M | `pplx-0.6b` congelado + BiGRU 2 capas + CRF | 12,5 MB head; 372 MiB CPU Q4 | 97,80% BF16 / 97,55% CPU Q4 | No disponible | Detector CPU AVX2, 26,8-59,7 ms/doc |
+| Kordon-MoE-GRPO | MoE disperso + GRPO documental | 50M activos; 1.016 MiB Q4_0 | 97,03% solo / 97,10% con regex | No disponible | Detector CPU (0 VRAM) |
 
 ## Limitaciones y advertencias
 
-- Clasificador discriminativo: no genera texto ni razona; su uso debe restringirse a etiquetado de tokens sobre texto ya existente.
-- Cobertura linguistica limitada a ruso e ingles; el rendimiento en otros idiomas no esta documentado.
-- El desempeno mas bajo se da en RedMadRobot (94,9 % F1 con 5,1 % de fuga), por lo que en dominios cercanos conviene validar con datos propios.
-- Existe un FPR no nulo en Hivetrace (2,4 %), lo que implica falsos positivos en produccion si se usa sin umbrales de decision o revision humana.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos/negativos en el etiquetado, especialmente en entidades cortas o ambiguas.
-- Obligaciones de licencia: Apache-2.0 exige retener LICENSE y NOTICE en redistribuciones y derivados; el modelo base BAAI/bge-m3 es MIT y debe conservarse su aviso.
-- El modelo se distribuye como teacher de investigacion y ensamblaje; no se garantiza soporte ni mantenimiento continuado (repo con 0 descargas y 0 likes en el momento de la ficha).
-- No se documentan conversiones a GGUF/ONNX ni cuantizaciones oficiales, por lo que el despliegue en entornos restringidos requerira trabajo adicional.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: el modelo es un etiquetador de secuencias, no generativo; su error principal es de clasificacion y segmentacion (falsos positivos y fugas), no de alucinacion textual.
+- Limitaciones de idioma: soporta unicamente ruso e ingles; no esta entrenado ni evaluado en castellano.
+- Rendimiento desigual entre corpora: 94,9% AnyF1 en RedMadRobot frente a 99,3% en CastelStudio RU o eGemma Secrets, lo que sugiere sensibilidad al dominio.
+- Tasa de falsos positivos del 2,4% en documentos limpios de Hivetrace, relevante en entornos con alto volumen de documentos no sensibles.
+- Longitud de contexto no documentada; el encoder XLM-RoBERTa de base impone un limite que no se explicita en la informacion disponible.
+- Restricciones de licencia: Apache-2.0 exige conservar `LICENSE` y `NOTICE` en redistribuciones y derivados (seccion 4(d)). El modelo base `BAAI/bge-m3` es MIT.
+- Uso en produccion: el modelo esta disenado como teacher de referencia y ensemble, no como detector de baja latencia; para despliegues en CPU el proyecto ofrece modelos estudiantes mas pequenos.
+- Fuente de pesos: no se indica el formato exacto (safetensors, bin, etc.), por lo que conviene verificar la carga antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wolframko/Kordon-Teacher-BGE
+- Modelo en Hugging Face: https://huggingface.co/wolframko/Kordon-Teacher-BGE
+- Dataset de entrenamiento: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
 - Coleccion Kordon: https://huggingface.co/collections/wolframko/kordon-6b1957975888c954eca76f64
-- Dataset Kordon-Corpus-159K: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
-- Documento tecnico Kordon (PDF): https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
-- Modelo base BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
-- Miembros relacionados: https://huggingface.co/wolframko/Kordon-Probe-12M , https://huggingface.co/wolframko/Kordon-0.6B-Full , https://huggingface.co/wolframko/Kordon-Shared128 , https://huggingface.co/wolframko/Kordon-MoE-GRPO , https://huggingface.co/wolframko/Kordon-Teacher-9B
-- Autor (Winvestor): https://winvestor.ru/
+- Paper tecnico (PDF): https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
+- Modelo base: https://huggingface.co/BAAI/bge-m3
+- Modelo relacionado Kordon-Teacher-9B: https://huggingface.co/wolframko/Kordon-Teacher-9B
+- Modelo relacionado Kordon-0.6B-Full: https://huggingface.co/wolframko/Kordon-0.6B-Full
+- Modelo relacionado Kordon-Probe-12M: https://huggingface.co/wolframko/Kordon-Probe-12M
+- Modelo relacionado Kordon-Shared128: https://huggingface.co/wolframko/Kordon-Shared128
+- Modelo relacionado Kordon-MoE-GRPO: https://huggingface.co/wolframko/Kordon-MoE-GRPO
+- Perfil del autor: https://huggingface.co/wolframko
+- Perfil de colaborador: https://huggingface.co/apararti
+- Organizacion Winvestor: https://winvestor.ru/

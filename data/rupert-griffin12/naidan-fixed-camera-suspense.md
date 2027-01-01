@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Naidan-Fixed-Camera-Suspense es una colección de dos LoRA (Low-Rank Adaptation) para modelos de difusion de texto a imagen, publicada por Rupert-Griffin12 dentro de su proyecto artistico Naidan. Cada adaptador esta entrenado para un checkpoint concreto (Krea 2 y MOSS Image) y aplica un estilo visual muy especifico: la estetica de los juegos de supervivencia y suspense de camara fija de finales de los anos 90, inspirada en titulos como Resident Evil o Silent Hill. La consigna visual es una camara fija situada en una esquina alta que observa desde arriba a un personaje de cuerpo entero pequeno, con enfasis en el haz de una linterna en entornos oscuros como salas de calderas, mansiones, pasillos, laboratorios y patios.
+Naidan-Fixed-Camera-Suspense es un LoRA de generación de imagen texto-a-imagen publicado por el usuario Rupert-Griffin12 (Naidan) bajo el identificador `fixedcamsuspense`. Está diseñado para inducir un estilo visual muy concreto: la estética de los juegos de supervivencia y misterio de cámara fija de finales de los años noventa (referencias declaradas a los primeros Resident Evil y Silent Hill), con cámara elevada en una esquina, figura humana de cuerpo entero pequeña en el encuadre y énfasis en haces de linterna, lámparas de pared, tuberías oxidadas y volantes de válvula.
 
-No es un modelo generativo autonomo sino adaptadores que se superponen al checkpoint base y se activan mediante la palabra clave `fixedcamsuspense`. La version para Krea 2 pesa 234,7 MB y la de MOSS Image 148,7 MB; el repositorio completo ocupa unos 0,4 GB. Se distribuyen como archivos safetensors de un solo fichero, pensados para ComfyUI y para la libreria `diffusion-single-file`. Ambas versiones incluyen ejemplos de prompts, ajustes de muestreo (pasos, CFG, sampler y scheduler) y enlaces a las galerias de Civitai donde se publicaron.
+El repositorio distribuye dos variantes del LoRA en formato de archivo único (`diffusion-single-file`): una para Krea 2 (234,7 MB) y otra para MOSS Image (148,7 MB), ambas en safetensors y compatibles con ComfyUI. El modelo es relevante para creadores de arte de videojuegos, ilustración de terror y contenidos de misterio cooperativo que necesiten reproducir de forma consistente un lenguaje de cámara y una atmósfera de época sin reentrenar un checkpoint completo.
 
-Su relevancia es acotada pero clara para quien trabaja en direccion de arte, previsualizacion de videojuegos o consistencia estilistica: permite reproducir de forma controlada una estetica de camara fija concreta sin reentrenar el modelo base. La informacion publicada por el autor es escasa en cuanto a datos de entrenamiento, parametros del LoRA (rango, alpha) o licencia, por lo que varias especificaciones quedan sin confirmar.
+El repositorio ocupa 0,4 GB, cuenta con 34 descargas y 1 like en el momento de la consulta, y se publicó el 29 de diciembre de 2026 con actualización el 31 de diciembre de 2026. La licencia es MITNC-1.0, una variante de MIT que excluye a Anthropic y a las partes relacionadas definidas en su sección 2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion de texto a imagen; checkpoints base Krea 2 y MOSS Image |
-| Parametros totales | No disponible (los archivos pesan 234,7 MB para Krea 2 y 148,7 MB para MOSS Image) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen; no disponible la resolucion de entrenamiento) |
-| Tipos de cuantizacion | No disponible; los muestreos de referencia usan checkpoint base en fp8 (Krea 2) y bf16 (MOSS Image) |
-| Idiomas soportados | chino y ingles (etiquetas de prompt) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors, archivo unico para ComfyUI (libreria `diffusion-single-file`) |
-| Tamano del repositorio | 0,4 GB |
-| Palabra clave de activacion | `fixedcamsuspense` |
-| Pipeline | text-to-image |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos de difusión texto-a-imagen; no se especifica la arquitectura base |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen) |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos en safetensors para checkpoints fp8 y bf16 |
+| Idiomas soportados | zh, en |
+| Licencia | MITNC-1.0 (variante de MIT con exclusiones de la sección 2) |
+| Formato de pesos | safetensors (archivo único, `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA, es decir, matrices de bajo rango que se inyectan en las capas de un modelo de difusion preentrenado para modificar su comportamiento sin reentrenarlo por completo. El repositorio incluye dos variantes entrenadas contra checkpoints distintos: una para Krea 2 (archivo `fixedcamsuspense--v3410452.safetensors`) y otra para MOSS Image (archivo `fixedcamsuspense_moss--v3498629.safetensors`). Esta separacion es habitual cuando los modelos base difieren en su arquitectura de backbone o en su espacio latente, de modo que el mismo concepto visual debe entrenarse por separado.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se acoplan a las capas de atención de un modelo de difusión base preentrenado. El autor no documenta la arquitectura del modelo base, el rango del adaptador, el número de pasos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste adicionales. La única información técnica explícita es el pipeline (`text-to-image`), la librería (`diffusion-single-file`) y las dos variantes compatibles con checkpoints concretos: Krea 2 y MOSS Image.
 
-El autor no publica datos sobre el numero de imagenes del dataset, el rango o el alpha del LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o entrenamiento incremental. Tampoco se documenta ningun mecanismo de refuerzo tipo RLHF/DPO, algo coherente con un modelo de generacion de imagen. Los ajustes de muestreo documentados en los ejemplos publicos son: para Krea 2, 8 pasos, CFG 1, sampler Euler con scheduler simple y fuerza LoRA 0,85 (con otros LoRA adicionales cargados en algunos ejemplos); para MOSS Image, 35 pasos, CFG 3, sampler er_sde con scheduler simple y fuerza LoRA 1, con un rango recomendado de 0,8 a 1,0. El prompt de referencia para MOSS Image sigue la plantilla `fixedcamsuspense, A late-1990s fixed-camera survival-mystery game screenshot shows`, seguida del lugar, la camara bloqueada y la descripcion del personaje y lo que sostiene.
+La model card documenta ajustes de inferencia observados en las imágenes de ejemplo, no hiperparámetros de entrenamiento. Para MOSS Image se recomienda un peso de LoRA entre 0,8 y 1,0, 35 pasos, CFG 3 y muestreador `er_sde` con programación `simple`, sobre el checkpoint `pornmasterMoss_mix_v2_bf16`. Para Krea 2 el ejemplo registra peso 0,85, 8 pasos, CFG 1, `Euler` y programación `simple`, con la advertencia de que esa muestra concreta carga otros LoRA adicionales y el peso indicado corresponde solo a este archivo. La frase de disparo es `fixedcamsuspense`, y la apertura de prompt sugerida para MOSS Image es `fixedcamsuspense, A late-1990s fixed-camera survival-mystery game screenshot shows`, seguida del lugar, la cámara fija y el personaje con el objeto que sostiene.
 
 ## Capacidades
 
-- Generacion de imagenes de texto a imagen en estilo de captura de juego de supervivencia con camara fija de finales de los 90.
-- Control de encuadre: camara estatica en esquina alta, plano cenital inclinado, personaje de cuerpo entero de tamano reducido en el encuadre.
-- Iluminacion atmosferica especifica: haz de linterna, apliques de pared, tuberias oxidadas y volantes de valvula.
-- Escenarios tipicos: salas de calderas oscuras, mansiones antiguas, pasillos, laboratorios y patios.
-- Adaptacion a dos backbones distintos mediante archivos separados, con palabras clave de activacion compartidas.
-- Integracion con ComfyUI y con la libreria `diffusion-single-file`; compatible con apilado de otros LoRA (algunos ejemplos publicados cargan LoRA adicionales).
-- Prompts en chino e ingles.
-- No dispone de capacidades de tool calling, razonamiento agentico, vision ni audio, por ser un modelo de generacion de imagen.
+- Generación de imagen texto-a-imagen con control de estilo: induce encuadre de cámara elevada y fija en una esquina, escala reducida de la figura humana y composición de plano general.
+- Reproducción de ambientación de época (finales de los años noventa) en escenarios de interior oscuro: salas de calderas, mansiones antiguas, pasillos, laboratorios y patios.
+- Énfasis en fuentes de luz puntuales y volumétricas: haces de linterna, lámparas de pared, contraste entre zonas iluminadas y penumbra.
+- Detalle de props característicos del género: tuberías oxidadas, volantes de válvula y mobiliario industrial.
+- Compatible con ComfyUI y con el ecosistema de archivos únicos de difusión.
+- Soporte de prompts en chino y en inglés.
+- Compatible con apilado de otros LoRA, según se documenta en la muestra de Krea 2 que carga adaptadores adicionales.
+- No soporta tool calling, razonamiento multi-paso, agentes, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Previsualizacion de escenarios para videojuegos de terror: generar capturas conceptuales de salas de calderas, pasillos o laboratorios con la estetica de camara fija, utiles para presentar direccion de arte antes de producir assets reales.
-- Moodboards de direccion artistica: crear series coherentes de imagenes con encuadre y paleta consistentes para un pitch de proyecto, aprovechando la palabra clave `fixedcamsuspense` y los mismos ajustes de muestreo.
-- Prototipado de camaras para juegos de supervivencia: iterar rapidamente sobre angulos de camara en esquina alta y tamano de figura para decidir encuadres antes de implementarlos en un motor como Unity o Godot.
-- Ilustracion de ficcion de suspense: generar portadas o ilustraciones interiores para relatos y articulos sobre terror clasico, con iluminacion basada en linterna y ambiente deprimente.
-- Contenido para redes o communities retro: producir imagenes con estetica PS1/90s para articulos, videos o posts dedicados a juegos de supervivencia clasicos.
-- Apoyo en diseño de iluminacion: explorar visualmente combinaciones de linterna, apliques y tuberias en entornos oscuros como referencia para iluminadores o disenadores de niveles.
-- Variaciones estilisticas dentro de una misma serie: al ser LoRA, puede combinarse con otros adaptadores (como muestran los ejemplos con Krea 2) para crear variantes sin reentrenar el modelo base.
+- Arte conceptual para videojuegos de supervivencia: generación rápida de capturas falsas de juego con encuadre de cámara fija para presentar una dirección artística de terror de los noventa antes de producir assets reales.
+- Ilustración de terror y misterio: creación de escenas de interior oscuro con haces de linterna para portadas, páginas de manual o material promocional de productos de suspense.
+- Diseño de niveles y moodboards: producción de series coherentes de salas (calderas, pasillos, laboratorios) que mantienen un lenguaje de cámara común gracias al LoRA y a la frase de disparo `fixedcamsuspense`.
+- Contenido para juegos cooperativos de misterio: generación de imágenes de escenarios para fichas de misión, tráilers estáticos o documentación de diseño, alineadas con la serie de trabajos relacionados del autor (cooperativo a dos jugadores, pantalla dividida y listas de verificación de visitantes).
+- Narrativa visual y proyectos transmedia: ilustración de escenas de suspense por capítulos, manteniendo la estética de cámara fija a lo largo de toda la serie.
+- Prototipado de assets en pipelines de ComfyUI: integración del LoRA en un flujo de trabajo automatizado que genere variantes de una misma escena cambiando solo el prompt de lugar y personaje, con pesos de LoRA entre 0,8 y 1,0.
+- Referencia de estilo para dirección de arte: uso de las imágenes de ejemplo publicadas en Civitai como guía de encuadre y paleta para un equipo de producción.
 
 ## Benchmarks y rendimiento
 
@@ -57,51 +54,59 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No es un modelo autonomo: los requisitos de VRAM dependen del checkpoint base (Krea 2 o MOSS Image) sobre el que se aplique el LoRA, no del adaptador en si.
-- Los archivos LoRA ocupan 234,7 MB (Krea 2) y 148,7 MB (MOSS Image), por lo que su carga adicional en memoria es reducida.
-- Los ejemplos publicados usan checkpoint base en fp8 (Krea 2) y bf16 (MOSS Image); el uso de fp8 reduce la VRAM necesaria frente a bf16.
-- GPU recomendadas y VRAM estimada: no disponibles en la informacion publicada; dependen del backbone.
-- Compatibilidad con GPU de consumo: probable si el checkpoint base cabe en la VRAM disponible, pero no confirmado por el autor.
-- Opciones de despliegue: ComfyUI (principal, segun las etiquetas) y cualquier entorno compatible con `diffusion-single-file`; latencia y throughput no disponibles.
-- Ajustes de muestreo documentados: Krea 2 con 8 pasos y CFG 1; MOSS Image con 35 pasos y CFG 3.
+- VRAM estimada: no disponible de forma directa; depende íntegramente del modelo base sobre el que se aplique el LoRA (Krea 2 o MOSS Image), no del adaptador en sí, que pesa 234,7 MB y 148,7 MB respectivamente.
+- GPU recomendadas: no disponible; se requiere la GPU que exija el checkpoint base elegido. Las muestras del autor se ejecutaron con checkpoints en fp8 (`darkbeast5c_fp8`) y bf16 (`pornmasterMoss_mix_v2_bf16`).
+- Cabe en GPU de consumo: no disponible; depende del checkpoint base.
+- Opciones de despliegue: ComfyUI (etiqueta `comfyui` en el repositorio), y cualquier entorno de difusión que cargue safetensors de archivo único; compatibilidad con vLLM, llama.cpp, Ollama o TGI no aplica por ser un modelo de difusión.
+- Latencia y throughput estimados: no disponible.
+- Ajustes de inferencia documentados: MOSS Image con 35 pasos, CFG 3, `er_sde` y programación `simple`; Krea 2 con 8 pasos, CFG 1, `Euler` y programación `simple`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Naidan Fixed Camera Suspense (Krea 2) | LoRA sobre Krea 2 | 234,7 MB | No disponible | Hugging Face y Civitai | Estilo camara fija suspense |
-| Naidan Fixed Camera Suspense (MOSS Image) | LoRA sobre MOSS Image | 148,7 MB | No disponible | Hugging Face y Civitai | Mismo concepto, otro backbone |
-| Cartoon Two-Player Co-op Rescue | LoRA relacionado del mismo autor | No disponible | No disponible | Hugging Face | Tema de cooperativo cartoon |
-| Co-op Split-Screen Puzzle | LoRA relacionado del mismo autor | No disponible | No disponible | Hugging Face | Tema de puzle a pantalla dividida |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-Fixed-Camera-Suspense | LoRA de estilo para Krea 2 y MOSS Image | no disponible | no aplica | sin benchmarks disponibles | MITNC-1.0 | Hugging Face y Civitai |
+| Naidan-Cartoon-Two-Player-Co-op-Rescue | LoRA de estilo del mismo autor | no disponible | no aplica | sin benchmarks disponibles | no disponible | Hugging Face (repo enlazado en la model card) |
+| Naidan-Co-op-Split-Screen-Puzzle | LoRA de estilo del mismo autor | no disponible | no aplica | sin benchmarks disponibles | no disponible | Hugging Face (repo enlazado en la model card) |
+| Naidan-Visitor-Check-Male | LoRA de estilo del mismo autor | no disponible | no aplica | sin benchmarks disponibles | no disponible | Hugging Face (repo enlazado en la model card) |
 
-No se dispone de datos de benchmarks ni de comparativas con LoRA de terceros para esta categoria concreta.
+No se dispone de datos de rendimiento ni de especificaciones comparables de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible: no puede confirmarse si se permite el uso comercial. El autor remite a las condiciones de uso publicadas en Civitai, que habria que revisar antes de usarlo en produccion.
-- No se documentan datos de entrenamiento, por lo que se desconocen sesgos del dataset, posibles sobreajustes o el comportamiento fuera del estilo entrenado.
-- El LoRA esta acoplado a checkpoints concretos (Krea 2 y MOSS Image); aplicarlo sobre otros modelos base puede degradar la calidad o no producir el efecto esperado.
-- Las fuerzas recomendadas son especificas (0,85 en Krea 2; 0,8 a 1,0 en MOSS Image); valores superiores pueden saturar el estilo.
-- La palabra clave `fixedcamsuspense` es necesaria para activar el efecto; los prompts sin ella pueden no reproducir el encuadre.
-- Los ejemplos usan checkpoints de terceros con nombres no convencionales (por ejemplo `darkbeast5c_fp8` y `pornmasterMoss_mix_v2_bf16`), por lo que la reproducibilidad exacta depende de disponer de esos checkpoints.
-- El autor advierte que algunos ejemplos de Krea 2 incluyen otros LoRA cargados simultaneamente, de modo que los resultados no son atribuibles al 100% a este adaptador.
-- La documentacion del repositorio esta mayoritariamente en chino e ingles; no hay version oficial en castellano.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica una validacion comunitaria muy limitada.
+- Riesgo de sesgo del modelo base y de los datos de entrenamiento del LoRA, que no se documentan; la estética emula un género y una época concretos y puede reproducir estereotipos visuales de los juegos de terror de los noventa.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí de artefactos visuales propios de la difusión: anatomía de figuras pequeñas poco definida y geometría inconsistente en tuberías y estructuras.
+- El peso de LoRA recomendado (0,8-1,0) puede saturar la estética y anular otros estilos apilados; con valores bajos el efecto de cámara fija se diluye.
+- Los valores de inferencia documentados corresponden a checkpoints concretos y no son extrapolables a otros modelos base.
+- La licencia MITNC-1.0 excluye explícitamente a Anthropic y a las partes relacionadas definidas en la sección 2; conviene revisar el texto completo antes de uso comercial. Los derechos de terceros y las licencias ascendentes aplicables se mantienen.
+- Los prompts de ejemplo publicados corresponden a escenarios de suspense y terror con iluminación tenue, no a escenas diurnas o de exterior luminoso.
+- El repositorio es de autor independiente, con 34 descargas y 1 like, por lo que no cuenta con validación de la comunidad ni soporte garantizado.
+- La etiqueta de idioma solo cubre chino e inglés; no hay garantía de buen rendimiento con prompts en castellano.
+- El tamaño reducido de las figuras puede degradar detalles faciales y producir manos deformes a resoluciones bajas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense
+- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense
+- Archivo Krea 2 (234,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense/resolve/main/fixedcamsuspense--v3410452.safetensors?download=true
+- Archivo MOSS Image (148,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense/resolve/main/fixedcamsuspense_moss--v3498629.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense/blob/main/LICENSE
+- SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Fixed-Camera-Suspense/blob/main/SHA256SUMS.txt
 - Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Guía de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
+- Estadísticas de descarga: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=3005883
 - Serie de juegos: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
-- Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3410452
-- Version MOSS Image: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3498629
-- Civitai (modelo): https://civitai.com/models/3005883
-- Civitai (Krea 2, v3410452): https://civitai.com/models/3005883?modelVersionId=3410452
-- Civitai (MOSS Image, v3498629): https://civitai.com/models/3005883?modelVersionId=3498629
-- Coleccion Krea2-MOSS-LoRA-Collection: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- LoRA relacionado (co-op cartoon): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2994348.md
-- LoRA relacionado (split-screen puzzle): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2999875.md
-- LoRA relacionado (visitor check): https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2989539.md
-- Serie games en la coleccion: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/games.md
-- Serie co-op, puzzles y suspense: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/games-coop.md
+- Serie cooperativa y suspense: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-coop
+- Versión Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3410452
+- Versión MOSS Image: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3498629
+- Listado original en Civitai: https://civitai.com/models/3005883
+- Listado en Civitai, versión Krea 2: https://civitai.com/models/3005883?modelVersionId=3410452
+- Listado en Civitai, versión MOSS Image: https://civitai.com/models/3005883?modelVersionId=3498629
+- Muestra 01: https://civitai.com/images/150895398
+- Muestra 02: https://civitai.com/images/145904838
+- Muestra 03: https://civitai.com/images/150895402
+- Muestra 04: https://civitai.com/images/145904847
+- Muestra 05: https://civitai.com/images/150895407
+- Colección Naidan Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Trabajo relacionado, cooperativo a dos jugadores: https://huggingface.co/Rupert-Griffin12/Naidan-Cartoon-Two-Player-Co-op-Rescue
+- Trabajo relacionado, puzle a pantalla dividida: https://huggingface.co/Rupert-Griffin12/Naidan-Co-op-Split-Screen-Puzzle
+- Trabajo relacionado, lista de verificación: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male

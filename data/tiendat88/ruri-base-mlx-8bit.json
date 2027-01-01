@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Tiendat88/ruri-base-mlx-8bit",
+  "slug": "tiendat88-ruri-base-mlx-8bit",
+  "author": "Tiendat88",
+  "url": "https://huggingface.co/Tiendat88/ruri-base-mlx-8bit",
+  "created_at": "2027-01-01T15:34:28.000Z",
+  "updated_at": "2027-01-01T15:34:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "mlx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "bert",
+    "embeddings",
+    "8-bit",
+    "sentence-similarity",
+    "ja",
+    "base_model:cl-nagoya/ruri-base",
+    "base_model:quantized:cl-nagoya/ruri-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 111207168,
+  "parameters_human": "111.2M",
+  "storage_bytes": 118311704,
+  "storage_human": "118 MB",
+  "context_length": null,
+  "base_model": "cl-nagoya/ruri-base",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

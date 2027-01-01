@@ -2,115 +2,100 @@
 
 ## Resumen
 
-gemma-4-E4B-it-CoreML es una conversion a Core ML del modelo de generacion de texto google/gemma-4-E4B-it, preparada por Xylolabs para su ejecucion en el Apple Neural Engine (ANE) de los chips de Apple silicon. El paquete incluye los pesos cuantizados a 8 bits y una ventana maxima de 4.096 tokens compartida entre prompt y respuesta, con un tamano de repositorio de 8,4 GB.
+Gemma-4-E4B-it-CoreML es la conversión a Core ML del modelo de texto google/gemma-4-E4B-it, realizada por Xylolabs para ejecutarse sobre la Apple Neural Engine de los chips Apple Silicon. Se distribuye como paquetes Core ML con pesos cuantizados a 8 bits, con un tamaño de repositorio de 8,4 GB y una ventana combinada de hasta 4.096 tokens para prompt y respuesta. Por su pipeline es text-generation: no incluye, en esta conversión, otros módulos multimodales del modelo original.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de la familia Gemma 4 de forma local en Macs con Neural Engine, con cifras medidas de rendimiento y fidelidad frente al original en FP32. En un Mac mini con M4 el modelo lee prompts a 541 tokens por segundo con un consumo de 0,013 J por token y genera respuestas a 11,8 tokens por segundo con 0,50 J por token, manteniendo esas cifras hasta el limite de 4.096 tokens.
+El interés de esta variante radica en la eficiencia energética y la velocidad en hardware de consumo de Apple: en un Mac mini con M4 reporta 11,8 tokens/s en generación y 541 tokens/s en lectura de prompt, con 0,50 J por token generado y 0,013 J por token leído, manteniendo esas cifras hasta el límite de 4.096 tokens. La fidelidad frente al modelo original en FP32 se documenta con divergencia KL de 0,0016 en WikiText-2, 0,0015 en coreano de Wikipedia y 0,0011 en conversaciones en inglés y coreano.
 
-No se dispone de informacion sobre el numero de parametros totales, la arquitectura interna ni los idiomas oficialmente soportados en la documentacion proporcionada; la model card solo menciona pruebas de fidelidad en textos en ingles y coreano.
+La relevancia actual es práctica: permite desplegar localmente un modelo de la familia Gemma 4 en portátiles y sobremesas Mac sin GPU dedicada, con licencia Apache-2.0, y con un flujo de instalación mínimo a través de coremltools y huggingface_hub.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base google/gemma-4-E4B-it) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (conversión Core ML del modelo de texto google/gemma-4-E4B-it orientada a Apple Neural Engine) |
+| Parámetros totales | no disponible (la nomenclatura E4B del modelo base sugiere 4B efectivos; no se confirma en la información disponible) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | 4.096 tokens (prompt y respuesta combinados) |
-| Tipos de cuantizacion | pesos a 8 bits (8-bit weights) |
-| Idiomas soportados | no disponible (la model card menciona evaluaciones en ingles y coreano) |
+| Tipos de cuantización | pesos a 8 bits |
+| Idiomas soportados | no disponible en los metadatos; los benchmarks propios incluyen inglés y coreano |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (paquetes para Apple Neural Engine) |
-
-| Otro dato | Valor |
-|---|---|
-| Libreria | coreml (coremltools) |
-| Tamano del repositorio | 8,4 GB |
-| Espacio libre en disco recomendado | unos 18 GB (la mitad para la copia preparada por macOS para el Neural Engine) |
-| Requisitos de sistema | Apple silicon con macOS 15 o posterior |
-| Pipeline | text-generation |
-| Modelo base | google/gemma-4-E4B-it |
+| Formato de pesos | Core ML (paquetes mlpackage; librería coremltools) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la informacion disponible la arquitectura interna del modelo base google/gemma-4-E4B-it (tipo de transformer, mecanismos de atencion, datos de entrenamiento, uso de RLHF o DPO). La model card de esta publicacion solo describe el proceso de conversion: empaquetado de los pesos del modelo de texto a 8 bits en formato Core ML para ejecucion en el Neural Engine, con una ventana maxima de 4.096 tokens.
+No se detalla la arquitectura interna del modelo base en la información disponible, más allá de identificarse como google/gemma-4-E4B-it con relación "quantized" respecto a él. La conversión de Xylolabs se compone de paquetes Core ML optimizados para ejecutarse en la Apple Neural Engine, con pesos a 8 bits y una ventana combinada de 4.096 tokens. El repositorio ocupa 8,4 GB, aunque la instalación requiere aproximadamente 18 GB libres en disco: la mitad corresponde a la copia que macOS prepara para la Neural Engine, con un primer arranque de unos 77 segundos y arranques posteriores de alrededor de 1 segundo.
 
-La innovacion tecnica documentada es la propia conversion y su validacion de fidelidad: frente al modelo original en FP32 ejecutado en el Neural Engine, la divergencia KL es de 0,0016 en WikiText-2, 0,0015 en Wikipedia en coreano y 0,0011 en conversaciones en ingles y coreano. El porcentaje de coincidencia en el token mas probable es del 98,3 %, 99,4 % y 98,9 % respectivamente. La model card remite a BENCHMARKS.md para la misma tabla frente al original en BF16. El repositorio asociado del autor es XylolabsInc/tensix-bfp-gptq.
+La model card documenta la fidelidad de la conversión frente al modelo original en FP32 midiendo divergencia KL y coincidencia del token más probable: 0,0016 y 98,3 % en WikiText-2, 0,0015 y 99,4 % en Wikipedia en coreano, y 0,0011 y 98,9 % en conversaciones en inglés y coreano. Existe una tabla equivalente frente al original en BF16 en BENCHMARKS.md del repositorio. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF/DPO) en el material disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a traves de Core ML, con acceso a `read` (procesado del prompt) y `logits` (distribucion de salida) para construir bucles de muestreo propios.
-- Ejecucion local en el Apple Neural Engine de chips Apple silicon, sin GPU dedicada.
-- Ventana de contexto de 4.096 tokens compartida entre prompt y respuesta, con velocidad y consumo estables hasta ese limite.
-- Uso mediante un script de referencia (`gemma.py`) y descarga con `huggingface_hub`.
-- Idiomas: no disponible; las evaluaciones publicadas cubren ingles y coreano.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
+- Generación de texto autoregresiva: la API expuesta (`Model` en `gemma.py`) ofrece `read` y `logits` para construir bucles de muestreo propios.
+- Instrucciones: el checkpoint deriva de la variante "-it", orientada a seguir instrucciones, aunque la model card no detalla capacidades específicas.
+- Multilingüismo parcial documentado en los benchmarks: inglés y coreano, con buena fidelidad frente al original en ambos casos.
+- Procesamiento de prompts de hasta 4.096 tokens combinados con la respuesta.
+- Ejecución en la Apple Neural Engine con bajo coste energético (0,50 J por token generado).
+- No se documentan en la información disponible: tool calling, soporte de agentes, modo de razonamiento explícito, visión ni audio en esta conversión concreta.
 
 ## Casos de uso
 
-- Asistentes locales en Mac para equipos de desarrollo: el modelo se ejecuta integramente en el Neural Engine con unos 18 GB de disco libre, lo que permite tener un asistente de texto privado en un portatil o Mac mini sin depender de la nube.
-- Preguntas y respuestas sobre documentacion tecnica corta: con 4.096 tokens de ventana compartida, cabe un prompt de contexto moderado y una respuesta, y el procesado del prompt a 541 tokens/s en un M4 reduce la espera inicial a unos pocos segundos.
-- Generacion de texto en aplicaciones de escritorio macOS: la libreria coreml y la API `Model` con `read` y `logits` facilitan integrar generacion en apps nativas con bucles de muestreo personalizados.
-- Procesamiento por lotes de textos cortos en local: el bajo consumo de 0,013 J por token en lectura de prompt y 0,50 J por token en generacion hace viable ejecutar muchas peticiones en un Mac mini con consumo energetico reducido.
-- Traduccion o redaccion en ingles y coreano: las evaluaciones de fidelidad del autor incluyen Wikipedia y conversaciones en coreano, lo que respalda el uso en esos idiomas.
-- Prototipado y evaluacion de modelos cuantizados: la tabla de divergencia KL frente al original en FP32 y BF16 permite usar este paquete como referencia para comparar tecnicas de cuantizacion en Apple silicon.
+- Asistentes de escritorio en Mac: ejecutar un chatbot local con contexto de 4.096 tokens en un Mac mini M4, manteniendo 11,8 tokens/s de generación sin nube y con un consumo de 0,50 J por token.
+- Aplicaciones macOS nativas con privacidad por diseño: integrar el paquete Core ML en apps que necesiten generación de texto sin enviar datos a un servidor, aprovechando la Neural Engine.
+- Procesado de prompts largos en local: los 541 tokens/s de lectura del prompt permiten clasificar, resumir o extraer información de documentos de hasta 4.096 tokens en menos de 10 segundos en el hardware de referencia.
+- Automatización de flujos en equipos de desarrollo: el script `gemma.py` y la API `read`/`logits` permiten integrar el modelo en scripts CLI para tareas como generación de resúmenes de commits o documentación técnica.
+- Experimentación académica con modelos cuantizados: las métricas de divergencia KL publicadas (0,0011-0,0016) facilitan reproducir estudios sobre degradación por cuantización en hardware heterogéneo.
+- Despliegue en parques de Mac corporativos: el arrastre offline de paquetes Core ML y el arranque en ~1 segundo tras la primera preparación simplifican la distribución de capacidades de texto en red interna.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente al modelo original en FP32 ejecutado en el Neural Engine (menor KL es mejor):
-
-| Texto | Divergencia KL | Coincidencia en el token mas probable |
+| Texto | Divergencia KL frente al original (FP32) | Mismo token más probable |
 |---|---:|---:|
 | WikiText-2 | 0,0016 | 98,3 % |
 | Wikipedia en coreano | 0,0015 | 99,4 % |
-| Conversaciones en ingles y coreano | 0,0011 | 98,9 % |
+| Conversaciones (inglés y coreano) | 0,0011 | 98,9 % |
 
-Velocidad y consumo en un Mac mini con chip M4:
+Medido en la Neural Engine; valores más bajos de KL son mejores. En un Mac mini con M4:
 
-| Tarea | Velocidad | Consumo |
+| Operación | Velocidad | Energía |
 |---|---:|---:|
-| Respuesta (generacion) | 11,8 tokens/s | 0,50 J por token |
+| Generación de respuesta | 11,8 tokens/s | 0,50 J por token |
 | Lectura de prompt | 541 tokens/s | 0,013 J por token |
 
-Ambas cifras se mantienen hasta los 4.096 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que BENCHMARKS.md contiene la misma tabla de fidelidad frente al original en BF16.
+Ambas cifras se mantienen hasta el máximo de 4.096 tokens. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Ejecucion en Apple silicon con macOS 15 o posterior; el destino es el Apple Neural Engine.
-- Disco: alrededor de 18 GB libres, la mitad para la copia que macOS prepara para el Neural Engine; el repositorio ocupa 8,4 GB.
-- Memoria: no disponible en la informacion proporcionada.
-- GPU recomendadas: no aplica una GPU dedicada; el rendimiento reportado corresponde a un Mac mini con chip M4.
-- Cabe en hardware de consumo de Apple (chips M-series), siempre que el modelo con macOS habilite el Neural Engine.
-- Despliegue: coremltools y el script `gemma.py` incluido en el repositorio, tras instalar `coremltools`, `numpy`, `tokenizers` y `huggingface_hub`.
-- Arranque: la primera ejecucion tarda unos 77 segundos mientras macOS prepara la copia para el Neural Engine; las siguientes, aproximadamente 1 segundo.
-- Latencia y throughput medidos en Mac mini M4: 541 tokens/s en lectura de prompt y 11,8 tokens/s en generacion, con 0,013 J y 0,50 J por token respectivamente.
+- Apple Silicon con macOS 15 o posterior; el despliegue documentado usa un Mac mini con M4.
+- Espacio en disco: aproximadamente 18 GB libres, de los cuales unos 8,4 GB son el repositorio y la mitad restante corresponde a la copia que prepara macOS para la Neural Engine.
+- No se ejecuta en GPUs NVIDIA o AMD ni en CPU no Apple: la librería es Core ML y los paquetes están pensados para la Apple Neural Engine.
+- Primer arranque: unos 77 segundos para preparar la copia; arranques posteriores: aproximadamente 1 segundo.
+- Despliegue: coremltools, numpy, tokenizers y huggingface_hub; ejemplo de uso con `python gemma.py`.
+- Rendimiento en M4: 541 tokens/s de lectura de prompt y 11,8 tokens/s de generación, con el consumo indicado en la sección de benchmarks. No hay datos para otros chips Apple (M1, M2, M3, Pro/Max/Ultra).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Rendimiento reportado | Licencia |
+| Modelo | Parámetros | Contexto | Plataforma | Licencia | Rendimiento en Neural Engine |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-E4B-it-CoreML | no disponible | 4.096 tokens | Core ML 8 bits | 541 tok/s lectura, 11,8 tok/s generacion en M4 | Apache-2.0 |
-| google/gemma-4-E4B-it (original) | no disponible | no disponible | no disponible | Referencia FP32/BF16 para las metricas de fidelidad | no disponible |
-| Otros modelos cuantizados para Apple silicon | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gemma-4-E4B-it-CoreML | no disponible (base E4B) | 4.096 tokens | Apple Silicon / Neural Engine | Apache-2.0 | 11,8 tokens/s en M4; KL 0,0011-0,0016 frente al original |
+| google/gemma-4-E4B-it (original) | no disponible (E4B) | no disponible | GPU/CPU (BF16/FP32) | Apache-2.0 | no disponible |
+| Otras conversiones Core ML de modelos de ~4B | no disponible | no disponible | Apple Silicon | variable | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa con alternativas concretas de la misma categoria.
+No se dispone de información sobre otros modelos comparables en Core ML con la que contrastar datos concretos.
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto queda fijada en 4.096 tokens compartidos entre prompt y respuesta; no sirve para tareas que requieran prompts o salidas mas largas.
-- Solo se ejecuta en Apple silicon con macOS 15 o posterior y Neural Engine; no es portable a GPUs NVIDIA/AMD ni a Linux o Windows mediante las herramientas documentadas.
-- Requiere unos 18 GB libres de disco, el doble del tamano del repositorio, por la copia que prepara macOS para el Neural Engine.
-- Las metricas de fidelidad demuestran cercania al original, no calidad absoluta de la generacion; como cualquier modelo de lenguaje, puede alucinar o producir texto incorrecto.
-- Idiomas: no hay lista oficial de idiomas soportados; la evidencia de fidelidad se limita a ingles y coreano.
-- No se documentan capacidades de tool calling, agentes, vision ni razonamiento extendido en esta publicacion.
-- Licencia Apache-2.0, la misma que el modelo original; consultar LICENSE y NOTICE del repositorio y las condiciones del modelo base google/gemma-4-E4B-it antes de uso comercial.
-- No se detallan sesgos conocidos en la informacion disponible.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Solo se ejecuta en Apple Silicon con macOS 15 o posterior: no es portable a CUDA, ROCm ni CPU convencional.
+- Ventana limitada a 4.096 tokens combinando prompt y respuesta, lo que restringe casos de conversación multi-turno larga o documentos extensos.
+- Solo incluye el modelo de texto de gemma-4-E4B-it: cualquier capacidad multimodal del original queda fuera de esta conversión.
+- Idiomas oficiales no declarados en los metadatos; las métricas publicadas cubren inglés y coreano, y no hay evidencia sobre otros idiomas.
+- La cuantización a 8 bits y el formato Core ML introducen una pequeña deriva respecto al original (KL de hasta 0,0016 y coincidencia no total del token más probable), relevante en tareas sensibles a la precisión exacta.
+- Ocupa 18 GB en disco contando la copia de macOS, y el primer arranque tarda alrededor de 77 segundos.
+- Como modelo generativo, mantiene el riesgo habitual de alucinación; no hay en la información disponible estudios de mitigación específicos para esta conversión.
+- No se documentan en la información disponible políticas de seguridad, sesgos conocidos ni restricciones adicionales de uso comercial más allá de la licencia Apache-2.0.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-CoreML
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-it-CoreML
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio del autor para el pipeline de cuantizacion (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (tabla de fidelidad frente al original en BF16, referenciada en la model card)
-- LICENSE y NOTICE dentro del repositorio del modelo
-- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-e4b-it-coreml/
+- Repositorio con utilidades y assets del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de fidelidad (BENCHMARKS.md) y licencia (LICENSE, NOTICE): disponibles en el propio repositorio de Hugging Face.

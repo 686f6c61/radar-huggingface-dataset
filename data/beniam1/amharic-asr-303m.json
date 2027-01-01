@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Fine-tuned Models for beniam1/amharic-asr-303m - Hugging Face",
+      "url": "https://huggingface.co/models?other=base_model%3Afinetune%3Abeniam1%2Famharic-asr-303m",
+      "snippet": "vor 2 Tagen ... Edit Models filters. Main; Tasks; Libraries; Languages; Licenses; Other 1. Model Tree. Reset. beniam1/amharic-asr-303m."
+    }
+  ]
 }

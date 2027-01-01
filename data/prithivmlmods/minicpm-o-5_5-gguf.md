@@ -2,93 +2,111 @@
 
 ## Resumen
 
-MiniCPM-o-5_5-GGUF es la reproducción en formato GGUF de MiniCPM-o 5.5, un modelo omni-modal de tipo agente desarrollado por OpenBMB. Se trata de un modelo MoE de 35B parámetros totales con 3B activos (35B-A3B) que procesa de forma nativa vídeo y audio en directo (full-duplex) mientras habla, razona y ejecuta herramientas. Esta variante concreta, publicada por prithivMLmods, contiene únicamente los pesos del LLM en GGUF y el proyector de visión (mmproj), y se distribuye como cuantización para inferencia local con llama.cpp o llama.cpp-omni.
+MiniCPM-o-5_5 es un modelo omnicanal y agéntico de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (35B-A3B), desarrollado por OpenBMB y distribuido bajo licencia Apache 2.0. Su rasgo diferencial es que funciona como un agente full-duplex nativo: procesa de forma simultánea flujos de vídeo y audio en directo mientras habla, razona y ejecuta herramientas, con capacidad de adaptación a interrupciones en tiempo real.
 
-Su relevancia reside en que combina razonamiento multimodal con capacidad de agente en tiempo real y, según los datos de la ficha, ofrece un rendimiento en benchmarks omni-modales full-duplex por encima de modelos como Doubao-Seed-Realtime-1.0, GPT-Live-1 o Gemini 4 Live en el rango de menos de 100B parámetros. Incluye cuantizaciones desde Q3_K_S (15,2 GB) hasta BF16 (69,4 GB), además de una variante NVFP4 de 22,5 GB orientada a GPU Blackwell. La licencia Apache 2.0 facilita su uso comercial y la integración en infraestructura propia.
+Este repositorio, mantenido por prithivMLmods, contiene los archivos GGUF del modelo de lenguaje y del proyector de visión en múltiples niveles de cuantización, desde NVFP4 (22,5 GB) hasta BF16 completo (69,4 GB), pasando por IQ3, Q3, Q4 y Q5. Esto permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta aceleradores NVIDIA Blackwell, usando llama.cpp, vLLM, SGLang o minicpmo-serve.
 
-## Especificaciones técnicas
+La relevancia actual radica en que combina un modelo multimodal de 35B bajo licencia permisiva con soporte nativo de streaming omnicanal y agentes multi-paso, además de optimizaciones como Lookahead Expert Scheduling 2.0 que reducen el uso de memoria un 82% (de 42,4 a 7,58 GiB) y la latencia P95 de decisión por fotograma de 2,28 s a 0,88 s, habilitando ejecución local en dispositivos como un iPad M4.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), 35B-A3B, omni-modal (LLM + proyector de visión) |
-| Parámetros totales | 34.660.018.976 (~34,7B según metadatos del Hub) |
-| Parámetros activos | ~3B (denominación A3B) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con codificador de visión, paradigma OmniAgent-Flow con multiplexación por división temporal |
+| Parametros totales | 34.660.018.976 (35B) |
+| Parametros activos | aproximadamente 3B (designación 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q5_1, Q6_K, Q8_0, NVFP4; proyector mmproj en bf16 y q8_0 |
+| Tipos de cuantizacion | NVFP4, BF16, IQ3_S, IQ3_XS, IQ3_XXS, Q3_K_L, Q3_K_M, Q3_K_S, Q4_K_M, Q4_K_S, Q4_K_XL, Q5_1, Q5_K_M, Q5_K_S, Q5_K_XL; el modelo base ofrece también GPTQ y AWQ |
 | Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el modelo base también se distribuye en BF16, GPTQ y AWQ) |
+| Formato de pesos | GGUF (safetensors, GPTQ y AWQ en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 35B parámetros con 3B activos, diseñado como agente omni-modal full-duplex. Emplea el paradigma OmniAgent-Flow, que mediante multiplexación por división temporal intercala percepción, generación de voz, razonamiento y llamadas a herramientas en una línea temporal unificada con adaptación a barge-in (interrupción) en tiempo real. Se acompaña del paradigma DuFlex para políticas de turn-taking configurable y de CPM-o Desktop para ejecución asíncrona en primer y segundo plano junto a agentes externos como Codex y Claude Code.
+El modelo sigue una arquitectura Mixture-of-Experts multimodal construida sobre el paradigma OmniAgent-Flow, que emplea multiplexación por división temporal para intercalar percepción, generación de habla, razonamiento y llamadas a herramientas en una línea temporal unificada con adaptación a interrupciones (barge-in) en tiempo real. El paradigma DuFlex aporta políticas de turno de palabra orientables (steerable turn-taking), y el componente CPM-o Desktop permite ejecución asíncrona en primer y segundo plano con agentes externos como Codex y Claude Code. El repositorio GGUF incluye el modelo de lenguaje y el proyector de visión; el resto de proyectores (por ejemplo, audio) deben obtenerse del repositorio fuente del modelo.
 
-No se han detallado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La innovación técnica destacada en la model card es Lookahead Expert Scheduling 2.0 (LES 2.0) para despliegue en dispositivo, que reduce la huella de memoria un 82% (de 42,4 a 7,58 GiB) y la latencia P95 a nivel de frame de 2,28 s a 0,88 s, permitiendo ejecución full-duplex en un iPad con M4. Se incluye además un modelo draft especulativo VL-only opcional denominado DSpark.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. Se menciona la existencia de un modelo borrador especulativo opcional para visión (DSpark) que sugiere soporte de decodificación especulativa en la versión base. Los metadatos del repositorio citan los artículos arXiv 2604.27393, 2509.18154 y 2408.01800 como referencias, y mencionan optimizaciones propias como Lookahead Expert Scheduling 2.0 (LES 2.0), que reduce la huella de memoria un 82% (de 42,4 a 7,58 GiB) y la latencia P95 de decisión por fotograma de 2,28 s a 0,88 s.
 
 ## Capacidades
 
-- Procesamiento omni-modal full-duplex: vídeo y audio en directo simultáneamente con generación de voz, razonamiento y ejecución de herramientas.
-- Generación de texto y razonamiento multi-paso (tag de razonamiento en el pipeline, según tags "reasoning").
-- Comprensión de imágenes y vídeo (pipeline image-text-to-text, visión a través del proyector mmproj).
-- Llamada a herramientas (tool calling) y flujo de agentes, con soporte para agentes externos como Codex y Claude Code.
-- Turn-taking configurable (DuFlex) y adaptación a barge-in en tiempo real.
-- Multilingüismo en inglés y chino.
-- Compatibilidad con Transformers (>=5.27.0), minicpmo-serve (WebSocket /v1/realtime), vLLM / vLLM-Omni, SGLang-Omni y llama.cpp / llama.cpp-omni.
+- Generación de texto y razonamiento multimodal a partir de imagen y texto (pipeline image-text-to-text).
+- Procesamiento omnicanal full-duplex: vídeo y audio en directo mientras genera respuestas, razona y ejecuta herramientas de forma simultánea.
+- Agente multi-paso con soporte de llamadas a herramientas y adaptación a interrupciones en tiempo real (barge-in).
+- Políticas de turno de palabra configurables mediante el paradigma DuFlex.
+- Capacidades de compresión y cuantización multiplataforma (GGUF, GPTQ, AWQ, NVFP4) con compatibilidad con llama.cpp, vLLM, SGLang y Transformers.
+- Soporte multilingüe limitado a inglés y chino.
+- Ejecución local en hardware de consumo y aceleradores Blackwell mediante formatos NVFP4.
+- Capacidades de razonamiento (etiquetas think) según los metadatos del repositorio.
 
 ## Casos de uso
 
-- Asistente de atención al cliente en vídeo o voz: el modelo gestiona conversaciones full-duplex con percepción de audio y vídeo en directo, interrumpiendo y respondiendo en tiempo real, adecuado para soporte presencial o por videollamada.
-- Agente local de escritorio: integrado con CPM-o Desktop y agentes externos, ejecuta tareas en primer y segundo plano con llamadas a herramientas, útil en automatización de flujos de trabajo.
-- Comprensión de vídeo en producción: permite resumir, describir o etiquetar contenido audiovisual usando la ventana de contexto y el proyector de visión.
-- Sistemas de accesibilidad en tiempo real: procesa audio y vídeo para generar descripciones e interacción con baja latencia (0,88 s P95 a nivel de frame según datos del fabricante).
-- Inferencia en dispositivo: con LES 2.0 y cuantizaciones Q3/Q4 puede ejecutarse en hardware de borde como un iPad M4, para aplicaciones sin conexión.
-- Despliegue en servidores con GPU: usando vLLM, SGLang-Omni o llama-server con la cuantización NVFP4 en GPU Blackwell, para servicios de agente omni-modal de alto throughput.
+- Asistentes conversacionales en tiempo real con vídeo y audio: el modelo puede mantener conversaciones full-duplex con interrupciones naturales, adecuado para interfaces de voz y videollamadas por su adaptación a barge-in en tiempo real.
+- Agentes de automatización de escritorio: mediante CPM-o Desktop y la integración con agentes externos como Codex o Claude Code, permite coordinar tareas en primer y segundo plano como programación o gestión de archivos.
+- Atención al cliente multimodal: gestión de conversaciones multi-turno con contexto visual (capturas, documentos, stream de vídeo) y llamadas a herramientas para consultas de estado o reservas.
+- Análisis de vídeo en directo y moderación de contenido: la arquitectura omnicanal permite procesar flujos de vídeo y audio simultáneos para detección de eventos, transcripción y generación de alertas.
+- Despliegue en dispositivos locales y edge: las optimizaciones LES 2.0 y el formato NVFP4 permiten inferencia en hardware de consumo (incluido un iPad M4 según la model card), útil para aplicaciones offline con requisitos de privacidad.
+- Asistente de accesibilidad y traducción visual en tiempo real: el soporte de inglés y chino junto con el procesamiento de vídeo posibilita descripción de escenas o traducción simultánea.
+- Orquestación de pipelines agénticos de código: integración con agentes como Claude Code o Codex para generar, revisar o ejecutar código con tool calling desde un modelo open-weights.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MiniCPM-o 5.5 | Referencia comparada | Valor de referencia |
-|---|---|---|---|
-| Omni-StreamingEval (full-duplex, <100B) | 76,6 | Doubao-Seed-Realtime-1.0 | 61,5 |
-| FDB v1.5 | 86,4 | GPT-Live-1 | 80,1 |
-| FDB v3 | 60,0 | Gemini 4 Live | 59,0 |
+| Benchmark | MiniCPM-o 5.5 | Referencia comparada |
+|---|---|---|
+| Omni-StreamingEval | 76,6 | Doubao-Seed-Realtime-1.0: 61,5 |
+| FDB v1.5 | 86,4 | GPT-Live-1: 80,1 |
+| FDB v3 | 60,0 | Gemini 4 Live: 59,0 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este modelo.
+Los datos anteriores corresponden a benchmarks omnicanales full-duplex entre modelos de menos de 100.000 millones de parámetros, según la model card. No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de los ficheros GGUF: desde 15,2 GB (Q3_K_S) hasta 69,4 GB (BF16), más mmproj de 1,12 GB (bf16) o 733 MB (q8_0).
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero más el estado de contexto y buffers; para Q4_K_M (~21,2 GB) se requiere en torno a 24 GB de VRAM, y para NVFP4 (22,5 GB) en torno a 24 GB, con soporte hardware FP4.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, probada según la ficha con llama-cli), RTX 50-series, B200 y B300 para NVFP4; para BF16 se necesitan GPU de 80 GB o más (H100/A100-80GB).
-- En consumer GPU: las cuantizaciones Q3 y Q4 caben en GPU de 24 GB (RTX 4090, RTX 3090); las Q5 y superiores requieren más memoria.
-- Opciones de despliegue: llama.cpp / llama.cpp-omni (llama-cli, llama-server), vLLM / vLLM-Omni, SGLang-Omni, minicpmo-serve (WebSocket /v1/realtime), Transformers >=5.27.0.
-- Latencia: P95 a nivel de frame de 0,88 s con LES 2.0 (frente a 2,28 s sin él, según el fabricante); throughput no disponible.
+- VRAM estimada para inferencia (solo pesos del LLM y proyector de visión):
+  - IQ3_XXS: 13,7 GB
+  - IQ3_XS: 14,5 GB
+  - Q3_K_S: 15,2 GB
+  - IQ3_S: 15,3 GB
+  - Q3_K_M: 16,8 GB
+  - Q3_K_L: 18,2 GB
+  - Q4_K_S: 19,9 GB
+  - Q4_K_M: 21,2 GB
+  - Q4_K_XL: 21,7 GB
+  - NVFP4: 22,5 GB
+  - Q5_K_S: 24 GB
+  - Q5_K_M: 24,7 GB
+  - Q5_K_XL: 25,2 GB
+  - Q5_1: 26,1 GB
+  - BF16: 69,4 GB
+- GPU recomendadas: NVIDIA Blackwell (RTX Pro 6000, serie RTX 50, B200, B300) para NVFP4; GPUs de gran capacidad de VRAM (A100 80 GB, H100) para BF16. Compatibilidad declarada también con Huawei Ascend, Intel, MetaX y Houmo AI.
+- Cabe en GPU de consumo: sí, en cuantizaciones IQ3 (a partir de 13,7 GB, aptas para GPUs de 16 GB) y Q4 (a partir de 19,9 GB, aptables para GPUs de 24 GB). La model card indica ejecución local full-duplex en M4 iPad con LES 2.0 (7,58 GiB de huella de memoria).
+- Opciones de despliegue: Transformers (>=5.27.0), vLLM / vLLM-Omni, SGLang-Omni, llama.cpp / llama.cpp-omni, llama-server, minicpmo-serve (WebSocket /v1/realtime) y text-generation-inference.
+- Latencia y throughput: P95 de decisión por fotograma de 0,88 s con LES 2.0 frente a 2,28 s sin él. No se han publicado cifras de throughput de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento full-duplex | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-o 5.5 (esta ficha) | 35B-A3B MoE | no disponible | Omni-StreamingEval 76,6; FDB v1.5 86,4; FDB v3 60,0 | Apache 2.0 | HF, GGUF, BF16, GPTQ, AWQ |
-| Doubao-Seed-Realtime-1.0 | no disponible | no disponible | Omni-StreamingEval 61,5 | no disponible | servicio propietario |
-| GPT-Live-1 | no disponible | no disponible | FDB v1.5 80,1 | no disponible | servicio propietario |
-| Gemini 4 Live | no disponible | no disponible | FDB v3 59,0 | no disponible | servicio propietario |
+| MiniCPM-o 5.5 | 35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Vídeo, audio, imagen y texto full-duplex | GGUF, BF16, GPTQ, AWQ |
+| Doubao-Seed-Realtime-1.0 | no disponible | no disponible | propietaria (referencia en benchmark) | omnicanal tiempo real | no disponible |
+| GPT-Live-1 | no disponible | no disponible | propietaria (referencia en benchmark) | omnicanal tiempo real | no disponible |
+| Gemini 4 Live | no disponible | no disponible | propietaria (referencia en benchmark) | omnicanal tiempo real | no disponible |
 
-Los datos de parámetros, contexto y disponibilidad de los modelos de referencia no se detallan en la información disponible; los valores de rendimiento son los citados en la model card del modelo.
+Los tres modelos de comparación aparecen únicamente como referencias en los benchmarks de la model card; no se dispone de sus especificaciones detalladas ni de sus pesos.
 
 ## Limitaciones y advertencias
 
-- Idioma: la ficha solo declara soporte de inglés y chino; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no disponible en la información, por lo que no se puede asegurar su comportamiento en conversaciones largas.
-- Riesgo de alucinación inherente a modelos de razonamiento multimodal; conviene validar salidas en producción.
-- Requiere versiones específicas de software: Transformers >=5.27.0, llama.cpp-omni o vLLM-Omni para capacidades full-duplex.
-- La cuantización NVFP4 solo es aprovechable en hardware Blackwell con soporte FP4; en otras GPU su rendimiento no está garantizado.
-- Este repositorio contiene solo los pesos del LLM y el proyector de visión; para otras modalidades y variantes GGUF debe consultarse el repositorio del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero no se detallan condiciones adicionales sobre datos de entrenamiento en la información disponible.
-- El repositorio es reciente (creado 2026-12-29) y cuenta con 0 descargas en el momento de redactar la ficha; se recomienda verificar integridad de pesos y compatibilidad antes de producción.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- No se dispone de datos sobre longitud de contexto, sesgos conocidos ni tasas de alucinación.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base incluye componentes o paradigmas propietarios mencionados (CMP-o Desktop, DuFlex) cuyo empaquetado no está detallado en este repositorio.
+- Este repositorio GGUF contiene solo el LLM y el proyector de visión; el resto de proyectores (audio, etc.) y variantes deben obtenerse del repositorio oficial openbmb/MiniCPM-o-5_5-gguf, por lo que el despliegue completo requiere consultar dos fuentes.
+- Requiere Transformers >= 5.27.0 para la versión de referencia; puede haber incompatibilidades con versiones anteriores.
+- El tamaño total del repositorio es de 482,5 GB, lo que exige planificar el almacenamiento y descargar únicamente las variantes necesarias.
+- Las cuantizaciones IQ3 y Q3 sacrifican calidad; para producción se recomienda Q4_K_M como mínimo, según la propia model card.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/prithivMLmods/MiniCPM-o-5_5-GGUF
+- Hugging Face: https://huggingface.co/prithivMLmods/MiniCPM-o-5_5-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5
-- Repositorio GGUF oficial con otras variantes y proyectores: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
-- Referencias citadas en la ficha: arxiv:2604.27393, arxiv:2509.18154, arxiv:2408.01800
-- Repositorio de llama.cpp: no disponible en la información proporcionada.
+- Repositorio GGUF oficial del modelo base: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+- Artículo arXiv 2604.27393: https://arxiv.org/abs/2604.27393
+- Artículo arXiv 2509.18154: https://arxiv.org/abs/2509.18154
+- Artículo arXiv 2408.01800: https://arxiv.org/abs/2408.01800

@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-Faithful-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo abacusai/Llama-3.3-70B-Instruct-Faithful, un ajuste fino de Llama-3.3-70B-Instruct de Meta orientado a tareas de sumarizacion fiel y reduccion de alucinaciones. El modelo base fue desarrollado por Abacus.AI y este repositorio ha sido cuantizado por mradermacher para su uso con llama.cpp y entornos compatibles.
+Llama-3.3-70B-Instruct-Faithful-GGUF es la version cuantizada en formato GGUF del modelo abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful, un ajuste fino de Llama 3.3 70B Instruct de Meta orientado a resumen fiel y a la reduccion de alucinaciones. El encargado de las cuantizaciones es mradermacher, que publica una coleccion de archivos GGUF estaticos de distintos niveles de precision (de Q2_K a Q8_0) para facilitar la ejecucion local con llama.cpp y herramientas compatibles.
 
-El modelo hereda la arquitectura transformer densa de Llama-3.3-70B-Instruct, con aproximadamente 70.553 millones de parametros y ventana de contexto de 128.000 tokens (segun la especificacion de Llama 3.3, aunque la model card de esta ficha no la detalla explicitamente). Su proposito principal es generar resumenes que se mantengan fieles al texto fuente, evaluado mediante la metrica DIAL, y reducir la tasa de afirmaciones no sustentadas en el documento original.
+El modelo hereda la arquitectura transformer de Llama 3.3 con 70.553.706.560 parametros totales y fuente abierta bajo licencia llama3.3. Su relevancia radica en que es una cuantizacion lista para produccion de un modelo de 70B pensado especificamente para tareas de resumen con faithfulness, publicada de forma continua y con 5.524 descargas en el Hub.
 
-Es relevante porque ofrece una alternativa cuantizada y desplegable localmente de un modelo de 70B especializado en fidelidad, lo que permite ejecutar tareas de sumarizacion y analisis documental en infraestructura propia con distintos niveles de compromiso entre calidad y requisitos de memoria (desde 26,5 GB en Q2_K hasta 75,1 GB en Q8_0).
+El pipeline declarado es summarization, el idioma soportado es ingles y los archivos GGUF cubren desde 26,5 GB (Q2_K) hasta 75,1 GB (Q8_0), lo que permite desplegarlo en hardware de consumo o servidores con GPU de distinta capacidad. El repositorio cuenta con 481,3 GB en total, incluyendo los archivos de todas las variantes cuantizadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Llama 3.3) |
+| Arquitectura | Transformer (Llama 3.3) |
 | Parametros totales | 70.553.706.560 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (Llama 3.3 base: 128.000 tokens) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; tambien variantes imatrix en repositorio separado |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, x-f16 |
+| Idiomas soportados | en |
 | Licencia | llama3.3 |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.3-70B-Instruct, un transformer denso de 70.553 millones de parametros desarrollado por Meta. Sobre esa base, Abacus.AI realizo un ajuste fino especifico para mejorar la fidelidad en tareas de sumarizacion y reducir alucinaciones, evaluado con la metrica DIAL (Dialogue-based Assessment of Faithfulness). Los detalles concretos del dataset de ajuste, el numero de tokens de entrenamiento y si se emplearon tecnicas de RLHF o DPO adicionales no estan disponibles en la informacion proporcionada.
+El modelo base presenta la arquitectura transformer de Llama 3.3 con 70.553.706.560 parametros totales en pesos completos segun los metadatos del Hub. La cuantizacion se ha realizado con quantize_version 2, output_tensor_quantised 1 y convert_type hf, partiendo de los pesos en formato Hugging Face de abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful.
 
-Este repositorio concreto no contiene un modelo nuevo, sino cuantizaciones estaticas del modelo ajustado de Abacus.AI, generadas con el flujo de conversion de mradermacher (quantize_version 2, output_tensor_quantised). Se ofrecen once variantes de cuantizacion en el repositorio principal y un repositorio independiente con cuantizaciones ponderadas/imatrix (sufijo i1) que suelen ofrecer mejor calidad por tamano que las cuantizaciones estaticas equivalentes.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF, DPO o dial. El autor incluye la etiqueta dial y describe el ajuste como enfocado a summarization, faithfulness y reduccion de hallucination, pero sin proporcionar cifras de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo instruct.
-- Sumarizacion fiel de documentos, con enfasis en reducir afirmaciones no sustentadas en la fuente.
-- Reduccion de alucinaciones en tareas de resumen, objetivo principal del ajuste fino.
-- Razonamiento y comprension de textos largos (heredado de Llama 3.3).
-- Soporte de conversaciones multi-turno (tag "conversational").
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Capacidades de codigo, matematicas y tool calling heredadas de Llama 3.3-70B-Instruct, aunque no se documentan de forma especifica en esta model card.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto y conversacion multi-turno.
+- Resumen (summarization) con enfasis en faithfulness y reduccion de alucinaciones.
+- Razonamiento y generacion de codigo heredados de Llama 3.3 Instruct (no verificable con los datos disponibles).
+- Soporte de tool calling / function calling no documentado en la informacion disponible.
+- Capacidades multilingues limitadas al ingles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Sumarizacion de informes extensos con control de fidelidad: el ajuste especifico en faithfulness permite generar resumenes de documentos largos reduciendo el riesgo de introducir datos no presentes en el original, lo que resulta adecuado para informes legales, financieros o tecnicos donde la exactitud es critica.
-- Analisis de documentacion regulatoria o contractual: el modelo puede condensar contratos y normativas manteniendo trazabilidad hacia el texto fuente, gracias a su entrenamiento orientado a reducir alucinaciones y su ventana de contexto amplia heredada de Llama 3.3.
-- Resumen de articulos cientificos y literatura tecnica: util para investigadores que necesitan sintesis rapidas de papers en ingles sin perder fidelidad a los resultados reportados.
-- Generacion de resumenes de actas o transcripciones de reuniones: el caracter conversacional del modelo permite procesar dialogos multi-turno y producir resumenes estructurados.
-- Despliegue local en entornos con requisitos de privacidad: las cuantizaciones GGUF permiten ejecutar el modelo en infraestructura propia (desde Q4_K_M con ~42,6 GB) sin enviar documentos sensibles a servicios en la nube.
-- Integracion en pipelines de procesamiento documental: mediante llama.cpp o servidores compatibles con la API de OpenAI, el modelo puede insertarse en flujos automatizados de clasificacion y resumen de documentos en ingles.
-- Evaluacion comparativa de fidelidad en investigacion: el modelo sirve como referencia para estudiar tecnicas de reduccion de alucinaciones en tareas de sumarizacion, usando DIAL como metrica.
+- Resumen de documentos largos: el modelo destaca en summarization fiel, por lo que es adecuado para resumir informes, actas o articulos manteniendo la fidelidad al texto fuente.
+- Reduccion de alucinaciones en pipelines de generacion: util como modelo de verificacion o generacion anclada en tareas donde la fidelidad es critica.
+- Despliegue local en hardware de consumo: las variantes Q4_K_S (40,4 GB) y Q4_K_M (42,6 GB) caben en configuraciones tipo RTX 4090 o A6000 con offloading y permiten ejecucion privada sin dependencias cloud.
+- Inferencia en servidores: las variantes Q8_0 y Q6_K ofrecen la maxima calidad para produccion en GPUs de 80 GB.
+- Prototipado con llama.cpp u Ollama: los archivos GGUF permiten pruebas rapidas de evaluacion de calidad frente a la version completa.
+- Evaluacion comparativa de cuantizaciones: la coleccion completa (Q2_K a Q8_0) permite medir el impacto de la cuantizacion sobre la fidelidad de los resumenes.
 
 ## Benchmarks y rendimiento
 
@@ -54,53 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (tamano de archivo como referencia minima, mas overhead de contexto KV):
-  - Q2_K: 26,5 GB (calidad reducida, no recomendado para produccion)
-  - Q3_K_S: 31,0 GB
-  - Q3_K_M: 34,4 GB (nota del autor: calidad inferior)
-  - Q3_K_L: 37,2 GB
-  - IQ4_XS: 38,4 GB
-  - Q4_K_S: 40,4 GB (recomendado, rapido)
-  - Q4_K_M: 42,6 GB (recomendado, rapido)
-  - Q5_K_S: 48,8 GB
-  - Q5_K_M: 50,0 GB
-  - Q6_K: 58,0 GB (muy buena calidad)
-  - Q8_0: 75,1 GB (mejor calidad)
-- GPU recomendadas: no disponibles de forma explicita en la informacion; por tamano, las cuantizaciones Q4 requieren GPUs con 48 GB o mas (A6000, A100 80GB, H100) o configuraciones multi-GPU. Las variantes Q2_K y Q3_K_S podrian caber en GPUs de 32 GB con contexto corto.
-- No cabe en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) en ninguna cuantizacion, salvo con offloading parcial a CPU y contexto muy reducido.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con la API de OpenAI, y cualquier runtime que soporte GGUF. El tag "endpoints_compatible" indica compatibilidad con endpoints tipo Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor marca Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality", sin cifras concretas.
+- VRAM estimada: de 26,5 GB (Q2_K) a 75,1 GB (Q8_0) solo para los pesos; para Q4_K_S y Q4_K_M se estiman 40,4 GB y 42,6 GB respectivamente.
+- GPU recomendadas: A100/H100 80 GB para Q8_0 y Q6_K; A6000 48 GB o doble RTX 4090 para Q4_K_M/Q5_K_M; RTX 4090 unica con offloading para cuantizaciones Q3_K_L e inferiores.
+- Cabe en consumer GPU: si, con cuantizaciones Q2_K, Q3_K y Q4_K_S, aunque con offloading parcial en modelos de 24 GB.
+- Opciones de despliegue: llama.cpp y sus bindings (Ollama, LM Studio, text-generation-webui), y servidores compatibles con GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.3-70B-Instruct-Faithful-GGUF (este) | 70,5B | No disponible (base: 128k) | Sumarizacion fiel, reduccion de alucinaciones | llama3.3 | GGUF, 11 cuantizaciones |
-| abacusai/Llama-3.3-70B-Instruct-Faithful (base) | 70,5B | No disponible (base: 128k) | Sumarizacion fiel | llama3.3 | Pesos originales HF |
-| Llama-3.3-70B-Instruct (Meta) | 70,5B | 128k | Modelo general instruct | llama3.3 | Pesos originales y multiples cuantizaciones |
-| mradermacher/Llama-3.3-70B-Instruct-Faithful-i1-GGUF | 70,5B | No disponible | Sumarizacion fiel (cuantizaciones imatrix) | llama3.3 | GGUF con cuantizaciones ponderadas |
+| Llama-3.3-70B-Instruct-Faithful-GGUF | 70.553.706.560 | no disponible | GGUF | llama3.3 | Hugging Face (5.524 descargas) |
+| abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful | no disponible | no disponible | safetensors (HF) | llama3.3 | Hugging Face |
+| Llama-3.3-70B-Instruct | no disponible | no disponible | safetensors, GGUF (terceros) | llama3.3 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas entre estas variantes.
+La comparativa detallada de rendimiento frente a estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y orientado al ingles; el soporte multilingue no esta garantizado.
-- Aunque el ajuste busca reducir alucinaciones, persiste el riesgo de generar afirmaciones no sustentadas, especialmente con cuantizaciones agresivas (Q2_K, Q3).
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_M segun el propio autor) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
-- La licencia llama3.3 impone restricciones de uso comercial y requiere aceptar los terminos de la licencia de Llama 3.3 de Meta; es necesario revisar las condiciones antes de desplegar en produccion.
-- El repositorio ocupa 481,3 GB en total; descargar todas las cuantizaciones no es necesario, pero conviene seleccionar una sola variante.
-- La longitud de contexto no se detalla en esta model card; debe verificarse en la documentacion del modelo base antes de asumir 128.000 tokens.
-- No se documentan capacidades de tool calling, agentes o vision en esta ficha, aunque puedan existir en el modelo base; conviene validarlas empiricamente.
-- El modelo es de 70B, lo que excluye su ejecucion en GPUs de consumo sin offloading y contexto reducido.
+- Modelo unicamente en ingles; el rendimiento en castellano no esta garantizado.
+- La cuantizacion puede introducir degradacion de calidad en tareas de faithfulness; las variantes Q3_K_M y Q2_K estan marcadas como de calidad inferior por el autor.
+- Riesgo de alucinacion residual pese al ajuste orientado a fidelidad.
+- Licencia llama3.3 con restricciones de uso comercial: es necesario revisar los terminos de la licencia community de Llama 3.3.
+- No se proporcionan datos de entrenamiento, longitud de contexto ni benchmarks; la evaluacion en produccion requiere pruebas propias.
+- Tamanos de archivo de 26,5 a 75,1 GB implican requisitos de almacenamiento y VRAM elevados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Llama-3.3-70B-Instruct-Faithful-GGUF
-- Modelo base: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful
-- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Llama-3.3-70B-Instruct-Faithful-i1-GGUF
-- Pagina de descarga y vision general: https://hf.tst.eu/model#Llama-3.3-70B-Instruct-Faithful-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Hugging Face: https://huggingface.co/mradermacher/Llama-3.3-70B-Instruct-Faithful-GGUF
+- Modelo base: https://huggingface.co/abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful
+- Variantes i1/imatrix: https://huggingface.co/mradermacher/Llama-3.3-70B-Instruct-Faithful-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Llama-3.3-70B-Instruct-Faithful-GGUF
 - Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor: https://www.nethype.de/
+- Referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -1,119 +1,109 @@
 # ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF
 
 ## Resumen
-Este repositorio publica una cuantizacion GGUF en formato IQ4_XS del modelo `gemma-4-E4B-it-ultra-uncensored-heretic`, un derivado "abliterated/uncensored" del `google/gemma-4-E4B-it`. Lo mantiene el usuario `ggufvault` y esta orientado a inferencia local en runtime de llama.cpp (Ollama, LM Studio, Jan, Open WebUI) y a entornos compatibles con transformers. El modelo base pertenece a la familia Gemma 4 de Google, con arquitectura `Gemma4ForConditionalGeneration` y alrededor de 8.000 millones de parametros segun la model card.
 
-El principal interes practico de esta ficha es que combina un modelo multimodal (image-text-to-text / any-to-any, con capacidad de vision y audio segun los benchmarks reportados) con una cuantizacion compacta IQ4_XS de tipo imatrix, disenada para reducir la huella de memoria manteniendo protegidos los tensores de embeddings y salida en Q8_0. La variante "uncensored/heretic" reduce drasticamente la tasa de rechazos respecto al modelo original (3/100 frente a 99/100 segun los datos de la model card), a costa de un pequeno desplazamiento de distribucion (KL de 0,0076).
+Esta ficha describe `ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF`, una reedición cuantizada en formato GGUF (variante `IQ4_XS` con calibración mediante imatrix) del modelo `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic`, que a su vez es una modificación de tipo «abliterated/uncensored» del modelo multimodal `google/gemma-4-E4B-it`. La publicación corre a cargo del usuario `ggufvault` y está pensada para ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-Es relevante ahora porque permite desplegar localmente un modelo multimodal de ~8B con contexto largo (los benchmarks del base reportan pruebas a 128k con MRCR v2), sin recurrir a APIs, y con la flexibilidad de un modelo sin capa de rechazo. La licencia declarada es Apache 2.0.
+El modelo base emplea la arquitectura `Gemma4ForConditionalGeneration`, maneja entradas de texto, imagen y audio (`any-to-any`, `image-text-to-text`) y dispone de unos 7,5 mil millones de pesos según los metadatos del Hub (la model card declara 8,00B). La cuantización `IQ4_XS` reduce el tamaño del repositorio a 5,9 GB, lo que permite desplegarlo en GPU de consumo con cuantizaciones de 4 bits.
+
+Su relevancia radica en que combina la familia Gemma 4 en su variante «eficiente» E4B con una intervención de reducción de rechazos (la model card reporta 3/100 rechazos frente a 99/100 del modelo original, con una divergencia KL de 0,0076). El paquete cuantizado se publica bajo licencia Apache 2.0 y con un chat template Jinja de formato turno de Gemma 4 embebido en el GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal, image-text-to-text / any-to-any); detalles internos de atencion y capas: no disponibles |
-| Parametros totales | 7.518.069.290 (metadatos del Hub, ~7,52B); la model card indica "8.00B" |
-| Parametros activos | no disponible (los metadatos no indican que sea MoE) |
-| Longitud de contexto | no disponible en la model card; los benchmarks del base reportan evaluacion a 128k (MRCR v2 8 needle 128k) |
-| Tipos de cuantizacion | Esta repo: IQ4_XS (i1-GGUF, imatrix, proteccion `sota_protect` en embeddings y salida a Q8_0). Repo hermano: Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | no disponibles (el upstream apunta a cobertura multilingue y multimodal, pero no se listan idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); tambien etiquetado como transformers |
-| Tamano del repositorio | 5,9 GB |
-| Metodo de calibracion | Corpus `bartowski_v6` (GGUFVault v6 Hybrid: chat, tools, codigo, CoT); composicion: `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca` |
-| Plantilla de chat | Gemma 4 Turn Format (Jinja2, 16.804 caracteres, lista para `--jinja`) |
-| Tokens de parada | `<turn|>`, `<eos>` |
-| Defaults de muestreo | temperature=1.0, top_p=0.95, top_k=64 |
-| Pipeline de Hub | text-generation |
+| Arquitectura | Gemma 4 (familia E, variante E4B); clase HF `Gemma4ForConditionalGeneration`, multimodal texto-imagen-audio |
+| Parametros totales | 7.518.069.290 segun metadatos del Hub; la model card declara «8.00B» |
+| Parametros activos | No disponible (la model card no describe parametros activos ni confirma arquitectura MoE) |
+| Longitud de contexto | No disponible como valor nominal; los benchmarks de la card citan evaluacion MRCR v2 con 8 agujas a 128k |
+| Tipos de cuantizacion | Esta reedicion: `IQ4_XS` con imatrix y proteccion de tensores (output/embedding en `Q8_0`); Q8_0, Q6_K, Q5_K_M y Q4_K_M publicados en otra reedicion del mismo autor |
+| Idiomas soportados | No disponible (la card no enumera idiomas; se evalua multilingue en MMMLU, sin listado explicito) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`gguf`, `quantized`, `llama.cpp`), compatible con Ollama, LM Studio, Jan y llama.cpp |
 
 ## Arquitectura y entrenamiento
-La arquitectura declarada es `Gemma4ForConditionalGeneration`, coherente con una familia de transformers multimodales de Google (Gemma 4) que acepta texto e imagen como entrada y genera texto. Los tags "image-text-to-text" y "any-to-any" confirman la naturaleza multimodal, y los benchmarks del base reportados incluyen secciones de vision (MMMU Pro, MATH-Vision, OmniDocBench, MedXPertQA MM) y audio (CoVoST, FLEURS). La model card de esta repo no detalla el numero de capas, dimensiones de atencion, mecanismo de atencion (global/local, sliding window) ni tokens de entrenamiento; esos datos no estan disponibles en la informacion proporcionada.
 
-Sobre el entrenamiento y las modificaciones: el modelo parte de `google/gemma-4-E4B-it`, pasa por la variante `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic` (probablemente abliteration/abliterated, segun los tags "heretic", "uncensored", "decensored", "abliterated", "ara") y finalmente se cuantiza en este repositorio con llama.cpp usando calibracion imatrix de tipo estratificado en cuatro dominios (chat multi-turno, function/tool calling, razonamiento matematico y codigo). No se ha informado en la model card de si ese proceso intermedio uso RLHF o DPO. La cuantizacion protege tensores de embeddings y salida en Q8_0, lo que suele mitigar la degradacion en tareas de instrucciones y generacion de codigo.
+La arquitectura declarada es `Gemma4ForConditionalGeneration`, lo que corresponde a la clase multimodal de la familia Gemma 4, que integra codificadores de imagen y audio ademas del modelo de lenguaje. La model card, sin embargo, ofrece pocos detalles de implementacion: no especifica tipo de atencion, numero de capas, dimensiones de cabezas ni detalles del codificador de vision o audio. Los metadatos del Hub indican 7.518.069.290 pesos totales, mientras que la card redondea a 8,00B.
+
+El modelo base (`llmfan46/...-ultra-uncensored-heretic`) es una modificacion de tipo «heretic/abliterated» con etiquetas `ara`, `decensored` y `uncensored`, orientada a reducir la tasa de rechazos. La card reporta una divergencia KL de 0,0076 respecto al original y un descenso de rechazos de 99/100 a 3/100. No se documenta el procedimiento exacto de entrenamiento ni si se aplico RLHF/DPO adicional. En cuanto a la cuantizacion, el autor `ggufvault` indica que se uso un corpus de calibracion `bartowski_v6` (mezcla híbrida de chat, herramientas, codigo y chain-of-thought, compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`) con proteccion de tensores `sota_protect`. El template de chat de formato turno de Gemma 4 (16.804 caracteres, con soporte `--jinja`) se copia del modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional multilingue (idiomas exactos no disponibles).
-- Razonamiento y resolucion de problemas: los benchmarks del base incluyen AIME 2026, GPQA Diamond y BigBench Extra Hard.
-- Generacion de codigo: LiveCodeBench v6 y Codeforces ELO reportados para el base Gemma 4 E4B.
-- Matematicas: AIME 2026 y calibrator basado en GSM8K.
-- Vision: MMMU Pro, MATH-Vision, OmniDocBench, MedXPertQA MM reportados para el base.
-- Capacidad audio (CoVoST, FLEURS) segun los datos del base.
-- Soporte de function/tool calling: el template Jinja2 incluye macros `format_parameters` para declarar herramientas; ademas el modelo base se evalua en Tau2 (agentic tool use) y el corpus de calibracion incluye funcion/tool calling.
-- Compatibilidad con agentes y razonamiento multi-paso (Tau2 en el base).
-- Modo thinking: el modelo base upstream se referencia como "Gemma 3 27B (no think)" en comparacion, lo que sugiere que la familia Gemma 4 contempla etiquetas think; en la informacion disponible no se detalla su funcionamiento ni si esta variante las conserva.
-- Capacidad multimodal de entrada (image-text-to-text / any-to-any) y generacion de texto.
+
+- Generacion de texto y conversacion multi-turno con plantilla de turnos de Gemma 4 (tokens de parada `<turn|>` y `<eos>`).
+- Razonamiento y matematicas: la evaluacion AIME 2026 sin herramientas y GSM8K figuran como referencias de la familia.
+- Codigo: evaluaciones LiveCodeBench v6 y Codeforces ELO en la card.
+- Capacidades multimodales: `image-text-to-text` y `any-to-any` segun etiquetas; la card reporta evaluaciones de vision (MMMU Pro, OmniDocBench, MATH-Vision) y audio (CoVoST, FLEURS), aunque no se confirma si la version cuantizada preserva el codificador de audio o vision funcional.
+- Uso de herramientas y agentes: evaluacion Tau2 sobre tres tareas y simulacion de function calling; la plantilla Jinja soporta formateo de parametros de herramientas.
+- Multilingue: evaluacion MMMLU (76,6% para E4B); no se enumera el conjunto de idiomas.
+- Modo de pensamiento: la comparativa de la card incluye la columna «Gemma 3 27B (no think)», lo que sugiere soporte de razonamiento extendido en la familia aunque no se detalla en esta ficha.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo puede sostener conversaciones multi-turno con contexto largo (el base se evalua a 128k en MRCR v2), lo que permite recordar el historial completo del cliente y gestionar consultas complejas sin truncar el contexto.
-- Generacion de codigo en produccion: soporta tool calling y plantilla Jinja2 lista para `--jinja`, de modo que puede integrarse en pipelines de CI/CD para revisar diffs, generar tests o proponer parches con contexto de multiples ficheros.
-- Analisis de documentos con imagenes: al ser multimodal image-text-to-text, es adecuado para extraer informacion de facturas, formularios o graficos (OmniDocBench y MATH-Vision del base son indicativos) en pipelines locales sin salida de datos a la nube.
-- Ejecucion en portatiles y equipos de sobremesa con GPU consumer: la cuantizacion IQ4_XS reduce el peso a ~4-5 GB, permitiendo desplegar el modelo en GPUs de 6-8 GB con llama.cpp, Ollama o LM Studio.
-- Agentes con herramientas (function calling): con Tau2 y los ejemplos de tool calling del corpus de calibracion, el modelo puede operar en flujos agente-bucle con APIs internas, busqueda o bases de datos.
-- Asistente de razonamiento matematico y scientifico en local: los resultados del base en AIME 2026 y GPQA Diamond lo hacen apto para prototipar cuadernos de investigacion sin depender de APIs.
-- Descripcion y accesibilidad de imagenes: transcripcion, resumen y extraccion de metadatos de imagenes en entornos con requisitos de privacidad, al ejecutarse completamente en local via Ollama o llama.cpp.
-- Investigacion sobre modelos "abliterated": util para estudiar el efecto de la supresion de rechazos en modelos multimodales manteniendo una huella reducida (KL 0,0076 frente al original).
+
+- Desarrollo local con llama.cpp u Ollama: el archivo `IQ4_XS` de aproximadamente 5,9 GB cabe en una GPU de consumo con 8-12 GB de VRAM, permitiendo inferencia offline sin servidores externos y con control total de los datos.
+- Chat y asistencia conversacional multilingue: el modelo evalua 76,6% en MMMLU y soporta multi-turno con template nativo, por lo que es adecuado para prototipado de asistentes en varios idiomas.
+- Analisis de documentos e imagenes (OCR y comprension visual): la familia evalúa OmniDocBench 1.5 (0.181 de distancia de edicion) y MMMU Pro (52,6% para E4B); util para extraer texto de screenshots o tablas si la imagen se preserva tras la cuantizacion.
+- Generacion de codigo asistida: LiveCodeBench v6 de 52,0% y Codeforces ELO 940 en E4B, suficiente para autocompletado y generacion de funciones simples en pipelines locales (por ejemplo, extensiones de CI o scripts de datos).
+- Tareas de agentes con herramientas: Tau2 de 42,2% en E4B y soporte de function calling mediante la plantilla Jinja, adecuado para prototipar asistentes que llaman a APIs REST en entornos de pruebas.
+- Generacion creativa sin filtros: la variante «heretic» reduce los rechazos (3/100 en la card), por lo que se usa para redaccion de ficcion, role-play o escritura creativa en escenarios donde los filtros de seguridad de los modelos base resultan problematicos.
+- Evaluacion etica y de seguridad de sistemas: investigadores que necesitan un modelo con cableado de rechazo reducido para estudiar sesgos, contenido sensible o auditoria de filtros.
 
 ## Benchmarks y rendimiento
-Los benchmarks disponibles corresponden al modelo base `google/gemma-4-E4B-it` y a su variante uncensored pre-cuantizacion, segun los datos copiados en la model card. No se han publicado mediciones especificas del GGUF IQ4_XS en la informacion disponible.
 
-Metricas de fidelidad respecto al modelo original (pre-cuantizacion):
+Los datos publicados en la model card son referidos a la familia Gemma 4 y, segun el autor, copiados del modelo base (pre-cuantizacion). Se incluyen como referencia de la capacidad esperada del modelo base.
 
-| Metrica | Modelo heretic/uncensored | Original gemma-4-E4B-it |
-|---|---|---|
-| KL divergence | 0.0076 | 0 (por definicion) |
-| Rechazos (sobre 100) | 3/100 | 99/100 |
-
-Comparativa de rendimiento del base Gemma 4 E4B (extraida de la model card):
-
-| Benchmark | Gemma 4 E4B | Gemma 4 E2B | Gemma 4 26B A4B | Gemma 4 31B | Gemma 3 27B (no think) |
+| Metrica | Gemma 4 31B | Gemma 4 26B A4B | Gemma 4 E4B | Gemma 4 E2B | Gemma 3 27B (no think) |
 |---|---|---|---|---|---|
-| MMLU Pro | 69.4% | 60.0% | 82.6% | 85.2% | 67.6% |
-| AIME 2026 (no tools) | 42.5% | 37.5% | 88.3% | 89.2% | 20.8% |
-| LiveCodeBench v6 | 52.0% | 44.0% | 77.1% | 80.0% | 29.1% |
-| Codeforces ELO | 940 | 633 | 1718 | 2150 | 110 |
-| GPQA Diamond | 58.6% | 43.4% | 82.3% | 84.3% | 42.4% |
-| Tau2 (media 3) | 42.2% | 24.5% | 68.2% | 76.9% | 16.2% |
-| BigBench Extra Hard | 33.1% | 21.9% | 64.8% | 74.4% | 19.3% |
-| MMMLU | 76.6% | 67.4% | 86.3% | 88.4% | 70.7% |
-| MMMU Pro (vision) | 52.6% | 44.2% | 73.8% | 76.9% | 49.7% |
-| OmniDocBench 1.5 (edit distance, menor mejor) | 0.181 | 0.290 | 0.149 | 0.131 | 0.365 |
-| MATH-Vision | 59.5% | 52.4% | 82.4% | 85.6% | 46.0% |
-| MedXPertQA MM | 28.7% | 23.5% | 58.1% | 61.3% | - |
-| CoVoST (audio) | 35.54 | 33.47 | - | - | - |
-| FLEURS (audio, menor mejor) | 0.08 | 0.09 | - | - | - |
-| MRCR v2 8 needle 128k | 25.4% | 19.1% | 44.1% | 66.4% | 13.5% |
+| MMLU Pro | 85,2% | 82,6% | 69,4% | 60,0% | 67,6% |
+| AIME 2026 sin herramientas | 89,2% | 88,3% | 42,5% | 37,5% | 20,8% |
+| LiveCodeBench v6 | 80,0% | 77,1% | 52,0% | 44,0% | 29,1% |
+| Codeforces ELO | 2150 | 1718 | 940 | 633 | 110 |
+| GPQA Diamond | 84,3% | 82,3% | 58,6% | 43,4% | 42,4% |
+| Tau2 (media de 3) | 76,9% | 68,2% | 42,2% | 24,5% | 16,2% |
+| BigBench Extra Hard | 74,4% | 64,8% | 33,1% | 21,9% | 19,3% |
+| MMMLU | 88,4% | 86,3% | 76,6% | 67,4% | 70,7% |
+| MMMU Pro | 76,9% | 73,8% | 52,6% | 44,2% | 49,7% |
+| OmniDocBench 1.5 (menor es mejor) | 0,131 | 0,149 | 0,181 | 0,290 | 0,365 |
+| MATH-Vision | 85,6% | 82,4% | 59,5% | 52,4% | 46,0% |
+| CoVoST | - | - | 35,54 | 33,47 | - |
+| FLEURS (menor es mejor) | - | - | 0,08 | 0,09 | - |
+| MRCR v2 8 needle 128k | 66,4% | 44,1% | 25,4% | 19,1% | 13,5% |
+
+Adicionalmente, la card reporta para la variante «heretic»: KL divergence de 0,0076 y 3/100 rechazos (frente a 99/100 del original). No se han publicado resultados de benchmarks medidos directamente sobre el archivo GGUF cuantizado `IQ4_XS`.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia del IQ4_XS: aproximadamente 4-5 GB (tamano del repo 5,9 GB incluyendo ficheros adicionales; el fichero GGUF principal ronda los 4,5-5 GB segun la cuantizacion).
-- Modelo base en precision completa (fp16/bf16): ~15-16 GB de VRAM, inviable en portatiles consumer.
-- GPUs recomendadas para IQ4_XS: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; tambien cabe en GPUs de 8 GB (RTX 3070/4060) si se reduce el contexto o se usa offload parcial.
-- Cabe en GPU consumer: si, en GPUs con 6-8 GB o mas manteniendo un contexto moderado; con 12-16 GB se puede ampliar el contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mencionados en la model card), y transformers para el repo base (no directamente el GGUF).
-- Rendimiento y latencia: no disponibles en la informacion proporcionada.
+
+- VRAM estimada: el repositorio `IQ4_XS` ocupa 5,9 GB en disco; en inferencia se añaden overhead de contexto KV-cache, que depende de la longitud de contexto configurada (a 128k serían necesarios varios GB adicionales; a 8k suele bastar con 8-10 GB totales para una cuantizacion 4-bit de este tamaño).
+- GPU recomendadas: GeForce RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090 24 GB para cuantizacion 4-bit con contexto moderado; L40S/A6000/H100 para produccion si se requiere contexto largo.
+- Cabe en GPU de consumo: si, en GPUs con al menos 8 GB para contexto reducido y cuantizaciones 4-bit, aunque con contexto largo conviene 12 GB o mas.
+- Opciones de despliegue: llama.cpp (motor de cuantizacion), Ollama, LM Studio, Jan y Open WebUI; la model card no menciona vLLM, TGI ni TensorRT-LLM para esta reedicion GGUF.
+- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmarks clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF (este) | ~7,52B (card 8B) | no disponible (base evaluado a 128k) | apache-2.0 | Hugging Face, GGUF IQ4_XS | Variante uncensored, multimodal, cuantizacion imatrix |
-| llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic | ~8B | no disponible | apache-2.0 (segun esta repo) | Hugging Face | Version sin cuantizar (pesos completos) |
-| google/gemma-4-E4B-it | ~8B | no disponible (benchmarks a 128k) | no disponible en esta ficha | Hugging Face | Modelo original alineado con rechazos (99/100) |
-| ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF | ~8B | no disponible | apache-2.0 | Hugging Face | Variante con Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF (este) | 7,5B segun Hub (card: 8,00B) | No disponible nominal; evaluado a 128k en MRCR v2 | MMLU Pro 69,4%, LiveCodeBench 52,0%, Tau2 42,2% (familia E4B) | Apache 2.0 | Hugging Face, GGUF `IQ4_XS`, 3.536 descargas |
+| llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic | ~8B | Igual que E4B base | Mismos datos de la familia | Apache 2.0 | Hugging Face, pesos completos (base de esta cuantizacion) |
+| google/gemma-4-E4B-it | ~8B | Igual que E4B (128k evaluado) | Mismos datos de la familia; rechazos 99/100 | Gemma (requiere aceptar condiciones) | Hugging Face, Google AI |
+| gemma-4-E2B-it | Menor que E4B (no disponible detalle) | Evaluado a 128k en MRCR v2 | MMLU Pro 60,0%, LiveCodeBench 44,0% | Gemma | Hugging Face |
 
 ## Limitaciones y advertencias
-- Al ser una variante "abliterated/uncensored", el modelo puede generar contenido sensible, ofensivo o inapropiado que el modelo original filtraria; requiere politicas de contenido adicionales en produccion.
-- Riesgo de alucinacion, especialmente en tareas facticas y razonamiento complejo; los benchmarks del base muestran una caida notable frente a modelos de mayor tamano (AIME 2026 42,5% frente a 89,2% en el 31B).
-- El base demuestra capacidad multimodal, pero esta cuantizacion IQ4_XS puede degradar ligeramente calidad de vision y audio frente a Q8_0; conviene validar antes de usar en aplicaciones criticas.
-- La longitud de contexto exacta no esta documentada en la model card; los benchmarks se hicieron a 128k pero el modelo base es de 8B, por lo que la calidad en contextos muy largos sera limitada (MRCR v2 128k 25,4%).
-- La licencia declarada es Apache 2.0, pero la model card remite al modelo original de Google; se recomienda revisar los terminos de la licencia del modelo base y del derivado para uso comercial.
-- El origen del proceso de "abliteration" no documenta que tipo de datos ni metodologia se usaron, por lo que el comportamiento en dominios sensibles no esta caracterizado.
-- La model card no especifica idiomas soportados; aunque el upstream es multilingue, la calidad en castellano no esta medida.
-- Al ser un GGUF cuantizado, no es compatible con cargas directas en transformers; requiere llama.cpp u Ollama.
+
+- La variante «heretic/abliterated» elimina gran parte del cableado de rechazo (3/100 en la card); no es un modelo alineado para produccion con publico general y aumenta el riesgo de generar contenido dañino, sesgado o no conforme a politicas.
+- La cuantizacion `IQ4_XS` introduce perdida de precision adicional sobre la divergencia ya introducida por la modificacion heretic; no hay mediciones publicadas de su impacto en tareas especificas.
+- Riesgo de alucinacion elevado en tareas abiertas, como es habitual en modelos de la gama 8B, y mayor si se usa con contexto muy largo (la familia E4B obtiene 25,4% en MRCR v2 8 needle 128k).
+- No se enumeran los idiomas oficialmente soportados; el rendimiento fuera de los idiomas dominantes puede degradarse sin aviso.
+- Capacidades multimodales declaradas por etiquetas (`image-text-to-text`, `any-to-any`), pero no esta documentado si el codificador de vision/audio funciona correctamente tras la cuantizacion GGUF y conversion a `Gemma4ForConditionalGeneration`.
+- La licencia Apache 2.0 se aplica a la redistribucion de esta cuantizacion, pero el modelo base proviene de la familia Gemma; conviene revisar las condiciones originales de Google para uso comercial antes de desplegarlo.
+- El tamaño de contexto efectivo no se documenta en la info disponible; usar 128k de contexto sin verificar el comportamiento real puede provocar degradacion.
 
 ## Enlaces
-- Repositorio Hugging Face (GGUF): https://huggingface.co/ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF
-- Repositorio Hugging Face (Q-K-quants): https://huggingface.co/ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF
-- Modelo base del repositorio: https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E4B-it
-- Perfil del autor de las cuantizaciones: https://huggingface.co/ggufvault
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+
+- Repositorio GGUF en Hugging Face: https://huggingface.co/ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-i1-GGUF
+- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
+- Modelo base (heretic): https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic
+- Upstream original: https://huggingface.co/google/gemma-4-E4B-it
+- Reedicion GGUF con cuantizaciones estaticas: https://huggingface.co/ggufvault/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Gamme 4 E2B de referencia (mencionada en la comparativa): https://huggingface.co/google/gemma-4-E2B-it
+- Activos de imagen del autor: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

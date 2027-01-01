@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "litert-community/Qwen3-0.6B-Tensor-NPU",
+  "renamed_at": "2027-01-01T16:38:01.387Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,97 +1,91 @@
 # magnitudedev/Muse-Glimmer-1.5-30B-Magnitude
 
 ## Resumen
-Muse-Glimmer-1.5-30B-Magnitude es la cuantizacion en formatos GGUF propietarios Pure-Elastic (EQ1-EQ8) del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por magnitudedev (Magnitude). El modelo base es un transformer causal denso de 29,6B parametros con 52 capas, atencion con ventana deslizante a razon 3:1 respecto a atencion global, GQA con ratio 16:1, ventana de contexto de mas de 1M tokens y vision nativa. Esta version cuantizada reduce el peso desde los 59,20 GB en BF16 hasta 7,00-13,95 GB (2,01-4,00 bpw) segun variante, e incorpora el proyector visual ViT-G/14 de Meta y compatibilidad con el drafter especulativo DFlash-2.
+Muse-Glimmer-1.5-30B-Magnitude es la cuantizacion elastica oficial (formato `EQ1`–`EQ8`) del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por magnitudedev para su runtime Magnitude. El modelo base es un transformer causal denso de 29,6B parametros, 52 capas, atencion gated con proporcion 3:1 entre ventana deslizante y global, GQA 16:1, contexto de mas de 1M de tokens y vision nativa. Esta ficha cubre la version cuantizada en GGUF, que pesa 33,1 GB en el repositorio y ofrece variantes de 2 a 4 bits por peso.
 
-Su relevancia practica es que permite ejecutar un modelo multimodal de casi 30B con 1M de contexto en equipos de consumo, a costa de requerir el runtime Magnitude (los tensores EQ1-EQ8 no son cargables por llama.cpp estandar). El repo incluye tres variantes (EQ4, EQ3, EQ2) con fidelidad medida frente al BF16 mediante KL forward, KL de asistente, Top-1 y EAR.
+La relevancia de esta publicacion radica en que comprime un modelo de casi 28B parametros reales hasta 7,00-13,95 GB manteniendo, segun el autor, una fidelidad cercana a BF16: la variante EQ4 obtiene un KL de 0,0310 frente a BF16 y un 95,07% de coincidencia top-1, frente al 90,26% del Q4_K QAT oficial de Meta. Incluye el proyector de vision ViT-G/14 en INT4 y es compatible con el drafter especulativo DFlash-2 de Meta.
 
-Es una cuantizacion recien publicada (creada el 28 de diciembre de 2026) con traccion todavia baja en el Hub (62 descargas, 0 likes), por lo que la validacion independiente es escasa.
+Es importante senalar que estos tensores usan identificadores `ggml_type` propietarios (10101-10108) con rotacion de entrada RHT256, por lo que no cargan en `llama.cpp` estandar y requieren el runtime Magnitude.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (52 capas, atencion con ventana deslizante/global 3:1, GQA 16:1) con vision nativa (proyector ViT-G/14) |
-| Parametros totales | 27.858.420.258 (metadatos Hub); el modelo base se describe como 29,6B |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | mas de 1M tokens |
-| Tipos de cuantizacion | Pure-Elastic EQ1-EQ8 (formatos GGUF propietarios de Magnitude, IDs ggml_type 10101-10108); variantes publicadas: EQ2 (2,01 bpw), EQ3 (3,00 bpw), EQ4 (4,00 bpw); proyector visual en INT4 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf; repo de 69,7 GB) |
+| Arquitectura | Transformer causal denso con atencion gated (3:1 sliding-window/global), GQA 16:1 y vision nativa |
+| Parametros totales | 27.858.420.258 (27,86B) segun metadatos del Hub; el modelo base se describe como 29,6B |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1M de tokens (1M+) |
+| Tipos de cuantizacion | Elastic EQ1-EQ8; variantes publicadas EQ2 (2,01 bpw), EQ3 (3,00 bpw) y EQ4 (4,00 bpw); proyector de vision en INT4 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF con tipos propietarios `ggml_type` 10101-10108 (Magnitude Elastic) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer causal denso de 52 capas con atencion hibrida: ventana deslizante y global en proporcion 3:1, con atencion grouped-query en proporcion 16:1 (GQA convencional de 16 cabezas por grupo seria incorrecto interpretar; la card indica exactamente 16:1). Incorpora vision nativa mediante un proyector ViT-G/14 de Meta empaquetado como mmproj-Muse-Glimmer-1.5-30B-INT4.gguf, lo que habilita la pipeline image-text-to-text. La ventana de contexto supera 1M de tokens.
+El modelo base es un transformer causal denso de 52 capas con atencion gated que alterna ventana deslizante y atencion global en proporcion 3:1, agrupacion de cabezas GQA 16:1 y una ventana de contexto superior al millon de tokens. Incorpora vision nativa mediante un proyector ViT-G/14 de Meta, empaquetado en este repositorio como `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`. El autor indica compatibilidad con el drafter especulativo DFlash-2 de Meta para acelerar la decodificacion.
 
-La cuantizacion Magnitude Pure-Elastic aplica una escala elástica continua desde 2,01 hasta 4,00 bpw sobre las 418 matrices de pesos del modelo (embeddings, atencion Q/K/V/gate/O, FFN y LM head), sin recurrir a bloques de respaldo Q8_0 ni Q4_K. Usa rotacion de entrada universal RHT256 y un formato Dual-Bank estrictamente anidado. El modelo se convierte desde BF16 nativo. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO del modelo base. La card menciona compatibilidad con el borrador especulativo DFlash-2 de Meta y un parametro reasoning_effort (low, medium, high, xhigh) en el runtime.
+La cuantizacion se ha realizado desde BF16 nativo con el esquema Elastic de Magnitude (`EQ1`-`EQ8`), que aplica formatos Dual-Bank estrictamente anidados a las 418 matrices de pesos (embeddings, Q/K/V/gate/O, FFN y LM head) sin recaer en `Q8_0` ni `Q4_K`, junto con rotacion universal de entrada RHT256. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Generacion de texto y conversacion multi-turno con contexto de mas de 1M tokens.
-- Razonamiento con niveles configurables de esfuerzo (reasoning_effort: low, medium, high, xhigh; por defecto xhigh).
-- Comprension de imagenes (entrada image-text-to-text) mediante proyector ViT-G/14 en INT4.
-- Tareas de codigo y agenticas recomendadas en niveles de esfuerzo high o xhigh por la card.
-- Decodificacion especulativa opcional con el drafter DFlash-2 de Meta.
-- API local compatible con OpenAI y con Anthropic (puerto 10100 del runtime Magnitude), lo que facilita integrar tool calling y agentes a traves de esas interfaces.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling nativo: no documentado de forma explicita en la card.
+- Generacion de texto conversacional multi-turno con ventana de hasta 1M de tokens.
+- Razonamiento configurable mediante el parametro `reasoning_effort` con cuatro niveles: `low`, `medium`, `high` y `xhigh` (por defecto `xhigh`; se recomienda `high` o `xhigh` para codigo y tareas agenticas).
+- Multimodalidad imagen-texto: pipeline `image-text-to-text` con proyector ViT-G/14 en INT4.
+- Codigo y tareas agenticas: el autor recomienda los niveles altos de esfuerzo de razonamiento para estos casos.
+- Compatibilidad con endpoints OpenAI y Anthropic expuestos por el servidor local de Magnitude en el puerto 10100.
+- Decodificacion especulativa mediante el drafter DFlash-2 de Meta.
+- Integracion con clientes agente (Pi, OpenCode, Hermes, OpenClaw, Codex, Claude Code, Oh My Pi, Cline) mediante la pestana Connections de Magnitude Desktop.
 
 ## Casos de uso
-- Asistente de codigo en entorno local de desarrollo: el modelo se sirve en magnitudedev local con reasoning_effort=high o xhigh y se conecta a clientes tipo Cline, OpenCode o Codex mediante la API compatible con OpenAI; es adecuado por su tamano (30B) y su fidelidad bf16 cercana con EQ4.
-- Analisis de repositorios y documentos largos: la ventana de mas de 1M tokens permite pegar grandes bases de codigo o expedientes sin trocear; la variante EQ3 (10,45 GB) mantiene practicamente el comportamiento BF16 con menor huella.
-- Procesamiento multimodal local de capturas y diagramas tecnicos: los frames y figuras entran por el proyector ViT-G/14 y el modelo genera descripciones o extrae informacion en entornos sin nube, utiles por privacidad en sanidad o banca.
-- Despliegue en estaciones de trabajo sin GPU de centro de datos: EQ2 (7,00 GB) permite inferencia en una GPU de consumo con margen para KV cache, utilizando el modelo para tareas generales de productividad que no requieren precision maxima.
-- Agentes de automatizacion de escritorio: el runtime local expone APIs OpenAI y Anthropic, lo que permite conectarlo a navegadores o entornos de automatizacion (Pi, Hermes, OpenClaw) para razonamiento de varios pasos sobre pantallas y texto.
-- Servidor headless de inferencia en SSH o contenedor: la CLI y el runtime Magnitude se instalan en Linux y ejecutan un modelo de 30B multimodal con endpoint local, idoneo para equipos de investigacion que necesitan un servidor interno gratuito y controlado.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 1M de tokens de contexto, lo que permite mantener historiales largos y documentos de referencia en la misma ventana sin tecnicas de recuperacion adicionales.
+- Analisis de documentos extensos con imagenes: al combinar contexto de 1M y vision nativa, se pueden procesar informes, contratos o articulos largos junto con figuras y tablas en una sola pasada.
+- Asistente de programacion en produccion: con `reasoning_effort` en `high` o `xhigh` y la compatibilidad con clientes como Claude Code o Codex, puede integrarse en flujos de trabajo de edicion de codigo y revision de cambios.
+- Despliegue local en estaciones de trabajo: la variante EQ2 de 7,00 GB permite ejecutar un modelo de 27,86B parametros en equipos con VRAM limitada, manteniendo capacidades generales fuertes segun el autor.
+- Servidor de inferencia autoalojado: el CLI `magnitude serve` expone API compatible con OpenAI y Anthropic en el puerto 10100, lo que facilita migrar aplicaciones existentes sin reescribir el cliente.
+- Agentes autonomos multi-paso: la ventana de 1M tokens mantiene el estado de tareas largas y los niveles de razonamiento configurables permiten ajustar el coste computacional segun la complejidad.
+- Generacion asistida por vision en entornos sin GPU dedicada: el proyector ViT-G/14 en INT4 reduce el coste de la parte visual, permitiendo abordar tareas de descripcion o extraccion de informacion de imagenes en equipos de consumo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar (MMLU, HumanEval, GSM8K). La card publica exclusivamente metricas de fidelidad de la cuantizacion frente al modelo BF16, que si se detallan:
+Datos de fidelidad respecto a BF16 publicados por el autor:
 
-| Variante | Tamano | bpw | KL forward | KL asistente | Top-1 | EAR |
+| Variante | Tamano | bpw medio | Forward KL (menor es mejor) | Assistant KL (menor es mejor) | Top-1 | EAR |
 |---|---:|---:|---:|---:|---:|---:|
 | BF16 (referencia) | 59,20 GB | 16,00 | 0 | 0 | 100% | 100% |
-| EQ4 | 13,95 GB | 4,00 | 0,0310 | 0,0319 | 95,07% | 95,40% |
-| EQ3 | 10,45 GB | 3,00 | 0,0664 | 0,0614 | 92,15% | 92,48% |
-| EQ2 | 7,00 GB | 2,01 | no disponible | no disponible | no disponible | no disponible |
+| Meta QAT Q4_K (oficial) | 15,69 GB | 4,50 | 0,0947 | 0,0531 | 90,26% | 90,77% |
+| EQ4 (Precise) | 13,95 GB | 4,00 | 0,0310 | 0,0319 | 95,07% | 95,40% |
 
-La metrica EAR no se define en la card; se reproduce tal cual aparece.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), ni datos comparativos de EQ3 y EQ2 frente a BF16.
 
 ## Requisitos de hardware
-- VRAM aproximada para inferencia: los pesos ocupan 7,00 GB (EQ2), 10,45 GB (EQ3) y 13,95 GB (EQ4), a los que hay que sumar el proyector visual INT4 y la KV cache, que crece linealmente con la longitud de contexto usada (1M tokens es exigente).
-- GPU recomendadas: no hay recomendaciones explicitas en la card. Por tamano, la serie RTX 4090 (24 GB) puede cargar cualquiera de las tres variantes; GPU con 16 GB suelen cubrir EQ2 y EQ3; para contexto de 1M completo y EQ4 se recomienda 24 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB para EQ2/EQ3 y en 24 GB para EQ4.
-- Opciones de despliegue: runtime Magnitude (Desktop, CLI o servidor), con API local compatible con OpenAI (puerto 10100) y con Anthropic; instalacion via curl o PowerShell y Docker. No es compatible con llama.cpp estandar.
-- Latencia y throughput: no disponible; el runtime muestra una estimacion de tok/s segun el hardware, pero no hay cifras publicadas. El drafter DFlash-2 puede reducir latencia por decodificacion especulativa.
-- Se puede combinar con el comando magnitude models pull para descargar el modelo desde la CLI.
+- VRAM estimada para inferencia: EQ2 aproximadamente 7,00 GB de pesos, EQ3 aproximadamente 10,45 GB y EQ4 aproximadamente 13,95 GB, mas la sobrecarga de la cache KV segun el contexto y el proyector de vision INT4.
+- GPU recomendadas: no disponibles especificaciones oficiales; por tamano de pesos, EQ2 y EQ3 caben en GPU de consumo (tarjetas de 8-12 GB para EQ2 y de 12-16 GB para EQ3), mientras que EQ4 requiere al menos 16 GB. En GPU de datacenter como A100 u H100 se pueden usar las tres variantes con contextos amplios.
+- Cabe en GPU de consumo: si, en al menos la variante EQ2 y, segun la VRAM disponible, tambien EQ3.
+- Opciones de despliegue: Magnitude Desktop, CLI `magnitude` (`magnitude models pull`), servidor local con `magnitude serve` (API compatible OpenAI en `/inference/v1` y Anthropic en `/inference/anthropic`), instalacion en Docker y servidores headless. No es compatible con `llama.cpp` estandar ni, presumiblemente, con Ollama o TGI, al usar tipos GGUF propietarios.
+- Latencia y throughput: el autor indica que Magnitude Desktop muestra una estimacion de tok/s antes de descargar, pero no se han publicado cifras concretas en la informacion disponible.
 
 ## Comparativa con modelos similares
-No hay datos de benchmarks publicados para la variante cuantizada que permitan una comparacion de rendimiento, y el runtime Magnitude es propietario. La comparativa siguiente se limita a parametros y disponibilidad.
 
-| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Magnitude (este) | 29,6B denso | mas de 1M | EQ2-EQ4 (Pure-Elastic) | apache-2.0 | Solo Magnitude |
-| Modelo base Meta Muse-Glimmer-1.5-30B | 29,6B denso | mas de 1M | BF16 nativo | igual que el base (apache-2.0 en el repo derivado) | Multiples runtimes |
-| Modelos GGUF similares en llama.cpp | no disponible | no disponible | Q4_K_M, etc. | no disponible | llama.cpp, Ollama, vLLM parcial |
-| Otros modelos multimodales 30B | no disponible | no disponible | no disponibles | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-Magnitude (EQ4) | 27,86B (29,6B en modelo base) | 1M+ | Apache 2.0 | Hugging Face, runtime Magnitude | Formato propietario, requiere Magnitude |
+| Muse-Glimmer-1.5-30B (Meta QAT Q4_K) | 29,6B | 1M+ | Apache 2.0 | Hugging Face | Formato GGUF compatible con llama.cpp, 15,69 GB, fidelidad inferior segun datos del autor |
+| Muse-Glimmer-1.5-30B BF16 (referencia) | 29,6B | 1M+ | Apache 2.0 | Hugging Face | 59,20 GB, calidad de referencia |
+| Alternativas de otros fabricantes de ~30B con vision | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Los tensores EQ1-EQ8 utilizan IDs ggml_type 10101-10108 y no los carga llama.cpp estandar: la portabilidad esta ligada al runtime Magnitude, con el coste de dependencia de la plataforma.
-- La cuantizacion pierde fidelidad respecto a BF16: EQ4 conserva aproximadamente 95% de Top-1 y EQ3 cerca de 92%; EQ2 no publica metricas y la card advierte de una caida en problemas dificiles.
-- La ventana de 1M tokens exige una KV cache considerable, lo que reduce los margenes de VRAM frente a lo que solo ocuparian los pesos.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero inherente a modelos de lenguaje; no se han publicado evaluaciones externas.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponibles, por lo que no se garantiza un comportamiento multilingue solido fuera de los idiomas predominantes del entrenamiento del modelo base.
-- Tool calling y agentes: la compatibilidad OpenAI/Anthropic hace la integracion transparente, pero no hay documentacion sobre la calidad del function calling en la card.
-- Licencia apache-2.0 del repo derivado; conviene verificar la licencia del modelo base en su ficha antes de usos comerciales.
-- Adopcion todavia baja en el Hub (62 descargas), sin validacion independiente de la calidad de las variantes; el proveedor recomienda niveles de esfuerzo high o xhigh para codigo y agentes.
-- Repro multiples settings: la card recomienda temperature=1.0, top_p=0.95, top_k=64; desviarse puede afectar la calidad, especialmente en modo razonamiento con xhigh.
+- Incompatibilidad con `llama.cpp` estandar: los tipos `ggml_type` 10101-10108 no se cargan fuera del runtime Magnitude, lo que limita la portabilidad y las opciones de despliegue.
+- Idiomas soportados no declarados en la informacion disponible; conviene validar el rendimiento en castellano antes de usarlo en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en contexto de 1M tokens la precision puede degradarse en la parte media del contexto si no se gestiona bien el posicionamiento de la informacion (no se han publicado datos al respecto en la informacion disponible).
+- Las variantes EQ2 y EQ3 muestran fidelidad progresivamente inferior a EQ4; el autor reconoce una ligera perdida en problemas dificiles con EQ2.
+- Sesgos conocidos no documentados en la informacion proporcionada; al derivar de un modelo de terceros, hereda los sesgos del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero se debe verificar que el uso de los formatos Elastic de Magnitude cumple con los terminos de la herramienta.
+- El proyector de vision esta en INT4, lo que puede introducir degradacion en tareas visuales finas (no cuantificada en la informacion disponible).
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/magnitudedev/Muse-Glimmer-1.5-30B-Magnitude
+- Repositorio Hugging Face: https://huggingface.co/magnitudedev/Muse-Glimmer-1.5-30B-Magnitude
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Web de Magnitude: https://magnitude.dev
-- Descargas de Magnitude: https://magnitude.dev/download
+- Descarga de Magnitude: https://magnitude.dev/download
 - Documentacion: https://docs.magnitude.dev
-- Instalacion solo CLI: https://docs.magnitude.dev/installation/cli-only
+- Instalacion CLI: https://docs.magnitude.dev/installation/cli-only
 - Instalacion Docker: https://docs.magnitude.dev/installation/docker
 - Repositorio GitHub: https://github.com/magnitudedev/magnitude
 - Discord: https://discord.gg/EHt48pPWdC
-- X/Twitter: https://x.com/usemagnitude
+- Twitter/X: https://x.com/usemagnitude

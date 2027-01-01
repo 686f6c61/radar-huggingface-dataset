@@ -2,52 +2,62 @@
 
 ## Resumen
 
-BoBERT v18-mini es un conjunto de codificadores de secuencias de objetos de golpeo (hit objects) y indices de recuperacion para los cuatro modos del juego de ritmo osu!: std, taiko, catch y mania. Lo desarrolla el usuario token03 y se publica en Hugging Face con licencia MIT. Cada modo dispone de su propio tokenizador, codificador, estadisticas de centrado por capa y adaptador lineal entrenado sobre la coleccion, todo empaquetado en un unico `model.safetensors`.
+BoBERT es un conjunto de encoders de secuencias de objetos de osu! y artefactos de recuperación (embeddings, catálogos de búsqueda e índices de dificultad) desarrollado por el usuario token03. El modelo se orienta a aprendizaje de representaciones y búsqueda por similitud para los cuatro modos del juego (std, taiko, catch y mania), no a la generación de texto.
 
-El modelo resuelve un problema de representacion y busqueda por similitud: transformar beatmaps de osu! en embeddings comparables para recuperar mapas parecidos mediante un indice de vecinos. El repositorio incluye, ademas de los pesos, los embeddings de beatmaps en Parquet con densidades CSLS y un catalogo de busqueda del cliente (`search.bin`), lo que lo convierte en un artefacto de recuperacion completo mas que en un modelo generativo.
+Cada modo dispone de su propio tokenizador, encoder de 6 capas con dimensión de 256, estadísticas de centrado por capa y un adaptador lineal entrenado sobre la colección de mapas. Los pesos se distribuyen en un único fichero `model.safetensors`, junto con ficheros auxiliares (`embeddings.parquet`, `difficulties.safetensors`, `search.bin`) que habilitan recuperación de mapas similares y estimación de estrellas y PP.
 
-La arquitectura es un transformer encoder de 256 dimensiones y 6 capas por modo, entrenado sobre cientos de miles de mapas (746.511 en std, 96.471 en taiko, 24.935 en catch y 315.643 en mania). No es un modelo de lenguaje: no genera texto ni soporta conversacion, tool calling o razonamiento.
+Su relevancia es concreta para la comunidad de herramientas de osu!: permite construir sistemas de recomendación de mapas, búsqueda por vecinos cercanos y predicción de dificultad de forma autocontenida, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder por modo (6 capas, 256 dimensiones) |
+| Arquitectura | Transformer encoder de 6 capas por modo (no se detalla configuracion; no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de embeddings de beatmaps, no de texto) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precision completa; no se publican versiones GGUF) |
+| Idiomas soportados | no disponible (modelo especifico de dominio: secuencias de osu!) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`); embeddings en Parquet; catalogo en `search.bin` |
-| Tamano del repo | 7,0 GB |
-| Modos cubiertos | std, taiko, catch, mania |
-| Mapas por modo | std: 746.511; taiko: 96.471; catch: 24.935; mania: 315.643 |
+| Formato de pesos | safetensors (model.safetensors) |
+
+Datos adicionales por modo recogidos en la model card:
+
+| Modo | Mapas | Dimensiones | Capas |
+|---|---:|---:|---:|
+| std | 723.572 | 256 | 6 |
+| taiko | 93.999 | 256 | 6 |
+| catch | 24.258 | 256 | 6 |
+| mania | 300.166 | 256 | 6 |
+
+Tamaño del repositorio: 7,6 GB.
 
 ## Arquitectura y entrenamiento
 
-Cada modo de osu! tiene su propio pipeline de representacion: tokenizador especifico, encoder transformer de 6 capas con dimension 256, estadisticas de centrado por capa (layer-centering statistics) y un adaptador lineal entrenado sobre la coleccion. Los cuatro encoders y adaptadores se almacenan conjuntamente en `model.safetensors`, y el codigo de inferencia se expone en el repositorio fuente mediante la clase `BobertEncoder` (`core.model.BobertEncoder.from_pretrained`).
+BoBERT es un encoder de secuencias de objetos ("hit-object sequences") con 6 capas transformadoras y dimensión oculta de 256 por cada uno de los cuatro modos de osu!. Cada modo tiene su propio tokenizador, estadísticas de centrado por capa y un adaptador lineal entrenado sobre la colección de beatmaps, lo que permite representar una secuencia de mapa en un vector de dimensión común para búsqueda por similitud.
 
-El entrenamiento se apoya en los catalogos de beatmaps de cada modo, con volumenes que van de 24.935 mapas en catch a 746.511 en std. El repositorio publica tambien los embeddings resultantes (`<mode>/embeddings.parquet`) junto con densidades CSLS (Cross-domain Similarity Local Scaling), tecnica habitual para corregir el sesgo de los vecinos mas cercanos en espacios de alta dimension, y el catalogo de busqueda del cliente en `search.bin`. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El workspace de exportacion queda fijado en el commit `5907b795a919027505044b25840794eb9cd791c2`.
+Los artefactos auxiliares complementan el encoder: `embeddings.parquet` contiene las embeddings de los beatmaps y las densidades CSLS (un método de recuperación de vecinos cercanos que mitiga sesgos de hubness), `difficulties.safetensors` contiene las estrellas y el PP de SS para cada combinación de mods en el mismo orden de filas, y `search.bin` contiene el catálogo de búsqueda del cliente. El catálogo de metadatos está en `data/`.
+
+No se proporciona información sobre número de tokens de entrenamiento, composición exacta del dataset, ni sobre uso de RLHF/DPO. Se indica un "export workspace" concreto (`b0463c37215787a590c28a166781db6297342c55`) y que existen instrucciones de carga desde un checkout del código fuente (`BobertEncoder.from_pretrained`), pero el código no se distribuye por defecto en el repositorio de Hugging Face.
 
 ## Capacidades
 
-- Codificacion de beatmaps de osu! en vectores de 256 dimensiones para los modos std, taiko, catch y mania.
-- Busqueda por similitud entre mapas mediante el indice de recuperacion incluido (`search.bin` y densidades CSLS).
-- Tokenizacion especifica por modo, adaptada a la estructura de hit objects de cada variante del juego.
-- Adaptadores lineales entrenados sobre la coleccion para ajustar el espacio de representacion.
-- Inferencia en CPU mediante `torch.device("cpu")` segun el ejemplo de la model card.
-- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues.
+- Aprendizaje de representaciones de beatmaps de osu!: genera embeddings vectoriales por secuencia de objetos, separadas por modo (std, taiko, catch, mania).
+- Búsqueda por similitud: recuperación de mapas similares mediante índices y densidades CSLS incluidas en `embeddings.parquet`.
+- Predicción de dificultad: estrellas y PP de SS por combinación de mods en `difficulties.safetensors`.
+- Tokenización de secuencias de objetos: tokenizador propio por modo, integrado en `model.safetensors`.
+- Recuperación desde cliente: catálogo de búsqueda precomputado en `search.bin`.
+- No ha demostrado capacidades de generación de texto, razonamiento conversacional, código, matemáticas, visión, tool calling ni agentes; es un modelo de dominio cerrado.
 
 ## Casos de uso
 
-- Recomendacion de beatmaps: dado un mapa que le gusta a un jugador, codificarlo con el encoder de su modo y recuperar los vecinos mas cercanos del indice CSLS para sugerir mapas con dificultad y patrones similares.
-- Busqueda dentro del cliente de osu!: el catalogo `search.bin` permite integrar una busqueda por similitud en el cliente sin recalcular embeddings en tiempo real.
-- Deteccion de duplicados y mapas clonados: comparar embeddings de beatmaps candidatos para identificar copias o versiones casi identicas antes de publicarlas.
-- Analisis de dificultad y agrupacion de mapas: usar los embeddings como caracteristicas para clustering y estudio de la distribucion de patrones por modo.
-- Filtrado de mapas en torneos: recuperar rapidamente pools de mapas con caracteristicas homogeneas a partir de un mapa de referencia.
-- Sistemas de descubrimiento en herramientas de terceros: exponer una API de similitud sobre los embeddings Parquet para explorar colecciones de beatmaps.
-- Investigacion sobre representacion de secuencias de juego: reutilizar los encoders como linea base en estudios de representation learning aplicados a ritmo y patrones.
+- Recomendación de mapas en comunidad: usar las embeddings de `embeddings.parquet` y CSLS para devolver los k mapas más cercanos a uno dado, con lo que un jugador o un mapa nuevo recibe recomendaciones basadas en similitud estructural en lugar de metadatos.
+- Búsqueda por similitud en un cliente de osu!: integrar `search.bin` y el encoder en una aplicación de escritorio o web para búsqueda de mapas "parecidos a este" sin llamar a servicios externos.
+- Estimación de dificultad y PP en tiempo real: consultar `difficulties.safetensors` por fila y mod para mostrar estrellas y PP de SS en una interfaz de búsqueda sin ejecutar el cliente del juego.
+- Filtrado y descubrimiento de mapas infravalorados: ordenar colecciones por distancia a mapas bien valorados de un modo concreto (rey, más recientes, etc.) usando el índice vectorial.
+- Análisis de distribución de la colección por modo: agrupar las embeddings (clustering) para identificar nichos de patrones rítmicos en std, taiko, catch o mania.
+- Herramientas para mappers: buscar mapas estructuralmente cercanos al borrador en construcción para comparar estrellas y ajustar patrones.
+- Pipeline de estudios de dificultad: cruzar `difficulties.safetensors` con las embeddings para analizar la relación entre similitud de secuencia y estrellas/PP por mod.
 
 ## Benchmarks y rendimiento
 
@@ -55,27 +65,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamano del repositorio es de 7,0 GB, pero la informacion disponible no permite inferir el tamano de los pesos ni la VRAM necesaria a partir del recuento de parametros.
-- La model card muestra inferencia en CPU con `torch.device("cpu")`, lo que sugiere que el encoder por modo es ligero y no requiere GPU.
-- No se especifican GPU recomendadas ni si el modelo cabe en tarjetas consumer.
-- Opciones de despliegue: carga directa con PyTorch desde un checkout del repositorio fuente; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El repositorio ocupa 7,6 GB y los pesos son safetensors en precisión completa; la model card no detalla tamaño de parámetros ni VRAM, y el recuento de parámetros está sin verificar, por lo que no se puede inferir VRAM a partir de él.
+- GPU recomendadas: no disponibles.
+- GPU de consumo: no se puede confirmar; la carga de referencia de la model card se realiza en CPU (`torch.device("cpu")`), lo que sugiere que la inferencia en CPU es viable para el encoder.
+- Opciones de despliegue: carga directa con PyTorch (`BobertEncoder.from_pretrained`) desde el código fuente del repositorio GitHub del autor; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la informacion disponible. BoBERT v18-mini es un encoder de dominio especifico para osu! y no tiene equivalentes publicados identificados en la documentacion proporcionada.
+No se han identificado modelos comparables en la información proporcionada; se trata de un encoder de dominio vertical (osu!) sin alternativas documentadas.
+
+| Modelo | Tarea | Parametrica | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BoBERT (token03) | Embeddings de beatmaps + recuperación de similitud | no disponible | no disponible | MIT | Hugging Face (token03/bobert) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde preguntas y no soporta tool calling ni agentes.
-- El alcance del recuento de parametros no esta verificado; no deben inferirse tamano de pesos ni requisitos de VRAM a partir de el.
-- La cobertura de mapas es desigual entre modos: catch tiene 24.935 mapas frente a 746.511 en std, por lo que la calidad de recuperacion puede variar entre modos.
-- Los embeddings y el indice estan ligados a la coleccion y al commit de exportacion indicados; cambios en el catalogo de mapas requeriran regenerar los artefactos.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad de recuperacion en la informacion disponible.
-- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de beatmaps subyacentes.
-- El modelo no incluye idiomas ni procesamiento de texto; cualquier uso fuera de osu! queda fuera de su ambito documentado.
+- Modelo de dominio restringido: solo codifica secuencias de objetos de osu!; no sirve para generación de texto ni tareas generales.
+- No se ha verificado el recuento de parámetros ni se han publicado evaluaciones de rendimiento; las métricas de calidad de las embeddings no están disponibles.
+- Tamaño de contexto no documentado; se desconoce si las secuencias muy largas se truncan o se dividen.
+- Ausencia de licencia de datos y de documentación sobre el origen y composición de la colección de beatmaps; el autor no confirma permisos de los datos subyacentes.
+- Riesgo de sesgo hacia la colección de mapas usada para entrenar (p. ej. mapas más populares o recientes), que puede trasladarse a las recomendaciones.
+- Riesgo de errores en la estimación de estrellas y PP, pues los valores en `difficulties.safetensors` pueden no coincidir con las versiones actuales del cliente del juego.
+- El código de inferencia no se incluye en el repositorio de Hugging Face: requiere clonar el repositorio de GitHub.
+- El campo "pipeline" de Hugging Face está sin asignar, lo que puede dificultar el descubrimiento y la integración en herramientas estándar.
+- Repositorio con 0 descargas y recién actualizado: no hay evidencia pública de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/token03/bobert
-- Repositorio fuente, entrenamiento y evaluacion: https://github.com/token03/bobert
+- Modelo en Hugging Face: https://huggingface.co/token03/bobert
+- Repositorio de código, entrenamiento y evaluación: https://github.com/token03/bobert

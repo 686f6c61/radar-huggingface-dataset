@@ -2,102 +2,94 @@
 
 ## Resumen
 
-`whisper-tamil-medium-mlx-8bit` es una version cuantizada a 8 bits en formato MLX del modelo de reconocimiento automatico del habla Whisper medium adaptado al tamil por Vasista Sai Lodagala (`vasista22/whisper-tamil-medium`). El modelo lo publica el usuario `abysss2` como copia reducida de su conversion previa en float16 (`abysss2/whisper-tamil-medium-mlx`), pensada para ejecutarse en Apple Silicon mediante la libreria `mlx-whisper`.
+`abysss2/whisper-tamil-medium-mlx-8bit` es una version cuantizada a 8 bits del modelo de reconocimiento automatico del habla (ASR) `vasista22/whisper-tamil-medium`, un fine-tuning de OpenAI Whisper medium para tamil (codigo de idioma `ta`). Lo publica el usuario abysss2 en Hugging Face y su objetivo es ofrecer una copia mas compacta utilizable en Apple Silicon mediante el runtime MLX, reduciendo el peso del repositorio de 1,53 GB (float16) a 0,82 GB.
 
-La aportacion de este repositorio es exclusivamente de despliegue: aplica cuantizacion de 8 bits con tamano de grupo 64 a todas las capas Linear y Embedding del modelo, reduciendo el peso del repositorio de 1,53 GB (float16) a 0,82 GB. El modelo base mantiene la arquitectura encoder-decoder transformer de Whisper en su variante medium y reconoce unicamente tamil (`ta`).
+El modelo deriva de Whisper medium, un transformer encoder-decoder con unos 769 millones de parametros, adaptado al tamil por Vasista Sai Lodagala. La cuantizacion es de tipo int8 con group size 64, aplicada a todas las capas `Linear` y `Embedding` mediante `nn.quantize` de MLX, dejando la tabla posicional del encoder en float16. Se ejecuta con la libreria `mlx-whisper` (probado con 0.4.3 y MLX 0.33.0).
 
-Es relevante para desarrolladores que necesitan transcripcion de voz en tamil sobre portatiles y equipos Apple Silicon con memoria unificada limitada: la cuantizacion practicamente no degrada la tasa de error de palabra (WER de 59,35 frente a 59,38 del float16 en IndicVoices) y reduce el uso pico de memoria MLX de 2,24 GB a 1,53 GB, con un factor de tiempo real de 0,162.
+Es relevante porque demuestra que la cuantizacion a 8 bits conserva practicamente la precision del original float16 en una lengua de bajos recursos como el tamil, con un WER de 59,35 frente a 59,38 del modelo sin cuantizar, y con menor consumo de memoria (1,53 GB frente a 2,24 GB) y un factor de tiempo real ligeramente mejor (0,162 frente a 0,197).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper medium (encoder-decoder transformer) |
-| Parametros totales | no disponible (variante medium de Whisper; el autor no declara el recuento exacto) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; Whisper procesa audio en ventanas de 30 s |
-| Tipos de cuantizacion | 8 bits, tamano de grupo 64, en todas las capas Linear y Embedding; la tabla de posiciones del encoder permanece en float16 (existe tambien una version float16 de 1,53 GB) |
-| Idiomas soportados | tamil (`ta`) |
-| Licencia | Apache-2.0 (la misma que el modelo original) |
-| Formato de pesos | MLX (libreria `mlx`); no se ofrecen pesos GGUF ni safetensors en este repositorio |
+| Arquitectura | Whisper medium (transformer encoder-decoder) cuantizado a 8 bits |
+| Parametros totales | Alrededor de 769 millones (correspondientes a Whisper medium; no se indica el recuento exacto en la model card) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; en audio, clips probados de hasta 30 segundos y `sample_len` limitado a 445 |
+| Tipos de cuantizacion | Int8 (8 bits), group size 64, en capas `Linear` y `Embedding`; tabla posicional del encoder en float16 |
+| Idiomas soportados | Tamil (`ta`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX (pesos propios del runtime MLX; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper medium: un encoder-decoder transformer con atencion completa, disenado para transcripcion de audio en ventanas de 30 segundos. El modelo base `vasista22/whisper-tamil-medium` fue ajustado al tamil por Vasista Sai Lodagala; este repositorio no modifica ni reentrena los pesos, solo aplica cuantizacion de 8 bits mediante `nn.quantize` de MLX partiendo de la conversion float16 intermedia.
+El modelo base es OpenAI Whisper medium, un transformer encoder-decoder de tipo seq2seq para tareas de reconocimiento de voz que toma espectrogramas mel como entrada y genera transcripciones autorregresivamente. Sobre esa base, `vasista22/whisper-tamil-medium` es un fine-tuning especifico para tamil, realizado por Vasista Sai Lodagala. No se detalla en la informacion disponible el conjunto de datos exacto ni la metodologia de entrenamiento del fine-tuning original.
 
-Los detalles de entrenamiento del modelo base (numero de tokens de audio, composicion del dataset, posible uso de RLHF o ajuste supervisado) no estan disponibles en la informacion proporcionada. Como innovacion tecnica del repositorio destaca el proceso de validacion de la cuantizacion: se fijo a priori un umbral de como maximo +0,5 puntos de WER frente a float16 y ningun bucle ni cuelgue adicional, y la version se publico tras superar ese criterio con un intervalo de confianza del 95 % de -0,08 a +0,00 puntos de WER obtenido mediante bootstrap emparejado por hablante.
+La aportacion de este repositorio es unicamente la conversion y cuantizacion: se parte de la conversion float16 (`abysss2/whisper-tamil-medium-mlx`) y se aplica `nn.quantize` de MLX con 8 bits y group size 64 a todas las capas lineales y de embedding, manteniendo la tabla posicional del encoder en float16. No hay entrenamiento adicional, RLHF ni DPO en esta version. Las etiquetas tipo think no aparecen en la documentacion.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en tamil (`ta`) a partir de audio de 16 kHz mono; el propio ejemplo de la model card usa `load_audio` con ffmpeg.
-- Transcripcion de clips largos mediante la ventana de 30 s de Whisper y el parametro `sample_len` ajustado al tamano del audio.
-- Decodificacion con control de temperatura (`temperature=0.0` en el ejemplo de referencia) y desactivacion de condicionamiento sobre texto previo (`condition_on_previous_text=False`).
-- Ejecucion nativa en Apple Silicon a traves de `mlx-whisper` (probado con 0.4.3 y MLX 0.33.0).
-- No consta soporte de tool calling, function calling, agentes, vision ni audio de entrada multilingue; el modelo esta orientado unicamente a transcripcion en tamil.
-- No se declara modo de razonamiento ni etiquetas think.
+- Reconocimiento automatico del habla en tamil, con transcripcion de audio en formato que ffmpeg pueda leer (probado con clips de hasta 30 segundos).
+- Entrada de audio a 16 kHz mono float32, cargada con `load_audio` de `mlx_whisper.audio`.
+- Transcripcion condicionada al idioma (`language="ta"`), con control de temperatura y de `condition_on_previous_text`.
+- Ejecucion local en equipos Apple Silicon mediante `mlx-whisper`, sin necesidad de GPU dedicada.
+- Capacidades de traduccion, diarizacion, tool calling o agentes: no disponibles en la informacion proporcionada (es un modelo ASR monoidioma).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en tamil en portatiles Mac: el modelo cabe en 1,53 GB de memoria pico MLX y procesa audio a un factor de tiempo real de 0,162 (mediana de 0,78 s por clip), lo que permite transcripciones casi en tiempo real sin GPU dedicada.
-- Subtitulado de contenido audiovisual en tamil: integrado en un pipeline offline que invoca `mlx_whisper.transcribe` sobre clips segmentados, con la ventaja de no requerir servicios en la nube y de mantener los datos en el dispositivo.
-- Investigacion linguistica sobre tamil hablado: generacion de transcripciones anotadas sobre corpus como IndicVoices para estudios de variacion dialectal, aceptando el WER de referencia de 59,35 en texto normalizado.
-- Asistentes de voz locales en Apple Silicon: el modelo puede actuar como etapa ASR en una aplicacion de dictado o de notas de voz para hablantes de tamil, reduciendo el peso de 1,53 GB a 0,82 GB en disco.
-- Prototipado de sistemas de atencion al cliente en tamil: un equipo puede evaluar la calidad de Whisper medium en tamil antes de decidir si migra a un modelo mayor o a un servicio gestionado.
-- Pipelines de documentacion accesible: transcripcion de grabaciones academicas o institucionales en tamil en entornos sin conexion, aprovechando la licencia Apache-2.0 para uso comercial.
+- Transcripcion de reuniones y notas de voz en tamil en equipos Mac: el modelo procesa clips de hasta 30 segundos con un factor de tiempo real de 0,162, por lo que transcribe en unos 0,16 segundos de cómputo por segundo de audio, adecuado para procesar grabaciones largas troceadas en fragmentos.
+- Subtitulado de contenido audiovisual en tamil: con un CER de 26,02 y transcripcion estable en entorno local, se puede generar texto auxiliar para video cuya revision humana posterior corrija los errores.
+- Prototipado de aplicaciones de voz en Apple Silicon: al necesitar unos 1,5 GB de memoria y ejecutarse con `mlx-whisper`, permite iterar rapidamente en un portatil Mac sin dependencias de nube ni GPU externa.
+- Investigacion en lenguas de bajos recursos: sirve como referencia cuantizada reproducible para comparar el impacto de int8 frente a float16 en tamil, con metricas declaradas sobre el split de validacion de IndicVoices.
+- Pipelines de analisis de llamadas o entrevistas en tamil: integrado en un script local que corta el audio en bloques de 30 segundos y concatena transcripciones, aprovechando la baja huella de memoria para ejecutar en segundo plano.
+- Base para fine-tuning o evaluacion posterior en tamil: al mantener licencia Apache-2.0 y pesos MLX, se puede usar como punto de partida para experimentos de adaptacion o como linea base de comparacion frente a otros modelos ASR en tamil.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de validacion de IndicVoices en tamil (config `tamil`, split `valid`; 5.276 clips, 8,26 horas, publicado despues del modelo; metricas marcadas como no verificadas en el model-index). La comparativa se realiza frente al mismo modelo en float16, ejecutado en un Apple M5 con 24 GB:
+Resultados declarados por el autor en el split de validacion de tamil de IndicVoices (5.276 clips, 8,26 horas), medidos en un Apple M5 con 24 GB:
 
-| Metrica | float16 | 8-bit |
-|---|---|---|
-| WER | 59,38 | 59,35 |
-| CER | 26,07 | 26,02 |
-| WER (verbatim) | 56,08 | 56,04 |
-| Bucles | 19 | 18 |
-| Cuelgues | 0 | 0 |
-| Factor de tiempo real | 0,197 | 0,162 |
-| Mediana de segundos por clip | 0,93 | 0,78 |
-| Memoria pico MLX | 2,24 GB | 1,53 GB |
+| Modelo | WER | CER | WER (verbatim) | Loops | Hangs | Real-time factor | Mediana s por clip | Memoria pico MLX |
+|---|---|---|---|---|---|---|---|---|
+| float16 | 59,38 | 26,07 | 56,08 | 19 | 0 | 0,197 | 0,93 | 2,24 GB |
+| **8-bit (este modelo)** | **59,35** | **26,02** | 56,04 | 18 | 0 | 0,162 | 0,78 | 1,53 GB |
 
-La diferencia de WER frente a float16 es de -0,04 puntos (calculada antes del redondeo), con un intervalo del 95 % de -0,08 a +0,00 mediante bootstrap emparejado por hablante. La carga del repositorio pasa de 1,53 GB a 0,82 GB al aplicar la cuantizacion de 8 bits.
+La diferencia de WER frente a float16 es de -0,04 puntos, con un intervalo de confianza del 95 % de -0,08 a +0,00, obtenido con bootstrap emparejado por hablante. No se han publicado en la informacion disponible benchmarks adicionales (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- Memoria pico MLX medida: 1,53 GB durante la inferencia del modelo cuantizado (2,24 GB en la version float16).
-- Hardware de referencia: Apple M5 con 24 GB de memoria unificada; la model card solo documenta ejecucion en Apple Silicon.
-- No es compatible directamente con GPUs NVIDIA ni con llama.cpp, Ollama o vLLM: el formato es MLX y el runtime esperado es `mlx-whisper` (v0.4.3, MLX 0.33.0).
-- Despliegue: paquete `mlx-whisper` desde PyPI, con dependencia de ffmpeg para la carga del audio.
-- Rendimiento medido: factor de tiempo real de 0,162, mediana de 0,78 segundos por clip y 18 bucles en 5.276 clips, sin cuelgues.
-- Requisitos de GPU concreta (A100, H100, RTX 4090) no disponibles, al estar orientado a Apple Silicon.
+- Memoria estimada en inferencia: unos 1,5 GB de pico segun la model card (medido en M5 con 24 GB); el repo ocupa 0,82 GB en disco.
+- Hardware probado: Mac con Apple Silicon, en concreto un M5 con 24 GB de RAM.
+- No se indica compatibilidad con GPU NVIDIA ni con GPU de consumo tipo RTX 4090; el formato MLX esta orientado a Apple Silicon.
+- Opciones de despliegue: `mlx-whisper` (probado con 0.4.3 y MLX 0.33.0); no se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput medidos: factor de tiempo real de 0,162 y mediana de 0,78 segundos por clip en el benchmark declarado.
+- Dependencias: ffmpeg instalado para leer variedad de formatos de audio (`brew install ffmpeg` en Mac).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Rendimiento (IndicVoices tamil) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `abysss2/whisper-tamil-medium-mlx-8bit` | Whisper medium (recuento no disponible) | ventanas de 30 s | WER 59,35 / CER 26,02 en IndicVoices tamil valid | Apache-2.0 | Hugging Face, formato MLX |
-| `abysss2/whisper-tamil-medium-mlx` (float16) | Whisper medium (recuento no disponible) | ventanas de 30 s | WER 59,38 / CER 26,07, memoria pico 2,24 GB | Apache-2.0 | Hugging Face, formato MLX |
-| `vasista22/whisper-tamil-medium` (base) | Whisper medium (recuento no disponible) | ventanas de 30 s | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face, pesos sin cuantizar |
-| OpenAI Whisper medium (original) | Whisper medium (recuento no disponible) | ventanas de 30 s | no disponible en la informacion proporcionada | MIT | Hugging Face y runtime original |
+| abysss2/whisper-tamil-medium-mlx-8bit (este modelo) | ~769 M (Whisper medium), int8 | Clips probados de hasta 30 s | WER 59,35 / CER 26,02 | Apache-2.0 | Hugging Face, formato MLX |
+| abysss2/whisper-tamil-medium-mlx (float16) | ~769 M (Whisper medium), float16 | Clips probados de hasta 30 s | WER 59,38 / CER 26,07 | Apache-2.0 | Hugging Face, formato MLX |
+| vasista22/whisper-tamil-medium | ~769 M (Whisper medium) | No disponible | No disponible en la informacion | Apache-2.0 | Hugging Face |
 
-El modelo original de OpenAI es multilingue y no esta ajustado especificamente al tamil; la comparacion de WER frente a el en IndicVoices tamil no figura en la informacion proporcionada.
+No hay datos en la informacion proporcionada sobre otros modelos ASR en tamil para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- El WER absoluto en tamil es alto: 59,35 en IndicVoices con referencia normalizada, lo que exige revision humana en casos de uso sensibles.
-- El modelo solo soporta tamil (`ta`); no se ha entrenado ni evaluado para otros idiomas.
-- La cuantizacion introduce una variacion minima pero no nula: el intervalo de confianza del 95 % de la diferencia de WER llega a +0,00 puntos, por lo que en algunos dominios podria degradarse ligeramente frente a float16.
-- Se observan 18 bucles (repeticiones) en 5.276 clips; conviene aplicar mecanismos de deteccion de repeticiones en produccion.
-- Las metricas del model-index estan marcadas como no verificadas; son resultados declarados por el autor.
-- Ligado al ecosistema MLX y a Apple Silicon: no hay conversion a GGUF ni compatibilidad probada con vLLM, TGI o llama.cpp.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo original de OpenAI Whisper es MIT y la model card pide citar y acreditar a los autores originales; el dataset IndicVoices se distribuye bajo CC BY 4.0.
-- El autor advierte de que este repositorio es solo una copia convertida: la precision del modelo es responsabilidad de los autores del modelo base.
+- El WER declarado es alto (59,35), aunque procede de una evaluacion con referencia normalizada y ajustes concretos indicados en la model card; conviene revisar esa configuracion antes de comparar con otras cifras.
+- El modelo solo cubre tamil; no se ha validado su comportamiento en otros idiomas.
+- Los resultados se han medido en un Apple M5 con 24 GB y clips de hasta 30 segundos; el rendimiento en otros equipos, en clip mas largos o sin trocear no esta documentado.
+- La cuantizacion int8 puede introducir pequenas diferencias en la salida; el autor declara un intervalo de -0,08 a +0,00 puntos de WER frente a float16.
+- La model card indica `verified: false` para las metricas declaradas en el model-index, es decir, no estan verificadas por un tercero.
+- Al ser una copia derivada, la precision y el entrenamiento dependen del modelo original de Vasista Sai Lodagala; el autor del repo cuantizado no los ha generado.
+- Para uso comercial, la licencia Apache-2.0 del modelo es permisiva, pero conviene revisar tambien la licencia del modelo base OpenAI Whisper (MIT) y los derechos de las grabaciones procesadas; los datos de IndicVoices estan bajo CC BY 4.0 y exigen atribucion.
+- No se han documentado sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abysss2/whisper-tamil-medium-mlx-8bit
-- Version float16 y documentacion completa: https://huggingface.co/abysss2/whisper-tamil-medium-mlx
+- Modelo en Hugging Face: https://huggingface.co/abysss2/whisper-tamil-medium-mlx-8bit
 - Modelo base: https://huggingface.co/vasista22/whisper-tamil-medium
-- Runtime `mlx-whisper`: https://pypi.org/project/mlx-whisper/
+- Conversion float16 asociada: https://huggingface.co/abysss2/whisper-tamil-medium-mlx
+- Libreria `mlx-whisper`: https://pypi.org/project/mlx-whisper/
 - Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
-- Licencia CC BY 4.0 de IndicVoices: https://creativecommons.org/licenses/by/4.0/
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

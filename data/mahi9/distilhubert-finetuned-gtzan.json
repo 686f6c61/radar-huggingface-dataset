@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "mahi9/distilhubert-finetuned-gtzan",
+  "slug": "mahi9-distilhubert-finetuned-gtzan",
+  "author": "mahi9",
+  "url": "https://huggingface.co/mahi9/distilhubert-finetuned-gtzan",
+  "created_at": "2026-12-30T14:52:32.000Z",
+  "updated_at": "2027-01-01T16:59:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "hubert",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 288,
+  "trending_score": 0,
+  "parameters": 23691402,
+  "parameters_human": "23.7M",
+  "storage_bytes": 3885649282,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

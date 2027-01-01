@@ -2,87 +2,97 @@
 
 ## Resumen
 
-TTC-Qwen2.5-3B-v10 es un modelo publicado en Hugging Face por el usuario Han0428, identificado por su nombre como un ajuste derivado de la familia Qwen2.5 de 3.000 millones de parametros. El repositorio no incluye model card descriptiva, datos de entrenamiento ni documentacion tecnica, por lo que la mayor parte de sus caracteristicas solo pueden inferirse de la base Qwen2.5-3B y no estan confirmadas por el autor.
+TTC-Qwen2.5-3B-v10 es un modelo de lenguaje de 3.085.938.688 parámetros derivado de Qwen/Qwen2.5-3B-Instruct mediante ajuste fino supervisado (SFT) y cuantización GGUF Q4_K_M. Lo publica el usuario Han0428 bajo el paraguas de TTC, una herramienta de escritorio ("adaptador local todo en uno", versión 0.1.0) orientada a la edición offline de archivos de guardado y a la asistencia en la configuración de modificadores.
 
-Su licencia declarada es "other", con nombre de licencia qwen-research y enlace al archivo LICENSE del repositorio Qwen2.5-3B-Instruct. La etiqueta de region es "us". En el momento de la consulta el repositorio registra 0 descargas y 0 likes, lo que indica que se trata de una publicacion muy reciente (creada y actualizada el 2026-12-29) sin traccion ni validacion comunitaria.
+Su función es actuar como complemento opcional de IA local para TTC: no realiza la detección, modificación ni escaneo de datos por sí mismo (eso lo cubre el "modelo cero" T0 de la aplicación), sino que ayuda a interpretar campos, filtrar candidatos y resolver dudas básicas. Se distribuye en un único GGUF de 1,80 GiB pensado para ejecutarse con Ollama en CPU (unos 2,02 GiB de RAM) o GPU (unos 2,01 GiB de VRAM).
 
-La relevancia practica de esta ficha es limitada: no hay evidencia publicada de que el modelo haya sido evaluado, cuantizado o integrado en pipelines. Debe tratarse como un artefacto experimental no validado hasta que el autor publique detalles de entrenamiento, datos de evaluacion y pesos en formatos verificables.
+Su relevancia es acotada: es un modelo de nicho, con 368 descargas y 1 like en el momento de la consulta, que hereda las capacidades de Qwen2.5-3B-Instruct pero las especializa en una tarea muy concreta mediante un dataset de ajuste no publicado. No es un modelo de propósito general ni compite con modelos frontera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en el repositorio; heredada presumiblemente de Qwen2.5-3B (transformer decoder-only denso, segun la familia base) |
-| Parametros totales | 3B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la base Qwen2.5-3B soporta hasta 32.768 tokens, dato no verificado en este repositorio) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | qwen-research (identificador "other", con enlace a la licencia de Qwen2.5-3B-Instruct) |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer (derivada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el autor cita pruebas con 4096 tokens) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | chino (zh) e inglés (en), segun los tags |
+| Licencia | qwen-research (Qwen Research License Agreement) |
+| Formato de pesos | GGUF (archivo `cheatl-qwen25-3b-sftv100-q10-q4_K_M.gguf`, 1.929.902.624 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura de forma explicita. Por el nombre del modelo cabe asumir que se trata de un modelo derivado de Qwen2.5-3B, que en su version base es un transformer decoder-only denso de aproximadamente 3.000 millones de parametros, pero el autor no publica configuracion, número de capas, dimensiones de atencion ni tamaño de contexto efectivo.
+La arquitectura es la de Qwen2.5-3B-Instruct, un transformer denso de 3,08 mil millones de parámetros con atención estándar y tokenización BPE de Qwen. Sobre la model card de Qwen2.5-3B-Instruct, el autor ha aplicado ajuste fino supervisado (SFT) y una cuantización Q4_K_M para producir un GGUF de 1,80 GiB. No se publican datos sobre el volumen de tokens de entrenamiento, la composición del dataset de SFT, ni si se empleó RLHF o DPO en la fase de ajuste.
 
-No se dispone de informacion sobre el proceso de entrenamiento: ni volumen de tokens, ni composicion del dataset, ni si se aplico SFT, RLHF o DPO, ni metodologia de ajuste (por ejemplo LoRA o full fine-tuning). Tampoco se documentan innovaciones tecnicas, decodificacion especulativa ni modificaciones sobre la arquitectura base. Toda afirmacion sobre el entrenamiento seria especulativa.
+La model card indica que el checkpoint está alineado con el runtime `v10.0-runtime-aligned` de TTC y que la salida esperada en las tareas de "dirección de descubrimiento" tiene formato de llaves (`{}`). En una prueba de 70 preguntas, el modelo pasó 41 (58,6%) con 0 errores de formato de llaves. No se mencionan técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas.
 
 ## Capacidades
 
-- Generacion de texto en la medida en que la base Qwen2.5 la aporte; el autor no documenta capacidades propias.
-- Razonamiento y matematicas: no verificable sin evaluaciones publicadas.
-- Generacion de codigo: no verificable; no hay benchmarks ni ejemplos en el repositorio.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (el campo de idiomas aparece vacio).
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no documentadas.
-- Existencia de plantilla de chat o tokenizer compatible: no confirmada; el repositorio no lista el pipeline ni ficheros asociados.
+- Generación de texto en chino e inglés, heredada de Qwen2.5-3B-Instruct.
+- Razonamiento y respuesta a preguntas de dominio acotado, según la prueba de 70 preguntas offline (58,6% de aprobación estricta).
+- Formato de salida estructurado en llaves (`{}`) para tareas de "dirección de descubrimiento".
+- Asistencia a la interpretación de campos, filtrado de candidatos y diagnóstico básico en la herramienta TTC.
+- Conversación multi-turno (tag `conversational`), sujeta a un contexto no especificado.
+- No se documentan capacidades de visión, audio, tool calling, function calling, agentes ni modo de razonamiento explícito.
+- Ejecución offline con Ollama en loopback (`127.0.0.1`).
 
 ## Casos de uso
 
-- Evaluacion comparativa en laboratorio: cargar los pesos junto a Qwen2.5-3B y medir diferencias en un conjunto de validacion propio (por ejemplo sentencias de clasificacion o generacion breve) para determinar si el ajuste mejoro algo respecto a la base.
-- Prototipado de asistentes conversacionales en local: con 3.000 millones de parametros cabe en GPU de consumo, lo que permite probar flujos de chat en una estacion de trabajo antes de escalar a un modelo mayor.
-- Generacion de texto corto en tareas de bajo riesgo (redaccion de notas, resumenes de documentos internos) en entornos donde no se requiere trazabilidad de calidad.
-- Investigacion sobre ajustes derivados de Qwen2.5-3B: usar este checkpoint como caso de estudio de republicacion de modelos con licencia restrictiva y documentacion escasa.
-- Pipelines de inferencia con llama.cpp u Ollama si se generan cuantizaciones GGUF a partir de los pesos, en equipos con 8-16 GB de VRAM.
-- Pruebas de regresion de serving (vLLM, TGI) para validar el despliegue del stack antes de incorporar un modelo mas grande, siempre que los pesos esten en safetensors, extremo no confirmado.
-
-Estos casos son recomendaciones condicionales: ninguno de ellos esta respaldado por documentacion del autor ni por evaluaciones publicadas.
+- Descubrimiento de campos en archivos de guardado: el modelo propone interpretaciones a partir de las preguntas "de dirección de descubrimiento" del flujo de TTC, con un formato de llaves que simplifica el parseo y evita errores de estructura (0 errores en la batería de 70 preguntas).
+- Filtrado y sugerencia de candidatos en la edición de guardados: dado un conjunto de campos y valores, el modelo ordena y explica candidatos plausibles, y el usuario confirma manualmente antes de escribir.
+- Diagnóstico básico de la herramienta: responder preguntas frecuentes sobre configuración, instalación de Ollama o importación de modelos sin enviar datos a la red.
+- Asistencia local sin conexión: despliegue en máquinas sin acceso a internet, con un consumo de unos 2,02 GiB de RAM en CPU o 2,01 GiB de VRAM en GPU, lo que permite usar portátiles modestos.
+- Apoyo bilingüe chino-inglés en documentación y comentarios de la herramienta: traducción y aclaración de mensajes del runtime TTC durante la edición de archivos.
+- Generación de explicaciones breves para la interfaz: descripciones de campos y advertencias sobre valores atípicos, con el usuario como validador final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato evaluativo es interno a TTC:
+
+| Prueba | Resultado |
+|---|---|
+| Dirección de descubrimiento (70 preguntas, aprobación estricta offline) | 41 / 70 (58,6%) |
+| Errores de formato de llaves | 0 |
+| VRAM (GPU, contexto 4096, petición corta) | ~2,01 GiB |
+| RAM (CPU, contexto 4096) | ~2,02 GiB |
+
+No hay datos de MMLU, HumanEval, GSM8K ni de comparación con modelos similares en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo denso de 3.000 millones de parametros, entre 6 y 8 GB en fp16/bf16 y entre 2 y 3 GB con cuantizacion de 4 bits; estas cifras son estimaciones genericas y no provienen del repositorio.
-- GPU recomendadas para pruebas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4 o superiores; cualquier GPU con al menos 8 GB de VRAM en precision nativa.
-- Cabe en GPU de consumo: si, siempre que los pesos esten publicados en un formato estandar (safetensors o GGUF), dato no confirmado.
-- Opciones de despliegue: no documentadas; serian aplicables vLLM, llama.cpp, Ollama o TGI solo tras verificar los ficheros de pesos y el tokenizer.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~2,01 GiB con GGUF Q4_K_M y contexto 4096 (peticiones cortas).
+- RAM estimada en CPU: ~2,02 GiB con GGUF Q4_K_M y contexto 4096.
+- GPU recomendadas: no se especifican; por huella de memoria, cualquier GPU con 3-4 GiB o más debe ser suficiente (GTX 1050 Ti, RTX 3060, etc.), así como A100/H100 aunque estén sobredimensionadas.
+- Cabe en GPU de consumo: sí, incluso en iGPU con memoria unificada suficiente.
+- Despliegue: Ollama (flujo documentado por el autor, importando el GGUF en `127.0.0.1`), o llama.cpp al ser GGUF Q4_K_M. No se documenta vLLM ni TGI.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TTC-Qwen2.5-3B-v10 | 3B (segun nombre) | no disponible | no disponible | qwen-research | Repo Hugging Face sin descargas publicadas |
-| Qwen2.5-3B-Instruct | 3B | hasta 32.768 tokens (segun documentacion de Qwen) | publicado por el autor original | qwen-research | Ampliamente disponible y verificado |
-| Llama 3.2 3B Instruct | 3B | 128.000 tokens (segun documentacion de Meta) | publicado por Meta | Llama 3.2 Community License | Disponible en Hugging Face |
-| Gemma 2 2B Instruct | 2,6B | 8.192 tokens | publicado por Google | Gemma Terms of Use | Disponible en Hugging Face |
+| TTC-Qwen2.5-3B-v10 | 3,09B | no disponible (pruebas a 4096) | TTC discovery: 58,6% (70 p.) | qwen-research | GGUF Q4_K_M; 368 descargas |
+| Qwen2.5-3B-Instruct | 3,09B | no disponible en la información | base, con benchmarks publicados por Qwen fuera de esta ficha | qwen-research | safetensors y múltiples cuantizaciones |
+| Otros afinados de Qwen2.5-3B-Instruct | ~3,09B | depende del autor | no disponible | suele heredar qwen-research | GGUF; cifras muy variables |
 
-La comparativa es cualitativa: no existen evaluaciones del modelo de Han0428 que permitan comparar calidad contra estas alternativas.
+La comparación es limitada porque el único modelo del que se dispone de datos en esta búsqueda es el propio TTC-Qwen2.5-3B-v10; los demás modelos de la categoría no aparecen en la información proporcionada. Como referencia estructural, este modelo comparte base y licencia con Qwen2.5-3B-Instruct, pero su ajuste está acotado a la tarea de TTC y no se ha evaluado en benchmarks generales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre datos de entrenamiento, metodologia, evaluaciones ni limitaciones declaradas.
-- Riesgo elevado de alucinacion y de comportamiento degradado: un ajuste sin evaluacion publicada puede haber divergido de la base de forma impredecible.
-- Licencia qwen-research: restringe el uso comercial y exige revisar los terminos enlazados por el autor antes de cualquier despliegue en produccion.
-- Campos vacios en Hugging Face (idiomas, pipeline, formatos): impiden confirmar el tokenizer, la plantilla de chat y la compatibilidad con librerias.
-- Sin descargas ni likes: no existe validacion comunitaria que corrobore que el repositorio sea funcional.
-- Cero informacion sobre sesgos y cobertura idiomatica; no apto para aplicaciones sensibles sin evaluacion propia.
-- Convencion de nombres ("v10") sugiere multiples versiones experimentales sin trazabilidad publicada.
+- Licencia qwen-research heredada de Qwen2.5-3B-Instruct: sujeta a los umbrales de investigación y comercialización de la Qwen Research License Agreement; para uso comercial en producción conviene revisar los términos completos.
+- El ajuste SFT se realizó sobre un dataset no publicado; no se puede auditar la distribución de datos ni el posible sobreajuste a las 70 preguntas de "dirección de descubrimiento", cuyos 41 aciertos no constituyen un benchmark general.
+- Riesgo de alucinación: el modelo es de 3B parámetros y está afinado para sugerir interpretaciones; el autor indica que la IA solo ofrece sugerencias y que la escritura final depende de la verificación manual del usuario.
+- Capaz de chino e inglés según los tags, pero la interfaz y las instrucciones de TTC están redactadas en chino, lo que puede penalizar el uso en castellano u otros idiomas.
+- La longitud de contexto no está declarada y las pruebas se hicieron con 4096 tokens; las peticiones largas pueden degradar la calidad.
+- El repositorio tiene 1 like y 368 descargas; el ecosistema de usuarios es mínimo, por lo que el soporte y el mantenimiento son inciertos.
+- Depende de Ollama para el flujo de importación documentado, aunque el formato GGUF permite otros ejecutores compatibles.
+- El nombre del archivo (`cheatl-qwen25-3b-sftv100-q10-q4_K_M.gguf`) y los mensajes de la model card sugieren que el modelo se orienta a la edición de guardados de juegos; conviene verificar que no se vaya a usar en contextos para los que no está validado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Han0428/TTC-Qwen2.5-3B-v10
-- Licencia enlazada por el autor (Qwen2.5-3B-Instruct): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/Han0428/TTC-Qwen2.5-3B-v10
+- Repositorio y página de releases de TTC: https://github.com/Hann428/TTC
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Archivo GGUF (referenciado en la model card): `cheatl-qwen25-3b-sftv100-q10-q4_K_M.gguf`, SHA-256 `14613c73005033cb026a12194310502867cbf821f6b5dca73db8caf78d873fc8`

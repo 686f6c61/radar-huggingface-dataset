@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`microduck-game-sprinter-ppo` es una política de control entrenada mediante aprendizaje por refuerzo (PPO) para el robot bípedo simulado Microduck de Pollen Robotics. Se obtiene por ajuste fino de la política de referencia `pollen-robotics/microduck-sprint-2m-reference` y está pensada exclusivamente como participante en el evento Sprint de 2 metros de la Microduck Arena, un entorno de competición en simulación basado en MuJoCo.
+`jrubiosainz/microduck-game-sprinter-ppo` es una política de control entrenada con refuerzo (PPO) para el robot bípedo Microduck en simulación, presentada como participante del evento Sprint de 2 m de la Microduck Arena. Parte de la política de referencia de Pollen Robotics (`pollen-robotics/microduck-sprint-2m-reference`) y la reentrena con PPO íntegramente en CPU dentro del simulador de la propia Arena (MuJoCo 3.10.0, runner versión 4), sin GPU, sin datos nuevos y sin cómputo de pago.
 
-El modelo resuelve una tarea muy concreta: recorrer un circuito de 2 metros (plano, colina y plano) en el menor tiempo posible. Alcanza 1,112 s en el conjunto oficial de semillas (1–5), con 200/200 llegadas y 0 caídas en las semillas 1–200. Es relevante como ejemplo de entrenamiento de RL de bajo coste: todo el ajuste se hizo en CPU, sin GPU, sin datos nuevos y con el propio simulador del Arena.
+La red mantiene la forma de la referencia (61 → 512 → 256 → 128 → 14 con activaciones ELU) y su normalizador de entradas congelado. El resultado es una política que completa los 200 primeros seeds del circuito oficial en 1.177 s de media, con 200/200 finalizaciones y cero caídas, y 1.172 s en el conjunto oficial de seeds 1–5.
 
-La red conserva la arquitectura de la referencia (perceptrón multicapa 61 → 512 → 256 → 128 → 14 con activaciones ELU) y se distribuye como `policy.onnx` a 50 Hz. Una peculiaridad central es que el modelo ignora la velocidad comandada: escribe un comando interno fijo de 0,55 m/s en la observación, por lo que su comportamiento es de carrera recta a ritmo propio.
+Su relevancia es acotada pero clara: demuestra que es viable afinar políticas de locomoción de referencia con PPO en CPU y presupuestos mínimos dentro de un simulador público competitivo. No obstante, la política ignora la velocidad comandada y no ha recibido aleatorización sim-to-real, por lo que es estrictamente un artefacto de simulación y no debe cargarse en un robot físico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Perceptron multicapa (MLP) 61 → 512 → 256 → 128 → 14 con activacion ELU |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (politica de control; observacion de 61 dimensiones por paso a 50 Hz) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico `policy.onnx` en precision original) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible (la model card indica que el repo base de Pollen no declara licencia propia) |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (schema 2 del manifiesto de politicas microduck) |
-| Tamano del repositorio | 0.0 GB |
-| Pipeline | robotics |
-| Libreria | microduck |
+| Arquitectura | Red neuronal fully-connected (MLP): 61 → 512 → 256 → 128 → 14, activación ELU; política entrenada con PPO sobre la referencia de Pollen Robotics |
+| Parametros totales | No disponible (pesos en `policy.onnx`; el tamaño del repositorio es de 0,1 GB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (política de control; observación de 61 dimensiones por paso a 50 Hz) |
+| Tipos de cuantizacion | No disponible (exportado a ONNX en precisión nativa; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible (la referencia base no declara licencia propia) |
+| Formato de pesos | ONNX (`policy.onnx`), más `manifest.json` (esquema 2 del manifiesto de políticas microduck) |
 
 ## Arquitectura y entrenamiento
 
-La politica es una MLP de cuatro capas con activaciones ELU que mapea una observacion de 61 valores (incluidos 13 slots de comando) a 14 acciones, ejecutada a 50 Hz. El normalizador de entrada de la politica base se mantiene congelado y va integrado dentro del grafo ONNX, de modo que la entrada son observaciones en crudo. Las propiedades de metadatos de `policy.onnx` heredan las de la referencia (sin `run_path`) y anaden claves de procedencia `microduck_game_*`.
+La política es un perceptrón multicapa de cuatro capas (61 → 512 → 256 → 128 → 14) con activaciones ELU, heredado de la política de referencia `pollen-robotics/microduck-sprint-2m-reference` (revisión `3e59e802`, `policy.onnx` con sha256 `adbc1594ccfc…`). El normalizador de entradas de la referencia se mantiene congelado y está integrado en el propio grafo ONNX, de modo que la entrada es la observación cruda de 61 dimensiones y la salida son 14 acciones a 50 Hz. Dentro del grafo se escriben valores fijos en los 13 slots de comando de la observación (velocidad frontal 0,55 m/s, velocidad lateral nula, velocidad angular de guiñada, cabeza y cuerpo), lo que hace que el twist comandado externamente sea ignorado.
 
-El entrenamiento es un ajuste fino con PPO ejecutado integramente en CPU dentro del runner y la fisica del propio Arena (MuJoCo 3.10.0, runner version 4), con 64 pasos de control por iteracion y 96 copias paralelas del circuito en la ultima fase. La cadena de runs encadena alternancia entre `sprint-2m` y `hill-climb-1m5`: 375 iteraciones en `sprint-2m`, 3075 en `hill-climb-1m5` (repartidas en los runs h1, h2 y h4), 350 en `sprint-2m`, 2250 en `hill-climb-1m5` y 1750 en `sprint-2m`, incorporando en varias fases un critico nuevo entrenado en aislamiento durante las primeras 15 o 25 iteraciones. El comando interno se fija a 0,55 m/s de avance y cero velocidad lateral, guiñada, cabeza y cuerpo.
-
-La recompensa premia el avance hacia delante mientras corre el reloj de la prueba, con penalizaciones pequenas por velocidad lateral, tasa de guiñada, deriva hacia las paredes y caidas. En las fases h4, s2, h5 y s4 se anade un bonus unico al cruzar la linea equivalente a recompensar a 1,5 m/s cada paso restante del horizonte de 2,5 s. La seleccion final es el checkpoint `it01750` del run s4, validado primero con las semillas oficiales 1–5 y con 20 semillas reservadas (1001–1020) sin caidas. No se hizo ninguna aleatorizacion de sim-a-real, y no se uso GPU, datos nuevos ni computo de pago.
+El entrenamiento encadena varias fases de PPO sobre distintos circuitos: 375 iteraciones sobre `sprint-2m` (run r1), 3.075 iteraciones sobre `hill-climb-1m5` repartidas en tres runs (h1, h2 y h4, con ramificaciones a partir de checkpoints intermedios) y 1.025 iteraciones finales sobre `sprint-2m` (run s2) con crítico nuevo. En varios runs las primeras iteraciones solo entrenan el crítico. La recompensa combina avance frontal mientras corre el reloj de carrera, penalizaciones pequeñas por velocidad lateral, tasa de guiñada, deriva hacia las paredes y caídas, y en los runs h4 y s2 una bonificación puntual al cruzar la línea equivalente a correr a 1,5 m/s por cada paso restante antes del horizonte de 2,5 s. Se usaron entre 96 y 192 copias paralelas del circuito, con 64 pasos de control por iteración y la perturbación de inicio propia de la Arena. No hubo GPU, ni datos nuevos, ni RLHF/DPO; el entrenamiento fue exclusivamente RL con PPO.
 
 ## Capacidades
 
-- Control de locomocion bípeda en simulacion para el evento Sprint de 2 m de la Microduck Arena.
-- Carrera recta estable a ritmo fijo propio (comando interno de 0,55 m/s).
-- Robustez a ruido en observaciones: se documentan 20/20 llegadas con ruido gaussiano sigma 1e-4 y otros 20/20 con sigma 1e-3.
-- Generalizacion sobre 200 semillas de evaluacion con 200/200 llegadas y 0 caidas.
-- Inferencia en CPU mediante ONNX a 50 Hz (entrada `obs` `[1, 61]`, salida `actions` `[1, 14]`).
-- No soporta tool calling, ni agentes, ni capacidades multilingues, ni vision, ni audio: no es un modelo de lenguaje.
+- Locomoción bípeda en simulación: la política ejecuta una marcha o carrera que completa el circuito Sprint de 2 m de la Microduck Arena en torno a 1,17 s.
+- Estabilidad en el circuito oficial: 200/200 finalizaciones y 0 caídas sobre los seeds 1–200, con peor tiempo de 1,24 s y p90 de 1,20 s.
+- Robustez a ruido de observación: con ruido gaussiano σ = 1e-4 y σ = 1e-3 sobre todas las observaciones, completa 20/20 ejecuciones por condición con tiempos entre 1,168 s y 1,180 s.
+- Control a 50 Hz con observación de 61 dimensiones y acción de 14 dimensiones.
+- Inferencia vía ONNX (`obs [1, 61]` → `actions [1, 14]`) con el normalizador integrado en el grafo.
+- No soporta tool calling, ni function calling, ni agentes, ni multilingüismo.
+- No responde a comandos de velocidad: la velocidad comandada se sustituye por un comando interno fijo de 0,55 m/s.
+- No dispone de modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Evaluacion comparativa de politicas en la Microduck Arena: el modelo sirve como entrada de referencia para el evento Sprint de 2 m y permite comparar tiempos de otros participantes sobre las mismas semillas.
-- Generacion de sesiones de replay: con semillas deterministas (1–200) se puede reproducir la carrera y generar trazas para analisis de gait o de estabilidad.
-- Entrega automatica desde CI: `arena score --event sprint-2m` sobre `policy.onnx` permite validar una politica en un pipeline sin GPU y en segundos.
-- Pruebas de tolerancia a ruido de observacion: los rangos documentados con sigma 1e-4 y 1e-3 sirven como baseline para medir la sensibilidad de politicas candidatas a diferencias de redondeo entre maquinas.
-- Estudio de tecnicas de RL con coste minimo: la cadena de runs con criticos reiniciados y seleccion de checkpoints tardios es un ejemplo reproducible de entrenamiento PPO en CPU.
-- Punto de partida para ajustes posteriores: al mantener la forma y el normalizador de la referencia, se puede usar como inicializacion para nuevas fases de PPO sobre el mismo circuito.
-- Banco de pruebas de inferencia ONNX en entornos embebidos o CPU: validacion de latencia y de integracion del manifiesto microduck (schema 2).
+- Participación en la Microduck Arena (evento Sprint de 2 m): la política está preparada para evaluarse con `arena score --event sprint-2m` sobre los seeds oficiales 1–5, donde obtiene 1,172 s y 5/5 finalizaciones. Es su caso de uso principal y documentado.
+- Estudio de robustez de políticas de locomoción: el autor documenta barridos con ruido gaussiano en la observación (σ = 1e-4 y σ = 1e-3) que sirven como banco de pruebas para medir sensibilidad a errores de redondeo entre máquinas.
+- Reproducción de entrenamiento RL en CPU: el repositorio documenta un procedimiento completo (fases PPO, número de iteraciones, número de copias paralelas, comando interno a 0,55 m/s) que permite reproducir el pipeline con MuJoCo 3.10.0 y el runner v4 sin GPU.
+- Referencia para metodologías de fine-tuning con PPO sobre políticas base congeladas: el uso de crítico nuevo, primeras iteraciones dedicadas al crítico y ramificación entre checkpoints es un patrón reutilizable en otros entornos de locomoción simulada.
+- Base de comparación entre políticas en el simulador: al ser una entrada del evento con tiempos por seed (1,14–1,18 s), permite contrastar estrategias de entrenamiento frente a otras entradas del mismo evento.
+- Investigación sobre redes de bajo coste computacional: un MLP de 512–256–128 con salida de 14 acciones que logra 200/200 finalizaciones demuestra que no hace falta un modelo grande ni datos adicionales para este tipo de tarea.
+- Benchmark de laboratorio de decoupling entre mando y ejecución: el barrido de 21 velocidades comandadas entre 0,20 y 1,20 m/s documenta que la política produce siempre 1,14 s, útil como ejemplo de política que ignora la entrada de comando para comparar con políticas que sí la respetan.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion (runner local del Arena) | Marca (no finalizar = 50 s) | Media de finalistas | Finalizados |
+| Evaluación (runner de la Arena) | Puntuación (no finalizar = 50 s) | Media de finalizadores | Finalizaciones |
 |---|---|---|---|
-| Semillas 1–5 (conjunto oficial) | 1,112 s | 1,112 s (peor 1,16 s) | 5/5 |
-| Semillas 1–200 | 1,111 s | 1,111 s (p90 1,14 s, peor 1,18 s) | 200/200, 0 caidas |
-| Semillas 1–5, ruido de observacion sigma 1e-4, 4 ejecuciones por semilla | 1,112–1,116 s | no disponible | 20/20 |
-| Semillas 1–5, ruido de observacion sigma 1e-3, 4 ejecuciones por semilla | 1,108–1,112 s | no disponible | 20/20 |
+| Seeds 1–5 (conjunto oficial) | 1,172 s | 1,172 s (peor 1,18) | 5/5 |
+| Seeds 1–200 | 1,177 s | 1,177 s (p90 1,20; peor 1,24) | 200/200, 0 caídas |
+| Seeds 1–5 con ruido σ = 1e-4, 4 ejecuciones por seed | 1,168–1,172 s (rango) | — | 20/20 |
+| Seeds 1–5 con ruido σ = 1e-3, 4 ejecuciones por seed | 1,176–1,180 s (rango) | — | 20/20 |
 
-El barrido `arena score --event sprint-2m` sobre 21 velocidades comandadas de 0,20 a 1,20 m/s devuelve 1,10 s en todos los casos (se puntua la mas baja): al ignorarse el comando, el tiempo no depende de la velocidad solicitada. Semillas individuales en ese barrido: semilla 1 a 1,10 s, semilla 2 a 1,10 s, semilla 3 a 1,08 s, semilla 4 a 1,12 s, semilla 5 a 1,16 s; puntuacion global 1,112 s con 5/5 finalizados. El autor advierte que los tiempos locales son orientativos y que la maquina del Arena puede diferir en centesimas. No se publican benchmarks de otro tipo (MMLU, HumanEval, GSM8K u equivalentes), porque no aplican a un modelo de control.
+Resultado de `arena score --event sprint-2m` sobre el archivo publicado: con 21 velocidades comandadas entre 0,20 y 1,20 m/s, todas devuelven 1,14 s (se evalúa a 0,20 m/s). Desglose por seed: seed 1, 1,14 s; seeds 2–5, 1,18 s. Puntuación global: 1,172 s, 5/5 finalizaciones.
 
 ## Requisitos de hardware
 
-- Entrenamiento: CPU unicamente; el autor indica que no se uso GPU, ni datos nuevos, ni computo de pago.
-- Inferencia: el modelo es una MLP pequena en ONNX (`obs` `[1, 61]` → `actions` `[1, 14]`) a 50 Hz; el coste computacional es minimo y cabe en CPU sin acelerador.
-- VRAM estimada: no disponible (no hay requisito de GPU documentado).
-- GPU recomendadas: no aplica; cualquier CPU es suficiente para la inferencia.
-- Compatibilidad con GPU de consumo: no aplica, no hay requisito de GPU de consumo.
-- Opciones de despliegue: runner del Arena para evaluacion (`arena score --event sprint-2m`), runtime ONNX sobre CPU y la libreria `microduck` declarada en el repo; no se documentan vLLM, llama.cpp, Ollama ni TGI por no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles; el unico dato temporal es el tiempo de carrera en simulacion (1,112 s en semillas oficiales).
+- Inferencia en CPU: el entrenamiento se realizó íntegramente en CPU dentro del simulador; la política es un MLP pequeño (61 → 512 → 256 → 128 → 14) exportado a ONNX, por lo que la inferencia es viable en cualquier CPU sin GPU.
+- VRAM estimada: no aplica; el modelo no requiere GPU y el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: no se documentan ni se requieren; el autor indica explícitamente "No GPU".
+- ¿Cabe en GPU de consumo? Sí, con total holgura; la política es de tamaño reducido y no necesita aceleración gráfica.
+- Opciones de despliegue: ejecución mediante el runner de la Microduck Arena y el runtime ONNX (`policy.onnx`, entrada `obs [1, 61]`, salida `actions [1, 14]`, 50 Hz), junto con `manifest.json` (esquema 2 del manifiesto de políticas microduck generado con `microduck_rl`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
+- Latencia y throughput: no se publican cifras específicas; el control se ejecuta a 50 Hz dentro de la simulación. El autor advierte de que los tiempos locales pueden diferir en unas centésimas de segundo respecto de la máquina de la Arena.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en Sprint 2 m | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `jrubiosainz/microduck-game-sprinter-ppo` | MLP 61→14, politica PPO | no disponible | no aplica | 1,112 s en semillas 1–5; 200/200 llegadas en semillas 1–200 | no disponible | Hugging Face (pipeline robotics) |
-| `pollen-robotics/microduck-sprint-2m-reference` | MLP de referencia sobre Microduck | no disponible | no aplica | no disponible en la informacion | no disponible | Hugging Face (repo base citado) |
-| Otras politicas del evento Sprint 2 m de la Microduck Arena | no disponible | no disponible | no aplica | no disponible | no disponible | Microduck Arena (Space) |
+| Modelo | Parámetros | Contexto / observación | Rendimiento en Sprint 2 m | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `jrubiosainz/microduck-game-sprinter-ppo` | No disponible (MLP 61 → 512 → 256 → 128 → 14) | Observación de 61 dims a 50 Hz | 1,172 s en seeds 1–5; 200/200 finalizaciones en seeds 1–200; 0 caídas | No disponible | Hugging Face, ONNX + `manifest.json` |
+| `pollen-robotics/microduck-sprint-2m-reference` (base) | No disponible (misma arquitectura) | Observación de 61 dims | No disponible en la información proporcionada | No disponible | Hugging Face |
+| Otras entradas de la Microduck Arena | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-La comparativa cuantitativa con alternativas concretas no puede completarse: la model card solo referencia la politica base y el propio Arena, sin cifras de otros participantes ni de la referencia.
+No hay en la información disponible datos comparativos de benchmarks con otras políticas del mismo evento ni con modelos de otras categorías.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en simulacion: no debe cargarse en un Microduck fisico. Se entreno sin randomizacion sim-a-real.
-- Ignora el comando de velocidad: aplica un comando interno fijo de 0,55 m/s y no se detiene por si mismo; no responde a consignas de parada o velocidad.
-- Solo ha corrido en el circuito del Sprint de 2 m; no hay evidencia de rendimiento fuera de ese trazado.
-- Los tiempos locales son orientativos: las maquinas pueden diferir en centesimas de segundo, y una marcha caotica amplifica esas diferencias.
-- Alto riesgo de fragilidad ante perturbaciones o cambios de entorno no modelados, por la ausencia de aleatorizacion durante el entrenamiento.
-- Licencia no declarada: ni el repo base de Pollen ni la model card de este ajuste indican terminos, por lo que el uso comercial queda sin definir.
-- Repositorio con tamano 0.0 GB y sin likes; la documentacion de soporte es la model card y el manifiesto, no una guia de despliegue completa.
+- Ignora por completo la velocidad comandada: el comando interno fijo (0,55 m/s) se escribe en los 13 slots de comando de la observación dentro del grafo, por lo que cualquier twist solicitado externamente no tiene efecto.
+- Nunca se detiene por sí sola: al no responder al comando, no es adecuada para tareas que requieran parada o regulación de velocidad.
+- Solo simulación: ha sido entrenada sin aleatorización sim-to-real. El autor advierte explícitamente de que no debe cargarse en un Microduck físico.
+- Sensibilidad computacional: el autor señala que la marcha es caótica y que diferencias de redondeo en coma flotante entre máquinas pueden amplificarse; los tiempos locales pueden variar unas centésimas respecto de la Arena.
+- Restricciones de licencia: no hay licencia declarada en este repositorio ni en la referencia base; el uso comercial queda sin cobertura legal explícita y debe consultarse antes de cualquier despliegue.
+- Riesgo de sobreajuste al circuito: el entrenamiento se realizó sobre circuitos concretos (`sprint-2m` y `hill-climb-1m5`) y el checkpoint seleccionado (`it01025`) se eligió según el seed oficial y 20 seeds retenidos; el rendimiento fuera de esos circuitos no está documentado.
+- Especialización extrema: es una política de control, no un modelo de lenguaje; no tiene capacidades de generación de texto, código, visión ni tool calling.
+- Riesgo de alucinación: no aplica en el sentido habitual de un modelo de lenguaje; el riesgo análogo es la caída o el error de locomoción, mitigado por los resultados de 0 caídas sobre seeds 1–200.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jrubiosainz/microduck-game-sprinter-ppo
+- Hugging Face del modelo: https://huggingface.co/jrubiosainz/microduck-game-sprinter-ppo
 - Modelo base: https://huggingface.co/pollen-robotics/microduck-sprint-2m-reference
 - Microduck Arena (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Organizacion Pollen Robotics: https://huggingface.co/pollen-robotics
-- Papers, blogs y demos adicionales: no disponible en la informacion proporcionada.
+- Pollen Robotics (organización en Hugging Face): https://huggingface.co/pollen-robotics

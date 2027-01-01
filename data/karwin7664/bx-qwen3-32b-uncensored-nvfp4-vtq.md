@@ -1,104 +1,105 @@
 # karwin7664/BX-Qwen3-32B-Uncensored-NVFP4-VTQ
 
 ## Resumen
+BX-Qwen3-32B-Uncensored-NVFP4-VTQ es una cuantización nativa en GGUF del modelo denso Qwen3-32B en su variante abliterada (sin censura) roslein/Qwen3-32B-abliterated, publicada por el usuario karwin7664 bajo el ecosistema BlackwellXceed-Dense. El repositorio no distribuye únicamente los pesos cuantizados en NVFP4 (FP4 E2M1) y en un formato híbrido NVFP4+VTQ, sino que empaqueta además dos borradores para decodificación especulativa: un DFlash de 5 capas y un Qwen3-0.6B Companion.
 
-BX-Qwen3-32B-Uncensored-NVFP4-VTQ es una conversión a pesos GGUF cuantizados del modelo Qwen3-32B en su variante "abliterated" (sin censura) publicada por el usuario roslein, redistribuida por karwin7664 bajo el formato propietario BlackwellXceed-Dense (`bxd`). El modelo base es un transformer denso de aproximadamente 32.000 millones de parámetros de la familia Qwen3 de Alibaba, al que se ha aplicado una técnica de abliteración que elimina los mecanismos de rechazo aprendidos durante el ajuste por alineamiento.
+Su relevancia práctica radica en que permite ejecutar un modelo de 32.000 millones de parámetros completamente en la VRAM de GPUs Blackwell de consumo: la variante NVFP4 de 17,17 GiB está pensada para una RTX 5090 de 32 GB y la variante Win16G de 13,14 GiB para una RTX 5070 Ti o RTX 5080 de 16 GB. La suma de cuantización de 4 bits y decodificación especulativa busca reducir el coste de memoria sin renunciar a un throughput razonable.
 
-La publicación incluye el modelo principal en dos variantes de cuantización NVFP4 (formato de coma flotante de 4 bits E2M1 nativo de la arquitectura Blackwell), un drafter DFlash de 1,35 GiB para decodificación especulativa y un modelo compañero Qwen3-0.6B en NVFP4 de 326 MiB. Su relevancia radica en que el formato NVFP4 nativo permite ejecutar un modelo de 32B en GPU de consumo Blackwell (RTX 5070 Ti y RTX 5080 de 16 GB, RTX 5090 de 32 GB) manteniendo los Tensor Cores a velocidad nativa, algo que las cuantizaciones GGUF convencionales UBIF/BPW no aprovechan.
-
-El repositorio ocupa 34,3 GB y acumula 2.059 descargas desde su creación el 21 de diciembre de 2026, sin likes registrados. No hay información publicada sobre idiomas de entrenamiento ni datos de evaluación de calidad.
+El modelo base es un Qwen3-32B denso del que no se documentan aquí la arquitectura interna detallada, la longitud de contexto ni los datos de entrenamiento; esta ficha se limita a lo que la información disponible permite verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), formato BlackwellXceed-Dense (`bxd`) |
-| Parametros totales | ~32.000 millones (heredados del modelo base Qwen3-32B; sin verificar en el repo) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de arranque (`--ctx 32768`); máximo no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1 nativo), Win16G Hybrid (NVFP4 en atención/cabeza + VTQ_T3 en FFN), GGUF v3 con cuantizador VTQ 1.0 |
-| Idiomas soportados | no disponibles en la model card (los benchmarks mencionados cubren inglés y coreano; el ajuste del drafter DFlash es en-zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (contenido en repositorio de 34,3 GB) |
+| Arquitectura | Transformer denso (Qwen3-32B); cuantizado con la librería blackwellxceed-dense |
+| Parametros totales | No disponible con verificación (el nombre indica 32B, dato no confirmado en la información) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 nativo (FP4 E2M1); híbrido Win16G (atención/cabeza en NVFP4 + FFN en VTQ_T3); VTQ 1.0 GGUF v3 vector/lattice, sin calibración |
+| Idiomas soportados | No disponibles (checks de integridad mencionan generación coherente en inglés y coreano) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (cuantizado, para el motor BlackwellXceed-Dense) |
+
+Artefactos incluidos:
+
+| Fichero | Formato / precisión | Tamano | GPU recomendada |
+|---|---|---:|---|
+| `qwen3_32b_uncensored_nvfp4.gguf` | NVFP4 nativo (FP4 E2M1) | 17,17 GiB | RTX 5090 32 GB, VRAM completa + DFlash |
+| `qwen3_32b_uncensored_win16g_nvfp4_vtq.gguf` | Híbrido Win16G: atención/cabeza NVFP4 + FFN VTQ_T3 | 13,14 GiB | RTX 5070 Ti / RTX 5080 16 GB, VRAM completa + DFlash |
+| `qwen3_32b_dflash_nvfp4.gguf` | DFlash 5L B=16, NVFP4 nativo | 1,35 GiB | Borrador DFlash empaquetado |
+| `qwen3_0.6b_nvfp4.gguf` | Qwen3-0.6B Companion AR, NVFP4 nativo | 326 MiB | Borrador compacto companion |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Qwen3-32B en configuración densa, convertido a GGUF desde roslein/Qwen3-32B-abliterated, una versión abliterada del checkpoint original de Qwen. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La abliteración es una técnica de edición de pesos que elimina direcciones de activación asociadas a rechazos, por lo que el modelo hereda la arquitectura y el conocimiento del Qwen3-32B original con el filtro de seguridad atenuado.
 
-El modelo hereda la arquitectura densa de Qwen3-32B: transformer decoder-only con atención por cabezas agrupadas. Sobre esa base, el autor de la variante "abliterated" aplicó técnicas de abliteración que modifican las direcciones residuales asociadas al rechazo para desactivar las negativas del modelo a peticiones potencialmente sensibles. Esta adaptación posterior no documenta datos de entrenamiento ni número de tokens en la información disponible.
-
-El proceso de cuantización de karwin7664 utiliza VTQ 1.0, un cuantizador vectorial/de retícula GGUF v3 "calibration-free", junto con NVFP4 nativo para la ruta Blackwell. El autor afirma haber verificado de extremo a extremo todos los artefactos en hardware físico (generación coherente en inglés y coreano, verificación especulativa sin pérdidas) con sumas de comprobación en `SHA256SUMS.txt`. Para la decodificación especulativa se incluye un drafter DFlash de 5 capas con B=16 (`qwen3-32b-dflash-en-zh`) y un compañero Qwen3-0.6B para uso autoregresivo. La model card no publica hiperparámetros de cuantización, composición del dataset ni detalles de RLHF/DPO del modelo base.
+La aportación técnica de este repositorio es la cuantización: se emplea NVFP4 (formato de 4 bits en punto flotante con bloque E2M1), adecuado para los Tensor Cores de cuarta y quinta generación de NVIDIA, y VTQ 1.0, un cuantizador vectorial/lattice en GGUF v3 que no requiere calibración. La variante Win16G combina ambos esquemas para reducir el peso de las capas FFN y encajar el modelo en 16 GB de VRAM. Además, el paquete integra decodificación especulativa con un borrador DFlash de 5 capas (batch 16) y un Qwen3-0.6B Companion, con verificación sin pérdida según el autor y checksums en SHA256SUMS.txt.
 
 ## Capacidades
-
-- Generación de texto, razonamiento y código en línea con la familia Qwen3, heredadas del modelo base.
-- Decodificación especulativa integrada mediante el drafter DFlash incluido y el compañero Qwen3-0.6B.
-- Comportamiento "uncensored": la abliteración reduce los rechazos ante contenidos sensibles, aunque no documenta si los elimina por completo.
-- Ejecución nativa en Tensor Cores Blackwell mediante NVFP4 (FP4 E2M1) y soporte en GPUs Hopper, Ada y Ampere mediante los forks de CUDAXceed (`W4A8-FP8` WGMMA en Hopper, puente `NVFP4 -> FP8` QMMA en Ada, ejecución CUDA portátil en Ampere).
-- Compatibilidad con API compatible con OpenAI (`endpoints_compatible` en los tags) y servidor `bxd serve`.
-- Soporte de tool calling, agentes y modo thinking: no disponible como confirmación explícita en esta publicación, aunque el modelo base Qwen3 los soporta.
+- Generación de texto y razonamiento heredados del Qwen3-32B base (el autor no detalla capacidades específicas adicionales).
+- Generación de código y matemáticas asumible por el modelo base, aunque no verificada en la información disponible.
+- Decodificación especulativa integrada con borradores DFlash y Qwen3-0.6B Companion, que acelera la generación.
+- Comportamiento "uncensored" o abliterado: menor tasa de rechazo ante peticiones que el modelo original filtraría.
+- Multilingüe: la documentación solo menciona verificaciones de generación coherente en inglés y coreano; el resto de idiomas es no disponible.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- **Generación de contenido sin restricciones editoriales:** la variante abliterada reduce los rechazos a peticiones legítimas sobre temas sensibles (ficción con violencia, salud sexual, seguridad ofensiva educativa), útil para editoriales o guionistas que necesitan texto sin bloqueos.
-- **Investigación en alineamiento y seguridad:** permite estudiar la diferencia de comportamiento entre un Qwen3-32B alineado y esta variante abliterada, midiendo tasas de rechazo, sesgos y deriva en evaluaciones de red teaming.
-- **Inferencia local en GPU de consumo Blackwell:** con la variante Win16G (13,14 GiB) el modelo cabe entero en una RTX 5070 Ti o 5080 de 16 GB y, con la NVFP4 estándar (17,17 GiB), en una RTX 5090 de 32 GB, lo que habilita despliegues en estaciones de trabajo sin servidores dedicados.
-- **Evaluación de cuantización NVFP4 frente a GGUF tradicional:** el repositorio incluye dos variantes de la misma cuantización (NVFP4 puro y Win16G híbrido), lo que sirve para comparar precisión y tamaño en la misma carga de trabajo.
-- **Servicio de API local compatible con OpenAI:** el tag `endpoints_compatible` y el comando `bxd serve --model ... --drafter ... --ctx 32768 --port 8080` permiten integrarlo como backend HTTP en workflows existentes sin reescribir clientes.
-- **Generación acelerada por decodificación especulativa en aplicaciones interactivas:** con el drafter DFlash se busca mejorar el throughput de un modelo de 32B en tareas como asistentes de código o chat en tiempo real en inglés y coreano.
-- **Ajuste fino experimental:** la licencia Apache 2.0 facilita el reentrenamiento posterior del modelo cuantizado en entornos de investigación, aunque no se documenta la compatibilidad con pipelines de fine-tuning sobre NVFP4.
+- Despliegue local en RTX 5090 de 32 GB: el fichero NVFP4 de 17,17 GiB con el DFlash de 1,35 GiB cabe en VRAM completa, permitiendo ejecutar un modelo de 32B en un equipo de escritorio con latencia reducida gracias a la decodificación especulativa.
+- Despliegue local en GPUs de 16 GB (RTX 5070 Ti o RTX 5080): la variante Win16G de 13,14 GiB está diseñada específicamente para encajar con el borrador DFlash en 16 GB, con lo que se evita la descarga a memoria del sistema.
+- Generación de texto sin filtros en entornos de investigación: el modelo abliterado es apropiado para estudios de seguridad, evaluación de sesgos o análisis de contenido sensible en los que el modelo original rechazaría las peticiones.
+- Prototipado de agentes con presupuesto reducido: la combinación de cuantización 4 bits y decodificación especulativa permite iterar sobre prompts de razonamiento largo en una única GPU, aunque con contextos no documentados.
+- Evaluación de cuantización: los distintos ficheros (NVFP4 completo frente a híbrido con VTQ_T3) permiten comparar calidad de salida y throughput entre esquemas de cuantización sobre el mismo modelo.
+- Inferencia de baja latencia en la nube: el README enlaza plantillas de despliegue en Vast.ai y RunPod, útil para pruebas puntuales o lotes de evaluación sin hardware propio.
 
 ## Benchmarks y rendimiento
+El README menciona una sección de benchmarks "Verified Real-Silicon Benchmarks (Standard sparkDash EN + sparkDash-KO, Best-of-3)" con una tabla. La tabla aparece **vacía**: solo figura la cabecera (Configuration, Prompt Suite, Temp, Throughput (tok/s), E[tau] / Notes), sin filas de datos.
 
-| Configuracion | Conjunto de prompts | Temperatura | Throughput (tok/s) | Notas |
-|---|---|---|---|---|
-| Blackwell sm_120a (NVFP4 + Win16G NVFP4-VTQ + DFlash) | sparkDash EN y sparkDash-KO | 0.0 / 0.7 | Full-VRAM Native FP4 + VTQ | E[τ]=9.44 (Code) / 8.79 (Struct), verificado en V100 según el autor |
-
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos son las cifras de acceptance length E[τ] del drafter especulativo y las dimensiones de los archivos.
+No se han publicado resultados de benchmarks utilizables en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada:** el modelo principal NVFP4 ocupa 17,17 GiB en disco; la variante Win16G Hybrid, 13,14 GiB; el drafter DFlash, 1,35 GiB; el compañero Qwen3-0.6B, 326 MiB. Sumando pesos y margen de contexto a 32.768 tokens, puede esperarse un consumo de 16-20 GB para la variante NVFP4 y 13-16 GB para la Win16G.
-- **GPU recomendadas:** RTX 5070 Ti (16 GB) y RTX 5080 (16 GB) para Win16G; RTX 5090 (32 GB) para NVFP4 completo; Blackwell profesional B200, B300 Ultra, RTX PRO 6000 y DGX Spark mediante BlackwellXceed-Dense.
-- **Compatibilidad con GPUs no Blackwell:** Hopper (H100 SXM5, H100 PCIe, H100 NVL, H200, GH200) con HopperXceed-Dense mediante W4A8-FP8 WGMMA; Ada Lovelace (RTX 40, L40S, RTX 6000 Ada) con AdaXceed-Dense mediante el puente NVFP4 -> FP8 QMMA; Ampere y anteriores (sm_61..sm_121a) vía CUDAXceed, aunque el rendimiento NVFP4 no será nativo.
-- **Opciones de despliegue:** servidor propietario `bxd serve` del ecosistema CUDAXceed; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
-- **Latencia y throughput:** no se publican cifras absolutas de tok/s en la información disponible, solo la objetivos de acceptance length del drafter especulativo.
+- VRAM: 17,17 GiB para el GGUF NVFP4 completo; 13,14 GiB para la variante Win16G; añadir 1,35 GiB del DFlash o 326 MiB del Qwen3-0.6B Companion si se usa decodificación especulativa. No se documenta VRAM para contexto largo ni para KV cache.
+- GPU recomendadas: RTX 5090 32 GB (variante NVFP4), RTX 5070 Ti / RTX 5080 16 GB (variante Win16G). El ecosistema anuncia compatibilidad con B200, B300 Ultra, RTX PRO 6000 y DGX Spark (Blackwell), H100/H200/GH200 (Hopper), y RTX 40 / L40S / RTX 6000 Ada (Ada Lovelace, con puente NVFP4→FP8 en QMMA).
+- GPU de consumo: sí, en las RTX 50 (Blackwell) con NVFP4 nativo. En RTX 40 (Ada) la ejecución requiere el fork AdaXceed-Dense con conversión a FP8 y, por tanto, mayor uso de memoria que NVFP4; no hay tamaño de peso en FP8 documentado.
+- Opciones de despliegue: requiere los motores del ecosistema Xceed (CUDAXceed o BlackwellXceed-Dense; forks compatibles AdaXceed-Dense y HopperXceed-Dense). No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles (la tabla de benchmarks del README está sin datos).
 
 ## Comparativa con modelos similares
+No se dispone de cifras de rendimiento ni de especificaciones verificadas de modelos comparables en la información proporcionada. A título orientativo, se enumeran alternativas equivalentes en cantidad de parámetros, sin datos numéricos para contrastar.
 
-| Modelo | Parametros | Contexto | Cuantizacion nativa | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| BX-Qwen3-32B-Uncensored-NVFP4-VTQ | ~32B (dense) | 32.768 (en ejemplo) | NVFP4 + VTQ, GGUF | Apache 2.0 | CUDAXceed / bxd |
-| Qwen3-32B (oficial) | 32B | hasta 128K según documentación de Qwen (no disponible en esta ficha) | BF16/FP16 | Apache 2.0 (según Qwen3) | vLLM, SGLang, TGI |
-| roslein/Qwen3-32B-abliterated | 32B | heredado del base | BF16/FP16 | no disponible | vLLM, llama.cpp |
-| AICP-Labs/qwen3-32b-dflash-en-zh (drafter) | no disponible | no disponible | NVFP4 | no disponible | BlackwellXceed |
+| BX-Qwen3-32B-Uncensored-NVFP4-VTQ | 32B (nombre), densidad no verificada | No disponible | Apache-2.0 | HF, 2.404 descargas, 0 likes | Cuantizado NVFP4/VTQ, requiere motores Xceed |
+| roslein/Qwen3-32B-abliterated | No disponible | No disponible | No disponible | HF (modelo base) | Versión abliterada sin cuantización |
+| roslein/Qwen3-32B-abliterated (cuantizaciones GGUF convencionales tipo llama.cpp) | 32B | No disponible | No disponible | No disponible | No se han verificado datos en esta búsqueda |
 
-Las cifras y disponibilidad de Qwen3-32B oficial y de la variante abliterada de roslein no están en la información proporcionada y sirven solo de referencia estructural; cualquier comparación cuantitativa de calidad o velocidad no puede hacerse con los datos disponibles.
+No disponemos de benchmarks publicados que permitan afirmar ventajas de throughput frente a estas alternativas.
 
 ## Limitaciones y advertencias
-
-- **Contenido sin filtro de seguridad:** la abliteración reduce los rechazos y, por tanto, el modelo es más probable que genere contenido ofensivo, sensible o desinformación si se le indica. El uso en producción con usuarios finales exige moderación adicional.
-- **Riesgo de alucinación:** el modelo hereda el comportamiento de Qwen3-32B; no hay evaluaciones publicadas que cuantifiquen la degradación de calidad tras la abliteración.
-- **Cuantización de 4 bits:** la precisión puede degradar tareas de matemáticas y razonamiento largo; el autor no publica evaluación comparativa entre NVFP4 puro y Win16G híbrido.
-- **Idiomas no documentados:** la model card no especifica idiomas de entrenamiento; solo se menciona verificación de generación en inglés y coreano. No se garantiza calidad en castellano.
-- **Dependencia de un ecosistema propietario:** la ejecución nativa requiere el servidor `bxd` o los forks de CUDAXceed, no distribuidos en PyPI ni integrados en frameworks estándar como vLLM o llama.cpp; sin esa infraestructura, los pesos GGUF no son directamente utilizables.
-- **Licencia Apache 2.0 con base abliterada:** aunque la licencia permite uso comercial, la publicación no incluye avisos legales sobre el modelo base de Alibaba ni sobre roslein; conviene revisar los términos del origen antes de producción.
-- **Parámetros no verificados:** según la advertencia de la propia plataforma, el recuento de parámetros no está verificado y no debe usarse para inferir tamaño en memoria.
-- **Madurez del repositorio:** creado el 21 de diciembre de 2026, con 0 likes y actualización del 28 de diciembre; no hay evidencia de adopción comunitaria ni informes independientes de rendimiento.
+- El modelo está abliterado ("uncensored"): reduce el filtrado de seguridad del Qwen3-32B original y puede generar contenido sensible o inapropiado. El uso debe evaluarse conforme a las políticas del entorno de despliegue.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 32B; no hay datos de evaluación sobre este checkpoint concreto.
+- La cuantización a 4 bits (NVFP4 y VTQ_T3) puede degradar la precisión respecto al modelo base en tareas sensibles; no se aportan datos cuantitativos de esa pérdida.
+- La licencia del fichero es Apache-2.0, pero los modelos base (Qwen3 y la versión abliterada) no explicitan su licencia en esta información; verificar la compatibilidad antes de uso comercial.
+- Longitud de contexto e idiomas soportados no están documentados; el uso multilingüe solo está verificado en inglés y coreano según el autor.
+- La ejecución depende de motores propios del ecosistema Xceed y de GPUs NVIDIA; no se indica compatibilidad con llama.cpp, vLLM u Ollama.
+- El estado del repositorio es de proyecto comunitario (0 likes, 2.404 descargas) y no hay benchmarks verificables publicados: el README incluye una tabla de resultados vacía.
+- Los tamaños de repositorio (34,3 GB) superan la suma de los ficheros listados; no se detalla el contenido adicional.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/karwin7664/BX-Qwen3-32B-Uncensored-NVFP4-VTQ
-- Modelo base abliterado: https://huggingface.co/roslein/Qwen3-32B-abliterated
+- Modelo base (abliterado): https://huggingface.co/roslein/Qwen3-32B-abliterated
 - Drafter DFlash: https://huggingface.co/AICP-Labs/qwen3-32b-dflash-en-zh
-- Compañero Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Repositorio BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Repositorio AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
-- Repositorio HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
-- Repositorio BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Repositorio AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Repositorio HopperXceed: https://github.com/wjsghk7664/HopperXceed
-- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
+- Companion: https://huggingface.co/Qwen/Qwen3-0.6B
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Herramienta VTQ: https://github.com/wjsghk7664/VTQ
 - Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (@CudaXceed): https://x.com/CudaXceed
+- Plantilla de despliegue en nube: https://github.com/wjsghk7664/cudaxceed-cloud
+- Despliegue en Vast.ai: https://cloud.vast.ai/create/?template_id=f6573c917af02626ce43018beaf2dbfd&ref_id=901170&hf_model_id=karwin7664%2FBX-Qwen3-32B-Uncensored-NVFP4-VTQ
+- Despliegue en RunPod: https://runpod.io?ref=f5b5tjov
+- X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

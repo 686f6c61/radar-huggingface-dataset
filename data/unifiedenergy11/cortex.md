@@ -2,110 +2,108 @@
 
 ## Resumen
 
-CORTEX es un experimento de arquitectura de "CPU neural + coprocesador algebraico" (NCPU-1.0) publicado por James Jackson (usuario de Hugging Face unifiedenergy11) sobre el modelo base Qwen4-35B-A3B-Q4_K_M. Se distribuye como un repositorio GGUF de 33,0 GB con 55.518.065.792 parámetros según los metadatos del Hub, acompañado de un conjunto de módulos y puntos de control `.pt` adicionales que el autor denomina "órganos" y que se aplican sobre los pesos congelados del modelo base sin requerir descargas nuevas del GGUF.
+CORTEX (v84.0, "Gauge-Cohomological Intelligence") es un modelo publicado en Hugging Face por el autor independiente James Jackson (@unifiedenergy11) que se presenta como una "Neural CPU + Algebraic Coprocessor Architecture" construida sobre un modelo anfitrion GGUF de Qwen4-35B-A3B en cuantizacion Q4_K_M. El repositorio combina pesos congelados de aproximadamente 30,64 GiB con actualizaciones modulares ligeras (organos y MPU) que el autor publica como etiquetas Git inmutables (de la v1.1 a la v6.0) para reproducibilidad.
 
-El problema que aborda es la mejora del razonamiento modular y la verificación determinista de tareas formales (BIG-Bench Hard, CRUXEval, navegación SE(2)/SE(3), pilas Dyck) mediante sockets sensoriales y módulos externos, junto con técnicas de decodificación especulativa (DFlash-2) y compuerta fuera de distribución. El autor publica una serie de documentos técnicos (Papers VII a XXV, hasta v83.0) con resultados autodeclarados.
+El proyecto se posiciona en el ambito de la interpretabilidad mecanistica y la computacion geometrica: los materiales citan simetrias de Noether, holonomia de gauge, modelos de espacio de estado (Mamba) y decodificacion especulativa DFlash-2. El autor afirma mejoras en BIG-Bench Hard (27/27 tareas, 70,44 % con NCPU-1.0 y 0 tokens de razonamiento) y en CRUXEval (100 % en CRUXEval-O en modo ciego con el modelo de 55,5B), ademas de reducciones de falsos positivos en modo "quiet". Se trata de afirmaciones no verificadas de forma independiente y procedentes de la propia documentacion del autor.
 
-Su relevancia actual es principalmente documental y de reproducibilidad: el modelo base permanece congelado y las mejoras se añaden como incrementos modulares pequeños (del orden de megabytes), etiquetados como versiones congeladas `v1.1`, `v2.0`, `v2.1`, `v3.0`, `v4.0`, `v5.0` y `v6.0`. La información disponible no procede de una publicación revisada por pares ni de una evaluación independiente.
+Su relevancia actual radica en la difusion que ha alcanzado (2.539 descargas y 16 likes en el momento de la consulta) y en su propuesta de modularidad: el autor sostiene que las mejoras arquitectonicas no requieren redescargar los pesos base. El pipeline no esta especificado en los metadatos del Hub y los idiomas soportados figuran como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida declarada: estado-espacio (Mamba) y transformer MoE sobre base Qwen4-35B-A3B, con capa de "coprocésor algebraico" NCPU-1.0; detalles exactos no disponibles |
-| Parametros totales | 55.518.065.792 (metadatos del Hub) |
-| Parametros activos | no disponible (la nomenclatura A3B del modelo base sugiere 3B activos, pero no se confirma en la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo base); otros formatos no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle; el autor la describe como "Neural CPU + Algebraic Coprocessor" sobre un modelo anfitrion tipo Qwen4-35B-A3B (arquitectura MoE segun la nomenclatura A3B), con componentes citados de modelos de espacio de estado (Mamba) y decodificacion especulativa DFlash-2 |
+| Parametros totales | 55.518.065.792 (pesos completos segun metadatos del Hub) |
+| Parametros activos | No disponible (la nomenclatura del modelo base, A3B, sugiere aproximadamente 3B activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (formato del modelo base); el autor menciona checkpoints adicionales en `.pt` de 55,5B |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo de 33,0 GB) más puntos de control `.pt` modulares en `organs/` |
+| Formato de pesos | GGUF (repositorio de 33,0 GB) y checkpoints `.pt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada combina un modelo base Qwen4-35B-A3B cuantizado a Q4_K_M con una capa modular denominada "Neural CPU + Algebraic Coprocessor" (NCPU-1.0). El autor describe sockets sensoriales directos, órganos especializados para dominios matemáticos concretos (F_4 Dyck Stack, SE(2), SE(3), GL(n), Mamba), una compuerta fuera de distribución denominada Law 18 OOD Hypersphere Gate, y mecanismos de decodificación especulativa paralela por bloques (DFlash-2, con horizonte K\*=3). También menciona técnicas de interpretabilidad mecánica (simetría de Noether, holonomía gauge) y gestión de caché KV por foveación.
+No se dispone de una descripcion completa de la arquitectura en la informacion proporcionada. El autor la denomina "Neural CPU + Algebraic Coprocessor Architecture (NCPU-1.0)" y la construye como capa modular sobre un modelo anfitrion Qwen4-35B-A3B-Q4_K_M cuyos pesos permanecen congelados. Las actualizaciones se entregan como organos modulares de entre menos de 1 MB y unos 32 MB, y los materiales citan checkpoints `.pt` de 55,5B entrenados especificamente (por ejemplo, `organ16_cruxeval_mpu_55b.pt` y `ncpu_law18_mpu_10slot_55b.pt`).
 
-No se dispone de datos de entrenamiento verificables: no se indica número de tokens, composición del conjunto de datos ni uso de RLHF o DPO. El autor declara que los pesos base GGUF permanecen congelados y que las mejoras se añaden como incrementos de aproximadamente 1 MB a 32 MB mediante cirugía rank-1 y puntos de control `.pt` adicionales (31 archivos `.pt` verificados según la model card). Las cifras de rendimiento (por ejemplo, 70,44 % en BBH de 27 tareas, 100 % en CRUXEval-O, reducción de falsos positivos en 33,2 veces) son autodeclaradas por el autor y no se ha encontrado verificación independiente en la información disponible.
+La documentacion menciona tecnicas y conceptos como simetria de Noether, holonomia de gauge, "Orthogonal Proofreading", compuertas OOD de hiperesfera (Ley 18), "Foveated Escher-KV", decodificacion especulativa DFlash-2 con horizonte de bloque difusivo, y evaluaciones con etiquetas think en los experimentos comparativos. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor declara 31 checkpoints `.pt` verificados y un verificador offline de 100 comprobaciones en su repositorio de GitHub.
 
 ## Capacidades
 
-- Generación de texto conversacional según los tags del repositorio (`conversational`).
-- Resolución de tareas de razonamiento formal declaradas por el autor sobre BIG-Bench Hard (27 tareas) y CRUXEval (evaluación de código Python, modos O e I).
-- Módulos aritméticos y geométricos: pilas Dyck de profundidad 4, navegación SE(2), transformaciones SE(3) y GL(n), descritos como órganos conectados al modelo base.
-- Decodificación especulativa por bloques paralelos (DFlash-2) para aumentar el rendimiento en tokens por segundo, con cifras autodeclaradas de 72,45 tok/s en texto general y 84,2 tok/s en matemáticas.
-- Compuerta de rechazo fuera de distribución (Law 18) orientada a reducir falsos positivos en consultas silenciosas ("quiet").
-- Compatibilidad declarada con endpoints de inferencia (tag `endpoints_compatible`).
-- Soporte de tool calling, agentes, visión, audio o multilingüismo: no disponible en la información proporcionada.
+- Generacion de texto conversacional: el tag `conversational` y el prefijo `chat` en los experimentos del autor indican soporte de dialogo.
+- Razonamiento de multiples pasos: los experimentos comparan modo directo, modo de etiquetas think con 256 tokens y modo NCPU con 0 tokens de razonamiento.
+- Resolucion de tareas de BIG-Bench Hard: el autor declara cobertura de las 27 tareas oficiales con evaluación ciega.
+- Ejecucion de codigo Python: el autor describe un "Organ 16 VM" evaluado sobre CRUXEval-O y CRUXEval-I.
+- Capacidades geometricas y algebraicas: organos para `SE(2)`, `SE(3)` y `GL(n)`, pila Dyck-4 (`F_4`) y fabrica `MultiChartNoetherFactory`.
+- Modo "quiet chat": el autor declara KL de 0,000000b frente al modelo base sin modificar en 32/32 conversaciones.
+- Soporte de cuantizacion GGUF y compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Evaluación reproducible de razonamiento formal: el repositorio incluye etiquetas Git congeladas y un verificador offline de 100 comprobaciones (`github.com/jacksonjp0311-gif/cortex-artificial-cognition`) que permite reproducir los resultados declarados sobre BBH y CRUXEval de forma bit a bit.
-- Investigación en interpretabilidad mecánica y arquitecturas híbridas SSM-transformer: el modelo expone módulos independientes (Mamba, SE(3), GL(n), Noether) que pueden estudiarse por separado sin recargar el GGUF base.
-- Experimentación con decodificación especulativa: el mecanismo DFlash-2 y la ley de horizonte especulativo K\*=3 son candidatos para probar en pipelines de inferencia con llama.cpp y servidores compatibles, midiendo el impacto en tokens por segundo.
-- Evaluación de código Python en entornos controlados: los resultados declarados en CRUXEval-O (predicción de salidas) y CRUXEval-I (síntesis inversa) permiten usarlo como banco de pruebas para verificación de código generado.
-- Investigación sobre detección de consultas fuera de distribución: la compuerta Law 18 puede evaluarse como filtro previo en sistemas de atención al cliente o clasificación de consultas, midiendo la tasa de falsos positivos frente a un modelo base sin modificar.
-- Estudio comparativo de arquitecturas modulares sobre modelos MoE: al mantener congelados los pesos base de 55,5B y añadir órganos pequeños, sirve para comparar el coste/beneficio de módulos externos frente al ajuste fino completo.
-- Banco de pruebas de latencia y cuantización Q4_K_M en GPUs de consumo: el tamaño de 33 GB del repositorio permite medir el comportamiento de un MoE de gran tamaño cuantizado en hardware asequible.
+- Evaluacion de interpretabilidad mecanistica: el modelo sirve como objeto de estudio para investigar modulos tipo organo, compuertas OOD y analisis de capas (el autor cita "Terminal L23/L39 15.18x Singularity"), con checkpoints congelados por etiqueta Git para comparaciones bit-exactas.
+- Investigacion sobre decodificacion especulativa: los experimentos con DFlash-2 y horizonte K*=3 permiten medir el impacto de la especulacion en throughput (el autor declara 72,45 tok/s, 1,585x, y 84,2 tok/s en matematicas) y estudiar politicas de aceptacion.
+- Validacion de tecnicas de razonamiento sin tokens de pensamiento: util para comparar coste de razonamiento frente a precision en tareas BBH, con el modo NCPU a 0 tokens frente a Think-256.
+- Ejecucion y verificacion de fragmentos de codigo en pipelines de investigacion: el organo VM evaluado sobre CRUXEval-O/I puede integrarse en bancos de pruebas de salida de codigo, siempre que se valide de forma independiente.
+- Prototipado de atencion eficiente: los materiales describen Foveated Escher-KV (8,19x segun el autor), relevante para estudiar politicas de cache KV en contextos largos en modelos tipo Mamba hibridos.
+- Analisis de robustez y deteccion de entradas envenenadas: las pruebas de "poison gate" y las compuertas OOD pueden emplearse en estudios de seguridad de modelos.
+- Despliegue en entornos con GPU de consumo mediante GGUF Q4_K_M: el formato de pesos permite cargar el modelo con herramientas locales, sujeto a los requisitos de VRAM.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son autodeclarados por el autor en la model card; no se ha encontrado verificación independiente en la información disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Evaluación | CORTEX (según autor) | Referencia indicada por el autor |
+| Benchmark | Resultado declarado | Referencia comparativa declarada |
 |---|---|---|
-| BBH 27 tareas (55,5B, 0 tokens de pensamiento) | 70,44 % | 57,26 % directo; 63,70 % con 256 tokens de pensamiento |
-| BBH 27 tareas (v5.0) | 68,00 % | 54,22 % directo; 63,70 % think-256 |
-| CRUXEval-O (Python, 55,5B) | 100,0 % (100/100) | 98 % en 7B; 94 % en 1,5B |
-| CRUXEval-I (síntesis inversa) | 73,0 % | 46,0 % de partida |
-| GSM8K | 95,0 % (v1.1, sin cambio respecto a base según el autor) | no disponible adicional |
-| Falsos positivos en consultas silenciosas | 0,71 % (desde 23,57 %) | reducción declarada de 33,2 veces |
-| Decodificación especulativa DFlash-2 | 72,45 tok/s (84,2 tok/s en matemáticas) | 1,585 veces según el autor |
-| AUROC de separación geodésica vs ramificación | 1,0000 | no disponible |
-
-Advertencia: no se ha encontrado evaluación independiente de estos números; muchos de los conjuntos de prueba son construidos o adaptados por el propio autor.
+| Google BIG-Bench Hard (27/27) | 70,44 % (55,5B Qwen4 + NCPU-1.0, 0 tokens think) | 57,26 % Direct; 63,70 % Think-256 |
+| BIG-Bench Hard (v5.0) | 68,00 % (55,5B) | 54,22 % Direct; 63,70 % Think-256 |
+| BIG-Bench Hard (v5.0, Mamba-130M) | 46,80 % | 36,85 % (Qwen2.5-1.5B sin modificar) |
+| BBH con Qwen2.5-1.5B + NCPU-1.0 | 58,00 % | — |
+| CRUXEval-O (100/100 celulas, 0/800 fugas) | 100,0 % (55,5B); 98 % (7B); 94 % (1,5B) | — |
+| CRUXEval-I (cerrado) | 46,0 % -> 73,0 % (+27,0 pp) | — |
+| Taxa de falsos positivos "Quiet-14" | 33,2x de reduccion (23,57 % -> 0,71 %) | — |
+| Dyck-4 (`F_4`) | 1.000/1.000 | — |
+| `SE(2)` Navigate | 1.000/1.000 | — |
+| `SE(3)` | 100 % | 0 % Think-512 |
+| Throughput especulativo | 72,45 tok/s (1,585x); 84,2 tok/s en matematicas | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos base GGUF cuantizados a Q4_K_M ocupan aproximadamente 30,64 GiB, por lo que la inferencia completa requiere más de 32 GB de VRAM si se carga en GPU, más margen para caché KV y buffers de contexto.
-- GPU de centro de datos: A100 (80 GB), H100 (80 GB) o equivalentes son adecuadas para cargar el modelo completo en memoria; A100 de 40 GB puede resultar insuficiente una vez añadida la caché KV.
-- GPU de consumo: una RTX 4090 (24 GB) no puede cargar el GGUF completo en VRAM; sería necesario descargar parte de las capas a CPU o usar cuantizaciones más agresivas, que no se documentan en la información disponible.
-- Despliegue: el formato GGUF permite usar llama.cpp y Ollama; vLLM y TGI no están confirmados en la información disponible, aunque el tag `endpoints_compatible` sugiere compatibilidad con servidores de inferencia estándar.
-- Rendimiento declarado: 72,45 tok/s en texto general y 84,2 tok/s en matemáticas con decodificación especulativa DFlash-2; el hardware empleado no está especificado.
-- Los módulos `organs/*.pt` añaden entre 1 MB y 32 MB de requisitos de memoria, según el autor.
+- VRAM estimada: el repositorio ocupa 33,0 GB y el modelo base esta en Q4_K_M, por lo que se requiere aproximadamente 32-36 GB de VRAM para cargarlo en memoria; no se detallan cuantizaciones mas agresivas (Q3, Q2) en la informacion proporcionada.
+- GPU recomendadas: A100 40/80 GB, H100, o dos GPU de 24 GB en paralelo; no hay datos especificos de rendimiento en la documentacion.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) de forma completa con Q4_K_M; seria necesario una configuracion de reparto o cuantizacion inferior no documentada.
+- Opciones de despliegue: GGUF compatible con llama.cpp, Ollama o vLLM (este ultimo requiere verificacion con GGUF); el tag `endpoints_compatible` indica compatibilidad con endpoints del Hub. El autor declara un verificador offline de 100 comprobaciones en su repositorio.
+- Latencia y throughput: el autor declara 72,45 tok/s con especulacion DFlash-2 (1,585x) y 84,2 tok/s en tareas de matematicas; no hay mediciones independientes.
 
 ## Comparativa con modelos similares
 
-| Característica | CORTEX (base Qwen4-35B-A3B) | Qwen4-35B-A3B (base original) | Mamba-130M (citado por el autor) |
-|---|---|---|---|
-| Parámetros | 55,52 B | 35 B (A3B, según nomenclatura) | 130 M |
-| Contexto | no disponible | no disponible | no disponible |
-| BBH 27 (autodeclarado) | 70,44 % | 57,26 % directo / 63,70 % think-256 | 46,80 % (escala reducida) |
-| Licencia | MIT | no disponible en la información | no disponible |
-| Formato | GGUF + `.pt` modulares | GGUF Q4_K_M | no disponible |
-| Disponibilidad | Hugging Face | Hugging Face (origen del base) | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CORTEX (este) | 55,5B (metadatos); base 35B-A3B | No disponible | BBH 70,44 % y CRUXEval-O 100 % declarados por el autor | MIT | Hugging Face, 2.539 descargas |
+| Qwen4-35B-A3B (base) | 35B-A3B (segun nomenclatura) | No disponible | No disponible | No disponible | Modelo anfitrion del que deriva este |
+| Qwen2.5-1.5B | 1,5B | No disponible | BBH 36,85 % segun la comparativa del autor | No disponible en esta ficha | Ampliamente disponible |
+| Mamba-130M | 130M | No disponible | BBH 46,80 % con NCPU segun el autor | No disponible en esta ficha | Disponible |
 
-No se dispone de datos de benchmarks independientes ni de comparaciones con otros modelos de la misma categoría (por ejemplo, otros MoE de 30-60 B) en la información proporcionada.
+Los datos de comparacion proceden de las propias afirmaciones del autor y no han sido validados de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son autodeclarados por el autor; no se ha localizado una evaluación independiente ni publicación revisada por pares en la información disponible.
-- La model card contiene terminología interna y autocreada (NCPU-1.0, DFlash-2, Law 18, holonomía gauge) cuya implementación y equivalencia con arquitecturas estándar no se documenta de forma verificable.
-- El autor afirma que los pesos base permanecen congelados y que las capacidades adicionales dependen de módulos `.pt`; el uso de CORTEX sin esos módulos puede comportarse como el modelo base Qwen4 sin mejoras.
-- Riesgo de alucinación: no evaluado de forma independiente; los escenarios de "rechazo" y "gate" descritos son controles del autor sin validación externa.
-- Idiomas soportados no documentados; la ficha del Hub no declara idiomas.
-- Longitud de contexto no especificada, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Licencia MIT permitida para uso comercial según los metadatos del repositorio, pero la procedencia y condiciones del modelo base Qwen4 no están verificadas aquí; conviene revisar la licencia del modelo base antes de uso en producción.
-- No se documenta el proceso de entrenamiento (datos, número de tokens, alineamiento) ni los datos de entrenamiento de los módulos `.pt`, lo que dificulta auditar sesgos.
-- Las cifras de rendimiento (tok/s, reducciones de falsos positivos) no indican el hardware ni las condiciones de medición.
+- Las cifras de benchmarks (BBH, CRUXEval, throughput, reduccion de falsos positivos) son afirmaciones del autor sin verificacion independiente; deben tratarse como no confirmadas.
+- La model card contiene literatura tecnica extensa con conceptos no estandar ("gauge-cohomological intelligence", "Neural CPU", "poison gate"); conviene contrastar con evaluaciones replicables antes de usarla en produccion.
+- No hay informacion sobre sesgos, datos de entrenamiento, idiomas soportados ni contexto maximo, lo que impide evaluar riesgos de alucinacion o cobertura linguistica.
+- La licencia MIT permite uso comercial, pero la procedencia y la cadena de licencias del modelo base no se detallan.
+- El modelo depende del repositorio de un solo autor y de actualizaciones modulares por etiquetas Git; el mantenimiento a largo plazo no esta garantizado.
+- El uso de checkpoints `.pt` adicionales junto con GGUF puede complicar la reproducibilidad si no se dispone de los archivos exactos de cada etiqueta.
+- El pipeline no esta especificado en el Hub, lo que puede afectar a la integracion automatica de endpoints.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unifiedenergy11/CORTEX
-- Paper XXV (v83.0, Gauge-Geometric Cognitive Compute): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/gauge-geometric-compute-v83.html
-- Paper XXIV (v82.0, Zipfian-MoE DFlash-2 Co-Speculation): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/cospeculative-cognition-v82.html
-- Paper XXIII (v81.0, Gauge-Field Cognition): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/gauge-field-cognition-v81.html
-- Paper IX Monograph (NCPU-1.0 Blueprint): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/neural-cpu-algebraic-coprocessor.html
-- Paper VIII Monograph (BBH 27/27): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/full-bbh27-blind-modular-brain.html
-- Paper VII Monograph (Beyond Chain-of-Thought on 4,000 BBH): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/beyond-chain-of-thought-external-bbh.html
-- Repositorio GitHub y verificador offline: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
-- Perfil del autor en X: https://x.com/unifiedenergy11
+- GitHub: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
+- Paper IX (Neural CPU + Algebraic Coprocessor): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/neural-cpu-algebraic-coprocessor.html
+- Paper VIII (BIG-Bench Hard 27/27): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/full-bbh27-blind-modular-brain.html
+- Paper VII (BBH 4.000 evaluaciones): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/beyond-chain-of-thought-external-bbh.html
+- Paper XXIII (v81.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/gauge-field-cognition-v81.html
+- Paper XXIV (v82.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/cospeculative-cognition-v82.html
+- Paper XXV (v83.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/gauge-geometric-compute-v83.html
+- Paper XXVI (v84.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/gauge-cohomological-intelligence-v84.html
+- Perfil del autor: https://x.com/unifiedenergy11

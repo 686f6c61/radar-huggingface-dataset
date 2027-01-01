@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Z-Image-Turbo-CoreML es una conversion a Core ML de Z-Image-Turbo, un modelo de generacion de imagenes a partir de texto desarrollado originalmente por Tongyi-MAI. La version CoreML, publicada por Xylolabs, empaqueta los pesos en formato nativo de Apple para ejecutar la inferencia en el Neural Engine de los chips Apple Silicon, con pesos cuantizados a 8 bits y un total de 10,6 GB incluyendo el codificador de texto y el decodificador.
+Xylolabs/Z-Image-Turbo-CoreML es una distribucion en Core ML del modelo de generacion de texto a imagen Tongyi-MAI/Z-Image-Turbo, convertida y cuantizada por Xylolabs para ejecutarse sobre la Apple Neural Engine. El paquete incluye pesos en 8 bits con el codificador de texto y el decodificador, y ocupa 10,6 GB en disco.
 
-El modelo resuelve la ejecucion local de generacion text-to-image en hardware de Apple sin depender de GPU dedicada: un Mac mini con M4 genera una imagen de 512 x 512 en 20,7 segundos y una de 1.024 x 1.024 en 99,7 segundos, con un consumo energetico medido de 177 J y 821 J respectivamente en 8 pasos. La relevancia actual esta en la combinacion de una licencia permisiva (Apache-2.0) con un despliegue plenamente local en macOS 15 o superior, orientado a desarrolladores que quieren integrar generacion de imagenes en aplicaciones de escritorio o flujos sin conexion.
+El objetivo es habilitar inferencia local de texto a imagen en hardware Apple Silicon sin depender de CUDA ni de servicios en la nube. Segun la model card, un Mac mini con M4 genera una imagen de 512 x 512 en 20,7 segundos y una de 1.024 x 1.024 en 99,7 segundos con 8 pasos.
 
-El repo ocupa 10,5 GB y requiere aproximadamente 22 GB de espacio libre en disco, la mitad para la copia que macOS prepara para el Neural Engine. La informacion disponible no detalla la arquitectura interna del modelo base, por lo que los apartados correspondientes se marcan como no disponibles.
+Es relevante porque demuestra un flujo de despliegue en el que un modelo de difusion de la familia Z-Image se ejecuta en la Neural Engine con un consumo energetico medido (177 J y 821 J respectivamente), una via poco habitual frente a las implementaciones basadas en PyTorch o en CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Z-Image-Turbo de Tongyi-MAI, detalles no publicados en la informacion disponible) |
+| Arquitectura | No disponible (modelo base de difusion texto a imagen; pesos convertidos a Core ML para Neural Engine) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica / no disponible (modelo text-to-image; ventana de texto no especificada) |
-| Tipos de cuantizacion | Pesos a 8 bits (Core ML) |
+| Parametros activos | No disponible (no indicado si es MoE) |
+| Longitud de contexto | No disponible (entrada por prompt; resolucion de salida configurable en multiplos de 16 hasta 1.024 px) |
+| Tipos de cuantizacion | Pesos en 8 bits; version FP32 del modelo original como referencia en la comparativa de fidelidad, y BF16 en los pesos originales |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (.mlpackage / Core ML packages para Neural Engine) |
+| Formato de pesos | Core ML (paquete .mlpackage/.mlmodelc preparado para Neural Engine); libreria coreml |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado informacion sobre la arquitectura del modelo base Z-Image-Turbo (tipo de difusion, transformer, etc.), el numero de parametros ni el proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO u otras tecnicas). La informacion disponible se limita al proceso de conversion: empaquetado de los pesos originales en FP32/BF16 a Core ML con cuantizacion a 8 bits para su ejecucion en el Neural Engine, e inferencia configurada a 8 pasos.
+El modelo reproduce el pipeline texto a imagen de Tongyi-MAI/Z-Image-Turbo (codificador de texto, denoising y decodificador) y lo convierte a Core ML. Xylolabs aplica una cuantizacion a 8 bits de los pesos, manteniendo el codificador de texto y el decodificador dentro del paquete de 10,6 GB. No se detalla en la informacion disponible el numero de parametros, la composicion del dataset de entrenamiento, los tokens empleados ni si el modelo base uso RLHF o DPO.
 
-Segun la model card, tras el primer paso de muestreo el resultado es tan cercano al original en FP32 como lo son los propios pesos BF16 del modelo original; las imagenes completas difieren ligeramente en detalles pero muestran la misma escena. Los numeros y condiciones detallados se remiten a BENCHMARKS.md del repositorio.
+La innovacion destacable es de despliegue: compilacion a Core ML con destino Neural Engine y un procedimiento de generacion de 8 pasos. Segun la model card, tras el primer paso de denoising el resultado es tan cercano al modelo original en FP32 como los propios pesos BF16 del original; las imagenes completas difieren algo mas en detalles pero muestran la misma escena. La documentacion remite a BENCHMARKS.md para las cifras y condiciones de esa evaluacion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image).
-- Resoluciones de salida configurables: cualquier multiplo de 16 hasta 1.024 x 1.024 en ancho y alto.
-- Control de semilla (--seed) para reproducibilidad o variacion de resultados.
-- Ejecucion local en el Neural Engine de Apple Silicon con macOS 15 o superior.
-- Inferencia en 8 pasos de muestreo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingue ni vision de entrada en la informacion disponible.
+- Generacion de imagenes a partir de un prompt de texto con resolucion configurable: cualquier ancho y alto multiplo de 16 hasta 1.024 x 1.024.
+- Generacion reproducible mediante la opcion `--seed`.
+- Ejecucion con 8 pasos de inferencia y salida en formato PNG via `generate.py`.
+- Inferencia local en Apple Silicon sobre macOS 15 o posterior.
+- No se documentan capacidades de vision de entrada, audio, tool calling ni agentes: el pipeline es exclusivamente text-to-image.
 
 ## Casos de uso
 
-- Aplicaciones de escritorio en macOS que generen ilustraciones o assets visuales de forma local sin conexion a Internet, aprovechando el Neural Engine de un Mac con Apple Silicon.
-- Prototipado rapido de imagenes de 512 x 512 en portatiles Mac para bocetos o moodboards, con tiempos de unos 21 segundos por imagen en un Mac mini M4.
-- Generacion de imagenes en entornos con requisitos de privacidad, donde los prompts no pueden salir a servicios en la nube: todo el pipeline (codificador de texto, difusion y decodificador) se ejecuta en local.
-- Pipelines creativos en lote con resolucion controlada, usando el control de semilla para reproducir o variar resultados de forma determinista.
-- Demos y pruebas de concepto en equipos de desarrollo sin GPU NVIDIA, aprovechando el consumo energetico medido (177-821 J por imagen) frente a alternativas en la nube.
-- Integracion en flujos de automatizacion de macOS mediante el script generate.py incluido, invocable desde otros procesos o agentes de codigo.
-- Evaluacion comparativa de calidad de conversion Core ML frente al modelo original BF16/FP32, usando el propio modelo como referencia en investigacion de cuantizacion.
+- Generacion de ilustraciones para prototipos en local: un Mac mini con M4 produce imagenes de 1.024 x 1.024 en 99,7 s sin acceso a GPU dedicada ni a API externa, adecuado para iterar assets de prueba en escritorio.
+- Creacion de miniaturas y assets de baja resolucion: a 512 x 512 la latencia de 20,7 s y el consumo de 177 J permiten generar lotes pequenos de imagenes en portatiles o equipos de sobremesa Apple sin servidor.
+- Automatizacion de contenidos offline: el script `generate.py` acepta prompts, tamano y semilla por linea de comandos, lo que permite integrarlo en scripts de generacion programada sin conexion.
+- Prototipado de productos con texto a imagen en equipos de diseno: la salida PNG y la fidelidad cercana al original en FP32 tras el primer paso permiten validar estilos visuales antes de pasar a un entorno con GPU.
+- Investigacion sobre cuantizacion y despliegue en Neural Engine: el paquete incluye BENCHMARKS.md con la comparativa frente a los pesos BF16 originales, util para medir el impacto de los 8 bits en un pipeline de difusion.
+- Demostraciones educativas o internas: el procedimiento de ejemplo con `hf download` y un unico comando Python reduce la puesta en marcha a tres comandos en un equipo con macOS 15 o superior y unos 22 GB libres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible en el sentido de metricas estandar (MMLU, HumanEval, GSM8K, FID, CLIP score). Sin embargo, la model card incluye mediciones de tiempo y energia en un Mac mini con M4, 8 pasos, desde el prompt hasta la imagen:
+Rendimiento de inferencia publicado en la model card (Mac mini con M4, de prompt a imagen, 8 pasos):
 
-| Imagen | Tiempo | Energia |
+| Resolucion | Tiempo | Energia |
 |---|---:|---:|
 | 512 x 512 | 20,7 s | 177 J |
 | 1.024 x 1.024 | 99,7 s | 821 J |
 
-Adicionalmente, la model card indica que la primera imagen tarda unos dos minutos adicionales mientras macOS prepara la copia para el Neural Engine, y que tras el primer paso el resultado es tan cercano al original FP32 como los pesos BF16 originales.
+Fidelidad declarada frente al original: tras el primer paso de denoising la distancia respecto al modelo en FP32 es comparable a la de los pesos BF16 originales; las imagenes completas difieren algo mas en detalles pero representan la misma escena. Las cifras y condiciones estan en BENCHMARKS.md del repositorio.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Apple Silicon con macOS 15 o superior.
-- Aproximadamente 22 GB de espacio libre en disco: 10,6 GB de pesos y alrededor de la mitad adicional para la copia que macOS prepara para el Neural Engine.
-- Tamano del repo en Hugging Face: 10,5 GB.
-- VRAM: no aplica como tal (ejecucion en Neural Engine con memoria unificada de Apple Silicon); no se especifica el requisito minimo de memoria unificada.
-- Referencia de rendimiento medidas en Mac mini con M4: 20,7 s para 512 x 512 y 99,7 s para 1.024 x 1.024 en 8 pasos.
-- Despliegue: Core ML (coremltools) con Python; el repositorio incluye generate.py y un flujo de descarga via huggingface_hub. No se documentan vLLM, llama.cpp, Ollama ni TGI (son entornos para LLM o GPUs CUDA y no aplican a este formato).
+- Hardware: Apple Silicon con macOS 15 o posterior.
+- Disco: aproximadamente 22 GB libres, la mitad reservados para la copia que macOS prepara para la Neural Engine.
+- VRAM estimada: no disponible; el paquete ocupa 10,6 GB (pesos en 8 bits con codificador de texto y decodificador) y la memoria unificada es la del entorno Apple Silicon, sin cifra publicada.
+- GPU recomendada: M4 (medido en Mac mini con M4 en la model card).
+- Incompatibilidad: no se contempla GPU NVIDIA ni CUDA; el destino de ejecucion es la Neural Engine.
+- Despliegue: via `coremltools`, `numpy`, `pillow`, `tokenizers` y `huggingface_hub`, con el script `generate.py` incluido. No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline Core ML de difusion).
+- Latencia: 20,7 s para 512 x 512 y 99,7 s para 1.024 x 1.024 con 8 pasos; la primera generacion anade unos dos minutos mientras macOS prepara la copia para la Neural Engine.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Z-Image-Turbo-CoreML | No disponible | No disponible | 20,7 s (512x512) y 99,7 s (1024x1024) en Mac mini M4, 8 pasos | Apache-2.0 | Hugging Face, pesos Core ML 8 bits, 10,6 GB |
-| Tongyi-MAI/Z-Image-Turbo (original) | No disponible | No disponible | Referencia FP32/BF16; la conversion CoreML se aproxima tras el primer paso | Apache-2.0 | Hugging Face |
-| Otras alternativas text-to-image | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No hay datos suficientes en la informacion proporcionada para comparar con modelos de otras familias (por ejemplo, alternativas cuantizadas para hardware Apple); se indica no disponible. La unica comparacion documentada es frente al Z-Image-Turbo original en FP32/BF16.
+| Modelo | Formato / destino | Rango de resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Xylolabs/Z-Image-Turbo-CoreML | Core ML, Neural Engine, pesos 8 bits | Multiplos de 16 hasta 1.024 x 1.024 | Apache-2.0 | Hugging Face (229 descargas, 1 like) |
+| Tongyi-MAI/Z-Image-Turbo | Modelo base, pesos BF16/FP32 | No disponible | Apache-2.0 | Hugging Face |
+| Otras alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es una conversion cuantizada a 8 bits: la model card reconoce que las imagenes completas difieren ligeramente del original en detalles, aunque muestran la misma escena.
-- Requiere exclusivamente Apple Silicon con macOS 15 o superior; no es ejecutable en Windows, Linux ni macOS con Intel.
-- El primer uso incurre en unos dos minutos adicionales de preparacion de la copia para el Neural Engine.
-- No se especifican requisitos minimos de memoria unificada ni de versiones concretas de chips M, mas alla de la medicion en un Mac mini M4.
-- La licencia Apache-2.0 es permisiva para uso comercial, pero conviene revisar los ficheros LICENSE y NOTICE del repositorio por si incluyen avisos adicionales derivados del modelo base.
-- No hay informacion disponible sobre sesgos, riesgos de alucinacion visual, idiomas soportados en los prompts ni politicas de contenido del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion son muy recientes (2026-12-29), por lo que la comunidad y el soporte son minimos.
-- El aviso de la model card sobre prompts para agentes de codigo debe tratarse con cautela en entornos de produccion: conviene revisar manualmente cualquier instruccion automatizada antes de ejecutarla.
+- Restriccion de plataforma: requiere Apple Silicon y macOS 15 o posterior; no funciona en Linux, Windows, CUDA ni GPU de otros fabricantes.
+- Coste de arranque: la primera generacion tarda unos dos minutos mas por la preparacion de la copia para la Neural Engine, y se necesitan unos 22 GB de disco.
+- Resolucion maxima de 1.024 x 1.024 y dimensiones en multiplos de 16.
+- Ruido de cuantizacion: la propia model card reconoce diferencias algo mayores en detalles de la imagen completa respecto a FP32, aunque la escena sea la misma.
+- Riesgo de alucinacion visual y sesgos: no se documenta evaluacion de sesgos ni de seguridad en la informacion disponible, y el modelo base puede heredar sesgos de su dataset de entrenamiento, no disponible.
+- Idiomas: no se indica que idiomas soportan los prompts; no disponible.
+- Licencia Apache-2.0 con ficheros LICENSE y NOTICE en el repositorio; no se detallan restricciones adicionales en la informacion disponible.
+- No se publican datos de parametros, arquitectura interna ni benchmarks estandar, lo que limita la comparacion cuantitativa con otros modelos de texto a imagen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/z-image-turbo-coreml/
+- Repositorio de referencia de Xylolabs (imagenes de marca): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML/blob/main/BENCHMARKS.md
-- LICENCIA: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML/blob/main/LICENSE
+- LICENSE: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML/blob/main/LICENSE
 - NOTICE: https://huggingface.co/Xylolabs/Z-Image-Turbo-CoreML/blob/main/NOTICE
-- Recursos de marca y repositorio relacionado: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/

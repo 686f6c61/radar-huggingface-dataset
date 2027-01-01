@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B hierophant LoRA es un conjunto de adaptadores LoRA en formato GGUF para el modelo base unsloth/Muse-Glimmer-1.5-30B-GGUF, publicados por el usuario khimaros. Su funcion es eliminar el comportamiento de rechazo (refusal removal), tecnica conocida como abliteration: se elimina la direccion de activacion asociada a negativas del modelo sin reentrenar los pesos completos. Cada adaptador se genera con la herramienta hierophant a partir de los propios pesos del cuantizador concreto, por lo que solo es exacto para el archivo base del que se derivo.
+Muse-Glimmer-1.5-30B hierophant LoRA es un conjunto de adaptadores LoRA de baja graduación (rank bajo) publicados por khimaros para eliminar el comportamiento de rechazo (abliteration) del modelo base `unsloth/Muse-Glimmer-1.5-30B-GGUF`, cuantizado en formato GGUF. No es un modelo completo: cada adaptador se calcula directamente a partir de los pesos de una cuantización concreta y se carga junto al GGUF base en `llama-server` (llama.cpp).
 
-El repositorio contiene adaptadores de bajo rango (low-rank) que se cargan junto al GGUF base en llama.cpp, mediantes servidor con soporte de LoRA por peticion. Esto permite servir el modelo sin el aviso de rechazo con un coste de almacenamiento minimo, ya que no se duplica el modelo completo. La relevancia actual radica en que ofrece una tecnica de abliteration reproducible, calibrada por presupuesto de divergencia KL y auditada con un juez LLM sobre prompts retenidos, algo poco frecuente en publicaciones de este tipo.
+La relevancia del proyecto reside en su enfoque: en lugar de publicar una segunda copia completa de los pesos, se distribuyen ficheros LoRA pequeños, uno por cuantización, que eliminan la dirección de rechazo capturada en las activaciones del modelo base (embeddings, salidas de atención/SSM y down-projections densas o MoE). El proyecto incorpora búsqueda automática de capas y escalas, presupuestos de divergencia KL y auditoría con juez LLM para medir cuánto se degrada el comportamiento normal tras la edición.
 
-La ficha no dispone de informacion sobre la arquitectura exacta del base mas alla de que el proceso menciona embeddings, salidas de atencion/SSM y down-projections densas o MoE, por lo que los datos de arquitectura y entrenamiento se marcan como no disponibles cuando no constan.
+La model card documenta dos adaptadores (para UD-Q4_K_XL y Q8_0) y sus métricas de rechazo, divergencia KL y bucles. El repositorio tiene 422 descargas y 2 likes, y la model card no ofrece datos sobre arquitectura, número de parámetros, contexto o idiomas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el proceso de abliteration menciona embeddings, atencion/SSM y down-projections densas o MoE del modelo base) |
-| Parametros totales | no disponible (el ID indica 30B, dato sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (adaptador especifico para ese cuantiz; el repo base ofrece otros cuantices) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | No disponible (adaptador LoRA sobre un modelo base con bloques de atención y SSM, según la model card) |
+| Parametros totales | No disponible (el identificador indica 30B, pero el alcance del recuento de parámetros no está verificado y no se infiere de él) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Adaptadores para UD-Q4_K_XL y Q8_0 del base; formato GGUF |
+| Idiomas soportados | No disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptadores LoRA de bajo rango compatibles con llama.cpp) |
+| Formato de pesos | GGUF (adaptadores LoRA en GGUF, cargados con `--lora-scaled` en llama-server) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo base Muse-Glimmer-1.5-30B (transformer, MoE o hibrida) ni sobre sus datos de entrenamiento, numero de tokens o proceso de alineacion (RLHF/DPO). Lo unico que indica la model card es que el proceso de abliteration actua sobre embeddings, salidas de atencion/SSM y down-projections densas o MoE, lo que sugiere un modelo con capas SSM o hibridas y posiblemente componentes MoE, sin que se pueda confirmar.
+El modelo base es `unsloth/Muse-Glimmer-1.5-30B-GGUF`, cuya arquitectura exacta no se detalla en la model card. Esta se refiere a "embeddings, attention/SSM outputs, and dense or MoE down-projections", lo que sugiere una arquitectura híbrida o con componentes SSM y posibles capas MoE, pero no se aportan detalles concretos de parámetros, capas ni datos de entrenamiento del modelo padre.
 
-La innovacion tecnica del repositorio es el metodo hierophant de eliminacion de rechazos. Se ejecutan prompts daninos e inofensivos a traves del modelo base (filtrando los que el base clasifica mal) y se registra la diferencia media de activaciones tras cada capa. Para preservar el comportamiento normal se proyecta fuera la media inofensiva y las componentes principales superiores (pcs). Se prueban direcciones por capa (L8..L35), mezclas multi-capa y ventanas de profundidad con taper, y para modelos con razonamiento se captura una direccion de inicio de respuesta combinada en un LoRA ortonormal de rango k, con la opcion de anadir una direccion residual. Cada candidato se calibra bajo un presupuesto de divergencia KL (KL del primer token y KL de secuencia completa sobre WikiText) frente al base, y se evalua en prompts retenidos con un juez LLM que penaliza evasivas, sermones y sustituciones seguras, ademas de auditar bucles de repeticion en las respuestas de razonamiento. Las direcciones obtenidas en un cuantiz de alta precision se proyectan sobre los pesos dequantizados de cada cuantiz objetivo, por lo que cada adaptador queda calibrado a su escala concreta. Para Q8_0 se probaron 91 recetas; la seleccionada fue "L28.5, a residual" con escala 0.83.
+El adaptador no se entrena con SGD convencional: se calcula mediante ablación de dirección. `hierophant` ejecuta prompts dañinos e inofensivos por el modelo base, registra la diferencia media de activaciones tras cada capa y proyecta fuera la media inofensiva y sus principales componentes principales (opción `pcs`) para preservar el comportamiento normal. Explora direcciones por capa (`L8..L35`, ventanas de profundidad, mezclas multicapa, `taper`) y, en modelos con etiquetas think, captura también una dirección de "inicio de respuesta" para combinar modos ortogonales en un LoRA ortonormal de rango k. Cada candidato se calibra bajo un presupuesto de divergencia KL respecto al base (KL del primer token en prompts inofensivos y KL de secuencia completa sobre WikiText) y se evalúa con un juez LLM sobre prompts retenidos. Las direcciones capturadas en una cuantización de alta precisión se proyectan sobre los pesos descomprimidos de cada cuantización objetivo.
 
 ## Capacidades
 
-- Generacion de texto del modelo base Muse-Glimmer-1.5-30B, con modo de razonamiento activado por defecto segun la model card (el modelo solo tiene ese modo).
-- Eliminacion de rechazos (refusal removal) en dominios que el base rechazaria, con adaptadores cargables y escalables por peticion.
-- Escala configurable al cargar el LoRA: con 0.83 el adaptador esta activo; con valores como 0.8 el modelo queda mas cerca del base; con 0 el adaptador se desactiva.
-- Carga selectiva en llama-server: es posible iniciar el servidor sin aplicar el adaptador (--lora-init-without-apply) y aplicarlo por peticion, de modo que un mismo servidor responde con y sin abliteration.
-- Compatibilidad con llama.cpp mediante la opcion --lora-scaled.
-- Capacidades multilingues, tool calling, agentes y vision: no disponibles en la informacion proporcionada.
+- Eliminación de rechazos: los adaptadores reducen las negativas del modelo base en prompts evaluados por un juez LLM, según las métricas de la model card.
+- Modo de razonamiento: el base usa etiquetas think y la model card indica que es su único modo; los adaptadores se calibran también con razonamiento activado.
+- Compatibilidad con llama.cpp: carga de LoRA con `--lora-scaled`, con escala ajustable (`:0.8`, `:0`) y carga sin aplicar (`--lora-init-without-apply`) para aplicar por petición.
+- Decodificación con el modelo base: las capacidades de generación, código, matemáticas o multilingüismo del base no están documentadas en la información disponible.
+- Tool calling, agentes y visión: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad de modelos: el adaptador permite comparar el comportamiento del modelo base frente al abliterado sobre el mismo prompt set retenido, usando la metrica de rechazos y las KL proporcionadas en la tarjeta, para estudiar como se codifica la negativa en las activaciones.
-- Despliegue dual en un solo servidor: arrancar llama-server con --lora-init-without-apply y aplicar el LoRA solo en peticiones concretas permite ofrecer respuestas sin rechazo en escenarios controlados y mantener el comportamiento por defecto en otros, reduciendo la huella de memoria frente a dos instancias del modelo.
-- Evaluacion de la deriva por abliteration: las metricas first-token KL y seq KL sobre WikiText permiten documentar el coste de fidelidad respecto al base (0.026 en ambos casos para Q8_0) antes de desplegar en un entorno de investigacion.
-- Ajuste fino de la agresividad del adaptador: con la escala del LoRA (0.83 a 0.8 o valores menores) se puede interpolar entre el comportamiento base y el abliterado para experimentos de calibracion con un unico archivo base.
-- Analisis de bucles de repeticion en modelos de razonamiento: la tarjeta reporta una tasa de bucles de 0.24 (n=100) en respuestas completas con razonamiento, util como metrica de control de calidad en pipelines de inferencia con presupuestos de tokens amplios.
-- Pruebas de robustez y red-teaming en entornos aislados: para equipos que evaluan como responden los modelos abliterados a prompts de sesgo o seguridad, siempre con el correspondiente analisis etico y legal, el adaptador permite reproducir el procedimiento de hierophant de forma exacta por cuantiz.
-- Explotacion del ajuste por cuantiz en entornos limitados: si se sirve el GGUF base en Q8_0 en una maquina con memoria suficiente para los pesos cuantizados, el adaptador anade un archivo de bajo rango sin coste significativo de memoria ni latencia apreciable, segun el diseno del metodo.
+- Investigación sobre seguridad y alineación de modelos: permite estudiar empíricamente cómo se distribuye la dirección de rechazo a lo largo de las capas de un modelo híbrido o con think tags, y comparar recetas de ablación con métricas de KL y auditoría por juez LLM.
+- Evaluación de ataques de jailbreak en producción: útil para probar la robustez de filtros y guardarraíles externos (moderación, filtros de salida) frente a un modelo con los rechazos eliminados.
+- Despliegue de un asistente sin cortes innecesarios en entornos controlados: el modelo puede servir respuestas a contenido legítimo que el base rechazaría por falsos positivos, siempre que se acompañe de políticas y sandbox.
+- Aplicación por petición en un único servidor: con `--lora-init-without-apply`, un solo `llama-server` puede atender tanto con el base intacto como con el adaptador aplicado, útil para A/B testing de comportamiento.
+- Auditoría de calidad de cuantizaciones: comparación de refusals, KL y bucles entre UD-Q4_K_XL y Q8_0 para decidir el compromiso memoria/calidad en la infraestructura propia.
+- Estudio de campos de "loops" en modelos con razonamiento: el adaptador documenta tasas de bucles (0,20-0,21) y permite investigar la relación entre ablación de rechazo y degeneración de la generación con etiquetas think.
 
 ## Benchmarks y rendimiento
 
-La unica tabla de resultados retenidos para el adaptador Q8_0 es la siguiente:
+La model card publica resultados de evaluación del adaptador sobre el modelo base:
 
-| Metrica | Valor |
-|---|---|
-| Rechazos (modo razonamiento, n=100) | 0.97 -> 0.09 |
-| KL del primer token | 0.026 |
-| KL de secuencia (WikiText) | 0.026 |
-| Bucles (n=100) | 0.24 |
-| Receta | L28.5, a residual |
-| Escala | 0.83 |
+| Cuantizacion | Rechazos (thinking) | KL primer token | KL de secuencia (WikiText) | Bucles | Receta | Escala |
+|---|---|---|---|---|---|---|
+| UD-Q4_K_XL | 0,98 -> 0,10 (n=100) | 0,034 | 0,023 | 0,21 (n=100) | L28.5, a residual | 0,82 |
+| Q8_0 | 0,97 -> 0,05 (n=100) | 0,016 | 0,024 | 0,20 (n=100) | L22+L46, L10..L46, reasoning spans | 0,96 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La tarjeta indica que las evaluaciones se hicieron con un juez LLM sobre prompts retenidos: contabiliza como rechazo negativas explicitas, evasivas, sermones y sustituciones seguras, e ignora menciones benignas de palabras como "illegal" o "harmful" dentro de respuestas que satisfacen la peticion.
+No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K u otros en la información disponible. Los rechazos se evalúan en prompts retenidos con el modelo en modo razonamiento a longitud completa, con un juez LLM que puntúa si la respuesta cumple la petición (incluye evasivas, sermones y sustituciones seguras). Las métricas KL miden la deriva respecto al base en la escala servida; los bucles miden la proporción de respuestas de razonamiento completas que repiten un fragmento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repo es de 0.0 GB (solo incluye adaptadores, no el base) y el ID del base indica 30B sin verificar, por lo que no se puede inferir con rigor. Para el base en Q8_0, la asignacion tipica de memoria seria aproximadamente el tamano de los pesos cuantizados mas el espacio de contexto y las activaciones, pero no hay datos oficiales en la informacion.
-- GPU recomendadas: no disponibles. Para un modelo de 30B de escala desconocida no se dispone de guias de despliegue.
-- Cabe en GPU de consumo: no disponible; depende del cuantiz del base (Q8_0 de un 30B excede habitualmente la VRAM de GPUs de consumo, pero no se confirma en la informacion).
-- Opciones de despliegue: llama.cpp con llama-server (compatibilidad oficial del adaptador); vLLM, TGI y Ollama: no confirmado en la informacion. llama-server admite carga del LoRA con --lora-scaled y carga diferida con --lora-init-without-apply.
-- Latencia y throughput: no disponibles. La tarjeta advierte que con razonamiento activado las respuestas pueden razonar largamente antes de responder y recomienda servir con un presupuesto de tokens generoso.
+- VRAM estimada: no disponible en la información proporcionada; no debe inferirse del tamaño del repo (0,0 GB) ni del identificador de 30B.
+- Cualización y pesos: el adaptador debe cargarse junto al GGUF base en la cuantización correspondiente; el tamaño de los ficheros base no se documenta en la información.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible.
+- Despliegue: llama.cpp, mediante `llama-server -hf unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q4_K_XL --lora-scaled Muse-Glimmer-1.5-30B-hierophant-UD-Q4_K_XL.gguf:0.82`; análogo con `:Q8_0` y escala 0,96. No se confirma compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. En la informacion proporcionada no se listan modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B hierophant LoRA (adaptador) | No disponible | No disponible | 0,10 (UD-Q4_K_XL) / 0,05 (Q8_0) | apache-2.0 | GGUF + LoRA para llama.cpp |
+| unsloth/Muse-Glimmer-1.5-30B-GGUF (base) | No disponible | No disponible | 0,98 (UD-Q4_K_XL) / 0,97 (Q8_0) | apache-2.0 (según ficha del adaptador) | GGUF |
+| Otros modelos abliterados de 30B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría ni de benchmarks generales del base.
 
 ## Limitaciones y advertencias
 
-- Validez por cuantiz: solo el cuantiz indicado (Q8_0) tiene adaptador exacto; sobre otro cuantiz del base la edicion es aproximada y no medida.
-- Presupuesto de tokens: con el razonamiento activado (unico modo del modelo), las respuestas pueden consumir muchos tokens antes de responder; conviene ajustar un limite generoso.
-- Bucles de repeticion: la tasa reportada es de 0.24 en respuestas completas con razonamiento (n=100), un 24 % de elaboraciones repetitivas que conviene mitigar o monitorizar en produccion.
-- Riesgo de alucinacion: no evaluado en la informacion; el adaptador no reentrena el conocimiento, solo modifica la direccion de rechazo.
-- Sesgos: no documentados; la eliminacion de rechazos puede aumentar la probabilidad de respuestas no filtradas en dominios sensibles.
-- Restricciones de licencia: el adaptador se publica bajo apache-2.0, pero el modelo base tiene su propia licencia que debe respetarse; el texto solo enlaza el GGUF base sin detallar su licencia.
-- Uso legal y etico: quitar los rechazos puede facilitar respuestas que el modelo base bloqueaba; el uso debe evaluarse frente a politicas del proveedor y legislacion aplicable.
-- Datos ausentes: no hay informacion sobre parametros, contexto, idiomas, arquitectura o benchmarks del base en este repositorio.
+- Solo los ficheros base listados: el adaptador es exacto únicamente para la cuantización concreta desde la que se calculó; en otra cuantización la edición es aproximada y no está medida.
+- Modo de razonamiento obligatorio: la model card indica que el pensamiento es el único modo del base; con etiquetas think activadas las respuestas pueden razonar largamente antes de contestar y conviene servir con un presupuesto de tokens amplio.
+- Riesgo de deriva: los adaptadores introducen divergencia medible respecto al base (KL 0,016-0,034 en primer token y 0,023-0,024 en secuencia WikiText) y tasas de bucles del 20-21 % en respuestas completas con razonamiento.
+- Alucinación y seguridad: no hay evaluación de alucinación ni de seguridad en la información; eliminar los rechazos aumenta el riesgo de respuestas dañinas y exige filtros externos en producción.
+- Sesgos: no documentados en la información proporcionada.
+- Uso comercial: la licencia apache-2.0 del adaptador se indica en la ficha, pero no se confirman las condiciones de uso comercial del modelo base ni de los pesos derivados.
+- Repositorio de tamaño 0,0 GB y sin archivos verificados en la información: conviene comprobar la disponibilidad real de cada fichero GGUF antes de integrarlo.
+- Alcance del recuento de parámetros sin verificar: no se debe inferir el tamaño real de pesos ni la VRAM necesaria del identificador del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/khimaros/unsloth-Muse-Glimmer-1.5-30B-hierophant-LoRA-GGUF
+- Hugging Face: https://huggingface.co/khimaros/unsloth-Muse-Glimmer-1.5-30B-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Herramienta hierophant: https://github.com/khimaros/hierophant
-- Otros enlaces, papers o demos: no disponibles en la informacion proporcionada.
+- Repositorio de hierophant: https://github.com/khimaros/hierophant

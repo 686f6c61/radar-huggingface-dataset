@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Protenix-constraint es un modelo de predicción de estructura biomolecular de todos los átomos (proteínas, ácidos nucleicos, moléculas pequeñas y sus complejos) desarrollado originalmente por el equipo ByteDance AML AI4Science, y empaquetado en este repositorio por el equipo OFoldX. Se trata de una implementación no oficial de Protenix, la reproducción open source de AlphaFold3, en su variante v0.5 con acondicionamiento por restricciones (constraint conditioning), que permite incorporar contactos atómicos conocidos como evidencia estructural adicional durante el plegado.
+Protenix-constraint es una variante del modelo Protenix v0.5, un predictor de estructura biomolecular de todos los atomos (proteinas, acidos nucleicos, moleculas pequenas y sus complejos) desarrollado originalmente por el equipo ByteDance AML AI4Science Team. Esta implementacion no oficial es mantenida por el equipo OFoldX y publicada en Hugging Face bajo el identificador `oteam/protenix-constraint`.
 
-El modelo sigue una arquitectura Pairformer con tronco MSA-condicionado, difusión de coordenadas EDM y cabezas de distograma y confianza. Con 368,4 millones de parámetros, 48 bloques Pairformer, 4 etapas MSA y 10 pasadas de tronco, se posiciona como una alternativa de tamaño medio para plegado de precisión. La variante con restricciones añade la capacidad de guiar la predicción con contactos atómicos especificados por el usuario.
+La caracteristica diferencial de esta variante es la condicionacion por restricciones (constraint conditioning), que permite incorporar evidencia estructural adicional (restricciones experimentales, contactos conocidos, distancias) durante la prediccion. Comparte la arquitectura base de Protenix v0.5: 48 bloques Pairformer, 4 etapas de MSA, tamano single de 384 y pair de 128, con 10 pasadas de trunk, lo que resulta en 368,39 millones de parametros (368.369 M segun la tabla de variantes).
 
-Es relevante ahora porque Protenix se ha consolidado como una de las reproducciones open source más completas de AlphaFold3, y esta variante con constraints permite integrar información experimental parcial (por ejemplo, contactos de reticulación o restricciones de mutagénesis) en el proceso de predicción, algo que los modelos base no ofrecen directamente.
+Esta basada en el trabajo de reproduccion de AlphaFold3 (Protenix) y su relevancia actual radica en ofrecer una implementacion abierta de prediccion estructural de biomoleculas con soporte para restricciones externas, algo relevante en flujos de validacion experimental y diseno de moleculas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pairformer con tronco MSA-condicionado, difusión de coordenadas EDM, cabezas de distograma y confianza |
-| Parametros totales | 368.390.195 (368,4 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Pairformer-based all-atom biomolecular structure predictor (trunk con 48 bloques Pairformer, 4 etapas MSA, EDM coordinate diffusion, cabezas distogram y confidence) |
+| Parametros totales | 368.369 M (metadatos del Hub: 368.390.195) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo biológico, no lingüístico) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
+| Idiomas soportados | no disponible |
+| Licencia | agpl-3.0 |
+| Formato de pesos | safetensors (tamano del repo: 1,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Protenix-constraint es una variante del modelo base v0.5 de Protenix. Combina embeddings de átomos y tokens con un tronco Pairformer de 48 bloques que procesa información de MSA en 4 etapas, con un tamaño de representación single de 384 y pair de 128, y 10 pasadas de tronco. La generación de coordenadas se realiza mediante difusión EDM, y el modelo incorpora cabezas de distograma y de confianza para evaluar la calidad de la predicción.
+Protenix-constraint emplea una arquitectura Pairformer de prediccion de estructura de todos los atomos. Combina embeddings de atomos y tokens con un trunk Pairformer con reciclado condicionado por MSA, difusion coordinada EDM (EDM coordinate diffusion) y cabezas de distogram y confianza. La variante de restricciones corrige la arquitectura base v0.5 anadiendo condicionacion por restricciones estructurales. Sus dimensiones internas son 384 (single size) y 128 (pair size), con 48 bloques Pairformer, 4 etapas de MSA y 10 pasadas de trunk.
 
-La variante constraint añade acondicionamiento por restricciones: acepta registros `ProtenixAtomContact` que especifican contactos atómicos conocidos, los cuales se incorporan como evidencia estructural durante el muestreo. El modelo base v0.5 del que deriva se entrenó sobre datos biomoleculares; los detalles concretos sobre número de tokens, composición del dataset y si hubo RLHF/DPO no están disponibles en la información proporcionada. La model card menciona que los checkpoints v1.0 y v2 aceptan templates alineados, pero esta variante concreta corresponde a v0.5.
+La model card no detalla los datos de entrenamiento (numero de tokens, composicion del dataset ni si hubo RLHF/DPO), por lo que estos datos no estan disponibles. El modelo es una implementacion no oficial de Protenix descrito en el articulo de ByteDance AML AI4Science Team; el equipo original no redacto esta model card. Protenix-v1 y Protenix-v2, y las variantes v1.0, tambien soportan plantillas estructurales alineadas, mientras que las variantes condicionadas por estructura y por restricciones aportan evidencia estructural adicional. No se dispone de informacion sobre cuantizacion, datos de entrenamiento ni innovaciones adicionales especificas de esta variante.
 
 ## Capacidades
 
-- Predicción de estructura de todos los átomos para proteínas, ARN, ADN, moléculas pequeñas y sus complejos.
-- Acondicionamiento por restricciones de contacto atómico (`ProtenixAtomContact`) para guiar el plegado con evidencia estructural externa.
-- Generación de múltiples muestras de estructura con valores de confianza asociados.
-- Guiado químico sin entrenamiento adicional mediante `ProtenixTfgGuidance` (desactivado por defecto).
-- Requiere que los átomos de entrada tengan elementos conocidos y cargas formales definidas.
-- No soporta tool calling ni agentes (es un modelo biológico, no un LLM).
-- Capacidades multilingües: no aplica.
+- Prediccion de estructura atomica de proteinas, acidos nucleicos (RNA, DNA), moleculas pequenas y sus complejos.
+- Condicionacion por restricciones (constraint conditioning) para incorporar evidencia estructural adicional en la prediccion.
+- Prediccion de distogramas y estimacion de confianza mediante cabezas dedicadas.
+- Modelado de complejos biomoleculares de multiples componentes.
+- Salida de estructura en formato de todos los atomos.
+- No se documentan capacidades de lenguaje natural, codigo, tool calling ni agentes, propias de modelos de lenguaje; la model card no dispone de datos sobre idiomas.
 
 ## Casos de uso
 
-- Predicción de estructuras proteicas con restricciones experimentales: se pueden introducir contactos atómicos derivados de reticulación, mutagénesis o microscopía para guiar el plegado hacia conformaciones compatibles con los datos de laboratorio.
-- Modelado de complejos proteína-ligando: el modelo predice la estructura de todos los átomos, incluyendo moléculas pequeñas, útil en descubrimiento de fármacos temprano.
-- Predicción de estructuras de ácidos nucleicos y complejos proteína-ADN/ARN: adecuado para estudiar interacciones nucleares y ribonucleoproteicas.
-- Refinamiento de modelos con evidencia parcial: cuando se dispone de contactos conocidos pero no de una estructura completa, la variante constraint permite integrar esa información en la predicción.
-- Validación de hipótesis estructurales: generar múltiples muestras con confianza asociada para evaluar la plausibilidad de distintas conformaciones.
-- Guiado químico en pipelines de diseño: usar `ProtenixTfgGuidance` para sesgar el muestreo hacia propiedades químicas deseadas sin reentrenar.
-- Integración en flujos bioinformáticos mediante la librería `ofoldx` para automatizar plegado a escala.
+- Validacion de restricciones experimentales: el modelo puede incorporar restricciones derivadas de experimentos (por ejemplo, contactos o distancias) para refinar la prediccion de la estructura de una proteina y contrastar hipotesis estructurales.
+- Prediccion de complejos multifuncionales proteina-proteina: el modelo predice estructuras de complejos de todos los atomos, util para estudiar interacciones con evidencia estructural parcial como restricciones.
+- Modelado de complejos proteina-ADN/RNA: permite predecir estructuras de acidos nucleicos y sus complejos, con la ventaja de poder condicionar la prediccion con restricciones conocidas.
+- Diseno de moleculas pequenas en contexto de complejo: la prediccion de todos los atomos permite incorporar ligandos y moleculas pequenas junto a proteinas, util para cribado estructural.
+- Analisis de mutantes con contacto conocido: si se conoce un contacto estructural que debe conservarse, la condicionacion por restricciones permite generar estructuras coherentes con esa evidencia.
+- Integracion en pipelines de investigacion estructural: mediante la libreria `ofoldx` el modelo puede ejecutarse en flujos automaticos de prediccion y comparacion de estructuras.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 368 M de parámetros en safetensors (repo de 1,5 GB), el peso del modelo es moderado, pero el coste de inferencia depende del tamaño del complejo y del número de muestras de difusión.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño del modelo, una GPU consumer de gama alta podría ser suficiente para complejos pequeños, pero no hay datos confirmados.
-- ¿Cabe en GPU consumer? Probablemente para entradas pequeñas, pero no confirmado en la información disponible.
-- Opciones de despliegue: librería `ofoldx` (pip install ofoldx); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU consumer: no disponible en la informacion proporcionada.
+- Opciones de despliegue: la model card indica la libreria `ofoldx` (codigo en `ofoldx.models.protenix`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, por lo que no estan disponibles para este modelo.
+- Latencia y throughput: no disponibles. La especificacion de arquitectura reporta 2,615 GFLOPs y 1,304 GMACs para un forward simple de la variante base v0.5, medidos con `count_parameters`, `calculate_flops` y `calculate_macs` de `multimolecule.utils`; para la variante constraint figuran como no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto/dimensiones | Arquitectura | Licencia | Notas |
 |---|---|---|---|---|---|
-| Protenix-constraint (este) | 368,4 M | no disponible | AGPL-3.0 | Hugging Face (oteam) | Variante v0.5 con constraints |
-| Protenix base v0.5 | 368,2 M | no disponible | AGPL-3.0 | Hugging Face (oteam) | Sin acondicionamiento por restricciones |
-| Protenix-v2 | 464,6 M | no disponible | AGPL-3.0 | Requiere repo local OFoldX | Pair size 256, templates |
-| AlphaFold3 | no disponible | no disponible | no comercial | no open source | Referencia original; Protenix es su reproducción open source |
+| oteam/protenix-constraint (v0.5) | 368,37 M | 48 bloques Pairformer, single 384, pair 128 | Pairformer + EDM diffusion con constraint conditioning | agpl-3.0 | Variante con restricciones |
+| oteam/protenix (v1.0 base) | 368,579 M | 48 bloques, single 384, pair 128 | Pairformer + EDM diffusion | agpl-3.0 | Predictor base v1.0 |
+| oteam/protenix-base (v0.5) | 368,153 M | 48 bloques, single 384, pair 128 | Pairformer + EDM diffusion | agpl-3.0 | Base v0.5 sin restricciones |
+| oteam/protenix-mini | 134,132 M | 16 bloques, single 384, pair 128 | Pairformer + EDM diffusion compacto | agpl-3.0 | Version mini v0.5 |
+| oteam/protenix-mini-tmpl | 134,242 M | 16 bloques, single 384, pair 128 | Pairformer + EDM diffusion con estructura condicionada | agpl-3.0 | Variante con condicionamiento estructural |
+| AlphaFold3 (propietario) | no disponible | no disponible | no disponible | no disponible | Referencia original de la reproduccion |
+
+Datos extraidos de la model card y de la informacion disponible. No se dispone de resultados de rendimiento cuantitativos para la comparativa.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: el equipo de ByteDance no escribió esta model card ni validó necesariamente esta variante; la responsabilidad del empaquetado recae en OFoldX.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere liberar el código fuente, lo que puede ser restrictivo para producción.
-- Requiere la librería `ofoldx` y que los átomos de entrada tengan elementos y cargas formales definidos; entradas mal formateadas fallarán.
-- Es un modelo biológico, no un LLM: no genera texto, no soporta tool calling ni agentes.
-- Riesgo de alucinación estructural: como todo predictor, puede generar conformaciones plausibles pero incorrectas; los valores de confianza deben interpretarse con cautela.
-- Los benchmarks de precisión para esta variante concreta no están publicados en la información disponible.
-- El acondicionamiento por constraints depende de la calidad y corrección de los contactos atómicos introducidos; contactos erróneos pueden sesgar la predicción.
-- No hay información sobre sesgos del dataset de entrenamiento ni sobre límites de tamaño de complejo.
+- Implementacion no oficial: la model card indica que es una implementacion no oficial de Protenix; el equipo que publico el modelo original no redacto la model card.
+- Licencia AGPL-3.0: implica obligaciones de copyleft en caso de distribucion o uso en servicio de red; evaluar implicaciones antes de uso comercial.
+- La model card no proporciona datos de entrenamiento, composicion del dataset ni metricas (benchmarks), por lo que el rendimiento real de esta variante no esta documentado.
+- No se dispone de informacion sobre sesgos, riesgos de alucinacion ni limitaciones de idioma (no aplica o no disponible en la informacion).
+- La variante Protenix v2 requiere pesos propietarios que no se redistribuyen; esta advertencia es relevante si se planea migrar de la variante v0.5 constraint a v2.
+- Para uso en produccion, la ausencia de resultados publicados de benchmarks y de requisitos de hardware documentados obliga a realizar una validacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oteam/protenix-constraint
-- Repositorio de código OFoldX (Protenix): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/protenix
+- Modelo en Hugging Face: https://huggingface.co/oteam/protenix-constraint
+- Codigo (OFoldX): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/protenix
 - Repositorio oficial Protenix: https://github.com/bytedance/Protenix
-- Paper Protenix (AlphaFold3 reproduction): https://doi.org/10.1101/2025.01.08.631967
-- Paper Protenix-Mini: https://arxiv.org/abs/2507.11839
+- Paper Protenix: https://doi.org/10.1101/2025.01.08.631967
+- Paper Protenix-Mini (arXiv:2507.11839): https://arxiv.org/abs/2507.11839
 - Paper Protenix-v1: https://doi.org/10.64898/2026.02.05.703733
 - Paper Protenix-v2: https://doi.org/10.64898/2026.04.10.717613
-- Librería OFoldX: https://ofoldx.valtech.ai/
-- Variantes relacionadas: https://huggingface.co/oteam/protenix, https://huggingface.co/oteam/protenix-20250630, https://huggingface.co/oteam/protenix-v0.5, https://huggingface.co/oteam/protenix-base, https://huggingface.co/oteam/protenix-mini-tmpl

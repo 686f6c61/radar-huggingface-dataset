@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Sundance-26B-A4B-it-qat-DPO-i1-GGUF es una coleccion de cuantizaciones GGUF (generadas con imatrix y el metodo i1) del modelo base alphawolfdev/Sundance-26B-A4B-it-qat-DPO, publicada por mradermacher. El modelo original tiene 25.233.142.046 parametros (aproximadamente 25,23 mil millones) y esta orientado a escritura creativa, roleplay y narrativa ambientada en la frontera estadounidense del siglo XIX. El sufijo A4B sugiere una arquitectura Mixture of Experts con aproximadamente 4 mil millones de parametros activos, aunque la model card no detalla la arquitectura.
+Sundance-26B-A4B-it-qat-DPO-i1-GGUF es la colección de cuantizaciones GGUF con calibración imatrix (denominadas i1) del modelo Sundance-26B-A4B-it-qat-DPO, publicado por mradermacher a partir del modelo base alphawolfdev/Sundance-26B-A4B-it-qat-DPO. El modelo original es un ajuste instruido con DPO orientado a escritura creativa, roleplay y narrativa ambientada en la frontera estadounidense del siglo XIX, con soporte bilingüe inglés-español y etiquetas que declaran un enfoque "anti-slop" y contenido NSFW.
 
-El repositorio ofrece un rango amplio de cuantizaciones, desde IQ1_S (8,4 GB) hasta Q4_K_M (16,9 GB), lo que permite ejecutar el modelo en GPUs de consumo con 12-24 GB de VRAM. El modelo es bilingue ingles-espanol segun los metadatos y fue entrenado con datasets propios del autor (The-Irish-Penny-Journal, Sundance-26B-DPO-SFW y Timberline-Bilingual-Western-Frontier-Narrative-Dataset), incluyendo una fase de DPO y cuantizacion consciente de cuantizacion (QAT). Es relevante para desarrolladores que necesitan un modelo narrativo especializado y desplegable en local con llama.cpp u Ollama.
+El nombre indica una arquitectura MoE con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token, presumiblemente derivada de la familia Gemma 4 según las etiquetas de la model card (la información disponible no permite confirmarlo con detalle). Los metadatos del Hub registran 25.233.142.046 parámetros en los pesos completos, lo que concuerda con la nomenclatura de 26B. El pipeline declarado es transformers.
 
-La model card advierte de contenido no apto para todas las audiencias (NSFW) y senala que el modelo es de vision, con archivos mmproj disponibles en el repositorio estatico. El repositorio suma 10.203 descargas y 3 likes desde su creacion el 19 de diciembre de 2026.
+La relevancia práctica de esta publicación es que permite ejecutar el modelo en hardware de consumo mediante cuantizaciones de 8,4 GB (IQ1_S) a 16,9 GB (Q4_K_M), además de un archivo imatrix para generar cuantizaciones propias. El repositorio ocupa 241,2 GB y suma 10.342 descargas y 3 likes en el momento de la consulta. La licencia no está declarada en los metadatos, lo que constituye un bloqueo para uso comercial en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (el sufijo A4B sugiere Mixture of Experts con ~4B activos; etiqueta gemma4 en los tags) |
-| Parametros totales | 25.233.142.046 (~25,23 B) |
-| Parametros activos | No disponible (aproximadamente 4 B segun el sufijo A4B, sin confirmar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M (mas archivo imatrix) |
-| Idiomas soportados | Ingles y espanol (segun metadatos de la model card) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en transformers/safetensors |
+| Arquitectura | MoE tipo transformer (familia Gemma 4 segun etiquetas de la model card; detalle no disponible) |
+| Parametros totales | 25.233.142.046 (segun metadatos del Hub) |
+| Parametros activos | no disponible (aproximadamente A4B por nomenclatura, sin cifra verificada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, mas archivo imatrix |
+| Idiomas soportados | Ingles y espanol (segun metadatos de la model card del modelo base) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (modelo base en formato transformers/safetensors) |
+| Precision y cuantizacion de origen | qat (quantization-aware training) segun nomenclatura y metadatos |
+| Tamano del repositorio | 241,2 GB |
+| Compatibilidad de endpoints | endpoints_compatible (segun etiquetas) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna. Los metadatos indican 25.233.142.046 parametros totales y la nomenclatura A4B, coherente con un diseno Mixture of Experts de aproximadamente 4 mil millones de parametros activos. La etiqueta gemma4 sugiere que el modelo base deriva de la familia Gemma 4, aunque no se confirma explicitamente. El modelo original es un modelo de vision segun la propia model card de mradermacher, que remite al repositorio estatico para los archivos mmproj.
+La model card disponible corresponde a la cuantizacion y no describe la arquitectura interna del modelo original. Las etiquetas indican herencia de Gemma 4 y un diseno MoE con aproximadamente 4.000 millones de parametros activos sobre 25.233 millones totales. El sufijo "qat" sugiere un proceso de quantization-aware training, y "it-DPO" indica un ajuste instruido posterior con optimizacion de preferencias directa (DPO).
 
-El entrenamiento del modelo base incluye una fase de DPO (Direct Preference Optimization), segun el sufijo DPO y el dataset Sundance-26B-DPO-SFW. Los datasets empleados son The-Irish-Penny-Journal, Sundance-26B-DPO-SFW y Timberline-Bilingual-Western-Frontier-Narrative-Dataset, todos ellos orientados a narrativa y escritura creativa. El sufijo qat indica cuantizacion consciente de cuantizacion durante el entrenamiento. No se dispone de datos sobre numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF.
+Los datasets declarados para el ajuste del modelo base son alphawolfdev/Sundance-26B-DPO-SFW, alphawolfdev/Timberline-Bilingual-Western-Frontier-Narrative-Dataset y alphawolfdev/The-Irish-Penny-Journal, lo que orienta el ajuste hacia narrativa bilingue de frontera del siglo XIX, diario y escritura periodica. El numero de tokens de entrenamiento, la composicion exacta del dataset y si hubo fases adicionales de RLHF no figuran en la informacion proporcionada. La cuantizacion de mradermacher aplica calibracion imatrix para mejorar la fidelidad de cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generacion de texto narrativo y escritura creativa con ambientacion de frontera del siglo XIX.
-- Roleplay conversacional multi-turno, con etiqueta conversational en los metadatos.
-- Capacidad multilingue limitada a ingles y espanol.
-- Capacidad de vision (el modelo base es un modelo de vision, con archivos mmproj en el repositorio estatico).
-- Contenido NSFW (etiqueta nsfw y not-for-all-audiences).
-- Compatible con endpoints (tag endpoints_compatible).
-- Conversacion generalista segun los tags, aunque el enfasis principal es narrativo.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
+- Generacion de texto narrativo y de ficcion, con enfasis declarado en escritura creativa y ambientacion historica del siglo XIX.
+- Roleplay conversacional de varios turnos, con etiquetas que indican estilo "anti-slop" (reduccion de formulismos genericos) y contenido NSFW.
+- Capacidad multilingue ingles-espanol segun los metadatos de idioma del modelo base.
+- Capacidad multimodal: la model card del cuantizador indica que es un modelo de vision y remite los archivos mmproj al repositorio estatico.
+- Soporte conversacional e integracion con endpoints (etiqueta endpoints_compatible).
+- No hay informacion disponible sobre tool calling, function calling, razonamiento multi-paso, modo thinking, matematicas o generacion de codigo.
 
 ## Casos de uso
 
-- Escritura creativa asistida: generacion de relatos y novelas ambientadas en el oeste estadounidense del siglo XIX, aprovechando el entrenamiento especifico en narrativa fronteriza de los datasets Timberline y The-Irish-Penny-Journal.
-- Roleplay interactivo en local: despliegue en consumidor con cuantizaciones Q4_K_M (16,9 GB) para sesiones de roleplay con personajes historicos, dado el enfoque del modelo y la ventana de contexto conversacional.
-- Generacion narrativa bilingue ingles-espanol: produccion de dialogos y descripciones en ambos idiomas, util para localizacion de contenido narrativo.
-- Prototipado de agentes narrativos en investigacion: evaluacion de modelos cuantizados con QAT y DPO en tareas de generacion de ficcion y coherencia de personaje, al ser un punto de comparacion accesible en GGUF.
-- Generacion de guiones y material para juegos de rol de mesa: creacion de trasfondos, dialogos y descripciones de escenarios con estetica western.
-- Fine-tuning posterior sobre datos propios: uso de las cuantizaciones como referencia o del modelo base en transformers como punto de partida para ajuste con datasets narrativos especializados.
-- Despliegue offline en estaciones de trabajo sin GPU de datacenter: las cuantizaciones IQ3/IQ4 permiten ejecucion en GPUs de consumo con 12-24 GB de VRAM mediante llama.cpp.
+- Generacion de ficcion historica: se puede usar para producir relatos y capitulos ambientados en la frontera estadounidense del siglo XIX, porque el ajuste DPO y los datasets de narrativa de frontera estan orientados a ese registro concreto.
+- Aplicaciones de roleplay interactivo: la ventana conversacional y las etiquetas de roleplay permiten construir experiencias de personaje con personalidad consistente en ingles y espanol.
+- Asistente de escritura para autores: el modelo puede ayudar a redactar dialogos y descripciones con voz de epoca, util cuando se necesita un tono menos generico que el de un modelo de proposito general.
+- Localizacion creativa ingles-espanol: el soporte bilingue permite traducir y adaptar narraciones manteniendo el registro historico, con revision humana posterior.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_S (15,6 GB) y Q4_K_M (16,9 GB) permiten inferencia en una unica tarjeta con 24 GB de VRAM y flujos compatibles con llama.cpp.
+- Investigacion sobre efecto de cuantizacion en modelos MoE: la disponibilidad de 20 variantes desde IQ1_S hasta Q4_K_M y un archivo imatrix permite medir degradacion de calidad frente a tamano, especialmente util para estudiar cuantizaciones extremas.
+- Prototipado de modulos multimodales: al tratarse de un modelo de vision con archivos mmproj en el repositorio estatico, sirve para probar descripciones de imagen con un modelo compacto en local.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +55,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: IQ1_S ~8,4 GB; IQ2_M ~10,5 GB; IQ3_S ~12,3 GB; IQ4_XS ~14,0 GB; Q4_K_S ~15,6 GB; Q4_K_M ~16,9 GB (mas overhead de contexto KV cache).
-- GPU recomendadas: para cuantizaciones Q4_K_M, GPU con 24 GB de VRAM (RTX 3090, RTX 4090, A5000) o superiores. Para cuantizaciones IQ2/IQ3, GPU de 12-16 GB (RTX 4070 Ti, RTX 4080).
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M, y en GPUs de 12 GB con cuantizaciones IQ2/IQ3, con posible descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; para el modelo base en transformers, vLLM o TGI (sujeto a soporte de la arquitectura Gemma 4).
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~4B activos, se espera throughput superior al de un modelo denso de 25B, pero no hay cifras publicadas.
-- Tamano total del repositorio: 241,2 GB (todas las cuantizaciones).
+- VRAM estimada para inferencia: entre 8,4 GB (IQ1_S) y 16,9 GB (Q4_K_M) solo para los pesos; hay que anadir el coste de la ventana de contexto y, si se usa vision, el proyector mmproj.
+- Rango de cuantizaciones practicas: IQ2_M (10,5 GB), IQ3_S (12,3 GB), IQ4_XS (14,0 GB), Q4_K_S (15,6 GB) y Q4_K_M (16,9 GB, recomendada por el autor de la cuantizacion).
+- GPU recomendadas: en un rango de 24 GB de VRAM se pueden cargar comodamente IQ4_XS, Q4_K_S y Q4_K_M; GPUs profesionales tipo A100 y H100 admiten Q4_K_M con contexto amplio, aunque no hay datos que justifiquen un despliegue de ese coste.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB (por ejemplo, serie RTX 4090/3090) para cuantizaciones Q4 y en tarjetas con 12 a 16 GB para IQ2_XXS, IQ2_M o IQ3_XS, con calidad inferior.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) para GGUF; vLLM y TGI no operan sobre GGUF, por lo que requeririan los pesos en transformers/safetensors del modelo base.
+- Latencia y throughput estimados: no disponible. El autor de la cuantizacion no publica mediciones de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (narrativa western bilingue en GGUF).
+No se dispone en la informacion proporcionada de resultados de rendimiento del modelo que permitan una comparativa cuantitativa fiable con alternativas de tamano equivalente. La tabla recoge solo datos estructurales verificables.
+
+| Modelo | Parametros totales | Contexto | Formato disponible aqui | Licencia | Idiomas |
+|---|---|---|---|---|---|
+| mradermacher/Sundance-26B-A4B-it-qat-DPO-i1-GGUF | 25.233.142.046 | no disponible | GGUF (20 cuantizaciones) | no disponible | en, es |
+| alphawolfdev/Sundance-26B-A4B-it-qat-DPO | no disponible | no disponible | transformers | no disponible | en, es |
+| mradermacher/Sundance-26B-A4B-it-qat-DPO-GGUF (cuantizaciones estaticas) | 25.233.142.046 | no disponible | GGUF estatico | no disponible | en, es |
+| Otros MoE abiertos de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW: el modelo esta etiquetado como nsfw y not-for-all-audiences; no es adecuado para entornos infantiles o sin moderacion.
-- Licencia no disponible: no se especifica la licencia del modelo base ni de las cuantizaciones, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo original antes de produccion.
-- Riesgo de alucinacion: al ser un modelo orientado a ficcion y roleplay, no debe usarse como fuente factual sin verificacion.
-- Contexto e idiomas: la longitud de contexto no esta documentada y el soporte multilingue se limita a ingles y espanol.
-- Cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar significativamente la calidad narrativa y la coherencia; se recomienda IQ3_S o superior para uso serio.
-- Arquitectura no documentada en detalle: la model card no detalla atencion, capas, dimensiones ni parametros activos exactos, lo que dificulta predecir rendimiento.
-- Vision: requiere archivos mmproj del repositorio estatico para usar la capacidad multimodal; no estan en este repositorio.
+- Licencia no declarada: sin licencia explicita no se puede asumir permiso para uso comercial; hay que consultar el repositorio del modelo base antes de desplegarlo en producto.
+- Orientacion NSFW y contenido para adultos: la model card incluye la etiqueta nsfw y el repo esta marcado como not-for-all-audiences, lo que exige filtrado y politicas de contenido si el uso es publico.
+- Sesgo tematico: el ajuste se centra en narrativa de frontera del siglo XIX y roleplay, por lo que el rendimiento en tareas factuales, tecnicas o de razonamiento formal puede ser inferior al de modelos generalistas del mismo tamano; no hay benchmarks que lo confirmen.
+- Riesgo de alucinacion: al ser un modelo orientado a ficcion y roleplay, es esperable que invente hechos historicos o detalles sin base, algo especialmente problematico si se usa como fuente de consulta.
+- Idiomas: solo se declaran ingles y espanol; el espanol procede de un dataset bilingue de dominio narrativo, de modo que la calidad fuera de ese registro no esta verificada.
+- Cuantizaciones extremas: el propio cuantizador advierte que IQ1_S es "for the desperate", IQ1_M "mostly desperate", Q2_K_S es "very low quality" e IQ3_XXS "lower quality"; usar esos tamanos en produccion degrada la fidelidad del texto.
+- Contexto desconocido: no se indica la longitud de contexto, por lo que el dimensionamiento de memoria para conversaciones largas debe hacerse por prueba empirica.
+- Cuantizacion no determinista respecto al original: aunque imatrix reduce la perdida, no hay evaluacion publicada del impacto de la cuantizacion en la calidad de escritura creativa.
+- Vision: los archivos mmproj no estan en este repositorio, sino en el repositorio de cuantizaciones estaticas; hay que descargarlos por separado para usar la entrada de imagen.
 
 ## Enlaces
 
-- Repositorio GGUF (este modelo): https://huggingface.co/mradermacher/Sundance-26B-A4B-it-qat-DPO-i1-GGUF
-- Modelo base: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO
+- Repositorio GGUF: https://huggingface.co/mradermacher/Sundance-26B-A4B-it-qat-DPO-i1-GGUF
+- Pagina de vista rapida del cuantizador: https://hf.tst.eu/model#Sundance-26B-A4B-it-qat-DPO-i1-GGUF
 - Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Sundance-26B-A4B-it-qat-DPO-GGUF
-- Pagina de descarga rapida de mradermacher: https://hf.tst.eu/model#Sundance-26B-A4B-it-qat-DPO-i1-GGUF
-- FAQ de solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Datasets: https://huggingface.co/datasets/alphawolfdev/The-Irish-Penny-Journal, https://huggingface.co/datasets/alphawolfdev/Sundance-26B-DPO-SFW, https://huggingface.co/datasets/alphawolfdev/Timberline-Bilingual-Western-Frontier-Narrative-Dataset
+- Modelo base: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO
+- Dataset DPO: https://huggingface.co/datasets/alphawolfdev/Sundance-26B-DPO-SFW
+- Dataset narrativo bilingue: https://huggingface.co/datasets/alphawolfdev/Timberline-Bilingual-Western-Frontier-Narrative-Dataset
+- Dataset de diario: https://huggingface.co/datasets/alphawolfdev/The-Irish-Penny-Journal
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de tipos de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

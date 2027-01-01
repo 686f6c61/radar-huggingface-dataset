@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "binarychase/TinyASR-Kinyarwanda-v1",
+  "slug": "binarychase-tinyasr-kinyarwanda-v1",
+  "author": "binarychase",
+  "url": "https://huggingface.co/binarychase/TinyASR-Kinyarwanda-v1",
+  "created_at": "2027-01-01T16:45:02.000Z",
+  "updated_at": "2027-01-01T16:45:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "rw"
+  ],
+  "tags": [
+    "tinyasr",
+    "safetensors",
+    "kinyarwanda",
+    "speech-recognition",
+    "punctuation",
+    "on-device",
+    "cpu",
+    "int4",
+    "automatic-speech-recognition",
+    "rw",
+    "dataset:almugabo/kinyarwanda_asr_clean_v1",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 305392224,
+  "storage_human": "305 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (normalized, %)",
+      "value": 8.12
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "CER (normalized, %)",
+      "value": 2.21
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 15.09
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (normalized, %)",
+      "value": 24.83
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "CER (normalized, %)",
+      "value": 9.74
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 29.95
+    }
+  ],
+  "sources": []
+}

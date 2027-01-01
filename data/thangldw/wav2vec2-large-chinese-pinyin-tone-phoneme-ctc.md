@@ -2,102 +2,107 @@
 
 ## Resumen
 
-`wav2vec2-large-chinese-pinyin-tone-phoneme-ctc` es un modelo de reconocimiento fonetico del mandarin desarrollado por el usuario de Hugging Face `thangldw`. No transcribe caracteres chinos: su salida es una secuencia de iniciales de pinyin y finales con tono (por ejemplo, `n i2 h ao3`), es decir, un inventario de fonemas con tono (tonos 1 a 5, donde 5 es el neutro). Se construye afinando por CTC el modelo base `TencentGameMate/chinese-wav2vec2-large` (MIT) sobre unos 300 horas de habla de los corpus abiertos THCHS-30, AISHELL-3 y AISHELL-1.
+wav2vec2-large-chinese-pinyin-tone-phoneme-ctc es un modelo de reconocimiento fonético del mandarín desarrollado por el usuario thangldw, concebido para retroalimentación de pronunciación: en lugar de transcribir texto, emite iniciales y finales de pinyin con su tono (por ejemplo `zh`, `ang1`). Se obtiene por ajuste fino con CTC de TencentGameMate/chinese-wav2vec2-large y se distribuye en dos formatos: pesos PyTorch completos en safetensors (315.722.645 parámetros) y una versión cuantizada a 4 bits en ONNX (`model_q4.onnx`) pensada para ejecutarse en el navegador con onnxruntime-web.
 
-El objetivo practico es la retroalimentacion de pronunciacion: indicar que inicial, final o tono se ha oido realmente en cada fragmento de audio, con marcos temporales de 20 ms. Es el motor fonetico de Kowairo, un entrenador de pronunciacion gratuito para hablantes de vietnamita. Su relevancia actual radica en que combina una evaluacion publicada sobre FLEURS Mandarin (no visto en entrenamiento), una distribucion cuantizada en 4 bits en formato ONNX para ejecucion en navegador, y una licencia permisiva Apache-2.0.
+El entrenamiento utiliza alrededor de 300 horas de THCHS-30, AISHELL-3 y AISHELL-1, con etiquetas de pinyin y tonos hablados (aplicando sandhi tonal con pypinyin). Es relevante porque separa la evaluación de la pronunciación de la del reconocimiento de palabras: permite señalar qué inicial, final o tono se ha percibido mal, y su variante ONNX reduce los requisitos de despliegue lo suficiente para integrarse en una aplicación web de entrenamiento de pronunciación.
 
-Con 315 722 645 parametros en los pesos completos, el modelo ocupa 1,5 GB en el repositorio (forma PyTorch y forma ONNX q4), lo que permite tanto el reentrenamiento con `transformers` como la inferencia ligera con `onnxruntime` y `onnxruntime-web`.
+El modelo forma parte del proyecto Kowairo, un entrenador gratuito de pronunciación para hablantes de vietnamita, y su licencia Apache-2.0 permite uso comercial, aunque existen advertencias sobre las condiciones de WenetSpeech en los pesos de partida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (encoder transformer) con cabecera CTC; fine-tuning de `TencentGameMate/chinese-wav2vec2-large` |
-| Parametros totales | 315 722 645 (metadatos del Hub para los pesos completos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; procesa audio en ventanas con marcos de 20 ms y 0,2 s de silencio a ambos lados |
-| Tipos de cuantizacion | 4 bits en los pesos MatMul del archivo ONNX (`model_q4.onnx`) y pesos completos en `model.safetensors` |
+| Arquitectura | wav2vec2 (Transformer codificador con CTC) |
+| Parametros totales | 315.722.645 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada limitada por la ventana de wav2vec2; el modelo se evalua con segmentos de audio de 16 kHz mono; no se declara un maximo explicito) |
+| Tipos de cuantizacion | FP (safetensors) y 4 bits en MatMul (ONNX `model_q4.onnx`) |
 | Idiomas soportados | chino (mandarin, `zh`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (PyTorch, con `config.json`, `preprocessor_config.json` y ficheros de tokenizador) y `onnx` (`model_q4.onnx` + `vocab.json`) |
+| Formato de pesos | safetensors (PyTorch) y ONNX (`model_q4.onnx`), con `vocab.json`, `config.json`, `preprocessor_config.json` y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Wav2Vec2: una pila de capas convolucionales extrae representaciones del audio a 16 kHz mono, y un encoder transformer con atencion completa las procesa; encima se aplica una cabecera CTC. El resultado es un token por cada inicial de pinyin o final con tono (`zh`, `ang1`, etc.), con una resolucion de 20 ms por marco. La entrada debe normalizarse a media cero y varianza unitaria y llevar 0,2 s de silencio a ambos lados.
+Es un Wav2Vec2ForCTC ajustado desde `TencentGameMate/chinese-wav2vec2-large` (licencia MIT, preentrenado sobre WenetSpeech). La salida no es texto sino tokens fonéticos: una inicial o una final con tono, con marcos de aproximadamente 20 ms y cinco tonos (1-5, donde 5 es el neutro). La entrada esperada es audio de 16 kHz, mono, normalizado a media cero y varianza unitaria, con 0,2 s de silencio añadido a ambos lados.
 
-El ajuste se realizo sobre aproximadamente 300 horas de habla de THCHS-30 (OpenSLR 18), AISHELL-3 (OpenSLR 93) y AISHELL-1 (OpenSLR 33), todas ellas bajo licencia Apache-2.0. Las etiquetas se obtuvieron tomando el pinyin de los corpus con los tonos tal como se pronuncian, aplicando sandhi tonal con `pypinyin`, de modo que el modelo modela el tono efectivo del habla continua y no el tono de diccionario. El script de entrenamiento se encuentra en `tools/zh-train/` del repositorio Kowairo. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+Los datos de ajuste son THCHS-30 (OpenSLR 18), AISHELL-3 (OpenSLR 93) y AISHELL-1 (OpenSLR 33), con licencia Apache-2.0 y unas 300 horas en total. Las etiquetas provienen del pinyin de los corpus con los tonos tal como se pronuncian, aplicando sandhi tonal mediante pypinyin. No se indica el uso de RLHF ni DPO, algo esperable en un modelo CTC supervisado. El código de entrenamiento se encuentra en `tools/zh-train/` del repositorio de Kowairo.
 
 ## Capacidades
 
-- Reconocimiento fonetico de mandarin: iniciales y finales con tono, con salida de tokens de pinyin.
-- Reconocimiento de tonos 1 a 5, con el tono 5 reservado para el neutro, modelando el sandhi tonal tal como se pronuncia.
-- Deteccion de errores de tono y de segmentos consonantico-vocalicos por debajo de umbral calibrado (iniciales y finales finales).
-- Salida alineada temporalmente: un token por marco de 20 ms, util para resaltar el fonema que se esta pronunciando.
-- Ejecucion en dos entornos: PyTorch (`Wav2Vec2ForCTC` y `Wav2Vec2Processor`) y ONNX Runtime, incluido `onnxruntime-web` para navegador.
-- Almacenamiento del vocabulario en `vocab.json` para decodificacion manual en aplicaciones cliente.
-- Solo analiza audio de 16 kHz monocanal normalizado; no incluye generacion de texto, vision, tool calling ni razonamiento.
+- Reconocimiento de fonemas del mandarín expresados como iniciales y finales de pinyin con marca de tono (1-5, con 5 para el neutro).
+- Detección de errores de pronunciación: identifica qué inicial, final o tono se ha percibido con respecto a lo esperado, orientado a retroalimentación al aprendiente.
+- Salida CTC a nivel de fotograma (20 ms), utilizable para alineamiento temporal de los fonemas.
+- Inferencia en PyTorch con `transformers` (`Wav2Vec2ForCTC` y `Wav2Vec2Processor`).
+- Inferencia cuantizada a 4 bits con `onnxruntime` y `onnxruntime-web`, apta para ejecución en navegador.
+- No dispone de reconocimiento de texto, traducción, visión, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Entrenador de pronunciacion en aplicacion movil o web: el modelo devuelve que inicial, final y tono se ha percibido en cada ventana de 20 ms; con la version `model_q4.onnx` y `onnxruntime-web` puede ejecutarse en el propio navegador sin servidor.
-- Correccion de tonos en clases de chino: el indicador «Wrong tone flagged» (98,8 % en dev y 98,4 % en test en FLEURS) permite detectar cuando el alumno pronuncia un tono distinto del objetivo.
-- Retroalimentacion visual sincronizada: la salida por marcos de 20 ms permite pintar un karaoke fonetico sobre la onda, resaltando el segmento que se esta pronunciando.
-- Control de falsos positivos en avisos de error: la metrica «Natives wrongly flagged» del 2,1 % en dev y 2,6 % en test en FLEURS permite fijar umbrales que no penalizan a hablantes nativos en grabaciones reales.
-- Investigacion sobre adquisicion fonetica y fonologia tonal: uso como etiquetador de corpus de aprendices para estudios de interferencia de L1, aprovechando que el modelo es reentrenable (pesos completos en `safetensors`, codigo en `tools/zh-train/`).
-- Pipeline de diagnostico de calidad de grabacion en herramientas de datos de voz: la deteccion de iniciales y finales por debajo de umbral (1,5 % en nativos) sirve como filtro previo para detectar audios degradados o con ruido antes de otras tareas de ASR.
-- Desarrollo de un modulo de evaluacion de pronunciacion en aplicaciones de idiomas de terceros: licencia Apache-2.0 y salida en pinyin claramente documentada, sin necesidad de anadir un ASR completo de caracteres.
+- Retroalimentación de pronunciación en aplicaciones de idiomas: el modelo devuelve la secuencia de iniciales, finales y tonos percibidos, que la aplicación compara con la esperada para señalar errores concretos (por ejemplo, un tono intercambiado o una inicial mal articulada). Es el uso para el que fue diseñado en Kowairo.
+- Detección de errores de tono en prácticas de lectura: con una precisión declarada del 98,8 % para marcar un tono objetivo intercambiado en FLEURS dev, se puede usar para señalar tonos incorrectos en ejercicios de lectura.
+- Ejercicios de percepción y repetición en el navegador: la versión `model_q4.onnx` permite ejecutar la evaluación en el cliente con onnxruntime-web, sin enviar audio a un servidor.
+- Evaluación automática de grabaciones de estudiantes en lote: procesando audio de 16 kHz mono con 0,2 s de silencio en los extremos, se obtiene la secuencia fonética por utterance para construir informes de progreso.
+- Investigación en adquisición fonética de segunda lengua: la model card documenta evaluaciones con el corpus OMPAL de 46 aprendientes franceses (1749 emisiones), lo que facilita reproducir y comparar experimentos con datos de aprendientes.
+- Alineamiento y análisis fonético de corpus de mandarín: los tokens por fotograma con marcos de 20 ms sirven para localizar en el tiempo cada inicial, final o tono dentro del audio.
+- Filtrado de calidad de grabaciones: medir la proporción de iniciales y finales por debajo del umbral permite descartar muestras mal articuladas antes de incorporarlas a un corpus.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del `model-index` declarado por el autor, evaluando sobre FLEURS Mandarin (`cmn_hans_cn`, no visto en entrenamiento) con umbrales calibrados en una mitad del split y medidos en la otra. Ninguno de los valores esta marcado como verificado.
+Resultados declarados por el autor (no verificados) sobre FLEURS mandarín (`cmn_hans_cn`), con umbrales ajustados en la mitad de un split y medidos en la otra, tal como ejecuta la aplicación:
 
-| Medida | Dev (este modelo) | Dev (modelo anterior) | Test (este modelo) | Test (modelo anterior) |
+| Medida | dev este modelo | dev modelo anterior | test este modelo | test modelo anterior |
 |---|---|---|---|---|
 | Tono reconocido en habla nativa | 97,4 % | 85,8 % | 96,6 % | 85,3 % |
-| Nativos marcados por error | 2,1 % | 10,2 % | 2,6 % | 10,0 % |
-| Tono incorrecto detectado (tono objetivo intercambiado) | 98,8 % | 91,4 % | 98,4 % | 90,7 % |
+| Nativos marcados erróneamente | 2,1 % | 10,2 % | 2,6 % | 10,0 % |
+| Tono incorrecto marcado (tono objetivo intercambiado) | 98,8 % | 91,4 % | 98,4 % | 90,7 % |
 | Iniciales y finales nativas por debajo del umbral | 1,5 % | 4,2 % | 1,5 % | 3,7 % |
 
-No se han publicado MMLU, HumanEval, GSM8K ni otros benchmarks de este tipo, ya que el modelo no es generativo. La evaluacion corresponde solo a habla leida nativa; la precision sobre habla de aprendices no se ha medido.
+FLEURS es exclusivamente habla leída de nativos. Sobre habla de aprendientes, con el corpus OMPAL (46 aprendientes franceses, 1749 emisiones, CC BY 4.0) y comparando el veredicto de "incorrecto" del modelo con la mayoría de tres evaluadores humanos:
+
+| Sonido | F1 este modelo | F1 modelo anterior | Falsas alarmas este modelo | Falsas alarmas anterior | Errores detectados este modelo | Errores detectados anterior |
+|---|---|---|---|---|---|---|
+| Tono | 47,8 % | 45,3 % | 11,1 % | 18,6 % | 55 % | 65 % |
+| Consonante | 29,9 % | 26,4 % | 5,0 % | 6,9 % | 62 % | 68 % |
+| Vocal | 25,1 % | 19,0 % | 5,1 % | 7,9 % | 55 % | 56 % |
+
+El autor advierte que los intervalos de confianza al 95 % de los F1 se solapan, por lo que la mejora en F1 es pequeña; un evaluador humano frente a los otros dos alcanza un F1 de tono del 55,6 % con un 4,4 % de falsas alarmas. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K y similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso del archivo q4: el repositorio completo ocupa 1,5 GB, incluyendo pesos completos y el ONNX cuantizado; la inferencia con `model_q4.onnx` requiere bastante menos.
-- Inferencia en CPU: viable con `onnxruntime` en un servidor modesto o en el dispositivo cliente, al estar los pesos MatMul en 4 bits.
-- Inferencia en navegador: soportada mediante `onnxruntime-web` con `model_q4.onnx`, sin necesidad de GPU dedicada.
-- Pesos completos en `safetensors`: para el camino PyTorch se recomienda una GPU con al menos 16 GB de VRAM para un lote moderado; no se han publicado cifras de throughput ni latencia.
-- GPU recomendadas: no disponibles; el modelo puede ejecutarse en CPU y en calidad reducida en GPUs de consumo, pero no hay datos experimentales publicados.
-- Opciones de despliegue: `transformers` (`Wav2Vec2ForCTC` + `Wav2Vec2Processor`), `onnxruntime` y `onnxruntime-web`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en inferencia: no disponible en la información proporcionada. Como referencia de tamaño del repositorio, 1,5 GB, y los pesos completos suman 315.722.645 parámetros; la variante ONNX a 4 bits reduce de forma significativa el espacio necesario, pero no se indica la cifra exacta.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Encaje en GPU de consumo: no confirmado; la variante `model_q4.onnx` está pensada para onnxruntime-web, lo que sugiere ejecución en cliente (navegador), pero no se detalla el hardware probado.
+- Opciones de despliegue: `transformers` (PyTorch, safetensors) y `onnxruntime` / `onnxruntime-web` (ONNX 4 bits). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Preprocesado obligatorio: 16 kHz mono, normalización a media cero y varianza unitaria, y 0,2 s de silencio a ambos lados.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados de modelos comparables en la informacion proporcionada. Se puede citar como referencia el modelo base `TencentGameMate/chinese-wav2vec2-large` (MIT), pero este modelo no reporta metricas de reconocimiento fonetico ni de tono sobre FLEURS, por lo que la comparacion cuantitativa no es posible.
+No se dispone de datos comparativos de terceros en la información proporcionada. La única comparación documentada es contra el "modelo anterior" del propio proyecto, con los resultados recogidos en la sección de benchmarks (por ejemplo, tono reconocido en FLEURS dev: 97,4 % frente a 85,8 %; nativos marcados erróneamente: 2,1 % frente a 10,2 %).
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc` | 315 722 645 | no disponible (marcos de 20 ms) | Apache-2.0 | Hugging Face, safetensors + ONNX q4 |
-| `TencentGameMate/chinese-wav2vec2-large` (base) | no disponible en la informacion | no disponible | MIT | Hugging Face |
-| Otras alternativas de reconocimiento fonetico en mandarin | no disponibles | no disponibles | no disponibles | no disponibles |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wav2vec2-large-chinese-pinyin-tone-phoneme-ctc | 315.722.645 | no disponible | FLEURS dev: 97,4 % tono; 2,1 % falsas alarmas en nativos | Apache-2.0 | Hugging Face (safetensors y ONNX) |
+| Modelo anterior del proyecto | no disponible | no disponible | FLEURS dev: 85,8 % tono; 10,2 % falsas alarmas en nativos | no disponible | no disponible |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado con habla leida nativa (FLEURS); el comportamiento con habla de aprendices, habla espontanea o con acento fuerte no esta medido.
-- El modelo trabajaba etiquetas de sandhi tonal generadas con `pypinyin`, por lo que reproduce esa convencion y no un analisis fonologico independiente del tono de diccionario.
-- Soporte exclusivo de mandarin (`zh`); no hay otros idiomas.
-- Riesgo de alucinacion en el sentido de falsos fonemas en audio ruidoso o con silencios, ya que la salida CTC siempre emite tokens; en la aplicacion se aplican umbrales calibrados para mitigarlo.
-- La calibracion de umbrales depende de la particion usada en la evaluacion (mitad de dev y mitad de test), por lo que los valores no son universales.
-- Caveat de licencia: el modelo se distribuye bajo Apache-2.0, pero el base fue preentrenado por Tencent sobre WenetSpeech, cuyos terminos son, segun el propio autor, para uso no comercial, mientras los pesos liberados del base llevan MIT.
-- El repo ocupa 1,5 GB por incluir pesos completos y la version ONNX; hay que seleccionar el archivo adecuado segun el entorno.
-- La cuantizacion 4 bits de los pesos MatMul del ONNX implica perdida de precision no cuantificada en la model card.
-- No hay soporte de tool calling, agentes, vision ni otras capacidades generativas.
+- Evaluación en habla de aprendientes limitada: solo se midió con 46 hablantes franceses del corpus OMPAL; aprendientes con otras lenguas maternas pueden comportarse de forma distinta.
+- F1 bajo en habla no nativa: 47,8 % en tono, 29,9 % en consonante y 25,1 % en vocal, con intervalos de confianza solapados respecto al modelo anterior. El autor recomienda explícitamente no usar el modelo como único juez de un aprendiente.
+- El modelo emite fonemas, no texto: no sirve como sistema de transcripción de mandarín sin un componente adicional que reconstruya caracteres.
+- Solo mandarín (`zh`); no se declara soporte de otras lenguas ni de variedades dialectales.
+- FLEURS es habla leída nativa; el rendimiento en habla espontánea, ruido o canales telefónicos no está documentado.
+- Licencia: los pesos se publican con Apache-2.0, pero el modelo base de Tencent se preentrenó con WenetSpeech, cuyos términos, según el autor, son de uso no comercial, mientras que los pesos publicados del base llevan MIT. Conviene revisar esta discrepancia antes de un despliegue comercial.
+- Riesgo de alucinación en sentido estricto no aplica (es un modelo CTC), pero sí existe riesgo de etiquetar incorrectamente una pronunciación correcta (2,1-2,6 % de falsas alarmas en nativos) o de no detectar errores reales (los errores detectados oscilan entre el 55 % y el 62 % en aprendientes).
+- Requisitos de preprocesado estrictos (16 kHz mono, normalización, 0,2 s de silencio añadido); desviaciones pueden degradar la salida sin aviso.
+- Los resultados de benchmarks están marcados como no verificados por el autor en el model-index.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc
+- Modelo en Hugging Face: https://huggingface.co/thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc
 - Repositorio Kowairo: https://github.com/thangldw/kowairo
-- Modelo base: https://huggingface.co/TencentGameMate/chinese-wav2vec2-large
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- THCHS-30 (OpenSLR 18): https://www.openslr.org/18/
-- AISHELL-3 (OpenSLR 93): https://www.openslr.org/93/
-- AISHELL-1 (OpenSLR 33): https://www.openslr.org/33/
+- Modelo base: `TencentGameMate/chinese-wav2vec2-large`
+- Corpus OMPAL: https://github.com/phantomhsieh/OMPAL-corpus
+- Datasets citados: AISHELL-1 y AISHELL-3 (OpenSLR 33 y 93), THCHS-30 (OpenSLR 18), FLEURS (google/fleurs, configuración `cmn_hans_cn`)
+- Código de entrenamiento y calibración: `tools/zh-train/` y `tools/phoneme-calibrate-zh.py` en el repositorio de Kowairo; detalles de la evaluación en `tools/zh-train/l2/README.md`

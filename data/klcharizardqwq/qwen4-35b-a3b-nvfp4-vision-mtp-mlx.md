@@ -2,91 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX es una conversión experimental de precisión mixta del modelo Qwen4-35B-A3B de Qwen, empaquetada por el usuario klcharizardqwq para su ejecución en Apple Silicon mediante MLX. El artefacto parte del checkpoint NVFP4 publicado por NVIDIA e incluye el modelo de lenguaje completo, la tabla de embeddings n-gram, el codificador de visión, el módulo de fusión multimodal y la cabeza nativa de predicción multi-token (MTP). Su propósito es ofrecer una variante de 4 bits del modelo multimodal original lista para oMLX y MLX-VLM, conservando sin recuantizar los expertos enrutados en formato NVFP4.
+Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX es una conversión experimental de precisión mixta publicada por el usuario klcharizardqwq, pensada para ejecutar el modelo Qwen4-35B-A3B en Apple Silicon mediante la librería MLX. Toma como base el checkpoint cuantizado en NVFP4 de NVIDIA y el modelo original de Qwen, y lo reempaqueta en un único repositorio que incluye el modelo de lenguaje, la tabla de embeddings de n-gramas, el codificador de visión, el fusionador multimodal y la cabeza nativa de predicción multi-token (MTP). El resultado ocupa 34,5 GB en 20 shards con 2.844 tensores y 32,143 GiB de datos de tensor.
 
-El repositorio ocupa 34,5 GB y contiene 2.844 tensores repartidos en 20 shards, con 32,143 GiB de datos de tensor. La conversión combina cuatro formatos: NVFP4 nativo para los expertos enrutados de las 40 capas, cuantización afín de 4 y 8 bits para el resto de matrices y BF16/FP32/I64 para routers, normalizaciones, convoluciones y otras capas sensibles. Se distribuye bajo licencia Apache 2.0.
+El modelo corresponde a la familia Qwen4-35B-A3B, un Mixture-of-Experts de aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, con soporte de visión y pipeline image-text-to-text. La conversión es relevante porque conserva byte a byte los expertos enrutados en NVFP4 originales de NVIDIA (E2M1 con escalas E4M3 cada 16 pesos) y convierte selectivamente otros módulos a formatos afines para MLX, reduciendo el tamaño de 113,65 GB en BF16 a 34,51 GB con un incremento de perplejidad en WikiText-2 de solo +0,334% frente a BF16. Se trata de una publicación con 72 descargas y 1 like, de autor individual y con validación limitada.
 
-Es relevante ahora porque muestra una ruta realista para correr un modelo MoE multimodal de 35B (3B activos) en hardware Apple Silicon, un escenario históricamente limitado por la falta de kernels NVFP4 en MLX. No obstante, la propia model card advierte de que la inferencia en Apple Silicon, la comprensión de imágenes, el contexto largo, la aceptación del modo MTP y la velocidad no están verificados.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con visión (qwen4_moe), cabecera MTP y tabla de embeddings n-gram |
-| Parametros totales | No disponible (el recuento sin verificar de 35B se refleja en el nombre del modelo; la model card indica que no se infieran tamaños a partir de él) |
-| Parametros activos | No disponible (3B según el identificador del modelo; la model card no lo confirma) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 nativo (W4A16), afín 4-bit (grupos de 64), afín 8-bit (grupos de 64), BF16, FP32, I64 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (qwen4_moe), con codificador de visión, fusionador multimodal y cabeza MTP |
+| Parámetros totales | 35B (según el nombre del modelo; recuento sin verificar) |
+| Parámetros activos | 3B (según el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | NVFP4 nativo en expertos enrutados, affine 4-bit en tabla de n-gramas, affine 8-bit en atención, expertos compartidos, embeddings, LM head, proyecciones PLE, visión y MTP; BF16 en hyper-connections, routers, normas, convoluciones y position embeddings de visión |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 2.844 tensores en 20 shards; 32,143 GiB de datos de tensor |
+| Formato de pesos | safetensors en 20 shards (MLX), 34,5 GB en disco |
+| Pipeline | image-text-to-text |
+| Librería | MLX |
+| Tamaño del repositorio | 34,5 GB (34,51 GB sumando los shards en GB decimales) |
+| Fecha de creación | 2026-12-29 |
+| Descargas / likes | 72 / 1 |
+
+Desglose del almacenamiento de tensores según la model card:
+
+| Formato | Almacenamiento de tensores (GiB) |
+|---|---|
+| BF16 + FP32 + I64 | 0,963 |
+| affine 4-bit | 10,729 |
+| affine 8-bit | 3,576 |
+| NVFP4 nativo | 16,875 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un MoE multimodal con 40 capas que integra un codificador de visión, un módulo de fusión (merger) multimodal, una tabla de embeddings n-gram y una cabeza nativa de predicción multi-token (MTP). La conversión en NVFP4 es obra de NVIDIA (Model Optimizer) y mantiene los expertos enrutados en ese formato: códigos E2M1 con escalas E4M3 cada 16 pesos y multiplicadores FP32 por proyección de experto. klcharizardqwq ha repaketado esos expertos byte a byte en orden numérico y ha adaptado el layout, ya que el artefacto original está pensado para NVIDIA.
+La conversión parte del checkpoint NVFP4 de NVIDIA (nvidia/Qwen4-35B-A3B-NVFP4), que a su vez deriva del Qwen4-35B-A3B original de Qwen. El modelo es un MoE con expertos enrutados en las 40 capas; esta release conserva esos expertos en NVFP4 byte a byte, incluyendo los códigos E2M1, las escalas E4M3 por cada 16 pesos y los multiplicadores FP32 por proyección de experto. La inferencia usa activaciones en punto flotante (W4A16); las escalas de entrada W4A4 de NVIDIA se archivan aparte solo como referencia.
 
-La conversión a MLX no ha requerido calibración ni entrenamiento adicional. Los 128 shards FP8 de la tabla n-gram se pasan a afín 4-bit con grupos de 64 conservando su multiplicador FP32 compartido; atención, expertos compartidos, embeddings del token, LM head, proyecciones PLE, matrices elegibles de visión y proyecciones MTP (incluidos sus expertos) usan afín 8-bit con grupos de 64; y las hyper-connections, routers, normas, convoluciones, embeddings posicionales de visión, controles recurrentes y proyecciones down de la FFN de visión (de ancho 4.304) permanecen en BF16. Las escalas de entrada W4A4 de NVIDIA se archivan por separado solo como referencia. Esta conversión no reproduce la precisión de activación ni el redondeo de kernels de la inferencia original de NVIDIA.
+El resto de los módulos se reconvirtió a formatos afines: los 128 shards de n-gramas en FP8 pasan a affine 4-bit en grupos de 64 con su multiplicador FP32 compartido; atención, expertos compartidos, embeddings de token, LM head, proyecciones PLE, matrices elegibles de visión y proyecciones MTP (incluidos sus expertos) usan affine 8-bit en grupos de 64; y hyper-connections, routers, normas, convoluciones, position embeddings de visión, controles recurrentes y las proyecciones descendentes del FFN de visión de 4.304 anchos permanecen en BF16. La conversión utiliza el checkpoint de NVIDIA directamente, sin calibración ni entrenamiento adicional, y las nuevas magnitudes affine introducen pérdida. El autor no documenta la composición del dataset ni si el modelo base pasó por RLHF o DPO. Incluye la cabeza nativa de predicción multi-token, que habilita decodificación especulativa dentro de oMLX.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con soporte para modo de razonamiento extendido si el modelo base lo expone.
-- Comprensión de imágenes y texto (pipeline `image-text-to-text`): el repo incluye el codificador de visión y el merger multimodal, aunque la model card indica que la inferencia en Apple Silicon y la comprensión de imágenes no están verificadas.
-- Predicción multi-token (MTP) nativa: permite generar varios tokens por paso en modo "Lightning MTP", pensado para acelerar la decodificación, con aceptación sin verificar.
-- Tabla de embeddings n-gram de 128 shards FP8 convertida a afín 4-bit, empleada por el modelo para ampliar su cobertura léxica.
-- Multilingüismo: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente y multi-step reasoning: no disponible.
+- Generación de texto y comprensión de imágenes mediante pipeline image-text-to-text.
+- Razonamiento y generación de código y matemáticas (asumibles por la familia Qwen4-35B-A3B, no verificados en esta release).
+- Modo de predicción multi-token (MTP) para decodificación especulativa, activable como "Lightning MTP" en oMLX.
+- Tabla de embeddings de n-gramas incluida en el repositorio, con opción de offload a SSD en oMLX si falta memoria.
+- Capacidades multilingües: no disponibles, la model card no especifica idiomas.
+- Soporte de tool calling y agentes: no disponible, no se documenta en esta release.
+- Capacidades especiales: visión (codificador y fusionador incluidos), MTP, hyper-connections, controles recurrentes y proyecciones PLE en el checkpoint.
+- Ejecución en Apple Silicon con oMLX usando el motor visión-lenguaje integrado con soporte `qwen4_moe` y NVFP4 escalado.
 
 ## Casos de uso
 
-- Inferencia local multimodal en Mac con Apple Silicon: usar oMLX con el motor de visión-lenguaje, arrancando con un prompt corto y MTP desactivado, y con "Skip Vision Encoder" desactivado si se envían imágenes. Es el escenario principal para el que se ha empaquetado el modelo.
-- Prototipado de asistentes que describen imágenes: el pipeline image-text-to-text permite subir una imagen y obtener una descripción o respuesta en texto; útil para validar la pila visión-lenguaje antes de escalar a producción, teniendo en cuenta que la calidad de visión no está verificada.
-- Evaluación de cuantización NVFP4 frente a afín 8-bit: comparar las salidas del artefacto con el checkpoint original de Qwen para medir la degradación introducida por las matrices afín 4/8-bit, dado que los expertos se conservan byte a byte.
-- Desarrollo offline en portátiles Mac con memoria unificada: el formato MLX permite cargar 20 shards en un único directorio y aprovechar la memoria compartida del chip, con opción de offload a SSD para la tabla n-gram si la memoria es ajustada.
-- Experimentación con decodificación especulativa multi-token: activar Lightning MTP tras validar una respuesta de texto y una imagen; sirve para estudiar la tasa de aceptación y el impacto en velocidad en Apple Silicon, aunque no hay cifras publicadas.
-- Reproducibilidad de conversiones: el repo incluye `conversion_report.json` y `SHA256SUMS`, de modo que equipos de ingeniería pueden auditar la preservación de los bytes de los expertos y la cobertura de tensores antes de adoptar la conversión.
-- Análisis de arquitecturas MoE cuantizadas: los overrides de `config.json` documentan qué módulos van en cada precisión (8-bit, 4-bit o BF16), lo que permite estudiar el coste en tamaño y calidad de cada decisión de precisión.
+- Comprensión de imágenes en local en un Mac: el repositorio incluye codificador de visión, fusionador multimodal y position embeddings en BF16, de modo que se puede preguntar sobre imágenes sin salir del portátil. La model card advierte que la comprensión de imágenes está sin verificar, así que conviene validarla antes de producción.
+- Prototipado de asistentes multimodales en Apple Silicon: oMLX permite arrancar con un prompt corto y MTP desactivado, lo que facilita pruebas rápidas de un modelo de 35B MoE en hardware de sobremesa a cambio de algunas pérdidas de calidad.
+- Evaluación de cuantización en investigación: el repositorio incluye `conversion_report.json`, `SHA256SUMS` y una comparación en WikiText-2 frente a BF16 y oQ4e, útil para quien quiera estudiar el impacto de NVFP4 y affine en perplexity y acuerdos top-1 sin rehacer la conversión.
+- Generación de texto con contexto largo: el modelo base Qwen4-35B-A3B es apto para tareas de contexto extendido, pero la model card indica que la longitud de contexto y el rendimiento en contexto largo de esta release están sin verificar; úsese como base para pruebas controladas.
+- Aceleración de inferencia de auto-regresión: la cabeza MTP y el modo Lightning MTP de oMLX permiten evaluar decodificación especulativa en Mac; la tasa de aceptación de MTP está declarada como no verificada.
+- Experimentos de despliegue mixto NVFP4/affine: útil para grupos que quieran medir las diferencias de kernel y precisión de activaciones entre la ejecución NVFP4 de NVIDIA y esta adaptación MLX en W4A16, con expertos idénticos pero redondeos distintos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica validaciones de integridad (hashes de origen, preservación de bytes de los expertos, formas de salida, cobertura de tensores, tamaño del tokenizador y reconstrucción afín muestreada), y señala que la inferencia en Apple Silicon, la comprensión de imágenes, el contexto largo, la aceptación de MTP y la velocidad no están verificadas.
+Comparación en WikiText-2 (8 ventanas no solapadas de 512 predicciones, semilla 1729; NVIDIA L4, Transformers 5.27.1, proyección de salida FP32; solo predicción de texto):
+
+| Checkpoint Qwen4 35B A3B | Tamaño del modelo | Acuerdo top-1 con BF16 ↑ | Perplejidad ↓ | Cambio de PPL frente a BF16 ↓ |
+|---|---:|---:|---:|---:|
+| Qwen4 BF16 | 113,65 GB | 100,00% | 9,1457 | Referencia |
+| NVFP4 (esta release) | 34,51 GB | 89,11% | 9,1763 | +0,334% |
+| MLX Community oQ4e MTP | 35,22 GB | 88,94% | 9,2102 | +0,705% |
+
+El intervalo de confianza bootstrap del 95% apareado sobre las ocho ventanas incluyó el cero para ambas diferencias, por lo que las diferencias observadas no son estadísticamente significativas. El autor no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- Almacenamiento: 34,5 GB de repositorio y 32,143 GiB de datos de tensor en 20 shards; el formato MLX conserva los tensores en disco, por lo que la descarga completa es necesaria para usar el modelo en oMLX.
-- VRAM estimada: la model card no ofrece cifras; hay que añadir memoria adicional para contexto, imágenes y búferes de trabajo. El desglose por formato del almacenamiento de tensor es: BF16+FP32+I64, 0,963 GiB; afín 4-bit, 10,729 GiB; afín 8-bit, 3,576 GiB; NVFP4 nativo, 16,875 GiB.
-- GPU recomendadas: no hay datos específicos; el destino explícito es Apple Silicon con MLX, no se mencionan A100, H100 ni RTX 4090, y las GPU NVIDIA no pueden ejecutar este repo tal cual.
-- Cabeza en GPU de consumo: no disponible; la model card solo menciona opción de SSD offload para la tabla n-gram en caso de memoria ajustada.
-- Opciones de despliegue: oMLX (motor de visión-lenguaje integrado con soporte `qwen4_moe` y de escalas NVFP4) y MLX-VLM (loader de expertos escalado). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; la model card afirma explícitamente que la velocidad no está verificada.
+- VRAM/unified memory estimada: el repositorio ocupa 34,5 GB en safetensors; con activaciones, contexto, imágenes y buffers de trabajo se necesita bastante más memoria unificada, aunque la model card no da cifras concretas.
+- GPU recomendadas: Apple Silicon (requiere MLX). No se admiten A100, H100 o RTX 4090 como destino oficial de esta release; la model card y los criterios de oMLX apuntan a Mac.
+- Cabe en GPU de consumo: en Mac con 64 GB de memoria unificada o más debería ser viable con margen (32,143 GiB de datos de tensor más contexto); con 48 GB conviene usar offload de la tabla de n-gramas a SSD. Las cifras exactas no están documentadas.
+- Opciones de despliegue: oMLX (recomendado por el autor, con motor visión-lenguaje, `qwen4_moe`, NVFP4 escalado, Lightning MTP y SSD offload) y MLX-VLM con cargador de expertos escalado. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card indica explícitamente que la velocidad está sin verificar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| klcharizardqwq/Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX | Sin datos propios; base 35B/A3B según nombre, no verificado | No disponible | Sin benchmarks; inferencia en Apple Silicon sin verificar | Apache 2.0 | Repo MLX de autor individual, 0 descargas y 0 likes en el momento de la ficha |
-| Qwen/Qwen4-35B-A3B | 35B/A3B según identificador, no verificado | No disponible | No disponible | Apache 2.0 | Checkpoint oficial de Qwen; base de referencia para comparar calidad |
-| nvidia/Qwen4-35B-A3B-NVFP4 | No disponible | No disponible | No disponible | No disponible en la información proporcionada | Checkpoint NVFP4 de NVIDIA, pensado para su stack; origen de los expertos que se copian byte a byte |
+| Modelo | Tamaño | Formato | Acuerdo top-1 WikiText-2 | PPL WikiText-2 | Licencia | Destino |
+|---|---:|---|---:|---:|---|---|
+| Esta release (NVFP4-Vision-MTP-MLX) | 34,51 GB | MLX safetensors, NVFP4 + affine mixto | 89,11% | 9,1763 | Apache 2.0 | Apple Silicon (MLX) |
+| Qwen4-35B-A3B BF16 | 113,65 GB | BF16 | 100,00% | 9,1457 | Apache 2.0 | Genérico |
+| mlx-community Qwen4-35B-A3B-oQ4e-mtp | 35,22 GB | MLX oQ4e | 88,94% | 9,2102 | Apache 2.0 | Apple Silicon (MLX) |
+| nvidia/Qwen4-35B-A3B-NVFP4 | no disponible | NVFP4 (NVIDIA) | no disponible | no disponible | Apache 2.0 (según cadena de modelos base; verificar) | NVIDIA GPU |
 
-No se han proporcionado otros modelos comparables en la misma categoría ni cifras de rendimiento que permitan una comparativa cuantitativa.
+La release objeto de esta ficha gana ligeramente a la variante oQ4e de mlx-community en acuerdo top-1 (0,17 puntos porcentuales) y en perplejidad (9,1763 frente a 9,2102), con 0,70 GB menos de almacenamiento, diferencias pequeñas y no significativas según los intervalos bootstrap del autor.
 
 ## Limitaciones y advertencias
 
-- Conversión experimental sin validación de extremo a extremo: la propia model card reconoce que la inferencia en Apple Silicon, la comprensión de imágenes, el contexto largo, la aceptación de MTP y la velocidad no están verificadas.
-- Las matrices convertidas a afín 4-bit y 8-bit son con pérdida; solo los bytes de los expertos NVFP4 se conservan intactos.
-- La precisión de activación y el redondeo de kernels difieren de la inferencia original de NVIDIA: el destino usa activaciones en punto flotante (W4A16), mientras que las escalas de entrada W4A4 de NVIDIA se archivan solo como referencia.
-- No hay datos de sesgos conocidos ni de riesgo de alucinación publicados en la información disponible; al tratarse de un modelo base multimodal y sin cuantificación de benchmark, conviene considerar el riesgo de alucinación como no evaluado.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura de castellano sin verificación.
-- Longitud de contexto no disponible: el advertencia de memoria "para contexto, imágenes y búferes de trabajo" implica que ventanas largas pueden requerir más memoria unificada de la esperada.
-- Código remoto: el repo incluye los archivos Python de tokenizador y procesador del origen, y la model card pide revisarlos antes de permitir ejecución de código remoto; existe una variante de tokenizador/template Jinja en `tokenizer-compat/`.
-- Licencia Apache 2.0 en el repo, pero la atribución corresponde a Qwen (modelo original) y NVIDIA (release NVFP4); los términos del checkpoint NVFP4 de origen no se detallan en la información proporcionada.
-- Estado del artefacto: creado y actualizado el 29 de diciembre de 2026, con 0 descargas y 0 likes; madurez de la comunidad aún no verificable.
+- Conversión experimental de autor individual: no hay entrenamiento ni calibración adicionales; las magnitudes affine son pérdidas y la precisión de activaciones y el redondeo de kernels difieren de la inferencia de NVIDIA.
+- Validación limitada: la model card declara sin verificar la comprensión de imágenes, el contexto largo, la tasa de aceptación de MTP y la velocidad. Solo se confirma que el modelo arranca en oMLX sobre un Mac.
+- Riesgo de alucinación: no evaluado en esta release; al ser una cuantización W4A16 con perdida de precisión en varias capas, conviene validar tareas críticas frente al BF16 de referencia.
+- Idiomas: no disponibles; no se puede asumir cobertura multilingüe más allá de lo que declare el modelo base.
+- Licencia: Apache 2.0 según la model card, pero deriva de nvidia/Qwen4-35B-A3B-NVFP4 y Qwen/Qwen4-35B-A3B; conviene revisar las condiciones de ambos modelos base antes de uso comercial.
+- Ejecución de código remoto: el repositorio incluye archivos Python de tokenizer y processor que pueden requerir ejecución de código remoto; la model card pide revisarlos antes de autorizar. Existe una versión compatible en `tokenizer-compat/`.
+- Memoria: con 32,143 GiB de datos de tensor más contexto e imágenes, el margen de memoria en Mac puede ser insuficiente; usar SSD offload para la tabla de n-gramas si va justo.
+- Alcance del recuento de parámetros sin verificar: no deben inferirse VRAM exactas a partir del nombre 35B-A3B; usar el tamaño real del repositorio como referencia.
 
 ## Enlaces
 
-- Repo en Hugging Face: https://huggingface.co/klcharizardqwq/Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4 (revisión `00b1f612ea8c24739c2fc38d010d92ce54349e22`)
+- Repositorio Hugging Face: https://huggingface.co/klcharizardqwq/Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX
+- Revisión concreta de esta release en HF: https://huggingface.co/klcharizardqwq/Qwen4-35B-A3B-NVFP4-Vision-MTP-MLX/tree/9d3971b579184f4c18fd08c4fafb7ac658768c09
+- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revisión BF16 de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4/tree/00b1f612ea8c24739c2fc38d010d92ce54349e22
+- MLX Community oQ4e MTP (comparativa): https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp/tree/d1223e32c3fcd2bcd984824c7ec2f5d7bd55921e
 - Implementación oMLX para Qwen4: https://github.com/jundot/omlx/tree/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/patches/mlx_vlm_qwen4_exp_compat
-- Loader de expertos escalados NVFP4 en MLX-VLM: https://github.com/Neywa-Labs/mlx-vlm/blob/36494b42c7676081aa3c14878b3175b90c2fedf4/mlx_vlm/quantization/nvfp4.py
-- Archivos de validación en el repo: `conversion_report.json`, `SHA256SUMS`, `config.json`, `LICENSE`, `tokenizer-compat/`
+- Cargador de expertos NVFP4 en MLX-VLM: https://github.com/Neywa-Labs/mlx-vlm/blob/36494b42c7676081aa3c14878b3175b90c2fedf4/mlx_vlm/quantization/nvfp4.py
+- Dataset WikiText-2 usado en la comparativa: https://huggingface.co/datasets/Salesforce/wikitext/tree/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1

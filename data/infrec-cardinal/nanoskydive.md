@@ -2,93 +2,104 @@
 
 ## Resumen
 
-NanoSkyDive es un experimento reproducible de Cardinal AI Lab que investiga si un controlador puede seguir un objetivo hablado, verlo moverse en pantalla y detener sus clics cuando la accion ya se ha ejecutado. El nucleo es un checkpoint de politica de accion de muy pequeno tamano (22.578 parametros, GRU de PyTorch) que recibe caracteristicas de audio mono a 16 kHz, cuatro regiones RGB del fotograma actual y la accion previa entregada; su salida es esperar o hacer clic en una de cuatro ubicaciones.
+NanoSkyDive es un proyecto de InfRec-Cardinal (Cardinal AI Lab) publicado en Hugging Face bajo el pipeline `robotics`. Combina dos piezas: un checkpoint de politica de accion de apenas 22.578 parametros, una GRU de PyTorch que decide entre esperar o hacer clic en una de cuatro posiciones a partir de audio mono de 16 kHz y cuatro regiones RGB del frame actual, y un runtime de computer-use completo con adaptadores de robot, simulacion de brazo en Chromium y un puente opcional de enrutado (RedB).
 
-El problema que aborda es el de la accion guiada por voz en entornos visuales interactivos (computer-use y robotica), sin transcripcion explicita en la red. El repositorio no contiene solo los pesos: la descarga incluye el runtime de computer-use NanoSkyDive, adaptadores de robot y un puente opcional de enrutado con RedBird-2B. La version documentada es v0.6.1.
+El modelo resuelve una pregunta concreta y acotada: si un controlador puede atender un objetivo pronunciado en voz alta, verlo moverse y dejar de hacer clic una vez entregado. La tarea evaluada es elegir entre una baldosa roja y una azul segun el color pronunciado en ingles, sin transcripcion alguna que entre en la red: el audio crudo alimenta la GRU. La version v0.7.1 reporta 12/12 episodios correctos y 24 clics correctos en una pagina Chromium de dos botones con seis voces sinteticas y dos colores.
 
-Es relevante ahora porque explora, con un presupuesto minimo de parametros y un conjunto sintetico controlado, la combinacion de audio-visual multimodal, toma de decisiones de accion y enrutado de modelos, un patron creciente en agentes de computer-use. Los resultados se limitan a una tarea sintetica restringida: elegir entre una baldosa roja o azul segun un color hablado en ingles, con seis voces vistas en entrenamiento y doce disenos.
+Es relevante ahora por su enfoque: modelos de decenas de miles de parametros para politicas de accion, con el runtime y los scripts de reproduccion incluidos, frente a la tendencia de usar VLM de miles de millones de parametros para computer-use. No obstante, el alcance experimental es muy limitado (tarea sintetica, repo de 0,0 GB) y no hay evidencia de rendimiento con voz humana ni con sitios reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU de PyTorch (politica de accion) |
+| Arquitectura | GRU de PyTorch (red recurrente) sobre features de audio, vision y accion previa |
 | Parametros totales | 22.578 |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | No disponible (entrada basada en caracteristicas de audio, cuatro regiones RGB y accion previa) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (pesos nativos en PyTorch, `native/colors.pt`) |
-| Idiomas soportados | Ingles (en) y chino (zh); la tarea del checkpoint usa objetivos hablados en ingles |
+| Idiomas soportados | Ingles y chino (segun metadatos); la tarea de politica evaluada usa colores hablados en ingles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`colors.pt`); el runtime usa acciones JSON en streaming |
+| Formato de pesos | PyTorch (`.pt`); el resto del repositorio son scripts y runtime en Node/Python |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una GRU de PyTorch con 22.578 parametros que recibe caracteristicas derivadas de audio mono crudo a 16 kHz, cuatro regiones RGB extraidas del fotograma actual y la accion previa entregada. Predice una de dos decisiones: esperar o hacer clic en una de cuatro ubicaciones. No entra ninguna transcripcion en la red; el modelo debe asociar la senal acustica del color con la region visual correspondiente.
+La politica es una GRU de 22.578 parametros que recibe tres entradas: features extraidas de audio crudo mono a 16 kHz, cuatro regiones RGB del frame actual y la ultima accion entregada. Su salida es discreta: esperar o hacer clic en una de cuatro localizaciones. No hay modulo de reconocimiento de voz ni transcripcion intermedia; el audio entra directamente como features a la red.
 
-El entrenamiento se hizo sobre una repeticion sintetica que combina seis voces vistas durante el entrenamiento (a una velocidad de habla no vista, held-out) con doce disenos de interfaz. El autor informa de comportamiento esperado en 144/144 pares para cada uno de estos cuatro casos: silencio, seleccion por palabra, objetivo desplazado y clic ya entregado. No se incluyen grabaciones de entrenamiento en el repositorio y no se documentan datos de RLHF o DPO. El runtime del repositorio, escrito en Node y Python, anade enrutado opcional con RedBird-2B para clasificar backends de accion compatibles a partir de un objetivo y una captura de pantalla.
+El entrenamiento se hizo sobre un conjunto sintetico con seis voces vistas en entrenamiento a una velocidad de habla reservada, combinadas con doce layouts. Los resultados reportados cubren silencio, seleccion de palabra, objetivo movido y clic entregado (144/144 pares por condicion). No se incluyen grabaciones de entrenamiento en el repositorio y no se documenta numero de tokens, composicion del dataset ni uso de RLHF o DPO, algo coherente con una politica pequena supervisada. El repositorio acompania el checkpoint con el runtime de computer-use, adaptadores de robot y, como pieza separada, el router RedB (descarga independiente con su propia licencia).
 
 ## Capacidades
 
-- Seleccion de accion por color hablado: elige baldosa roja o azul a partir de audio mono a 16 kHz sin transcripcion intermedia.
-- Control audio-visual multimodal: integra cuatro regiones RGB del fotograma actual y la accion previa para seguir el estado de la interfaz.
-- Gestion del objetivo entregado: detecta cuando un clic ya se ha producido y deja de clicar (comportamiento verificado en el caso "delivered click").
-- Espera y abstencion: predice "wait" ante silencio o ausencia de objetivo.
-- Integracion con enrutado de modelos: el puente opcional con RedBird-2B ordena backends de accion compatibles localmente a partir de un objetivo y una captura de pantalla.
-- Runtime de computer-use en Chromium y adaptadores de robot incluidos en la distribucion.
-- Tarea estadistica de clasificacion de acciones; no es un modelo generativo de texto.
+- Politica de accion audio-visual: decide esperar o hacer clic en cuatro localizaciones combinando audio de 16 kHz y regiones RGB del frame.
+- Computer-use en navegador: el runtime incluye control de Chromium via Playwright con simulacion de brazo.
+- Audio-visual sin transcripcion: el audio crudo se usa directamente como entrada de la GRU.
+- Control de robot: adaptadores y driver de robot simulado para mover un bloque.
+- Enrutado de modelos: puente opcional con RedB, router que ordena backends de accion compatibles a partir de un objetivo y una captura de pantalla.
+- Heuristicas dinamicas (v0.7.0): System 2 crea, revisa y retira reglas; System 1 selecciona un System 0 compatible en cada paso y recurre al router cuando no hay coincidencia.
+- Multilingue: metadatos en ingles y chino; la tarea de politica evaluada es en ingles.
+- Tool calling / function calling: no disponible como capacidad documentada del modelo.
+- Razonamiento multi-paso y agentes: el sistema lo cubre a nivel de runtime (planner Qwen3-VL-2B local en las pruebas), no en el checkpoint de 22.578 parametros.
 
 ## Casos de uso
 
-- Demostracion de politica de accion guiada por voz: usar el checkpoint para validar que un controlador de un solo pequeno modelo sigue instrucciones habladas de color y se detiene al completar la accion, dentro del entorno sintetico reproducible del repositorio.
-- Automatizacion de tareas repetitivas de escritorio en un corpus controlado: retomar la tarea offline de elegir una de cuatro regiones segun un audio de color, probando el runtime `npm run demo:arm` con controlador scriptado.
-- Investigacion en agentes de computer-use: emplear el checkpoint como banco de pruebas de bajo coste para estudiar fusion de audio y vision sin transcripcion, con conjuntos de 12 disenos y 6 voces.
-- Integracion en el puente de enrutado: combinar RedBird-2B con el runtime para ordenar backends de accion y decidir cual ejecuta una tarea a partir de objetivo y captura de pantalla.
-- Simulacion de robot: ejecutar los adaptadores de robot del repositorio para demostrar la cadena entrada audio+vision, salida accion, con el brazo simulado interactivo del Space.
-- Validacion reproducible en CI: lanzar `python -m unittest discover -s native -v` y `npm run bench:cua` para comprobar entrega de acciones y rendimiento del runtime en Chromium.
+- Prototipado de politicas de accion ultraligeras: el checkpoint demuestra que una GRU de 22.578 parametros puede integrar audio y vision para una decision discreta; sirve como linea base reproducible para investigar computer-use sin VLM.
+- Control por voz en interfaces sinteticas: seleccionar un boton o baldosa a partir de un color o palabra pronunciada en un entorno controlado, con el runtime de Chromium incluido.
+- Simulacion de brazo robotico: los adaptadores y `npm run demo:arm` permiten mover un bloque en simulacion antes de portar la politica a hardware.
+- Enrutado de backends de accion: con RedB como puente opcional, ordenar controladores compatibles segun objetivo y captura, util en entornos con varios ejecutores disponibles.
+- Evaluacion de heuristicas dinamicas: el modo `--heuristics` permite probar ciclos de System 2 creando y retirando reglas mientras System 1 las aplica paso a paso.
+- Docencia y reproduccion: scripts de test (`npm run test:handoff`, `npm run test:planner -- MODEL`, `npm run bench:cua`) permiten verificar latencia de clics, seguimiento de puntero y reproduccion de resultados sin infraestructura.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Entorno |
-|---|---|---|
-| Silencio | 144/144 | Repeticion sintetica (6 voces, 12 disenos) |
-| Seleccion por palabra | 144/144 | Repeticion sintetica |
-| Objetivo desplazado | 144/144 | Repeticion sintetica |
-| Clic ya entregado | 144/144 | Repeticion sintetica |
+| Prueba | Resultado reportado |
+|---|---|
+| Handoff v0.7.1 (pagina Chromium de dos botones, 6 voces sinteticas, 2 colores) | 12/12 episodios, 24 clics correctos |
+| Replay sintetico (6 voces vistas, velocidad reservada, 12 layouts) | 144/144 pares en silencio, seleccion de palabra, objetivo movido y clic entregado |
+| MiniWoB++ (v0.6.3, tres runtimes con modelo de vision compartido) | 16/21 episodios cada uno |
+| Planner Qwen3-VL-2B local (v0.7.1) | Reglas funcionales para ambos objetivos moviles |
 
-No se han publicado resultados de benchmarks en la informacion disponible sobre MMLU, HumanEval, GSM8K ni sobre vello estandarizado de computer-use o robotica.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son pruebas internas del proyecto con tarea sintetica.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; el checkpoint tiene 22.578 parametros (pesos del orden de decenas de microbytes) y cabe en CPU, por lo que la VRAM apenas es un factor.
-- GPU recomendadas: no disponible; no se requieren GPU para la inferencia del checkpoint nativo.
-- Consumer GPU: cabe en cualquier GPU de consumo e incluso en CPU, si bien los requisitos del runtime de Chromium y Playwright dependen del entorno (Python 3.11+, Node 22.19+).
-- Opciones de despliegue: pesos PyTorch con `native/colors.pt`, runtime Node con Playwright/Chromium en navegador, y ejecucion local con `npm run demo:native -- --wav /path/to/blue.wav`; no se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se proporcionan numeros; el repositorio documenta un bancos de pruebas (`npm run bench:cua`) para medir frame scheduling, acciones JSON en streaming, reutilizacion de imagen de escritorio e inferencia local de RedBird.
+- VRAM para inferencia: practicamente nula; la GRU tiene 22.578 parametros (decenas de KB en `native/colors.pt`). El consumo dominante es Chromium con Playwright y, si se usa, el planner local Qwen3-VL-2B.
+- GPU recomendadas: no se documentan. Por tamano, cualquier CPU es suficiente para el checkpoint; para Qwen3-VL-2B conviene una GPU con 8-12 GB de VRAM.
+- GPU de consumo: cabe en cualquier GPU de consumo e incluso en Raspberry Pi para el checkpoint; el limite es el navegador y el planner.
+- Despliegue: inferencia nativa con Python 3.11+ y `native/requirements.txt`; runtime en Node 22.19+ con Playwright y Chromium. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el repositorio incluye benchmarks de `bench:cua` (planificacion de frames, JSON en streaming, reutilizacion de imagenes, inferencia local de RedB) pero no se publican cifras concretas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con parametros, contexto, rendimiento, licencia y disponibilidad verificables.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NanoSkyDive (politica) | 22.578 | no disponible | 12/12 handoff; 144/144 replay | MIT | Hugging Face + GitHub |
+| RedB v0.1-2B (router del mismo proyecto) | 2B (por nombre) | no disponible | no disponible | Licencia comunitaria propia | Hugging Face |
+| MiniSkydive / FlashCUA (mismo runtime, modelo de vision compartido) | no disponible | no disponible | 16/21 MiniWoB++ (v0.6.3) | no disponible | GitHub del proyecto |
+| Qwen3-VL-2B (planner usado en las pruebas) | 2B | no disponible | reglas funcionales en objetivos moviles | no disponible | descarga local |
 
 ## Limitaciones y advertencias
 
-- Resultados limitados a una tarea sintetica restringida: elegir entre baldosa roja y azul a partir de un color hablado en ingles.
-- El habla humana real no esta verificada; solo se han probado seis voces vistas en entrenamiento a una velocidad de habla no vista.
-- Paginas web ajenas al conjunto sintetico y rendimiento en hardware real no verificados.
-- No se incluyen grabaciones de entrenamiento en el repositorio.
-- El checkpoint nativo no es un generador de texto ni un modelo de lenguaje; es una politica de accion de dos acciones sobre cuatro ubicaciones.
-- El checkpoint principal usa objetivo hablado en ingles; el runtime y la documentacion soportan ingles y chino.
-- El checkpoint se distribuye bajo licencia MIT; RedBird-2B es una descarga separada con su propia licencia comunitaria, cuyas restricciones comerciales no se detallan en la informacion disponible.
-- La simulacion del brazo en el Space usa un controlador scriptado, no la politica aprendida; la politica aprendida solo se ejercita con `npm run test:duplex` en macOS con palabras sintetizadas.
-- Riesgo de alucinacion no aplicable como en un LLM, pero el modelo puede confundir regiones visuales o disparar falsos clics en escenarios fuera de su distribucion sintetica.
+- Alcance experimental: la tarea evaluada es elegir entre rojo y azul en una pagina sintetica de dos botones; no hay evidencia con sitios web reales.
+- Voz humana: el replay usa seis voces sinteticas vistas en entrenamiento a una velocidad de habla reservada; el habla humana no esta verificada.
+- Rendimiento en hardware: no se documentan metricas de latencia ni throughput reales; los resultados son de simulacion.
+- Sin transcripcion intermedia: la red consume audio crudo, lo que limita la interpretabilidad y hace que el vocabulario efectivo sea muy reducido (colores).
+- Riesgo de alucinacion/accion erronea: al ser una politica generativa discretizada sobre estados visuales, puede producir clics incorrectos fuera de la distribucion de los 12 layouts de entrenamiento.
+- Licencia: MIT para el checkpoint; el componente RedB es una descarga separada con su propia licencia comunitaria, a revisar antes de uso comercial.
+- No incluye grabaciones de entrenamiento, lo que dificulta auditar sesgos y composicion del dataset.
+- Idiomas: metadatos en ingles y chino, pero la unica tarea evaluada es en ingles; el soporte efectivo de chino no esta verificado.
+- Madurez: proyecto en version v0.7.1 con cambios frecuentes de arquitectura del runtime (renombrado del router, introduccion de heuristicas); la API interna puede cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/InfRec-Cardinal/NanoSkyDive
-- Space de simulacion del brazo: https://huggingface.co/spaces/InfRec-Cardinal/NanoSkyDive
-- Codigo fuente y releases: https://github.com/InfRec-Cardinal/NanoSkyDive
-- Documentacion en chino (`README.zh-CN.md`): https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/README.zh-CN.md
-- Guia de benchmark: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/performance.md
-- Guia de configuracion de RedBird-2B: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/redbird.md
-- RedBird-2B: https://huggingface.co/InfRec-Cardinal/RedBird-2B
-- Codigo de arquitectura y entrenamiento: `native/policy.py`, `native/train.py`, `native/README.md` (rutas dentro del repositorio)
-- Pesos nativos: `native/colors.pt` (ruta dentro del repositorio)
+- Hugging Face: https://huggingface.co/InfRec-Cardinal/NanoSkyDive
+- Demo de simulacion del brazo: https://huggingface.co/spaces/InfRec-Cardinal/NanoSkyDive
+- Repositorio fuente y releases: https://github.com/InfRec-Cardinal/NanoSkyDive
+- README en chino: https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/README.zh-CN.md
+- Documentacion de heuristicas y checks de handoff: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/heuristics.md
+- Comparativa de runtimes: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/comparison.md
+- Documentacion de RedB: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/redb.md
+- Guia de rendimiento: https://github.com/InfRec-Cardinal/NanoSkyDive/blob/main/docs/performance.md
+- Router RedB v0.1-2B: https://huggingface.co/InfRec-Cardinal/RedB-v0.1-2B
+- Pesos nativos: https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/native/colors.pt
+- Arquitectura: https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/native/policy.py
+- Entrenamiento: https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/native/train.py
+- Model card nativa y limitaciones: https://huggingface.co/InfRec-Cardinal/NanoSkyDive/blob/main/native/README.md

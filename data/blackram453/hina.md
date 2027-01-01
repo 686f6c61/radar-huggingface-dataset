@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Hina Tachibana LoRAs es una coleccion de adaptadores LoRA de personaje para el modelo de generacion de imagen Krea 2, publicada por el usuario BlackRam453 en Hugging Face. Los adaptadores estan entrenados para reproducir a Hina Tachibana (橘 陽菜), personaje del videojuego *Not That, But This*, con un estilo de anime y un enfasis concreto en escenas de tipo CG de videojuego de anime.
+Hina Tachibana LoRAs es una colección de adaptadores LoRA para generación de imágenes que reproduce al personaje Hina Tachibana, procedente del juego *Not That, But This*. El proyecto lo publica el usuario BlackRam453 en Hugging Face y su primera colección está dirigida al modelo base Krea 2, con una variante orientada a estética anime y personajes.
 
-El repositorio ocupa 0,3 GB e incluye tres versiones historicas del adaptador (v0.1.0, v0.2.0 y v0.3.0) en formato safetensors, entrenadas con OneTrainer sobre Krea 2 Raw FP8 CompactEncoder. El disparador recomendado es la palabra clave `hina`, con un peso de adaptador de 0,85 y un tratamiento de prompt de tipo Anime Game CG.
+El adaptador principal, `hina_krea2_v1.0.0.safetensors`, se entrenó con 33 imágenes etiquetadas, 94 épocas y 3.102 pasos, usando OneTrainer sobre Krea 2 Raw FP8 CompactEncoder. El repositorio incluye además tres adaptadores históricos (v0.1.0, v0.2.0 y v0.3.0) con sus propios recuentos de imágenes, épocas y pasos, lo que permite comparar la evolución del entrenamiento.
 
-Su relevancia es limitada y de nicho: se trata de un adaptador de personaje publicado recientemente (creado y actualizado el 29 de diciembre de 2026), sin descargas ni likes, y sin informacion sobre licencia, idiomas ni benchmarks. Resulta util unicamente para quien ya disponga de un runtime de inferencia de Krea 2 compatible con el formato del adaptador.
+Es relevante ahora porque documenta de forma reproducible un flujo de trabajo LoRA para personajes de anime sobre Krea 2, con pesos recomendados (0,85), un trigger concreto (`hina`) y ejemplos de comparación de estilos, pesos y escenas. El repositorio ocupa aproximadamente 0,5 GB y no declara licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
@@ -15,35 +15,34 @@ Su relevancia es limitada y de nicho: se trata de un adaptador de personaje publ
 | Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Krea 2 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de generacion de imagen) |
-| Tipos de cuantizacion | no disponible (el adaptador se entrena sobre Krea 2 Raw FP8 CompactEncoder) |
-| Idiomas soportados | no disponibles (los prompts se describen en ingles en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; el entrenamiento se realizó con Krea 2 Raw FP8 CompactEncoder y los ejemplos con Krea2 Anime v3 FP8 |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA, no de un modelo completo: modifican los pesos del modelo base Krea 2 mediante matrices de bajo rango. El autor indica que fueron entrenados con OneTrainer utilizando Krea 2 Raw FP8 CompactEncoder como base de entrenamiento.
+El artefacto es un adaptador LoRA para el modelo de difusión Krea 2, no un modelo completo. El autor indica que los adaptadores se entrenaron con OneTrainer usando Krea 2 Raw FP8 CompactEncoder. El adaptador vigente (`hina_krea2_v1.0.0.safetensors`) se entrenó con 33 imágenes etiquetadas, 94 épocas y 3.102 pasos, y su SHA-256 es `719280a6b8dfe996aff3b47775226d064f35725f9a503fba029d1c3df64be447`.
 
-El repositorio contiene tres versiones con distinto numero de imagenes de entrenamiento, epocas y pasos: la v0.1.0 se entreno con 21 imagenes, 30 epocas y 630 pasos; la v0.2.0 con 21 imagenes, 150 epocas y 3150 pasos; y la v0.3.0 con 25 imagenes, 120 epocas y 3000 pasos. La model card incluye el hash SHA-256 de cada fichero safetensors para verificacion de integridad. No se documentan datos sobre el dataset mas alla del numero de imagenes, ni sobre tecnicas de regularizacion, learning rate u otras hiperparametros.
+Los adaptadores históricos documentados son: v0.1.0 (21 imágenes, 30 épocas, 630 pasos), v0.2.0 (21 imágenes, 150 épocas, 3.150 pasos) y v0.3.0 (25 imágenes, 120 épocas, 3.000 pasos), cada uno con su hash SHA-256 en la model card. El flujo de trabajo recomendado emplea Krea2 Anime con el trigger `hina`, un peso de adaptador de 0,85 y un tratamiento de prompt de tipo Anime Game CG. No se detalla la composición del dataset, el número de tokens ni si hubo etapas de RLHF o DPO, que en un LoRA de difusión no resultan de aplicación directa.
 
 ## Capacidades
 
-- Generacion de imagenes de anime del personaje Hina Tachibana mediante el disparador `hina`.
-- Reproduccion de rasgos de personaje y estilo de anime definidos por las imagenes de entrenamiento.
-- Integracion en prompts de tipo Anime Game CG, segun el flujo de trabajo descrito por el autor.
-- Ajuste de intensidad del personaje mediante el peso del adaptador (valor recomendado: 0,85).
-- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes ni vision: es exclusivamente un adaptador de generacion de imagen.
-- No se documentan capacidades multilingues ni modos especiales.
+- Generación de imágenes de personaje: reproduce a Hina Tachibana (橘 陽菜) a partir del trigger `hina`.
+- Control de peso del adaptador: los ejemplos comparan pesos de 0,85 y 0,42 sobre el mismo modelo base.
+- Estilos y escenas: la model card muestra paneles de comparación de estilos, expresiones chibi (enfadada, feliz, cariñosa) y escenas como luz de mañana, lluvia en la entrada, lectura junto a la ventana, librería, biblioteca gótica y paseo primaveral.
+- Integración con runtimes de inferencia de Krea 2 que soporten el formato de adaptador.
+- No se documentan capacidades de texto, código, visión, tool calling, agentes ni multilingüismo, al tratarse de un adaptador de generación de imágenes.
 
 ## Casos de uso
 
-- Generacion de ilustraciones de personaje para proyectos de fan art: el adaptador permite producir imagenes coherentes de Hina Tachibana invocando `hina` en el prompt con peso 0,85 sobre un runtime de Krea 2.
-- Creacion de variaciones de escena en estilo CG de videojuego de anime: aplicando el tratamiento de prompt Anime Game CG descrito por el autor se obtienen imagenes con la estetica objetivo del adaptador.
-- Prototipado de material visual para proyectos derivados de *Not That, But This*: util para explorar disenos de personaje antes de producir assets definitivos.
-- Comparacion de versiones del adaptador: al existir tres checkpoints (v0.1.0, v0.2.0, v0.3.0) con distinto entrenamiento, se pueden evaluar diferencias de fidelidad y sobreajuste entre ellos.
-- Integracion en pipelines de generacion por lotes con Krea 2: el formato safetensors y el disparador unico facilitan la automatizacion de prompts para producir conjuntos de imagenes del personaje.
-- Verificacion de integridad en produccion: los hashes SHA-256 publicados permiten validar que el fichero desplegado coincide con el publicado antes de usarlo en un pipeline.
+- Producción de ilustraciones de personaje consistente: usar el trigger `hina` con peso 0,85 sobre Krea2 Anime v3 FP8 para mantener la identidad del personaje entre distintas generaciones.
+- Creación de CGs estilo videojuego: aplicar el tratamiento de prompt Anime Game CG para generar escenas de tipo novela visual, como las mostradas en los ejemplos (librería gótica, librería, paseo primaveral).
+- Pruebas de estilos visuales: comparar el mismo brief de escena con distintas semillas y etiquetas de estilo para evaluar la variabilidad del adaptador.
+- Generación de expresiones chibi: producir variantes de expresión (enfadada, feliz, cariñosa) para stickers, avatares o material promocional.
+- Ajuste fino de intensidad del personaje: reducir el peso a 0,42 cuando se quiera una presencia más sutil del personaje sin perder el estilo base.
+- Reproducibilidad de experimentos: verificar los pesos descargados mediante los SHA-256 publicados y comparar versiones históricas del adaptador para analizar la evolución del entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base Krea 2 y de la precision de ejecucion; el adaptador en si ocupa una fraccion pequena del repositorio de 0,3 GB.
-- GPU recomendadas: no disponible; el autor solo indica que se requiere un runtime de inferencia de Krea 2 compatible con el formato del adaptador.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Krea 2 y del runtime empleado.
+- GPU recomendadas: no disponible; el autor cita Krea2 Anime v3 FP8 y Krea 2 Raw FP8 CompactEncoder, lo que sugiere ejecución en FP8, pero no especifica hardware.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas de modelos de lenguaje, no aplicables a este adaptador de imagen).
-- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue: runtimes de inferencia de Krea 2 que soporten el formato de adaptador LoRA en safetensors; el autor menciona Shadow Controller para generar los ejemplos. No se citan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
+- Tamaño del repositorio: aproximadamente 0,5 GB, incluyendo los adaptadores y las imágenes de ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hina Tachibana LoRAs (BlackRam453) | LoRA de personaje sobre Krea 2 | no disponible | no aplica | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes |
-| Otros LoRA de personaje para Krea 2 | LoRA de personaje | no disponible | no aplica | no disponible | no disponible | no disponible |
-| Modelos base Krea 2 | Modelo de generacion de imagen | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
-No se dispone de datos sobre modelos comparables en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hina Tachibana LoRAs (Krea 2) | LoRA de difusión | no disponible | no disponible | no disponible | Hugging Face, repo de 0,5 GB |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada: no se puede asumir uso comercial sin consultar al autor o al repositorio del modelo base Krea 2.
-- El adaptador depende por completo de Krea 2; sin un runtime compatible no es utilizable.
-- El dataset de entrenamiento es muy pequeno (21 a 25 imagenes), lo que aumenta el riesgo de sobreajuste y de limitar la diversidad de poses y expresiones.
-- La propia model card advierte de que la apariencia, el estilo y el mundo del personaje siguen en desarrollo: los detalles nuevos deben tratarse como propuestas hasta que el usuario los confirme.
-- Riesgo de deriva estilistica si se usan pesos de adaptador distintos del 0,85 recomendado.
-- No hay informacion sobre sesgos, idiomas de prompt soportados ni evaluaciones de calidad objetivas.
-- El repositorio no tiene descargas ni likes, por lo que no existe validacion de la comunidad.
+- Licencia no declarada: no se especifican términos de uso comercial ni restricciones, por lo que su uso en producción requiere contactar con el autor o asumir riesgo legal.
+- Dataset pequeño: el adaptador principal se entrenó con solo 33 imágenes etiquetadas, lo que limita la cobertura de poses, ángulos e iluminaciones.
+- Consistencia del personaje en desarrollo: la propia model card advierte de que la apariencia, el estilo y el mundo del personaje siguen evolucionando y que los detalles nuevos deben tratarse como propuestas.
+- Estilo homogéneo: el autor señala que varios paneles de comparación mantienen una apariencia anime similar, lo que indica poca variación entre tratamientos de estilo.
+- Dependencia del modelo base: el adaptador solo funciona con runtimes de Krea 2 compatibles con su formato; no es un modelo autónomo.
+- Idiomas y sesgos: no hay información sobre sesgos ni sobre el comportamiento del modelo base subyacente.
+- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir artefactos anatómicos o incoherencias en escenas complejas; no se han publicado evaluaciones al respecto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BlackRam453/hina
-- Ficheros del adaptador: https://huggingface.co/BlackRam453/hina/tree/main (hina_krea2_v0.1.0.safetensors, hina_krea2_v0.2.0.safetensors, hina_krea2_v0.3.0.safetensors)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Adaptador principal: https://huggingface.co/BlackRam453/hina/blob/main/hina_krea2_v1.0.0.safetensors
+- Adaptador histórico v0.1.0: https://huggingface.co/BlackRam453/hina/blob/main/hina_krea2_v0.1.0.safetensors
+- Adaptador histórico v0.2.0: https://huggingface.co/BlackRam453/hina/blob/main/hina_krea2_v0.2.0.safetensors
+- Adaptador histórico v0.3.0: https://huggingface.co/BlackRam453/hina/blob/main/hina_krea2_v0.3.0.safetensors

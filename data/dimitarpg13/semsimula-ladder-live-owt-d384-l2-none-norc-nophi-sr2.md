@@ -2,111 +2,104 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2` es un modelo de lenguaje de investigacion de 76,4 millones de parametros desarrollado por el autor dimitarpg13 dentro del programa *semsimula* (Generation 3). Su rasgo definitorio es que no es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecanica lagrangiana, sin bloque de atencion ni atencion alguna, entrenado sobre OpenWebText en ingles.
+`semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2` (denominado SR2-NP en su model card) es un modelo de lenguaje de investigación desarrollado por el usuario `dimitarpg13` dentro de la familia SemSimula, una línea de trabajo que propone modelos de lenguaje conservativos basados en mecánica lagrangiana y potenciales escalares en lugar de la arquitectura transformer con atención. El modelo se entrena desde cero sobre OpenWebText con aproximadamente 76,4 millones de parámetros y una longitud de contexto de bloque de 512 tokens, y se distingue por prescindir por completo de la fuerza de pares enrutada (sin red de score, sin enrutado top-k y sin potencial de pares): la única vía de interacción entre tokens son cinco canales de contexto enrutados por contenido (ξ).
 
-Esta es la variante SR2-NP, entrenada desde cero sin la fuerza de pares enrutada (sin red de score, sin enrutado top-k y sin potencial de pares). La unica via de comunicacion entre tokens son los cinco canales de contexto enrutados por contenido (ξ). Se entrena con los mismos datos, planificador y semilla que SR2, con un presupuesto de 532,48 millones de tokens.
-
-Es relevante porque el autor demuestra que eliminar la fuerza de pares del diseno apenas degrada la perplejidad (58,51 frente a 58,32 de SR2, un +0,3 %), lo que abarata la inferencia del nucleo conservativo y sirve como base para las palancas posteriores del programa de productizacion. Es, ademas, una linea de investigacion alternativa a la arquitectura transformer dominante, con interes academico para quienes exploran modelos fisicamente informados y energy-based.
+Este checkpoint pertenece a la "Generation 3" del programa y funciona como brazo base de un estudio de ablación de mecanismos pre-registrado, destinado a medir qué capacidades se conservan cuando se elimina la fuerza de pares para abaratar la inferencia del núcleo conservativo. Su relevancia actual es principalmente metodológica: muestra que un modelo no transformer, sin bloque de atención y con integración exacta de los modos rígidos como osciladores amortiguados, puede alcanzar una perplejidad de validación cercana a su versión completa con fuerza de pares (58,51 frente a 58,32, una diferencia del 0,3 %). Tiene 708 descargas y 0 likes, y el repositorio ocupa 0,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin bloque de atencion; modelo de lenguaje conservativo con potencial escalar, mecanica lagrangiana y geometria riemanniana (integracion exacta de modos rigidos como osciladores amortiguados; integrador BAOAB, formulacion CFC) |
-| Parametros totales | 76.434.307 (137.803 menos que SR2 por no incluir la fuerza de pares, su cabeza de score ni su escala por capa) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Evaluado a bloques de 512 tokens; longitud de contexto maxima declarada no disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (libreria `pytorch`); repo de 0,6 GB; no se declara safetensors ni GGUF |
+| Arquitectura | SemSimula conservativa no transformer, sin bloque de atencion; nucleo lagrangiano con potencial escalar, integracion exacta de modos rigidos (osciladores amortiguados), integrador BAOAB, metricas de Riemann-Jacobi y 5 canales de contexto enrutados por contenido |
+| Parametros totales | 76.434.307 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens de bloque (dato de evaluacion; no se declara una ventana mayor) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | repositorio PyTorch (0,6 GB); no se declara safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *conservative language model* de Generation 3: sustituye el bloque transformer por una dinamica fisica. Los modos rigidos se integran como osciladores amortiguados exactos (integrador BAOAB, formulacion CFC) y la generacion se apoya en un potencial escalar, un marco lagrangiano y metricas riemannianas (geodesicas riemannianas, metrica de Jacobi, espacio de Fock, potencial gaussiano anisotropo). No hay bloque de atencion. En esta variante SR2-NP se omite por completo la fuerza de pares enrutada V_φ: no existe red de score, ni enrutado top-k, ni potencial de pares. La unica via de comunicacion entre tokens son los cinco canales de contexto enrutados por contenido (ξ).
+El modelo sigue la arquitectura SemSimula de tercera generación: un modelo de lenguaje conservativo formulado como sistema lagrangiano sobre un potencial escalar con geometría riemanniana (geodésicas riemannianas y métrica de Jacobi), donde los modos rígidos se integran de forma exacta como osciladores amortiguados mediante el esquema BAOAB (combinación de integradores de tipo Langevin/cinetic Fokker-Planck, CFC). No contiene bloque de atención ni mecanismo transformer convencional, y en esta variante concreta ("nophi", "none", "norc") se han eliminado la fuerza de pares enrutada V_φ, la red de score, el enrutado top-k y el potencial de pares; la interacción entre tokens se realiza únicamente a través de cinco canales de contexto ξ enrutados por contenido. Los tags de la model card mencionan además espacio de Fock, potencial gaussiano anisotrópico y "no-pair-force" y "multi-channel-xi".
 
-El entrenamiento se realizo sobre OpenWebText (split de validacion para evaluacion), con 532.480.000 tokens exactos (32.500 pasos × 32 × 512), mismos datos, planificador y semilla que SR2, con presupuesto de tokens emparejado con el resto de la escalera. En un A100 de 40 GB el entrenamiento costo 0,68 s por paso, con pico de memoria de 15,1 GB (19,4 GB con evaluacion), sin pasos saltados ni disparos de watchdog en la salida superviviente hasta el paso 28.000. La norma global del gradiente supero 1,0 en 1 de cada 560 pasos registrados (paso 300, 1,08, en warm-up). El autor no reporta RLHF ni DPO.
+Se entrenó desde cero sobre el dataset Skylion007/openwebtext con el mismo presupuesto de tokens, calendario y semilla que su hermano SR2 (que sí incluye la fuerza de pares). No se indica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO. La evaluación corresponde a un estudio pre-registrado de ablación de mecanismos (`ladder-study`), con gradientes en vivo y "matched-token-budget". El mejor valor de perplejidad registrado (56,71) se alcanzó en el paso 31.000, el mismo paso en que SR2 obtuvo 56,49.
 
 ## Capacidades
 
-- Generacion de texto en ingles dentro de la tarea `text-generation`; evaluado con perplejidad a bloques de 512 tokens.
-- Modelo de investigacion de mecanismo: pensado para estudios de ablacion y escaleras pre-registradas, no para uso general.
-- Comunicacion entre tokens mediante cinco canales de contexto enrutados por contenido (multi-canal ξ).
-- Nucleo conservativo con integracion exacta de modos rigidos: inferencia fisicamente informada y energy-based.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- Capacidad multilingue no documentada: solo se declara ingles.
+- Generación de texto autoregresiva en inglés sobre bloques de hasta 512 tokens.
+- Modelado de lenguaje con perplejidad competitiva frente a su versión con fuerza de pares (diferencia del 0,3 %).
+- Memoria de contexto a corto plazo mediante los cinco canales de contexto enrutados por contenido.
+- Copia de secuencias aleatorias repetidas con prestación intermedia (aproximadamente 9,0 nats en la segunda copia, frente a 6,2 de la variante SR2-NP-NC-XF y 1,40 nats de coste por token lejano recordado en la variante con lectura de registros de Fock).
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso explícito.
+- Capacidades multilingües: no disponible (declarado solo inglés).
+- Capacidades especiales: modelo de investigación orientado a estudios de ablación de mecanismos (sin thinking mode, visión ni audio declarados).
 
 ## Casos de uso
 
-- Investigacion en arquitecturas alternativas al transformer: el modelo sirve como punto de comparacion controlado (mismo presupuesto de 532,48 M tokens, mismo corpus, mismo tokenizador) frente a variantes con y sin fuerza de pares, para estudiar como aprende un modelo sin atencion.
-- Estudios de ablacion de mecanismos: al eliminar la fuerza de pares enrutada, es la base para medir el efecto de palancas posteriores en el programa de productizacion del autor (la escalera Gen 3).
-- Experimentos de modelos de lenguaje conservativos y energy-based: util para validar integradores (BAOAB, CFC) y metricas riemannianas sobre un fallo concreto de perplejidad.
-- Analisis de formacion de huecos (gap formation): el autor publica la evolucion de la perplejidad por fase (warm-up, estable) frente a SR2, util para estudiar estabilidad del entrenamiento con gradientes vivos.
-- Reproduccion pre-registrada: con predicciones registradas (NP1, NP2, NP3) antes de entrenar y marcadas como acierto, sirve como caso de estudio de metodologia experimental rigurosa.
-- Evaluacion comparativa con GPT-2 en un regimen de escala pequena (relacion de perplejidad 1,175× frente a GPT-2 emparejado) para medir la brecha de arquitecturas no transformer en OpenWebText a ~76 M de parametros.
-- Docencia e investigacion sobre retropropagacion a traves de integradores ("live gradients"): el modelo conserva gradientes vivos por el procedimiento de integracion, lo que lo hace didactico frente a metodos de energia que no diferencan a traves de la dinamica.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de referencia reproducible para comparar modelos conservativos sin atención frente a transformers estándar, gracias a su configuración pre-registrada y a su presupuesto de tokens emparejado con SR2.
+- Ablación de mecanismos de enrutado y pares: al aislar la fuerza de pares, permite medir el coste en perplejidad de eliminar esa vía de interacción (1,8 % frente a eliminar la fuerza en SR2 ya entrenado, y 0,3 % si se entrena sin ella), útil para diseñar arquitecturas más baratas en inferencia.
+- Estudio de integradores físicos (BAOAB, modos exactos): plataforma para validar formulaciones lagrangianas y riemannianas de modelos de lenguaje, con métricas de perplejidad bien definidas.
+- Benchmarks académicos de generación de texto corto: con bloques de 512 tokens y perplejidad declarada sobre OpenWebText, puede emplearse como baseline en artículos de investigación.
+- Prototipado de decodificación y memoria de contexto: la evaluación de copia de secuencias repetidas permite estudiar capacidades de memoria sin atención.
+- Generación de texto de bajo coste en entornos de investigación: al no tener bloque de atención ni fuerza de pares, el cálculo por token puede resultar más sencillo de analizar y reproducir en entornos académicos.
+- Evaluación educativa: adecuado para demostrar cómo se construye un LM sin atención y cómo se mide su rendimiento con perplejidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, no verificados):
-
-| Metrica | Valor | Detalle |
-|---|---|---|
-| Perplejidad de validacion (OpenWebText, bloque 512) | 58,51 | Media de las tres ultimas evaluaciones de 500 pasos a bloque 512 ("settled") |
-| Mejor perplejidad | 56,71 | En el paso 31.000 |
-
-Comparativa del propio autor (mismo presupuesto de 532,48 M tokens, mismo corpus y tokenizador):
-
-| Modelo | Fuerza de pares | Parametros | PPL settled | vs este modelo | vs GPT-2 |
+| Modelo | Fuerza de pares | Parametros | PPL en validacion (bloque 512) | Diferencia frente a este modelo | Frente a GPT-2 |
 |---|---|---|---|---|---|
-| **Este modelo (SR2-NP)** | ninguna | 76.434.307 | 58,51 | — | 1,175× |
-| SR2 (Gen 3) | entrenada | 76.572.110 | 58,32 | +0,3 % | 1,171× |
-| K4-R6 (Gen 3, banco menor) | entrenada | 64.761.802 | 59,61 | −1,8 % | 1,197× |
-| gpt2-matched | — | — | 49,81 | +17,5 % | 1,000× |
+| **SR2-NP (este modelo)** | ninguna | 76.434.307 | **58,51** | — | 1,175x |
+| SR2 (Gen 3) | entrenado con ella | 76.572.110 | 58,32 | +0,3 % | 1,171x |
+| K4-R6 (Gen 3, banco menor) | entrenado con ella | 64.761.802 | 59,61 | -1,8 % | 1,197x |
+| Brazo gpt2-matched | no aplica | no disponible | 49,81 | +17,5 % | 1,000x |
 
-Detalles adicionales: la media "settled" procede de 58,45, 58,54 y 58,55. Retirar la fuerza de pares de un SR2 ya entrenado cuesta un 1,8 % en 16 ventanas de validacion de 512 tokens (59,36 frente a 58,28), mientras que este modelo entrenado sin ella lee 58,41 en esas mismas ventanas. Las predicciones pre-registradas NP1, NP2 y NP3 se registraron como acierto (dentro de +2 %, dentro de +1 % y diferencia media de −0,0041 nats en la fase estable, donde este modelo es inferior a SR2 en 30 de 33 evaluaciones).
+Datos adicionales de la model card: la perplejidad "settled" es la media de las tres últimas evaluaciones cada 500 pasos en bloque 512 (58,45 / 58,54 / 58,55); el mejor valor fue 56,71 en el paso 31.000. Este modelo tiene 137.803 parámetros menos que SR2 (la diferencia corresponde a la fuerza de pares, la cabeza de score y su escala por capa). Sobre 16 ventanas de validación de 512 tokens, SR2-NP lee 58,41 en la misma comparación en la que SR2 sin fuerza de pares da 59,36.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El entrenamiento uso 15,1 GB de pico (19,4 GB con evaluacion) en un A100 40 GB a 0,68 s por paso, lo que da una referencia orientativa del orden de magnitud para GPU de centro de datos.
-- GPU recomendadas: la unica documentada es una A100 40 GB para entrenamiento. Inferencia no documentada.
-- Compatibilidad con GPU de consumo: no disponible (no se declaran cuantizaciones ni formatos GGUF).
-- Opciones de despliegue: solo se declara PyTorch (libreria `pytorch`); vLLM, llama.cpp, Ollama y TGI no estan soportados o no se mencionan, y el caracter no transformer y sin atencion lo hace improbable en los motores optimizados para transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint ocupa 0,6 GB en el repositorio; con aproximadamente 76,4 M de parámetros en precisión completa (FP32) serían unos 0,3 GB de pesos, por lo que cabe holgadamente en GPUs de consumo de 4-8 GB (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
+- No se dispone de datos de cuantización (no se declara GGUF, GPTQ ni AWQ), por lo que no hay cifras de VRAM cuantizada.
+- GPU recomendadas: cualquier GPU consumer reciente es suficiente; también puede ejecutarse en CPU para pruebas de laboratorio.
+- Opciones de despliegue: la librería declarada es PyTorch; no se indican integraciones con vLLM, llama.cpp, Ollama o TGI, y dado que no es una arquitectura transformer convencional, su compatibilidad con esos motores no está garantizada.
+- Latencia y throughput estimados: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (OWT, block 512) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PPL (OpenWebText, 512) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (SR2-NP) | 76,4 M | evaluado a 512 | 58,51 | CC-BY-4.0 | Hugging Face, PyTorch |
-| [SR2](https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2) | 76,6 M | evaluado a 512 | 58,32 | CC-BY-4.0 | Hugging Face |
-| [K4-R6](https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k4-r6) | 64,8 M | evaluado a 512 | 59,61 | CC-BY-4.0 | Hugging Face |
-| [gpt2-matched](https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched) | no disponible | no disponible | 49,81 | no disponible | Hugging Face |
+| **SR2-NP (este modelo)** | 76,4 M | 512 (bloque de evaluacion) | 58,51 | CC-BY-4.0 | Hugging Face |
+| SR2 (Gen 3) | 76,6 M | 512 (bloque de evaluacion) | 58,32 | CC-BY-4.0 | Hugging Face |
+| SR2-NP-NC-XF (atencion conservativa) | no disponible | 512 (bloque de evaluacion) | 58,78 | CC-BY-4.0 | Hugging Face |
+| SR2-NP-NC-RC (registros Fock) | no disponible | 512 (bloque de evaluacion) | 64,06 | CC-BY-4.0 | Hugging Face |
+| K4-R6 | 64,8 M | 512 (bloque de evaluacion) | 59,61 | CC-BY-4.0 | Hugging Face |
 
-No se dispone de comparativas con modelos externos a la familia semsimula mas alla del gpt2-matched del autor; las alternativas de la misma categoria (no transformer, ~76 M) no estan disponibles en la informacion proporcionada.
+No se dispone de comparación con modelos externos de la misma categoría fuera de la familia SemSimula. La model card indica que este modelo rinde 1,175 veces la perplejidad de GPT-2 (dato tomado de la tabla del autor).
 
 ## Limitaciones y advertencias
 
-- Es un modelo de investigacion de 76 M de parametros: no alcanza el rendimiento de un GPT-2 emparejado (relacion 1,175× de perplejidad), por lo que no es adecuado para aplicaciones de produccion.
-- Alucinacion: no hay evaluacion de generacion, solo perplejidad; el riesgo de texto incoherente es alto a esta escala y sin atencion.
-- Idiomas: solo ingles; no hay cobertura multilingue.
-- Contexto: evaluado a bloques de 512 tokens; no se declara una ventana maxima, pero el diseno conservativo con canales ξ no esta validado a longitudes mayores.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero los pesos son de investigacion y no hay garantias de calidad.
-- Restriccion practica: al no ser transformer, no es compatible con los motores de inferencia optimizados habituales (vLLM, TGI) ni con cuantizacion GGUF documentada.
-- Resultados autoinformados y marcados como no verificados (`verified: false`); no hay evaluacion independiente.
-- La magnitud de los aciertos pre-registrados (NP1-NP3) se evalua sobre las propias predicciones del autor, sin revision externa.
+- Modelo de investigación (tags `research`, `pre-registered`): no está validado para producción ni se han declarado pruebas de robustez.
+- Riesgo de alucinación alto e inquietante: es un LM entrenado desde cero con 76 M de parámetros y no se han publicado evaluaciones de factualidad; no debe usarse en aplicaciones sensibles sin validación externa.
+- Solo está entrenado y evaluado en inglés; el soporte de otros idiomas no está disponible.
+- La longitud de contexto verificada es de 512 tokens; no se declara ventana superior, lo que limita tareas de contexto largo.
+- La arquitectura no es transformer ni contiene bloque de atención: los pilotos estándar de despliegue (vLLM, TGI, llama.cpp) pueden no soportarla.
+- El repositorio no declara el formato de pesos (safetensors/GGUF): revise la compatibilidad con el framework PyTorch antes de integrarlo.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no se declaran condiciones adicionales; verifique el cumplimiento de atribución al redistribuir.
+- No se han publicado mediciones de latencia, throughput ni cuantización; las estimaciones de hardware deben considerarse orientativas.
+- Los resultados de benchmarks son autor-declarados (`verified: false`); no han sido replicados por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- SR2 (referencia con fuerza de pares): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- SR2-mix (fuerza de pares de mezcla sin router): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix
-- SR2-NC (canales sin termino de contenido): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-xinc-sr2
+- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- SR2 (modelo hermano con fuerza de pares): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- SR2-mix: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix
+- SR2-NC (sin término de contenido en los canales): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-xinc-sr2
+- SR2-NP-NC-XF (canales de media móvil con atención conservativa): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc-nophi-xinc-sr2
+- SR2-NP-NC-RC (canales de media móvil con ruta de registro): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-nophi-xinc-sr2
 - K4-R6: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k4-r6
-- gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Coleccion Gen 3 (escalera de gradientes vivos): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Coleccion Gen 3 (fuerza de pares de campo medio): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
-- Coleccion Gen 3 (canales sin termino de contenido): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-channels-without-content-term-6b333f885bd22c6b4909f619
-- Nota de la etapa 3 (configuracion y puntuacion): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/productization/Stage3_SR2_Without_Pair_Force.md
-- Repositorio del articulo: https://github.com/dimitarpg13/semsimula-paper
+- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3 (escalera de gradientes en vivo): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Colección Gen 3 de fuerza de pares de campo medio: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
+- Colección de canales de contexto sin término de contenido: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-channels-without-content-term-6b333f885bd22c6b4909f619
 - Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

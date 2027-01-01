@@ -2,90 +2,91 @@
 
 ## Resumen
 
-TactoHand es un modelo de visión por computador para vídeo que estima interacción mano-objeto a partir de vídeo RGB: predice contacto, proximidad, fuerza normalizada y visibilidad para ambas manos. Lo publica el usuario zhenqis123 (repositorio asociado BeingBeyond/Tactohand) y se distribuye como checkpoint de investigación en Hugging Face, con 11,5 GB de tamaño de repositorio y cero descargas en el momento de la consulta.
+TactoHand es un modelo de vision por computador desarrollado por un equipo academico (Xi, Li, Yu, Chen y colaboradores, segun la cita del paper) y publicado por el usuario zhenqis123. Toma video RGB monoculo y predice, para ambas manos, un campo denso por vertice con cuatro magnitudes: probabilidad de contacto, proximidad continua, fuerza 3D normalizada y visibilidad. El problema que resuelve es la estimacion de interaccion mano-objeto sin sensores tactiles ni mallas 3D de entrada.
 
-El modelo parte de un backbone DINOv3 ViT-L (`timm/vit_large_patch16_dinov3.lvd1689m`) afinado sobre el dataset propio TactoHand. Trabaja con entradas de 256 píxeles y ventanas de 32 fotogramas muestreadas a 10 Hz, lo que equivale a 3,2 segundos de contexto temporal por inferencia. La inferencia es solo RGB: no requiere assets MANO ni datasets preprocesados, lo que reduce la barrera de despliegue frente a pipelines de reconstrucción de mano tradicionales.
+El checkpoint publicado corresponde al epoch 235 (zero-based), global step 66080, con una perdida de validacion de 0,12714 en `epoch/objective/val/total`. Se apoya en un backbone DINOv3 ViT-L (`timm/vit_large_patch16_dinov3.lvd1689m`) que procesa recortes de 256x256 sobre ventanas de 32 fotogramas muestreadas a 10 Hz. El repositorio ocupa 11,5 GB e incluye estado de entrenamiento ademas de los pesos de inferencia.
 
-Su relevancia radica en que aborda una tarea poco cubierta (estimar contacto y fuerza aparente en interacción mano-objeto desde vídeo monoculo) con un backbone de última generación y una licencia permisiva para el código y los pesos propios, aunque con la restricción heredada de la licencia DINOv3 en el backbone.
+Su relevancia actual es que habilita la reconstruccion de senales pseudo-tactiles a partir de video ordinario, lo que permite entrenar y evaluar politicas roboticas y modelos de percepcion sin hardware especializado. La inferencia requiere solo RGB: no necesita assets MANO ni los datasets de entrenamiento preparados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (DINOv3 ViT-L, patch 16) con procesamiento temporal de ventanas de vídeo |
-| Parametros totales | no disponible (backbone ViT-L; el conteo exacto del checkpoint no se indica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32 fotogramas a 10 Hz (ventana temporal de 3,2 s); resolución de entrada 256 px |
+| Arquitectura | Backbone ViT-L (DINOv3, `vit_large_patch16_dinov3.lvd1689m`) con cabeza de prediccion por vertice sobre ventanas temporales de video |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de 32 fotogramas a 10 Hz (3,2 s de video); resolucion de entrada 256x256 |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (etiquetas del repositorio; la tarea es de visión, no de texto) |
-| Licencia | MIT para contribuciones propias; pesos del backbone sujetos a DINOv3 License |
-| Formato de pesos | checkpoint `tactohand.ckpt` acompañado de configuración `tactohand.yaml` |
-
-Otros datos del repositorio: checkpoint publicado en epoch 235 (entrenamiento epoch 236), global step 66080, pérdida de validación 0.12714 (`epoch/objective/val/total`). Modelo base: `timm/vit_large_patch16_dinov3.lvd1689m`. Tamaño del repo: 11,5 GB.
+| Idiomas soportados | en, zh (etiquetas de idioma del repositorio; la tarea es visual, no textual) |
+| Licencia | MIT para el codigo y contribuciones propias; pesos del backbone sujetos a la DINOv3 License |
+| Formato de pesos | Checkpoint `.ckpt` (estado de entrenamiento incluido) + configuracion `tactohand.yaml` |
 
 ## Arquitectura y entrenamiento
 
-TactoHand se construye sobre un Vision Transformer grande de DINOv3 (ViT-L, patch 16), inicializado desde los pesos de `timm/vit_large_patch16_dinov3.lvd1689m` y afinado para una tarea de regresión densa sobre vídeo. La entrada son ventanas de 32 fotogramas a 10 Hz con resolución de 256 píxeles, de modo que el modelo combina información espacial por fotograma con agregación temporal a lo largo de la ventana. El checkpoint conserva estado de entrenamiento además de los pesos de inferencia, y la configuración `tactohand.yaml` actúa como fichero portable de inferencia.
+TactoHand es un modelo de vision de video construido sobre un transformer de vision ViT-L de la familia DINOv3. El backbone procesa recortes de 256x256 y la salida se explota en una ventana temporal de 32 fotogramas muestreados a 10 Hz. Sobre esa representacion, el modelo predice por cada vertice de ambas manos cuatro cantidades: probabilidad de contacto, proximidad continua, fuerza 3D normalizada y visibilidad. La prediccion es densa por vertice, no una clasificacion global de la escena.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en tareas de visión de regresión). El dataset asociado es `zhenqis123/TactoHand`, publicado como repositorio de datos y recursos preprocesados. Las salidas del modelo son predicciones normalizadas de fuerza, no fuerzas físicas en newtons, lo que implica que la calibración a unidades reales queda fuera del alcance del checkpoint.
+El checkpoint liberado corresponde al epoch 235 (zero-based, es decir, epoch de entrenamiento 236), step global 66080, con perdida de validacion de 0,12714 en la metrica `epoch/objective/val/total`. El archivo `.ckpt` conserva el estado de entrenamiento, mientras que `tactohand.yaml` aporta la configuracion autonoma de inferencia. Se publica tambien un dataset de entrenamiento y recursos preparados en `zhenqis123/TactoHand`. No se detallan en la informacion disponible el numero total de tokens o clips de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Predicción de contacto mano-objeto a partir de vídeo RGB.
-- Estimación de proximidad entre mano y objeto.
-- Predicción de fuerza normalizada (no en newtons) para ambas manos.
-- Estimación de visibilidad de cada mano en la escena.
-- Procesamiento de vídeo con ventanas temporales de 32 fotogramas a 10 Hz.
-- Inferencia solo RGB, sin necesidad de assets MANO ni datasets preprocesados.
-- Soporte bilingüe en la documentación (inglés y chino); la tarea en sí es visual y no depende del idioma.
-- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni visión genérica más allá de la tarea específica de interacción mano-objeto.
+- Estimacion de contacto denso por vertice para las dos manos a partir de video RGB monoculo.
+- Prediccion de proximidad continua, no solo binaria, entre superficie de la mano y objeto.
+- Prediccion de fuerza 3D normalizada (no en newtons) asociada a cada vertice.
+- Prediccion de visibilidad por vertice, util para enmascarar oclusiones.
+- Procesamiento temporal de ventanas de 32 fotogramas a 10 Hz, lo que permite modelar dinamica de la interaccion.
+- Funciona con entrada exclusivamente RGB: no requiere assets MANO ni datasets preparados en inferencia.
+- Capacidades textuales, tool calling, agentes, razonamiento simbolico, matematicas o audio: no disponibles; es un modelo puramente visual.
 
 ## Casos de uso
 
-- Análisis de manipulación en robótica: el modelo puede estimar contacto y fuerza normalizada en vídeos de demostraciones humanas para etiquetar episodios de agarre y alimentar políticas de imitación, gracias a su ventana de 32 fotogramas que captura la dinámica del agarre.
-- Evaluación ergonómica y de seguridad laboral: a partir de vídeo de operarios manipulando herramientas, se pueden detectar contactos prolongados y picos de fuerza normalizada para señalar tareas de riesgo.
-- Rehabilitación y seguimiento clínico: el modelo permite cuantificar la interacción de la mano con objetos en vídeos de ejercicios, sin requerir marcadores ni guantes instrumentados, al trabajar solo con RGB.
-- Interacción persona-ordenador sin dispositivos: en aplicaciones de realidad aumentada o interfaces gestuales, la predicción de contacto y visibilidad permite discriminar cuándo la mano toca un objeto virtual y cuándo solo se aproxima.
-- Anotación automática de datasets de vídeo: el modelo puede preetiquetar contacto y proximidad en grandes colecciones de vídeo para acelerar la curación de datos de interacción mano-objeto.
-- Investigación en percepción de affordances: las salidas de contacto y proximidad sirven como señal auxiliar para estudiar qué regiones de un objeto son agarrables en vídeos no controlados.
-- Control de calidad en líneas de montaje: con cámaras RGB fijas, el modelo puede verificar que un operario realiza el contacto esperado con la pieza y detectar agarres anómalos mediante la fuerza normalizada estimada.
+- Extraccion de senales pseudo-tactiles para entrenar politicas roboticas: a partir de videos de demostracion se obtienen mapas de contacto, proximidad y fuerza normalizada por vertice que sirven como observacion auxiliar o como recompensa en aprendizaje por imitacion.
+- Analisis ergonomico y de manipulacion en videos de usuario: el modelo localiza donde y con que intensidad relativa la mano entra en contacto con objetos durante tareas de agarre.
+- Teleoperacion y evaluacion de exoesqueletos: procesando video de la ejecucion se estima el patron de contacto de la mano como senal de retorno sin guantes instrumentados.
+- Anotacion automatica de datasets de interaccion mano-objeto: preetiquetado de fotogramas con contacto, proximidad y visibilidad por vertice, reduciendo el coste de anotacion manual antes de revision humana.
+- Vision para robots en entornos domesticos: estimar si la mano del operador o del propio robot esta tocando un objeto y con que orientacion aproximada de fuerza, para disparar acciones de agarre o liberacion.
+- Investigacion en percepcion tactil simulada: generar etiquetas pseudo-tactiles sobre video real para preentrenar modelos tactiles y luego adaptarlos con datos de sensores fisicos.
+- Analisis de accesibilidad y rehabilitacion: seguimiento cuantitativo de la interaccion de manos en ejercicios grabados, con salida densa por vertice y por fotograma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo reportado en la model card es la pérdida de validación del checkpoint (0.12714 en `epoch/objective/val/total`), que no es comparable directamente con métricas estándar de benchmarks públicos.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo proporcionado es la perdida de validacion del checkpoint: 0,12714 en `epoch/objective/val/total` (epoch 235 zero-based, step global 66080).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con un backbone ViT-L (del orden de cientos de millones de parámetros) y entradas de 256 px en ventanas de 32 fotogramas, se espera un consumo moderado en GPU de gama alta, pero el dato exacto no está publicado.
-- GPU recomendadas: no disponible. Por el tamaño del backbone y el procesamiento temporal, se recomienda una GPU con al menos 16 GB de VRAM para inferencia en precisión completa; no hay validación publicada.
-- ¿Cabe en GPU de consumo? No disponible. El tamaño del repositorio (11,5 GB) incluye estado de entrenamiento, por lo que el checkpoint de inferencia puede ser sustancialmente menor que el total del repo.
-- Opciones de despliegue: el repositorio de código (BeingBeyond/Tactohand) y la configuración `tactohand.yaml` sugieren un pipeline de inferencia propio basado en PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de visión de este tipo.
-- Latencia y throughput: no disponible.
+- El repositorio ocupa 11,5 GB e incluye estado de entrenamiento ademas de pesos de inferencia; el checkpoint cargado en memoria requiere mas VRAM que los pesos de inferencia puros, aunque no se especifica la cifra exacta.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, un ViT-L con ventanas de 32 fotogramas a 256x256 implica un coste de activaciones alto por la dimension temporal.
+- GPU recomendadas: no disponible. El autor publica una demo en Hugging Face ZeroGPU, lo que indica ejecucion viable en GPU compartidas tipo H200/A100/H100, aunque no se detallan.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no confirmada en la informacion disponible.
+- Opciones de despliegue: el flujo documentado es cargar `tactohand.ckpt` junto con `tactohand.yaml` mediante el codigo del repositorio `BeingBeyond/Tactohand`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de vision de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo se apoya en el backbone DINOv3 ViT-L de `timm`, pero no se ofrecen métricas frente a alternativas de estimación de contacto mano-objeto.
+No se dispone de datos de benchmarks ni de listado de modelos comparables en la informacion proporcionada. Como referencia estructural, el backbone empleado es `timm/vit_large_patch16_dinov3.lvd1689m`, pero no se aportan metricas comparativas frente a otros estimadores de contacto mano-objeto.
 
-| Modelo | Parametros | Contexto temporal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| TactoHand | no disponible (backbone ViT-L) | 32 fotogramas a 10 Hz | MIT + DINOv3 License | Hugging Face |
-| Alternativas de estimación de contacto mano-objeto | no disponible | no disponible | no disponible | no disponible |
+| TactoHand (zhenqis123) | no disponible | 32 fotogramas a 10 Hz, 256x256 | MIT (codigo); DINOv3 License (backbone) | Hugging Face, GitHub, demo ZeroGPU |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las salidas de fuerza son predicciones normalizadas, no fuerzas físicas en newtons; no deben usarse como medida calibrada sin un proceso de calibración adicional.
-- El modelo está entrenado para vídeo RGB a 10 Hz y ventanas de 32 fotogramas; el rendimiento fuera de ese régimen de muestreo o con ventanas más cortas no está documentado.
-- La licencia MIT cubre las contribuciones propias, pero los pesos del backbone DINOv3 están sujetos a la DINOv3 License, que puede imponer restricciones adicionales para uso comercial; es necesario revisar `LICENSE-DINOv3.md` antes de desplegar en producción.
-- No se documentan sesgos conocidos ni evaluaciones de robustez ante dominios distintos (iluminación, oclusiones, cámaras no vistas).
-- El repositorio tiene cero descargas y un solo like en el momento de la consulta, lo que indica que es un release de investigación sin validación comunitaria extensa.
-- No se especifican métricas de error (por ejemplo, error de contacto o de fuerza) que permitan juzgar la fiabilidad en producción.
-- El checkpoint incluye estado de entrenamiento además de los pesos de inferencia, lo que incrementa el tamaño de descarga y requiere usar la configuración `tactohand.yaml` para una inferencia portable.
+- Las fuerzas predichas son magnitudes normalizadas, no fuerzas fisicas en newtons; no deben usarse como medida absoluta.
+- La licencia MIT cubre codigo y contribuciones propias, pero el backbone deriva de DINOv3 y queda sujeto a la DINOv3 License; es necesario revisar `LICENSE-DINOv3.md` antes de un uso comercial.
+- El checkpoint publicado incluye estado de entrenamiento, lo que incrementa el tamano del archivo (11,5 GB de repositorio) y complica el despliegue en entornos con memoria limitada.
+- Solo se documenta inferencia a partir de video RGB monoculo en ventanas de 32 fotogramas a 10 Hz y recortes de 256x256; el comportamiento fuera de ese regimen (otras resoluciones, fps o secuencias mas largas) no esta documentado.
+- No hay informacion sobre sesgos del dataset, dominios de captura cubiertos ni riesgos de alucinacion en escenarios fuera de distribucion.
+- El modelo no genera texto ni razona de forma simbolica; no debe emplearse para tareas de lenguaje o agentes.
+- El identificador de arXiv (2610.39585) y las fechas del repositorio (creado 2026-11-15) corresponden a la informacion proporcionada; verificar su vigencia antes de citar.
+- El numero de descargas es 0 y los likes son 1, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/zhenqis123/TactoHand
-- Hugging Face (dataset): https://huggingface.co/datasets/zhenqis123/TactoHand
-- Repositorio de código: https://github.com/BeingBeyond/Tactohand
-- Paper: https://arxiv.org/abs/2610.39585
+- Repositorio en Hugging Face: https://huggingface.co/zhenqis123/TactoHand
+- Demo en vivo (Hugging Face ZeroGPU): https://huggingface.co/spaces/zhenqis123/TactoHand
+- Dataset y recursos de entrenamiento: https://huggingface.co/datasets/zhenqis123/TactoHand
+- Codigo y guia de uso (GitHub): https://github.com/BeingBeyond/Tactohand
+- Paper (arXiv): https://arxiv.org/abs/2610.39585
 - Sitio del proyecto: https://zhenqis123.github.io/tactohand-site/
-- Backbone base: https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
+- Backbone DINOv3 ViT-L (timm): https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
+- Licencia DINOv3: LICENSE-DINOv3.md (incluida en el repositorio)

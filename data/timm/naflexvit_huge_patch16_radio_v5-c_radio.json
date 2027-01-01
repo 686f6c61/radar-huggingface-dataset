@@ -5,7 +5,7 @@
   "author": "timm",
   "url": "https://huggingface.co/timm/naflexvit_huge_patch16_radio_v5.c_radio",
   "created_at": "2026-12-31T21:04:46.000Z",
-  "updated_at": "2026-12-31T21:04:52.000Z",
+  "updated_at": "2027-01-01T05:20:09.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",

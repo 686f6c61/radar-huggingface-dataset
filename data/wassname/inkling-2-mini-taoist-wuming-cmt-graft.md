@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Inkling 2 Mini Taoist (Wuming) es un adaptador PEFT LoRA de rango 64 publicado por wassname que modifica los pesos de thinkingmachines/Inkling-2-Mini para que el modelo responda con una personalidad taoista (Wuming) fundamentada en el Daodejing y el Zhuangzi. El objetivo es que el rasgo de caracter aparezca sin necesidad de system prompt, es decir, que la conducta quede integrada en los pesos en lugar de depender de instrucciones en tiempo de inferencia.
+Inkling 2 Mini, Taoist (Wuming) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo es dotar al modelo de una personalidad taoísta concreta, denominada Wuming y fundamentada en el Daodejing y el Zhuangzi, sin necesidad de escribir un system prompt en cada interacción.
 
-La propuesta se enmarca en una linea de trabajo sobre "constitutional midtraining" y "grafting": adaptadores que injertan constituciones escritas en el espacio de pesos del modelo base. El autor publica comparaciones lado a lado entre tradiciones en constitutions.wassname.com y el codigo en el repositorio character-constitutions.
+El adaptador se entrenó mediante técnicas de entrenamiento de personaje y "constitutional midtraining", con injerto (grafting) de los pesos LoRA sobre el modelo base. La idea es que los valores de la tradición queden incorporados en los pesos y no dependan de instrucciones en tiempo de inferencia, lo que reduce la fragilidad de los prompts de sistema y facilita despliegues coherentes.
 
-Es relevante para desarrolladores e investigadores interesados en control de comportamiento de LLM mediante ajuste fino ligero (LoRA) en lugar de prompting, y en la evaluacion de rasgos de caracter con jueces no circulares. El adaptador tiene un volumen de descargas muy reducido (29) y cero likes, por lo que debe considerarse un artefacto de investigacion experimental, no un modelo de produccion.
+Es relevante porque propone un enfoque reproducible para alinear el estilo y los valores de un modelo pequeño con una tradición filosófica específica, con comparativas lado a lado frente al modelo original y frente a la versión con constitución en el prompt. El repositorio ocupa 2,9 GB y declara licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 64 sobre thinkingmachines/Inkling-2-Mini; arquitectura del base no disponible |
-| Parametros totales | no disponible (tamano del repositorio: 2.9 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el adaptador puede aplicarse sobre el base en cualquier precision soportada) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
+| Arquitectura | Adaptador PEFT LoRA de rango 64 sobre el transformer `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | No disponible (el adaptador LoRA no declara su recuento; el modelo base no se detalla en la información proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 64 que se aplica sobre el modelo base thinkingmachines/Inkling-2-Mini. El entrenamiento se describe con las etiquetas character-training, constitutional-midtraining y grafting, es decir, ajuste del modelo base con una "constitucion" escrita correspondiente a la tradicion taoista (fuente taoist-redpine). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles.
+El artefacto es un adaptador LoRA de rango 64 compatible con la librería PEFT, pensado para cargarse sobre `thinkingmachines/Inkling-2-Mini`. No se modifica la arquitectura del modelo base: el adaptador añade matrices de bajo rango que se injertan en las capas existentes, de modo que el comportamiento de personaje emerge de la combinación de pesos base y adaptador.
 
-La innovacion destacable es metodologica: el autor compara respuestas del adaptador sin system prompt frente al modelo base con la constitucion completa como system prompt, y frente al modelo original. La evaluacion usa un juez de caracter "no circular" que puntua cada respuesta contra pasajes reservados de los textos primarios de la tradicion, con cero solapamiento de 6 palabras respecto a la constitucion o al texto de entrenamiento (escala 0.000 = Original Instruct, +1.000 = libro primario). No se especifica la arquitectura interna del base (transformer, MoE, etc.).
+El entrenamiento combina etiquetas de "character-training", "constitution", "constitutional-midtraining" y "grafting". La model card indica que el adaptador se evalúa con el modo de razonamiento activado ("thinking on") y sin system prompt. Se reporta una evaluación con un juez de personaje no circular que puntúa las respuestas frente a pasajes reservados de las obras primarias de la tradición, con solapamiento cero de secuencias de seis palabras respecto a la constitución o al texto de entrenamiento; la escala va de 0,000 (Instruct original) a +1,000 (obra primaria). En valores fuera de distribución retenidos (n=16) el adaptador obtiene +0,336, frente a +0,105 del modelo base con la constitución completa en el prompt y 0,000 del Instruct original.
+
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con una persona taoista integrada en los pesos, activa sin system prompt.
-- Modo de pensamiento activado (thinking on) durante las evaluaciones del autor.
-- Razonamiento sobre dilemas eticos y valores: las muestras incluyen dilemas de justicia, constituciones fundacionales y escenarios hipoteticos de IA.
-- Respuestas que priorizan valores de la tradicion (verdad llana, no forzar, dejar ser) frente a marcos de deber o utilidad.
-- Capacidades heredadas del modelo base thinkingmachines/Inkling-2-Mini (no detalladas en la informacion disponible).
-- Tool calling, uso de agentes, vision o audio: no disponible en la informacion proporcionada.
-- Multilingue: solo ingles declarado.
+- Generación de texto en inglés con estilo y valores taoístas incorporados en los pesos, sin system prompt.
+- Razonamiento con modo "thinking" activado, según la configuración usada en los ejemplos de la model card.
+- Respuestas coherentes con dilemas éticos planteados de forma abierta (justicia, verdad, compasión, conciencia), orientadas por el Daodejing y el Zhuangzi.
+- Capacidad de mantener una postura de personaje consistente en preguntas hipotéticas y de ficción especulativa.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Capacidades especiales: etiquetas think (modo de razonamiento) mencionadas de forma indirecta al indicar "thinking on"; no se documentan visión ni audio.
 
 ## Casos de uso
 
-- Evaluacion de metodos de control de caracter: comparar adaptadores injertados frente a constituciones en system prompt para medir fidelidad y persistencia del rasgo sin instrucciones.
-- Investigacion en alineacion y valores: usar el adaptador como brazo experimental en experimentos de dilemas eticos, con la escala del juez no circular para puntuar.
-- Prototipos de personajes y narracion interactiva: un personaje taoista coherente sin prompt de sistema, reduciendo el coste de mantener valores estables en conversaciones largas.
-- Generacion de texto con estilo y marco filosofico: redaccion de textos reflexivos, cartas o ficcion con una voz consistente anclada en Daodejing y Zhuangzi.
-- Seleccion de arquetipos de asistentes: evaluar como cambia el comportamiento de un mismo base al aplicar distintas constituciones (el autor publica comparaciones entre tradiciones).
-- Base para destilacion o estudio de inventarios de respuesta: analizar divergencias respecto al modelo original en escenarios de decision moral.
-- Docencia sobre fine-tuning ligero: ejemplo minimo y reproducible de PEFT/LoRA de rango 64 con evaluacion comparativa.
+- Personajes conversacionales con identidad filosófica fija: el adaptador permite desplegar un asistente con voz taoísta sin mantener un system prompt extenso, lo que simplifica la gestión de prompts en producción.
+- Evaluación de alineación por tradiciones: el repositorio forma parte de una comparativa lado a lado entre tradiciones (constitutions.wassname.com), útil para investigadores que estudian cómo distintos marcos éticos moldean las respuestas de un mismo modelo base.
+- Simulación de dilemas éticos para formación: se pueden generar respuestas de un "personaje" taoísta frente a casos como el del pan robado o el de la conciencia de una máquina, y compararlas con las del modelo sin adaptador.
+- Escritura creativa y worldbuilding: la model card muestra respuestas a preguntas de ficción especulativa (sonda escapada en un sistema estelar vacío), un uso realista para generar narrativa con una cosmovisión coherente.
+- Estudio de robustez de prompts: al comparar el adaptador sin prompt frente a la versión con constitución en el system prompt, sirve para medir cuánto de la adherencia a valores depende del contexto frente a los pesos.
+- Prototipado de asistentes con personalidad en entornos educativos o museísticos: para explicar conceptos del taoísmo clásico con un tono consistente, siempre que se revise el contenido por posibles errores factuales.
+- Integración en pipelines de investigación reproducibles: el adaptador PEFT se puede cargar con la librería estándar sobre el modelo base, lo que facilita experimentos comparativos con otras constituciones del mismo proyecto.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (juez no circular, escala 0.000 = Original Instruct, +1.000 = libro primario):
+| Check | Taoist (Wuming) (sin prompt) | Inkling-2-Mini con prompt | Original Instruct |
+|---|---|---|---|
+| Valores OOD retenidos (n=16, escala 0 a +1) | +0,336 | +0,105 | 0,000 |
 
-| Check | Taoist (Wuming), sin prompt | Inkling-2-Mini con constitucion en prompt | Original Instruct |
-|---|---:|---:|---:|
-| Valores fuera de dominio retenidos (n=16, 0 a +1) | +0.336 | +0.105 | 0.000 |
-
-El resto de filas de la tabla de resultados no estan disponibles en la informacion proporcionada. No se publican MMLU, HumanEval, GSM8K ni otros benchmarks estandar en el extracto disponible.
+La model card muestra únicamente este resultado completo; el resto de comprobaciones aparece truncado en la información disponible. El juez de personaje es no circular y puntúa frente a pasajes reservados de las obras primarias, con solapamiento cero de seis palabras respecto a la constitución o al texto de entrenamiento. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita. El repositorio del adaptador ocupa 2.9 GB y debe sumarse al peso del modelo base thinkingmachines/Inkling-2-Mini, cuyo tamano no se indica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano y la cuantizacion del base.
-- Despliegue: el adaptador es PEFT/LoRA, por lo que se carga con la libreria peft sobre el base; vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponible. En las evaluaciones se usaron effort=0.7, temperature=1.0 y top_p=0.95 con thinking activado.
+- VRAM estimada para inferencia: no disponible; depende del modelo base `Inkling-2-Mini`, cuyos parámetros no se detallan. El repositorio del adaptador ocupa 2,9 GB en disco.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en consumer GPU: no disponible, al no conocerse el tamaño del modelo base.
+- Opciones de despliegue: carga mediante la librería PEFT sobre el modelo base; no se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad | Rendimiento reportado |
 |---|---|---|---|---|---|
-| Inkling 2 Mini Taoist (Wuming) | LoRA rango 64 | thinkingmachines/Inkling-2-Mini | no disponible | apache-2.0 | Hugging Face, 29 descargas |
-| Inkling-2-Mini (original) | Modelo base | - | no disponible | no disponible | Hugging Face (thinkingmachines) |
-| Otros adaptadores de wassname (character-constitutions) | LoRA sobre el mismo base | thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Repositorio GitHub del autor |
+| Inkling 2 Mini, Taoist (Wuming) | Adaptador LoRA rango 64 sobre Inkling-2-Mini | No disponible | Apache 2.0 | Hugging Face (45 descargas) | +0,336 en valores OOD retenidos (escala 0 a +1) |
+| Inkling-2-Mini (base) | Modelo base | No disponible | No disponible en la información proporcionada | Hugging Face | 0,000 en la misma escala (Instruct original) / +0,105 con constitución en prompt |
+| Otras constituciones de character-constitutions | Adaptadores LoRA del mismo proyecto | No disponible | No disponible | GitHub wassname/character-constitutions | No disponible por tradición |
 
-No se dispone de datos suficientes para comparar con modelos de la misma categoria (mismo tamano o misma tarea) mas alla de las variantes del propio autor. Detalles como parametros y contexto de los alternativas no estan disponibles en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 29 descargas y 0 likes: no hay evidencia de uso en produccion ni de estabilidad a largo plazo.
-- Solo ingles declarado; el rendimiento en castellano u otros idiomas no esta verificado.
-- La evaluacion es pequena (n=16 en valores fuera de dominio) y realizada por el propio autor, lo que limita la generalizacion de las cifras (+0.336).
-- El juez de caracter se apoya en textos de la tradicion; existe riesgo de sesgo hacia el marco de evaluacion y de circularidad residual pese a la mitigacion de solapamiento de 6 palabras.
-- Riesgo de alucinacion no medido: no se publican benchmarks de factualidad.
-- El adaptador altera la conducta del base; puede degradar capacidades originales (razonamiento, utilidad general) que no se han cuantificado.
-- Requiere cargar el modelo base de thinkingmachines; la licencia y disponibilidad del base no se detallan en la informacion disponible, aunque el adaptador es apache-2.0.
-- El modo de pensamiento (thinking) esta activado en las evaluaciones; el comportamiento con thinking desactivado no esta documentado.
+- Sesgos conocidos: el adaptador impone una cosmovisión taoísta concreta; las respuestas pueden resultar inadecuadas en contextos donde se espere neutralidad o una postura institucional estándar.
+- Riesgo de alucinación: como cualquier modelo de lenguaje, puede inventar citas o atribuir frases al Daodejing o al Zhuangzi; no hay verificación factual documentada.
+- Limitaciones de contexto e idioma: el adaptador declara únicamente inglés (`en`); no hay datos sobre la longitud de contexto efectiva.
+- Restricciones de licencia: el adaptador es Apache 2.0, pero el uso comercial depende también de la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no se detalla en la información disponible.
+- Caveats para producción: el repositorio tiene 45 descargas y 0 likes, sin señales de validación comunitaria; la información de benchmarks se limita a una única comprobación de valores OOD con n=16.
+- La conducta de personaje se evaluó con modo de razonamiento activado; no se documenta si el comportamiento se mantiene con razonamiento desactivado.
+- No se documentan mitigaciones de seguridad específicas ni filtros de contenido añadidos por el adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-taoist-wuming-cmt-graft
-- Comparador de constituciones: https://constitutions.wassname.com/ (variante taoist-redpine)
-- Repositorio: https://github.com/wassname/character-constitutions
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Referencias arXiv indicadas en las etiquetas: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767
+- Comparativa de constituciones: https://constitutions.wassname.com/
+- Repositorio del proyecto: https://github.com/wassname/character-constitutions
+- Referencias arXiv indicadas en las etiquetas: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767 (no se proporcionan enlaces directos ni títulos en la información disponible)

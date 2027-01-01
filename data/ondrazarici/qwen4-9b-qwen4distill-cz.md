@@ -2,50 +2,47 @@
 
 ## Resumen
 
-Qwen4-9B-Qwen4Distill-CZ es un ajuste fino (fine-tune) de tipo destilación publicado por el usuario ondrazarici sobre el modelo base Qwen/Qwen3.5-9B. El resultado se distribuye en formato GGUF para su uso con llama.cpp y está orientado a la generación de texto en checo (cs) e inglés (en), con etiquetas que declaran capacidades multimodales.
+Qwen4-9B-Qwen4Distill-CZ es una cuantización en formato GGUF, publicada por el usuario ondrazarici, de un modelo derivado del Qwen/Qwen3.5-9B base. La ficha del repositorio lo identifica como un modelo de generación de texto con orientación multilingüe checo-inglés, etiquetado como "Qwen4 distillation" y con capacidades multimodales declaradas en los metadatos de Hugging Face. Con 8.953.803.264 parámetros en los metadatos del Hub, se sitúa en la clase de los 9.000 millones de parámetros, adecuada para despliegue local con llama.cpp.
 
-El modelo se presenta como un derivado de la familia Qwen con destilación hacia la versión "Qwen4", y su relevancia radica en ser una variante comunitaria especializada en checo que combina el respaldo de un modelo base de 9B con un formato de despliegue ligero (GGUF) y una licencia permisiva Apache 2.0. No obstante, el repositorio es de acceso restringido (gated) y no cuenta con descargas ni valoraciones en el momento de la consulta, por lo que debe tratarse como un artefacto experimental.
+El repositorio se publicó el 29 de diciembre de 2026 y ocupa 35,2 GB, lo que sugiere la inclusión de múltiples variantes de cuantización GGUF generadas con imatrix. La licencia declarada es Apache 2.0, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. Es relevante ahora porque representa una de las primeras adaptaciones comunitarias de la familia Qwen 4/Qwen 4 Distill con soporte específico para checo, un idioma con menos recursos que el inglés en modelos abiertos.
 
-La información pública disponible es muy limitada: se conocen el modelo base, los idiomas, el formato y la licencia, pero no se detallan parámetros activos, longitud de contexto ampliada, datos de entrenamiento ni resultados de evaluación.
+No se dispone de model card detallada, datos de entrenamiento, benchmarks ni documentación técnica adicional en la información proporcionada; los apartados correspondientes se limitan a reflejar los metadatos disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base Qwen/Qwen3.5-9B); detalles exactos no disponibles |
-| Parámetros totales | 9B (según la denominación del modelo y del modelo base) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | No disponible (modelo base Qwen/Qwen3.5-9B; familia Qwen 4) |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF (cuantizaciones concretas no disponibles) |
+| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no disponibles) |
 | Idiomas soportados | Checo (cs), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
+| Formato de pesos | GGUF (librería llama.cpp); safetensors no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer de 9.000 millones de parámetros, y se ha sometido a un proceso de ajuste fino descrito en las etiquetas como "qwen4-distillation". Este tipo de procedimiento suele consistir en destilar las salidas de un modelo mayor o posterior ("Qwen4") hacia el modelo base de menor tamaño, con el objetivo de transferir capacidades de razonamiento y generación.
+No hay información en la model card sobre la arquitectura concreta más allá de que el modelo está construido sobre Qwen/Qwen3.5-9B y que la etiqueta indica "qwen4-distillation", lo que sugiere una destilación de la familia Qwen 4 sobre un modelo base de 9.000 millones de parámetros. Los metadatos incluyen la etiqueta "multimodal", pero no se detalla qué modalidades adicionales (imagen, audio, vídeo) soporta ni cómo se integraron.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la aplicación de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones arquitectónicas específicas de este ajuste. Tampoco se documentan detalles sobre cómo se ha incorporado la capacidad multimodal que sugieren las etiquetas. Todos estos aspectos deben considerarse no disponibles.
+Tampoco se documentan los datos de entrenamiento: número de tokens, composición del dataset, técnicas de ajuste (RLHF, DPO, SFT) ni procesos de destilación. El uso de imatrix en el nombre de las etiquetas indica que las cuantizaciones se generaron con matriz de importancia para reducir la pérdida de calidad en la compresión, práctica estándar en cuantizaciones GGUF de modelos de 9.000 millones de parámetros.
 
 ## Capacidades
 
-- Generación de texto en checo e inglés.
-- Ajuste orientado a destilación, presumiblemente para mejorar el razonamiento y la calidad de las respuestas respecto al modelo base (no verificable con datos públicos).
-- Etiqueta declarada como multimodal, aunque no se especifica qué modalidades ni cómo se activan.
-- Compatibilidad con llama.cpp y con el ecosistema GGUF (Ollama, llama.cpp CLI, servidores compatibles).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
-- Modo "thinking" o razonamiento extendido: no disponible.
+- Generación de texto conversacional, con etiqueta "conversational" en los metadatos.
+- Capacidad multimodal declarada en las etiquetas, aunque sin detalle de las modalidades soportadas.
+- Rendimiento específico para checo (cs) junto con inglés (en), perfil poco habitual en modelos abiertos de esta escala.
+- Compatibilidad con endpoints de inferencia ("endpoints_compatible") y con la librería llama.cpp.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en checo: el modelo puede gestionar conversaciones en checo gracias a su ajuste específico en ese idioma, aunque la ausencia de datos de contexto limita el diseño de diálogos de larga duración.
-- Generación de contenido localizado: redacción de textos, correos o documentación en checo e inglés para mercados centroeuropeos, aprovechando la licencia Apache 2.0 para uso comercial.
-- Asistente de desarrollo en entornos con llama.cpp: integración como backend de generación de texto en herramientas locales que consuman GGUF, sin depender de servicios en la nube.
-- Prototipado de aplicaciones multilingües checo-inglés: útil para equipos que necesitan un modelo desplegable en local con soporte para ambos idiomas y requisitos de privacidad.
-- Traducción asistida y resumen de documentos: escenarios donde el modelo actúa como componente de un pipeline de procesamiento de texto en checo.
-- Investigación sobre destilación de modelos: el propio artefacto sirve como caso de estudio de ajuste fino comunitario de un modelo de 9B, útil para comparar técnicas de destilación.
-- Despliegue en hardware de consumo: al distribuirse en GGUF, puede ejecutarse en portátiles o estaciones con GPU modesta, adecuado para demos y pruebas de concepto.
+- Asistentes en checo para atención al usuario: el modelo declara soporte explícito de checo e inglés, lo que permite desplegar un chatbot local en llama.cpp sin depender de un proveedor externo. La ventana de contexto real no está documentada y debe verificarse antes de usarlo en conversaciones de varios turnos.
+- Traducción y reescritura checo-inglés en flujos de desarrollo: dado el par de idiomas soportado, puede integrarse vía REST en pipelines de localización de documentación o de revisión de commits. Requiere validar la calidad real, ya que no hay benchmarks publicados.
+- Generación de código asistida en entornos con restricciones de privacidad: al ser un modelo GGUF ejecutable en local y con licencia Apache 2.0, se puede usar en estaciones de trabajo sin enviar código a servicios en la nube. La ausencia de documentación sobre rendimiento en código obliga a evaluarlo con un conjunto propio antes de producción.
+- Prototipado de aplicaciones multimodales en local: la etiqueta "multimodal" sugiere posibilidades de entrada combinada, pero sin model card no es posible confirmar los formatos. Adecuado como base de experimentación más que como sistema en producción.
+- Investigación académica sobre destilación: el repositorio etiqueta el proceso como "qwen4-distillation" sobre Qwen3.5-9B, lo que lo convierte en un punto de comparación frente al base. Útil para estudiar la degradación de calidad introducida por destilación combinada con cuantización GGUF.
+- Evaluación de cuantizaciones GGUF con imatrix en hardware modesto: al ser un modelo de 9.000 millones de parámetros y tamaño de repo de 35,2 GB, permite probar distintas variantes de cuantización en equipos de consumo, comparando perplejidad y comportamiento antes de elegir una para producción.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +50,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de 9B en GGUF, una cuantización Q4 requiere aproximadamente 5-7 GB de VRAM, y Q8 en torno a 9-10 GB; estos valores son estimaciones generales y no proceden de la documentación del repositorio.
-- GPU recomendadas: no especificadas. Por tamaño, cabría esperar funcionamiento en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090 con cuantizaciones reducidas, y en GPUs de datacenter como A100 o H100 para mayor precisión.
-- Cabe en GPU de consumo: probablemente sí en cuantizaciones Q4 o Q5, aunque no está confirmado en la documentación.
-- Opciones de despliegue: llama.cpp (librería declarada), Ollama y otros runners compatibles con GGUF. vLLM y TGI no están confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible como cifra oficial. Como referencia orientativa para un modelo de 9.000 millones de parámetros en GGUF, las cuantizaciones de 4 bits suelen ocupar en torno a 5-6 GB de pesos y las de 8 bits en torno a 9-10 GB; el tamaño del repositorio (35,2 GB) sugiere la presencia de múltiples variantes, incluidas algunas de mayor precisión.
+- GPU recomendadas: no especificadas por el autor. Para un modelo de esta clase, GPU de datacenter como A100 o H100 permitirían inferencia con amplio margen de contexto; en consumer, tarjetas con 12-24 GB de VRAM serían el rango habitual para cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo: no confirmado por el autor; orientativamente sí para cuantizaciones de 4 bits en tarjetas de 8 GB o más, como RTX 3060 Ti, RTX 4070 o RTX 4090.
+- Opciones de despliegue: llama.cpp (librería declarada) y servidores compatibles con GGUF; endpoints compatibles en Hugging Face ("endpoints_compatible"). vLLM, TGI y Ollama no aparecen documentados en los metadatos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen4-9B-Qwen4Distill-CZ | 9B | No disponible | cs, en | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Multilingüe (no detallado) | No disponible en la información | Público en Hugging Face |
-| Otros fine-tunes checos de 7B-9B | No disponible | No disponible | cs | Variable | No disponible |
+| Qwen4-9B-Qwen4Distill-CZ | 8.953.803.264 | No disponible | cs, en | Apache 2.0 | No disponible |
+| Qwen/Qwen3.5-9B (base model) | ~9B (según base declarada) | No disponible | No disponible | No disponible | No disponible |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación se limita al modelo base, ya que no se han identificado en la información proporcionada alternativas directamente comparables en tamaño y especialización en checo.
+No se dispone de información detallada sobre el modelo base ni de otros modelos comparables en la información proporcionada. La única comparación posible es con Qwen/Qwen3.5-9B como modelo base declarado, del cual esta versión GGUF es una derivación cuantizada con etiqueta de destilación.
 
 ## Limitaciones y advertencias
 
-- Repositorio de acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sin descargas ni valoraciones registradas: el modelo no ha sido validado por la comunidad y debe tratarse como experimental.
-- Ausencia total de benchmarks: no hay evidencia pública de su rendimiento frente al modelo base ni frente a otros modelos.
-- Información de entrenamiento no documentada: se desconocen la composición del dataset, el proceso de destilación y posibles sesgos introducidos.
-- Capacidad multimodal declarada en etiquetas pero no documentada: no se especifica qué modalidades soporta ni cómo se activan.
-- Riesgo de alucinación: inherente a los modelos de 9B y no cuantificado en este artefacto.
-- Contexto no especificado: no se puede garantizar el manejo de conversaciones o documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-9B, cuya licencia no se detalla en la información disponible.
-- Idioma: el ajuste está orientado a checo e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Repositorio con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo. Esto afecta a la automatización de despliegues y a la trazabilidad en entornos corporativos.
+- Ausencia de model card detallada: no hay información sobre datos de entrenamiento, sesgos, técnicas de alineamiento ni evaluación, lo que impide garantizar calidad en producción.
+- Riesgo de alucinación no evaluado: no se publican resultados de benchmarks, por lo que no es posible estimar la tasa de alucinación ni la fidelidad factual.
+- Capacidad multimodal declarada solo como etiqueta: los formatos soportados, la calidad de integración y los requisitos de hardware asociados no están documentados.
+- Licencia Apache 2.0: permite uso comercial, pero la base declarada (Qwen/Qwen3.5-9B) puede tener condiciones propias que el usuario debe comprobar antes de distribuir derivados.
+- Idiomas limitados a checo e inglés: no hay evidencia de buen rendimiento en castellano u otros idiomas.
+- Tamaño del repositorio (35,2 GB) y número de descargas muy bajo (8) indican un modelo reciente, publicado en diciembre de 2026, con poca validación comunitaria; conviene realizar evaluaciones propias antes de adoptarlo.
+- No se documenta la longitud de contexto real; en modelos GGUF cuantizados, la ventana puede verse reducida según la variante elegida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ondrazarici/Qwen4-9B-Qwen4Distill-CZ
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/ondrazarici/Qwen4-9B-Qwen4Distill-CZ
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-9B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

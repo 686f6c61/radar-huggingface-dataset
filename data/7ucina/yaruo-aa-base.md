@@ -2,105 +2,105 @@
 
 ## Resumen
 
-yaruo-aa-base es un repositorio de pesos preentrenados con dos modelos de lenguaje a nivel de carácter (`yaruo-aa-195m` y `yaruo-aa-63m`) entrenados desde cero por el autor 7ucina para generar arte ASCII japones en codificación Shift_JIS (conocido como AA, y concretamente el estilo del personaje Yaruo). El problema que resuelve es muy específico: la generación de arte ASCII japonés auténtico, que depende de métricas de fuente proporcional (MS PGothic a 16 px / 18 px) y no de fuentes monoespaciadas. Para ello emplea una variante de RoPE bidimensional (`2d_mspgothic`) que codifica por separado el índice de fila y el avance horizontal en píxeles, medido directamente desde la fuente Saitamaar.
+yaruo-aa-base es un proyecto de dos modelos de lenguaje entrenados desde cero por el usuario 7ucina para generar arte ASCII japones (AA) en codificacion Shift_JIS, caracter a caracter. Los modelos estan disenados especificamente para el dominio del "yaruo" y el arte ASCII de los foros japoneses 2channel y 5channel, con un vocabulario a nivel de caracter y un contexto de 2.048 tokens. El repositorio incluye dos checkpoints: uno de 195M de parametros (390 MB) y otro de 63M (126 MB), ambos con la misma arquitectura base y vocabulario.
 
-Ambos modelos se entrenaron sobre el conjunto `1anon8anon1/yaruo-mlt-aa` (1,66 mil millones de caracteres repartidos en 2,38 millones de piezas de AA). El modelo grande tiene 195,1 millones de parámetros totales (184,1 millones sin embeddings) y alcanza 1,3187 BPC en validación; el pequeño tiene 62,9 millones de parámetros totales (55,6 millones sin embeddings) y obtiene 1,3946 BPC. Es relevante ahora porque demuestra que un transformer denso con RoPE 2D a nivel de carácter puede aprenderse en apenas unas horas en una sola GPU (H100 o A100) y alcanzar calidad de renderizado fiel con una licencia permisiva Apache 2.0.
+La innovacion tecnica principal es el uso de embeddings posicionales rotatorios bidimensionales (2D RoPE) para rastrear filas y columnas del lienzo ASCII, junto con una gestion especifica de anchos de glifo basada en las metricas de la fuente Saitamaar (anchuras de pixel divididas por 5,5) frente al enfoque generico de East Asian Width. El modelo resuelve el problema de que los caracteres ASCII tienen anchuras variables en la renderizacion monospace, lo que afecta a la alineacion de los trazos al predecir el siguiente caracter.
+
+Es relevante para desarrolladores e investigadores interesados en modelado de lenguajes a nivel de caracter, generacion de arte ASCII y aplicaciones de modelos pequenos especializados en dominios concretos. El proyecto es open source bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso a nivel de caracter con RoPE 2D (`2d_mspgothic` en el 195M, `2d_eaw` en el 63M), Block Attention Residuals (`S_depth = 2`), QK-Norm por cabeza y FFN SwiGLU |
-| Parametros totales | 195,1 M (`yaruo-aa-195m`) / 62,9 M (`yaruo-aa-63m`) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card (la evaluación usa ventanas de validación de 1.048.576 tokens en 512 ventanas no solapadas) |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch; el repositorio no documenta variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Japones (`ja`) |
+| Arquitectura | Transformer a nivel de caracter con 2D RoPE (filas y columnas) |
+| Parametros totales | 195M (checkpoint grande) / 63M (checkpoint pequeno) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japones (Shift_JIS) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`library_name: pytorch`); el repositorio ocupa 0,5 GB |
-
-Dimensiones del transformer:
-
-| Modelo | `d_model` | Cabezas (`H`) | Capas (`L`) | `d_ff` | Params (no-Emb) | Val BPC | Char PPL | Art-Only BPC |
-|---|---|---|---|---|---|---|---|---|
-| `yaruo-aa-195m` | 768 | 12 | 24 | 2048 | 184,1 M | 1,3187 | 2,494 | 1,3526 |
-| `yaruo-aa-63m` | 512 | 8 | 16 | 1408 | 55,6 M | 1,3946 | 2,629 | 1,4320 |
+| Formato de pesos | PyTorch checkpoints (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Ambos modelos son transformers densos a nivel de carácter (tokenizador de caracteres, no BPE) entrenados desde cero. La innovación principal es el **RoPE 2D proporcional (`2d_mspgothic`)** en el modelo de 195M: las dimensiones rotatorias se reparten 50/50 entre el índice de fila vertical `r` y el avance horizontal `c` en píxeles, medido directamente desde la fuente `Saitamaar.ttf` con la escala `1 / 5.5` de MS PGothic, de forma que un espacio de medio ancho equivale a 1,0 y un espacio de ancho completo a 2,0. Sustituye el esquema más grueso de East Asian Width (`2d_eaw`) usado en el 63M y reduce el BPC de validación en 0,015. A esto se suman Block Attention Residuals (`DepthMix`, `S_depth = 2`) con gating sigmoide de atención por cabeza, FFN SwiGLU, QK-Norm por cabeza y enmascarado de documento mixto (`p = 0,25`): el 75 % del tiempo se mantienen poses consecutivas de AA en contexto y el 25 % se imponen fronteras estrictas con etiqueta BOS.
+La arquitectura es un transformer autoregresivo a nivel de caracter (character-level language model) con embeddings posicionales rotatorios bidimensionales (2D RoPE) que codifican de forma separada la posicion de fila y columna dentro del lienzo ASCII. El vocabulario es un vocabulario de caracteres compartido entre ambos checkpoints (vocab.json). La diferencia clave entre los dos modelos es la gestion de anchuras: el modelo de 195M utiliza las anchuras reales de los glifos de la fuente Saitamaar (por ejemplo, `...` ocupa 9 pixeles y `///` ocupa 24 pixeles a 16 px), mientras que el de 63M asigna a cada caracter una o dos unidades genericas (East Asian Width).
 
-El entrenamiento usa el optimizador Moonlight Muon (actualizaciones ortogonalizadas con Newton-Schulz sobre pesos ocultos 2D) junto con AdamW para embeddings, LM head y normas, con un schedule Warmup-Stable-Decay (`1 - sqrt`) en `bfloat16`. Se procesaron 1,51 mil millones de tokens (0,91 épocas) en el caso de 195M y 1,44 mil millones (0,87 épocas) en el de 63M, sobre el dataset `1anon8anon1/yaruo-mlt-aa`. Los tiempos de entrenamiento fueron de 3,86 h en una H100 SXM5 y 3,23 h en una A100 PCIe 80 GB, respectivamente. No se documenta RLHF ni DPO en la model card.
+Los datos de entrenamiento provienen del dataset `1anon8anon1/yaruo-mlt-aa`, con 1.381.069 piezas y 1.660 millones de caracteres. El script de preprocesamiento conserva 1.223.470 piezas con al menos dos lineas y hasta 16.384 caracteres, reservando aproximadamente un 2% de los archivos fuente para validacion. No se menciona el uso de RLHF ni DPO. Se documenta un ablation de 20,9M parametros con 16.384.000 tokens de entrenamiento por ejecucion que muestra que cambiar de East Asian Width a anchuras de Saitamaar divididas por 5,5 reduce el BPC de validacion de 1,8720 a 1,8407 (semilla 42, 96 ventanas de validacion).
 
 ## Capacidades
 
-- Generación a nivel de carácter de arte ASCII japonés (Shift_JIS) en estilo Yaruo, con métricas de fuente proporcional MS PGothic.
-- Condicionamiento por prompt jerárquico de catalogación (por ejemplo, `2ch/モナー派生/クマー | クマー04（その他派生）`) para reproducir poses o personajes concretos.
-- Generación no condicional: el modelo de 63M admite muestreo sin prompt.
-- Control fino de la decodificación mediante temperatura, `min_p` y `top_p`; la model card recomienda `T=1.03, min_p=0.03` (ajuste general) y `T=0.97, min_p=0.018` (retratos calmados) para evitar bucles de espacios horizontales y copia vertical de filas.
-- Renderizado fiel a PNG con la fuente Saitamaar (16 px / 18 px) incluida en el repositorio.
-- Generación de galerías (modo showcase y galerías personalizadas con semilla fijable).
-- Soporte de tool calling, function calling, agentes y capacidades multimodales (visión, audio): no disponibles.
+- Generacion de arte ASCII japones (AA) a nivel de caracter en Shift_JIS, disenado para el formato de foros "yaruo".
+- Generacion condicionada por prompt con formato `categoria | mlt_name` (por ejemplo, `2ch/元ネタ有り/ゆっくり/ゆっくりその他 | ゆっくり：博麗霊夢と霧雨魔理沙1`).
+- Generacion sin prompt, dejando que el modelo elija el sujeto.
+- Posicionamiento 2D de trazos mediante 2D RoPE para mantener la alineacion de filas y columnas.
+- Modelado a nivel de caracter con vocabulario compartido entregado en `vocab.json`.
+- Inferencia en CUDA con fallback automatico a CPU.
+- Renderizado a PNG mediante el sampler y el renderizador incluidos en el repositorio de GitHub.
 
 ## Casos de uso
 
-- Generación de arte ASCII en foros y comunidades 2ch/5ch: el modelo produce piezas de AA en Shift_JIS listas para publicar, con la métrica correcta para que al pegarse en un foro japonés se alineen como se diseñaron.
-- Reproducción condicionada de personajes concretos: usando el prompt de ruta de catalogación (`... | クマー04（その他派生）`) se puede pedir al modelo una pose específica de un personaje, útil para archivos o galerías temáticas.
-- Herramienta de generación aleatoria de poses: con generación no condicional (63M) y una semilla fijable, sirve para ampliar catálogos de AA con variaciones nuevas a partir de los datos de entrenamiento.
-- Renderizado y conversión de Shift_JIS AA a PNG: el módulo `render.py` y la fuente `Saitamaar.ttf` permiten convertir la salida del modelo en imágenes con alineación exacta, por ejemplo para bots de redes sociales o archivos visuales.
-- Investigación en tokenización a nivel de carácter y RoPE 2D: la implementación (`src/model.py`, `src/optimizer.py`) sirve de base reproducible para experimentos con posiciones bidimensionales y optimizadores Muon en modelos pequeños.
-- Entrenamiento reproducible desde cero en un único acelerador: los scripts `train_195m.sh` y `train_63m.sh` permiten reproducir el pipeline completo (descarga y tokenización del dataset incluida) en 3-4 horas, útil para docencia o experimentación académica.
-- Detección de bucles de generación en AA: la documentación de estrategias de decodificación (`T`, `min_p`, `top_p`) ofrece un caso práctico de ajuste de hiperparámetros de muestreo para dominios con grandes márgenes de espacios.
+- Generacion de arte ASCII para foros de estilo 2channel: el modelo produce piezas Shift_JIS con formato de cabecera `categoria | mlt_name`, adecuado para publicar directamente en hilos de yaruo con contexto de 2.048 tokens por pieza.
+- Renderizado de personajes concretos a partir de prompts estructurados: dado un prompt como el del ejemplo de la model card, el modelo dibuja personajes como Reimu y Marisa en estilo yukkuri, util para contenido generado bajo demanda en comunidades de nicho.
+- Investigacion en modelado de lenguajes a nivel de caracter: el proyecto ofrece checkpoints y resultados de evaluacion (BPC) comparables entre 195M y 63M, utiles como caso de estudio de efectos de anchuras de glifo en la prediccion de siguiente caracter.
+- Integracion en herramientas de edicion y visualizacion ASCII: el renderizador a PNG y el sampler del repositorio de GitHub permiten incorporar generacion de AA a pipelines de produccion de imagenes monospaced.
+- Prototipado de modelos pequenos en GPU consumer: el checkpoint de 63M (126 MB) permite experimentar con inferencia local en CPU o GPU de gama baja para tareas de generacion de texto especializado.
+- Estudio de sesgos y procedencia de datos en conjuntos anonimos: el dataset subyacente recopila arte de autores anonimos y permite analizar como un modelo pequeno reproduce estilos de la comunidad 2channel.
+- Base para fine-tuning en dominios de arte ASCII extendidos: la arquitectura de 2D RoPE y el vocabulario de caracteres ofrecen un punto de partida para adaptar el modelo a otras fuentes o estilos de arte basado en texto.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 512 ventanas de validación no solapadas de `1.048.576` tokens en total:
+| Evaluacion | BPC solo arte | Perplejidad por caracter |
+|---|---:|---:|
+| 195M | 1,3526 | 2,494 |
+| 63M | 1,4320 | 2,629 |
 
-| Modelo | Val BPC (512-win) | Char PPL | Art-Only BPC | Hardware y tiempo de entrenamiento |
-|---|---|---|---|---|
-| `yaruo-aa-195m` | 1,3187 | 2,494 | 1,3526 | 1x H100 SXM5, 3,86 h |
-| `yaruo-aa-63m` | 1,3946 | 2,629 | 1,4320 | 1x A100 PCIe, 3,23 h |
+Las evaluaciones cubren 512 ventanas de 2.048 tokens cada una de archivos de origen reservados. Los valores de BPC (bits per character) mas bajos indican mejor prediccion del siguiente caracter. La puntuacion "solo arte" excluye las cabeceras.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible.
+En el ablation separado de 20,9M parametros (semilla 42, 16.384.000 tokens de entrenamiento por ejecucion, 96 ventanas de validacion), el cambio de East Asian Width a anchuras de Saitamaar divididas por 5,5 redujo el BPC de validacion de 1,8720 a 1,8407.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no disponible de forma explícita en la model card. Por tamaño de pesos (195M parámetros ≈ 390 MB en `bfloat16`/`fp16`; 63M ≈ 126 MB), ambos caben holgadamente en cualquier GPU de consumo.
-- VRAM de entrenamiento: unos 70 GB de pico para `yaruo-aa-195m` (1x H100 80 GB SXM5) y unos 20 GB de pico para `yaruo-aa-63m` (1x A100 80 GB PCIe); se ofrece `--grad-ckpt` para GPUs más pequeñas.
-- GPUs recomendadas: el 195M se entrenó en H100 SXM5 y el 63M en A100 PCIe 80 GB; para inferencia cualquier GPU con al menos ~1 GB libre es suficiente.
-- Opciones de despliegue documentadas: scripts propios en PyTorch (`sample.py` con caché KV por lotes y `generate_gallery.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible como cifra oficial; por tamano de checkpoint, el modelo de 195M ocupa 390 MB en pesos y el de 63M ocupa 126 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican modelos concretos; el sampler usa CUDA cuando esta disponible y cae a CPU en caso contrario.
+- Cabe en GPU consumer: si, ambos checkpoints caben en GPU de gama baja e incluso puede ejecutarse en CPU.
+- Opciones de despliegue: el repositorio incluye PyTorch y un sampler (`sample.py`) con renderizado a PNG; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada: los modelos públicos de generación de arte ASCII japonés con tokenización a nivel de carácter y RoPE 2D son escasos, y la model card no ofrece comparativas con alternativas. Los dos únicos puntos de comparación disponibles son los propios modelos del repositorio:
+No se dispone de datos sobre modelos comparables en la informacion proporcionada. No hay benchmarks frente a otros modelos de arte ASCII a nivel de caracter ni frente a modelos generalistas de tamano similar.
 
-| Aspecto | `yaruo-aa-195m` | `yaruo-aa-63m` |
-|---|---|---|
-| Parámetros totales | 195,1 M (184,1 M sin embeddings) | 62,9 M (55,6 M sin embeddings) |
-| Dimensiones | 768 / 12 / 24 / 2048 | 512 / 8 / 16 / 1408 |
-| RoPE 2D | `2d_mspgothic` (px/5.5) | `2d_eaw` (1/2) |
-| QK-Norm | Sí | No |
-| Doc-Mask | `p = 0.25` | 0,0 |
-| Tokens (épocas) | 1,51 B (0,91) | 1,44 B (0,87) |
-| Val BPC | 1,3187 | 1,3946 |
-| Licencia | Apache 2.0 | Apache 2.0 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yaruo-aa-base 195M | 195M | 2.048 tokens | BPC 1,3526 (solo arte) | Apache 2.0 | Hugging Face |
+| yaruo-aa-base 63M | 63M | 2.048 tokens | BPC 1,4320 (solo arte) | Apache 2.0 | Hugging Face |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo muy especializado: solo está entrenado para AA japonés en Shift_JIS; fuera de ese dominio no se espera funcionamiento útil (no hay datos de evaluación en otras tareas).
-- Riesgo de bucles degenerados: la propia model card advierte que temperaturas bajas (`T <= 0.93`) o `top_p <= 0.92` pueden provocar bucles de espacios horizontales; recomienda `T=1.03, min_p=0.03` o `T=0.97, min_p=0.018` para evitarlos.
-- Dependencia de la fuente: la alineación correcta requiere MS PGothic o, en su defecto, la fuente proporcionada `Saitamaar.ttf` con 16 px / 18 px; con fuentes monoespaciadas el resultado no será fiel.
-- Punto de control no condicional: la model card indica generación no condicional para el modelo de 63M; el 195M muestra ejemplos condicionados por prompt.
-- Licencia Apache 2.0: permite uso comercial, pero el dataset de origen (`1anon8anon1/yaruo-mlt-aa`) es de terceros y conviene revisar sus condiciones antes de productos comerciales; la model card no detalla términos del dataset.
-- Datos de contexto y cuantización no disponibles: no se documenta la longitud máxima de contexto ni formatos cuantizados, por lo que hay que revisar el código (`src/model.py`, `src/data.py`) antes de desplegar en producción.
-- Repositorio recién creado (0 descargas, 0 likes en el momento de la consulta) y sin validación independiente fuera de las pruebas del autor.
-- Descargas: no se incluyen resultados de evaluaciones externas ni de calidad subjetiva del AA más allá de las galerías de muestra del repositorio.
+- Los dibujos pueden repetir filas, terminar antes de lo previsto o variar entre dispositivos incluso con la misma semilla.
+- Las muestras de la galeria son seleccionadas a mano, por lo que no representan el rendimiento medio del modelo.
+- El dataset subyacente contiene arte de autores anonimos sin licencia explicita, muchas piezas representan personajes con derechos de autor y la coleccion incluye una categoria para adultos.
+- El modelo esta entrenado exclusivamente en japones y en codificacion Shift_JIS; no hay soporte multilingue.
+- La licencia Apache 2.0 cubre el codigo y los pesos del modelo, pero no resuelve las restricciones sobre el arte del dataset ni las obras derivadas.
+- La visualizacion en terminales monospace puede desalinear los trazos; se recomienda usar el renderizador a PNG para ver el espaciado previsto.
+- No hay informacion sobre riesgos de alucinacion en el sentido de contenido factual; el dominio es generativo y estilistico.
+- No se proporcionan detalles sobre sesgos de entrenamiento ni sobre la distribucion de estilos en el dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/7ucina/yaruo-aa-base
-- Dataset de entrenamiento: https://huggingface.co/datasets/1anon8anon1/yaruo-mlt-aa
-- Documentación y scripts incluidos en el repositorio: `train.py`, `sample.py`, `generate_gallery.py`, `scripts/train_195m.sh`, `scripts/train_63m.sh`, `src/model.py`, `src/optimizer.py`, `src/data.py`, `src/render.py`
-- Fuente `Saitamaar.ttf` incluida en el repositorio (`fonts/Saitamaar.ttf`)
-- Galerías de muestra incluidas en el repositorio: `assets/showcase_195m.png`, `assets/showcase_63m.png`
+- Repositorio en Hugging Face: https://huggingface.co/7ucina/yaruo-aa-base
+- Codigo en GitHub: https://github.com/7ucina/yaruo-aa-base
+- Galeria: https://github.com/7ucina/yaruo-aa-base#gallery
+- Entrenamiento: https://github.com/7ucina/yaruo-aa-base#training
+- Dataset: https://huggingface.co/datasets/1anon8anon1/yaruo-mlt-aa
+- Dataset card (caveats): https://huggingface.co/datasets/1anon8anon1/yaruo-mlt-aa#caveats
+- Vocabulario: https://huggingface.co/7ucina/yaruo-aa-base/blob/main/vocab.json
+- Checkpoint 195M: https://huggingface.co/7ucina/yaruo-aa-base/tree/main/yaruo-aa-195m
+- Checkpoint 63M: https://huggingface.co/7ucina/yaruo-aa-base/tree/main/yaruo-aa-63m
+- Evaluacion 195M: https://huggingface.co/7ucina/yaruo-aa-base/blob/main/yaruo-aa-195m/eval_summary.json
+- Evaluacion 63M: https://huggingface.co/7ucina/yaruo-aa-base/blob/main/yaruo-aa-63m/eval_summary.json
+- Script de preprocesamiento: https://github.com/7ucina/yaruo-aa-base/blob/main/src/data.py
+- Licencia: https://huggingface.co/7ucina/yaruo-aa-base/blob/main/LICENSE
+- Fuente Saitamaar: https://github.com/asciiart-development/SaitamaarFont
+- Consejos de muestreo: https://github.com/7ucina/yaruo-aa-base#quickstart

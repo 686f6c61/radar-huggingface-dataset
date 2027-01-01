@@ -2,84 +2,91 @@
 
 ## Resumen
 
-AraDegDoc-VLM-2B v2.1.1 (GGUF) es una version cuantizada en formato GGUF del modelo de vision-lenguaje `tahadhiab/aradegdoc-vlm`, desarrollado por Taha Mohammed Mohammed Saleh Dhiab. Se trata de un modelo especializado en OCR y extraccion de campos de documentos en arabe, construido como un ajuste LoRA sobre `Qwen/Qwen3.5-2B`, lo que le da una base de aproximadamente 2.000 millones de parametros.
+AraDegDoc-VLM-2B v2.1.1 (GGUF) es la version cuantizada para inferencia local de un modelo de vision-lenguaje de 2.000 millones de parametros orientado a OCR y extraccion de campos en documentos arabes. Lo publica Taha Mohammed Mohammed Saleh Dhiab (`tahadhiab`) sobre el modelo base `tahadhiab/aradegdoc-vlm`, a su vez un ajuste LoRA de `Qwen/Qwen3.5-2B` entrenado con Unsloth.
 
-El modelo resuelve el problema de la extraccion estructurada de informacion a partir de imagenes de documentos en arabe, una tarea con escasez de modelos abiertos especificos. Su relevancia actual radica en que se distribuye en cuantizaciones Q4_K_M y Q8_0 junto con el proyector multimodal (`mmproj`), lo que permite ejecutarlo en hardware de consumo mediante `llama.cpp`, LM Studio u Ollama, sin necesidad de GPUs de centro de datos.
+El modelo resuelve el problema de leer documentos administrativos y formularios en arabe y convertirlos en datos estructurados (JSON de campos) en entornos sin GPU de gran tamano. La distribucion en formato GGUF permite ejecutar el pipeline multimodal completo (pesos del LM mas proyector de vision `mmproj`) en CPU o GPU consumer mediante `llama.cpp`, LM Studio u Ollama.
 
-La ficha corresponde a la version GGUF publicada el 16 de diciembre de 2026, con un tamano de repositorio de 7,3 GB y 3602 descargas acumuladas en el momento de la consulta.
+Es relevante ahora porque la version GGUF ocupa solo 7,3 GB de repositorio, se distribuye bajo licencia Apache-2.0 y acumula 4.817 descargas desde su publicacion en diciembre de 2026, lo que indica un uso real en despliegues de extraccion documental en arabe sin infraestructura de servidor dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en `Qwen/Qwen3.5-2B` con ajuste LoRA y proyector multimodal (mmproj) |
-| Parametros totales | Aproximadamente 2B (derivados del modelo base `Qwen/Qwen3.5-2B`; el recuento exacto no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-lenguaje derivada de `Qwen/Qwen3.5-2B` con proyector multimodal (`mmproj`) y ajuste LoRA |
+| Parametros totales | 2B segun el nombre del modelo (recuento de parametros sin verificar; no disponible la cifra exacta) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (pesos del modelo); F16 (proyector multimodal y adaptador LoRA) |
-| Idiomas soportados | No disponible (etiquetado como `arabic`) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, proyector en f16, LoRA en f16 |
+| Idiomas soportados | Arabe (`ar`) e ingles (`en`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (`aradegdoc-vlm-2b-Q4_K_M.gguf`, `aradegdoc-vlm-2b-Q8_0.gguf`, `mmproj-aradegdoc-vlm-2b-f16.gguf`, `aradegdoc-vlm-2b-lora-f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM construido sobre la base `Qwen/Qwen3.5-2B`, ajustada mediante LoRA (el repositorio incluye el adaptador `aradegdoc-vlm-2b-lora-f16.gguf` de 20,83 MB). La componente visual se distribuye como un proyector multimodal independiente (`mmproj-aradegdoc-vlm-2b-f16.gguf`, 637,27 MB), un patron habitual en los VLM convertidos a GGUF para `llama.cpp`. La nomenclatura "v2.1.1" indica una version revisada del ajuste orientado a OCR y extraccion de documentos en arabe.
+El modelo parte de `Qwen/Qwen3.5-2B`, un vision-lenguaje de 2B, sobre el que se ha aplicado un ajuste LoRA con Unsloth para especializarlo en documentos arabes. En la version GGUF el LoRA se exporta como fichero independiente en f16 (`aradegdoc-vlm-2b-lora-f16.gguf`, 20,83 MB) y la parte de vision se separa en un proyector multimodal f16 (`mmproj-aradegdoc-vlm-2b-f16.gguf`, 637,27 MB), esquema habitual en `llama.cpp` para modelos multimodales.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas especificas mas alla del ajuste LoRA sobre el modelo base y la conversion a GGUF. El pipeline declarado es `image-text-to-text` y los tags confirman la orientacion a OCR y `document-extraction` en arabe.
+No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La metainformacion referencia el dataset `tahadhiab/aradegdoc-bench` como conjunto asociado de evaluacion. La cuantizacion se realizo con `llama.cpp` en los niveles Q4_K_M y Q8_0.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text): el modelo recibe una imagen de documento y un prompt de texto y devuelve una respuesta.
-- OCR y extraccion de campos de documentos en arabe: la model card muestra un ejemplo de prompt para extraer campos de un documento en un unico objeto JSON.
-- Extraccion estructurada: el uso recomendado (`-p "Extract the document fields from the image into a single JSON object." -n 256 --temp 0`) sugiere salida en formato JSON determinista.
-- Ejecucion local en hardware de consumo mediante cuantizacion Q4_K_M (~1,2 GB) y Q8_0 (~1,9 GB).
-- Servido con API compatible con OpenAI mediante `llama-server`.
-- No se documenta soporte de tool calling, agentes, multi-step reasoning, capacidades de audio ni modo de razonamiento (etiquetas think).
+- Comprension de imagen y texto (`image-text-to-text`): lectura de documentos visuales y respuesta en lenguaje natural o JSON.
+- OCR y extraccion de campos de documentos arabes en formato estructurado (JSON).
+- Generacion de texto y respuestas guiadas por prompt sobre el contenido de la imagen.
+- Soporte de procesamiento multimodal mediante `llama-mtmd-cli` y `llama-server` (API compatible con OpenAI).
+- Capacidades en arabe e ingles.
+- Compatibilidad con flujos de cuantizacion y despliegue GGUF (LM Studio, Ollama, `llama.cpp`).
 
 ## Casos de uso
 
-- Digitalizacion de documentos administrativos arabes: el modelo recibe imagenes de formularios y devuelve los campos extraidos en JSON, apto para pipelines de ingestion documental donde no se quiere depender de servicios en la nube.
-- Onboarding de expedientes en entornos con conectividad limitada: al ejecutarse en local con Q4_K_M (~1,2 GB) sobre GPU de consumo o CPU, permite procesar documentos sin enviar datos sensibles a terceros.
-- Prototipado rapido de pipelines OCR con `llama-server`: la API compatible con OpenAI facilita integrar el modelo en aplicaciones existentes sin reescribir el codigo de cliente.
-- Pruebas de calidad en investigacion sobre OCR en arabe: el formato GGUF y la disponibilidad del adaptador LoRA permiten comparar variantes cuantizadas (Q4_K_M frente a Q8_0) en terminos de precision de extraccion frente a coste computacional.
-- Integracion en escritorio con LM Studio: el flujo documentado (cargar el GGUF y adjuntar el `mmproj` como proyector visual) permite a usuarios no tecnicos procesar documentos locales.
-- Despliegue en edge computing: el tamano reducido de las cuantizaciones permite incluirlo en dispositivos con 4-8 GB de VRAM o en CPU con suficiente RAM, para tareas de digitacion en campo.
+- Extraccion de campos de formularios administrativos arabes: el modelo recibe una imagen del documento y devuelve un unico objeto JSON con los campos extraidos, tal como se ilustra en la model card con `-p "Extract the document fields from the image into a single JSON object."`.
+- Digitalizacion de documentos de identidad o certificados en procesos de alta de clientes: al ejecutarse sobre GGUF en una maquina local, permite procesar datos sensibles sin enviarlos a un servicio externo.
+- API interna de extraccion documental: `llama-server --mmproj mmproj-aradegdoc-vlm-2b-f16.gguf` expone un endpoint compatible con OpenAI que puede integrarse en microservicios backend.
+- Procesado por lotes de expedientes escaneados en entornos con CPU o GPU consumer: el fichero Q4_K_M (1,197 GiB) puede cargarse en LM Studio o `llama-mtmd-cli` y aplicarse a carpetas de imagenes con temperatura 0 para respuestas deterministicas.
+- Asistencia documental bilingue arabe-ingles: dado que el modelo cubre `ar` y `en`, puede utilizarse para resumir o transcribir documentos escaneados en cualquiera de los dos idiomas.
+- Prototipado y pruebas de evaluacion sobre el banco `tahadhiab/aradegdoc-bench`: la version GGUF permite reproducir rapidamente las metricas del benchmark en local antes de comprometerse con un despliegue mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, metricas de OCR (CER/WER) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M ~1,2 GB de pesos + ~0,62 GB del proyector multimodal (~1,8 GB base, mas overhead de contexto y KV cache); Q8_0 ~1,9 GB de pesos + ~0,62 GB del proyector (~2,5 GB base).
-- GPU recomendadas: cualquier GPU con al menos ~3-4 GB de VRAM libre para Q4_K_M; GPUs como RTX 3060, RTX 4060, RTX 4090, A100 o H100 lo soportan holgadamente.
-- Caben en GPU de consumo: si, en GPUs consumer con >= 4 GB de VRAM (p. ej., RTX 3060/4060 o superiores).
-- Opciones de despliegue: `llama-mtmd-cli`, `llama-server` (API compatible OpenAI), LM Studio, Ollama (con la advertencia del autor de que el soporte multimodal/mmproj en Ollama depende de la version).
-- Latencia y throughput estimados: no disponibles.
+- Los pesos del LM en Q4_K_M ocupan 1,22567 GB y en Q8_0 1,91881 GB; a ello se suma el proyector `mmproj` de 637,27 MB en f16.
+- Un despliegue Q4_K_M tipico necesita en torno a 2-3 GB de memoria (pesos mas contexto y buffers de inferencia); la cifra exacta no esta publicada.
+- No hay una lista oficial de GPU recomendadas en la model card. Dada la cuantizacion y el tamano, el modelo es apto para GPU consumer; el autor propone ejecucion local con `llama.cpp`, LM Studio y Ollama, sin especificar hardware concreto.
+- Opciones de despliegue documentadas: `llama-mtmd-cli` (CLI multimodal), `llama-server` (API compatible con OpenAI), LM Studio (adjuntando `mmproj` como vision projector) y Ollama (`ollama create aradegdoc-vlm -f Modelfile`). El autor advierte de que el soporte multimodal de Ollama depende de la version y recomienda `llama-server`, `llama-mtmd-cli` o LM Studio para garantizar la modalidad visual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| AraDegDoc-VLM-2B GGUF | ~2B | No disponible | OCR/document extraction en arabe | Apache-2.0 | Hugging Face (GGUF) |
-| Qwen3.5-2B (base) | ~2B | No disponible en la informacion | VLM generalista | Segun el modelo base | Hugging Face |
-| Otros VLM especificos para arabe | No disponible | No disponible | No disponible | No disponible | No disponible |
+| AraDegDoc-VLM-2B v2.1.1 (GGUF) | 2B (sin verificar) | No disponible | Apache-2.0 | GGUF (Q4_K_M, Q8_0) | Especializado en OCR y extraccion de documentos arabes; base Qwen3.5-2B con LoRA |
+| `tahadhiab/aradegdoc-vlm` (modelo base) | 2B (sin verificar) | No disponible | Apache-2.0 (segun el modelo GGUF derivado) | No disponible | Mismo modelo sin cuantizar; apto para GPU y para conversion a otros formatos |
+| Qwen3.5-2B (base upstream) | 2B | No disponible | No disponible | No disponible | Modelo generalista de vision-lenguaje sin el ajuste LoRA especifico para documentos arabes |
 
-No se dispone de resultados de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoria. En la informacion proporcionada unicamente se identifica como referencia el modelo base `Qwen/Qwen3.5-2B` y el modelo no cuantizado `tahadhiab/aradegdoc-vlm`.
+No hay datos de rendimiento publicados para ninguno de los modelos listados en la informacion disponible, por lo que no es posible comparar metricas.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el modelo esta especializado en OCR y extraccion de documentos en arabe; no se documenta un rendimiento generalista fuera de esa tarea.
-- Idioma: el etiquetado indica `arabic`, pero no hay informacion sobre idiomas secundarios soportados.
-- Riesgo de alucinacion: no se han publicado evaluaciones que cuantifiquen el riesgo de alucinacion en la extraccion de campos, especialmente con documentos de baja calidad o ruido visual.
-- Compatibilidad con Ollama: el autor advierte que el soporte vision/mmproj depende de la version de Ollama; recomienda `llama-server`, `llama-mtmd-cli` o LM Studio para asegurar la multimodalidad.
-- Licencia Apache-2.0: permite uso comercial, aunque se debe verificar la licencia del modelo base (`Qwen/Qwen3.5-2B`) en su propio repositorio antes de produccion.
-- Ausencia de datos de contexto: no se indica la longitud de contexto soportada, lo que limita la planificacion de conversaciones multi-turno o documentos con prompts extensos.
-- Recuento de parametros no verificado: el tamano de ~2B se infiere del nombre y del modelo base; el autor no lo confirma explicitamente.
-- Datos de robustez no disponibles: no hay informacion sobre sesgos, comportamiento con documentos manuscritos, tipos de letra variados o imagenes degradadas.
+- El recuento de 2B parametros se deriva del nombre del modelo; el recuento no esta verificado oficialmente.
+- La model card no documenta la longitud de contexto maxima del modelo.
+- El entrenamiento se limita a documentos arabes e ingles; no hay informacion sobre el comportamiento en otros idiomas o alfabetos.
+- No hay resultados de benchmarks publicados, por lo que la calidad de extraccion frente a alternativas no puede contrastarse con datos.
+- No se detalla la composicion del dataset de entrenamiento; sesgos derivados de los documentos arabes usados son posibles, aunque no documentados.
+- El modelo es una adaptacion de tercero sobre Qwen3.5-2B; la licencia Apache-2.0 aplica al paquete GGUF, pero conviene verificar las condiciones de uso del modelo base upstream antes de produccion.
+- El soporte multimodal en Ollama depende de la version instalada segun el propio autor; en produccion es mas seguro usar `llama-server` o `llama-mtmd-cli`.
+- Como modelo generativo, existe riesgo de alucinacion de campos (por ejemplo, valores inventados en un JSON de extraccion). Se recomienda usar `--temp 0` y validar la salida contra el esquema esperado.
+- El LoRA se publica como fichero f16 independiente (20,83 MB); algunas herramientas pueden no cargarlo automaticamente y requerir configuracion manual.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/tahadhiab/aradegdoc-vlm-gguf
+- Hugging Face: https://huggingface.co/tahadhiab/aradegdoc-vlm-gguf
 - Modelo base: https://huggingface.co/tahadhiab/aradegdoc-vlm
-- Modelo Qwen base mencionado: `Qwen/Qwen3.5-2B` (sin enlace directo proporcionado en la informacion disponible)
+- Dataset de benchmark: https://huggingface.co/datasets/tahadhiab/aradegdoc-bench
+- Demo en Space: https://huggingface.co/spaces/tahadhiab/aradegdoc-demo
+- Perfil de GitHub: https://github.com/tahadeab-ai
+- Repositorio de benchmark: https://github.com/tahadeab-ai/aradegdoc-bench
+- SDK AraDocKit: https://github.com/tahadeab-ai/aradockit
+- Registro OTA: https://github.com/tahadeab-ai/edge-modelops-registry
+- LinkedIn del autor: https://www.linkedin.com/in/taha-dhiab

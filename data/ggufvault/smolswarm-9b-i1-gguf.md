@@ -1,111 +1,109 @@
 # ggufvault/SmolSwarm-9B-i1-GGUF
 
 ## Resumen
-SmolSwarm-9B es un modelo de lenguaje de 9.410 millones de parámetros orientado a razonamiento matemático y colaboración multiagente, desarrollado por HuggingFaceSwarms sobre la base de Qwen3.5-9B. La versión reseñada, publicada por ggufvault, es una cuantización GGUF compacta en formato IQ4_XS generada con llama.cpp y un corpus de calibración híbrido (chat, tool calling, código y cadena de pensamiento).
 
-El problema que resuelve es técnico y concreto: permitir ejecutar localmente un modelo de 9B con capacidad de razonamiento y de coordinación de enjambres de agentes en hardware de consumo, manteniendo buena parte de las prestaciones del modelo original. La versión cuantizada hereda la plantilla de chat ChatML de Qwen y soporta integración directa con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+SmolSwarm-9B i1-GGUF es la version cuantizada en formato GGUF del modelo SmolSwarm-9B, desarrollado por el colectivo HuggingFaceSwarms y publicado como cuantizacion por ggufvault. Se trata de una especializacion del modelo base Qwen3.5-9B orientada al razonamiento matematico en entornos multi-agente ("agent swarm"), donde varios agentes instanciados del mismo modelo colaboran mediante un tablero compartido para resolver problemas. El modelo resuelve el problema de precision en matematicas complejas combinando SFT sobre un corpus especifico de matematicas con un protocolo de comunicacion entre agentes entrenado especificamente.
 
-Es relevante ahora porque el modelo base demuestra mejoras medibles en tareas matemáticas cuando varios agentes cooperan (Team@4), y esta cuantización pone ese comportamiento al alcance de equipos con presupuesto limitado de memoria, con un repositorio de 6,1 GB y licencia Apache 2.0.
+El modelo cuenta con 8.953.803.264 parametros (9,41B segun la model card) y arquitectura Qwen3_5ForConditionalGeneration. Esta version concreta, denominada i1-GGUF, aplica cuantizacion no lineal IQ4_XS con保护 de tensores de embedding y salida en Q8_0, generada con llama.cpp e imatrix sobre un corpus de calibracion hibrido. El repositorio ocupa 6,1 GB y esta pensado para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+
+Su relevancia actual reside en que demuestra que modelos de ~9B parametros pueden superar a su modelo base en tareas de matematicas competitivas (AoPS-400: 58,0 vs 50,5 en modo solo; 76,0 vs 67,7 en Team@4) mediante entrenamiento especifico para colaboracion multi-agente, y todo ello con licencia Apache 2.0 y pesos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer basado en Qwen 3.5) |
-| Parametros totales | 8.953.803.264 según metadatos del Hub; la model card declara 9,41B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (no lineal, con protección Q8_0 en tensores de salida y embeddings); los k-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) están en repositorios separados |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer, derivada de Qwen3.5-9B) |
+| Parametros totales | 8.953.803.264 (9,41B segun model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_XS (esta repo); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo hermano |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (transformers, llama.cpp, ollama, lmstudio) |
-| Tamano del repositorio | 6,1 GB |
-| Perfil de cuantizacion | Tensor-protected, corpus de referencia bartowski_v6 |
-| Plantilla de chat | ChatML (Qwen / thinking-ready), 7.756 caracteres, compatible con --jinja |
+| Formato de pesos | GGUF (con chat template Jinja embebido) |
 
 ## Arquitectura y entrenamiento
-El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, propia de la familia Qwen 3.5, y se ha ajustado mediante SFT sobre el conjunto de datos HuggingFaceSwarms/FineSwarms-Math. La documentación disponible indica que el entrenamiento se orienta a razonamiento matemático y a comportamiento de enjambre (smolswarm, multi-agent, agent-swarm), lo que explica los benchmarks basados en operar como equipo de varios agentes. No hay información detallada sobre número de tokens de entrenamiento, composición exacta del dataset ni si se aplicó RLHF o DPO más allá del SFT.
 
-La cuantización, responsabilidad de ggufvault, se realizó sobre el modelo original y no supone un reentrenamiento. Se usó calibración IMAtrix con el corpus bartowski_v6, una mezcla estratificada de chat multiturno, tool calling, cadenas de razonamiento matemático (openai/gsm8k) y código Python (iamtarun/python_code_instructions_18k_alpaca). La cuantización protege los tensores de salida y los embeddings en Q8_0, un patrón pensado para reducir degradación en tareas sensibles al vocabulario y a la generación precisa.
+El modelo deriva de Qwen3.5-9B y emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer denso de aproximadamente 9,4B parametros. El repositorio incluye un chat template ChatML compatible con modo thinking (etiquetas think) y function calling, copiado del modelo base con 7.756 caracteres y soporte `--jinja` en llama.cpp. La especializacion de SmolSwarm se realizo mediante SFT sobre el dataset HuggingFaceSwarms/FineSwarms-Math, orientado a razonamiento matematico y a interacciones de tipo enjambre multi-agente (menciones @ entre agentes, publicaciones en un tablero comun).
+
+La cuantizacion i1-GGUF aplica un esquema no lineal IQ4_XS con proteccion de tensores de embedding y salida en Q8_0, generada con llama.cpp e imatrix. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, buscando una mezcla estratificada de chat multi-turno, tool calling, chain-of-thought matematico y codigo. Los parametros de generacion por defecto del modelo base son temperature=1.0, top_p=1.0, top_k=40.
 
 ## Capacidades
-- Generación de texto conversacional con plantilla ChatML y plantilla Jinja2 embebida.
-- Razonamiento matemático reforzado mediante SFT sobre FineSwarms-Math.
-- Capacidad de trabajo en modo enjambre y colaboración multiagente (Team@4 y similares), con coordinación mediante tablero compartido y @menciones.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` en la plantilla de chat.
-- Comportamiento thinking-ready: la plantilla admite las etiquetas think empleadas por la familia Qwen.
-- Capacidades de imagen y texto declaradas en la etiqueta image-text-to-text, aunque no se documenta el uso concreto en la model card.
-- Capacidades conversacionales con contexto multiturno.
-- Soporte de despliegue directo en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Compatible con endpoints estándar (tag endpoints_compatible).
+
+- Generacion de texto conversacional con plantilla ChatML y modo thinking (etiquetas think).
+- Razonamiento matematico reforzado, con entrenamiento especifico en FineSwarms-Math y evaluacion en AoPS-400 y SmallMath-600.
+- Colaboracion multi-agente: protocolo de comunicacion en tablero con menciones @, publicacion de respuestas finales y seguimiento de menciones.
+- Tool calling y function calling mediante bloques `<tool_call>` con JSON y seccion `<tools>` en el system prompt.
+- Capacidad de imagen-texto a texto segun los tags de la model card (image-text-to-text), aunque el detalle no se encuentra documentado en la informacion disponible.
+- Soporte multilingue limitado: solo ingles (en).
 
 ## Casos de uso
-- Asistente local de matemáticas para estudiantes y profesionales técnicos: al estar cuantizado en IQ4_XS y pesar 6,1 GB, puede ejecutarse en un portátil moderno y ofrecer razonamiento paso a paso con mejor rendimiento en AoPS-400 que el modelo base en modo solo.
-- Coordinación de enjambres de agentes en investigación: la evidencia de Team@4 (76,0 frente a 67,7 del base en AoPS-400) lo hace adecuado para experimentos de systems multiagente donde varios roles colaboran, se mencionan entre sí y publican resultados en un tablero.
-- Pipeline de razonamiento matemático automatizado: en evaluación de modelos o generación de soluciones verificables, la mejora en SmallMath-600 (Team@4 con 85,2 frente a 80,5) permite usarlo como componente de un sistema de resolución distribuida.
-- Tool calling en asistentes integrados: la plantilla ChatML extendida con bloques `<tool_call>` permite conectar el modelo a APIs mediante Ollama o llama.cpp, algo útil para prototipos de automatización con pocos requisitos de hardware.
-- Despliegue en estaciones de trabajo sin GPU dedicada: cuenta con soporte de cuantización GGUF y puede correr con descaga de capas en RAM en configuraciones de CPU, útil para errativas de desarrollo con presupuesto cero.
-- Prototipado de sistemas multiagente conversacionales: los tags smolswarm y agent-swarm indican que fue ajustado para interacciones concretas entre agentes; sirve para validar arquitecturas de coordinación con un coste de inferencia muy bajo.
-- Aplicaciones de generación de código básico: la calibración incluye instrucciones de código Python, por lo que el modelo mantiene capacidad razonable para generar y revisar fragmentos sencillos en flujos CI/CD u off-line.
-- Docencia y formación técnica: por su licencia Apache 2.0 y formato GGUF, es adecuado para distribución y ejercicios en cursos sobre modelos de lenguaje, cuantización y sistemas multiagente.
+
+- Resolucion de problemas matematicos competitivos (estilo AoPS): el modelo destaca en modo solo (58,0 en AoPS-400 frente a 50,5 del base) gracias al SFT en matematicas, ideal para tutoria o generacion de soluciones paso a paso.
+- Sistemas multi-agente con tablero compartido: el entrenamiento especifico para enjambre permite desplegar 4 o 16 instancias del modelo coordinadas en tareas de razonamiento, con mejoras de hasta 8,3 puntos en Team@4 (76,0 vs 67,7 en AoPS-400).
+- Despliegue local en escritorio para asistentes offline: los ficheros IQ4_XS (~6 GB) caben en GPUs consumer y ejecutan en Ollama, LM Studio o llama.cpp, utiles para desarrollo sin conexion.
+- Automatizacion de agentes con function calling: el chat template soporta bloques de herramientas, apto para integrar llamadas a APIs o ejecucion de herramientas en pipelines de agentes.
+- Generacion de codigo con contexto de calibracion: aunque no es su foco, el corpus de calibracion incluye instrucciones de codigo Python (python_code_instructions_18k_alpaca), por lo que puede usarse para asistencia basica de programacion.
+- Benchmarking e investigacion en razonamiento colaborativo: el modelo y sus metricas (Team@4, Posts per problem, @mentions followed up) sirven como linea base reproducible para estudiar cooperacion entre LLM.
 
 ## Benchmarks y rendimiento
-Datos copiados de la model card del modelo base (referencia previa a cuantización):
 
-| Benchmark | Método | Qwen3.5-9B | SmolSwarm-9B |
+Datos copiados de la model card del modelo base (pre-cuantizacion):
+
+| Benchmark | Metodo | Qwen3.5-9B | SmolSwarm-9B |
 |---|---|---:|---:|
 | AoPS-400 | Solo | 50,5 | 58,0 |
 | AoPS-400 | Serial solo (token-matched) | 65,5 | 65,0 |
 | AoPS-400 | Team@4 | 67,7 | 76,0 |
-| SmallMath-600 (unseen) | Solo | 69,9 | 73,8 |
-| SmallMath-600 | Serial solo (token-matched) | 78,8 | 80,3 |
-| SmallMath-600 | Team@4 | 80,5 | 85,2 |
+| SmallMath-600 (no visto) | Solo | 69,9 | 73,8 |
+| SmallMath-600 (no visto) | Serial solo (token-matched) | 78,8 | 80,3 |
+| SmallMath-600 (no visto) | Team@4 | 80,5 | 85,2 |
 
-Comportamiento de tablero en Team@4:
+Comportamiento del tablero en Team@4:
 
-| Métrica | AoPS-400 (Base → SmolSwarm) | SmallMath-600 (Base → SmolSwarm) |
+| Metrica | AoPS-400 (Base → SmolSwarm) | SmallMath-600 (Base → SmolSwarm) |
 |---|---:|---:|
 | Agentes que publican al menos una vez | 62,2% → 88,1% | 33,8% → 82,0% |
-| Respuesta final publicada en tablero | 38,8% → 62,1% | 28,3% → 72,6% |
+| Respuesta final publicada en el tablero | 38,8% → 62,1% | 28,3% → 72,6% |
 | @menciones seguidas | 55,2% → 62,8% | 51,7% → 59,1% |
 | Publicaciones por problema | 6,1 → 9,1 | 2,5 → 7,1 |
 
-No se han publicado resultados de benchmarks específicos sobre la versión IQ4_XS en la información disponible.
+No se han publicado resultados de benchmarks propios de la version cuantizada IQ4_XS en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita; con un repositorio de 6,1 GB, la inferencia en IQ4_XS requiere aproximadamente 6-8 GB considerando pesos y overhead de contexto.
-- GPUs recomendadas: no determinadas en la documentación; por tamaño, cabe cabida en RTX 3060/4060 Ti (12-16 GB), RTX 4090, A100 y H100 sobradamente.
-- Cabida en GPU de consumo: previsiblemente sí en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; no se confirma en GPUs de 8 GB o menos sin contextos reducidos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; los quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en ggufvault/SmolSwarm-9B-GGUF.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada: los ficheros IQ4_XS de ~6 GB requieren aproximadamente 7-8 GB de VRAM para cargar en GPU, o ~6-8 GB de RAM en CPU.
+- GPU recomendadas: para ejecucion en GPU consumer, RTX 4070 Ti / RTX 4080 / RTX 4090 (12-24 GB) son suficientes; en entornos profesionales, A100, H100 o L40S para mayor throughput y contexto.
+- Cabe en GPU consumer: si, en GPUs con 8 GB o mas de VRAM (RTX 3060 Ti/3070/4060 Ti 8GB en adelante).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo incluye chat template Jinja compatible con `--jinja`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SmolSwarm-9B (base) | 9,41B | No disponible | Apache 2.0 | Hugging Face (HuggingFaceSwarms/SmolSwarm-9B) | Pesos completos; mejor Team@4 en AoPS-400 (76,0) |
-| Qwen3.5-9B | 9B | No disponible | Apache 2.0 (familia Qwen) | Hugging Face (Qwen/Qwen3.5-9B) | Modelo base de partida; referencia en benchmarks (Solo 50,5 en AoPS-400) |
-| SmolSwarm-9B-GGUF (k-quants) | 9,41B | No disponible | Apache 2.0 | Hugging Face (ggufvault/SmolSwarm-9B-GGUF) | Quants estándar Q8_0, Q6_K, Q5_K_M, Q4_K_M, sin calibración iMatrix |
+| Modelo | Parametros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| SmolSwarm-9B (IQ4_XS) | 9,41B | no disponible | AoPS-400 Team@4: 76,0 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-9B | ~9B | no disponible | AoPS-400 Team@4: 67,7 | no disponible | Hugging Face |
+| SmolSwarm-9B GGUF estandar (Q4_K_M, Q5_K_M, Q6_K, Q8_0) | 9,41B | no disponible | no disponible (misma base) | Apache 2.0 | Repo hermano ggufvault |
 
 ## Limitaciones y advertencias
-- Idioma: solo inglés; no hay soporte declarado de otros idiomas, por lo que el uso en castellano degradará la calidad.
-- Tamaño de contexto no documentado; no es posible planificar ventanas largas sin verificación empírica.
-- La cuantización IQ4_XS reduce la precisión respecto al modelo base; los benchmarks mostrados corresponden a pesos completos, no a esta versión.
-- Riesgo de alucinación inherente a modelos de 9B, especialmente en preguntas factuales o conversacionales fuera del dominio matemático.
-- Comportamiento multiagente sensible a la configuración: las métricas de tablero muestran que los agentes pueden no publicar o no seguir @menciones, lo que exige un orquestador robusto.
-- La etiqueta image-text-to-text aparece en el modelo, pero la documentación no describe manejo de imagen; conviene validar antes de asumir capacidades multimodales.
-- La licencia Apache 2.0 permite uso comercial, pero no se han documentado términos adicionales del modelo base Qwen3.5-9B que puedan afectar; conviene revisarlos.
-- La model card del repositorio cuantizado está en proceso de actualización (creado el 20 de diciembre de 2026, última actualización el 28 de diciembre); pueden faltar detalles técnicos.
-- El número de parámetros declarado en la model card (9,41B) difiere ligeramente de los metadatos del Hub (8.953.803.264), un dato a considerar al planificar el hardware.
+
+- Sesgos conocidos: no documentados en la model card; al entrenarse principalmente sobre datos en ingles y de matematicas, el rendimiento puede degradarse en otros dominios o idiomas.
+- Riesgo de alucinacion: presente como en cualquier LLM de 9B; el refuerzo en matematicas no elimina errores en otros dominios.
+- Limitaciones de contexto e idioma: solo ingles (en); la longitud de contexto no aparece documentada en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion, pero conviene verificar la licencia del modelo base Qwen3.5-9B y del upstream.
+- Caveat de cuantizacion: la version IQ4_XS puede perder precision frente al modelo en BF16/FP16 original; los benchmarks publicados corresponden al modelo base sin cuantizar.
+- Comportamiento multi-agente: las metricas Team@4 dependen de una infraestructura de orquestacion (tablero compartido) que no viene incluida en el repositorio.
+- Uso en produccion: el modelo esta orientado a investigacion en razonamiento multi-agente y matematicas; no hay garantias de rendimiento en tareas generales fuera de ese dominio.
 
 ## Enlaces
-- Repositorio cuantizado: https://huggingface.co/ggufvault/SmolSwarm-9B-i1-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/SmolSwarm-9B-i1-GGUF
 - Modelo base: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
-- Quants estándar: https://huggingface.co/ggufvault/SmolSwarm-9B-GGUF
-- Organización cuantizadora: https://huggingface.co/ggufvault
+- Upstream Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repo de cuantizaciones estandar: https://huggingface.co/ggufvault/SmolSwarm-9B-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Figura de benchmarks: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B/resolve/main/figures/smolswarm-banner.png
-- Figura precisión vs tokens: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B/resolve/main/figures/accuracy-vs-tokens.png
+- Figuras de benchmarks: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B/resolve/main/figures/smolswarm-banner.png
+- Figura accuracy-vs-tokens: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B/resolve/main/figures/accuracy-vs-tokens.png
 - Figura AoPS-400: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B/resolve/main/figures/aops-400.png

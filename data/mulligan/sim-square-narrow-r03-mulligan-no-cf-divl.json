@@ -5,13 +5,14 @@
   "author": "mulligan",
   "url": "https://huggingface.co/mulligan/sim-square-narrow-r03-mulligan-no-cf-divl",
   "created_at": "2026-09-29T02:15:07.000Z",
-  "updated_at": "2026-10-07T21:24:18.000Z",
+  "updated_at": "2026-12-25T20:40:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2610.05882",
     "robotics",
     "mulligan",
     "sim-square-narrow",
@@ -47,29 +48,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "mulligan/sim-square-narrow-r03-mulligan-idql · Hugging Face",
-      "url": "https://huggingface.co/mulligan/sim-square-narrow-r03-mulligan-idql",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Qu’est-ce qu’un Mulligan au golf ? Définition, origines et règles",
+      "url": "https://swingtalks.com/fr/quest-ce-quun-mulligan-au-golf/",
+      "snippet": "Jan 23, 2024 · Faire un mulligan au golf est une pratique courante qui permet aux joueurs de reprendre un coup sans encourir de …"
     },
     {
-      "title": "OpenAI Releases 722 Math Manuscripts From an Unreleased AI Model",
-      "url": "https://www.unite.ai/openai-releases-722-math-manuscripts-from-an-unreleased-ai-model/",
-      "snippet": "In a research post published October 6, 2026, OpenAI said it is releasing a broad range of new mathematical results produced by an unreleased internal frontier model, publishing 722 manuscripts organized into 372 familie..."
+      "title": "Mulligan Concept - Manual Therapy",
+      "url": "https://bmulligan.com/",
+      "snippet": "First developed by Brian Mulligan ONZM, F.N.Z.S.P. (Hon), Dip. M.T., in Wellington, New Zealand, this simple yet effective manual …"
     },
     {
-      "title": "OpenAI shelves latest AI model over authorization concerns",
-      "url": "https://tech.yahoo.com/ai/chatgpt/articles/openai-shelves-latest-ai-model-005738972.html",
-      "snippet": "OpenAI is scrapping the planned release of its next-generation AI model after researchers raised safety concerns during internal testing, Newsweek has confirmed. An OpenAI spokesperson told Newsweek Monday evening that safety leaders made the decision not to ship GPT-6.1 Astra, which was set for an October debut. The decision was first reported by The Wall Street Journal. \"For anything ..."
+      "title": "Concept Mulligan en thérapie manuelle - Acces Formation",
+      "url": "https://www.accesformation.fr/post/conceptmulligan",
+      "snippet": "May 29, 2026 · Le concept Mulligan se concentre sur l'amélioration de l'amplitude articulaire, la réduction de la douleur, et …"
     },
     {
-      "title": "Math - Open Source AI Models",
-      "url": "https://opensourceaimodels.net/by-task/math",
-      "snippet": "Reasoning model trained with reinforcement learning on top of DeepSeek V3-Base. MIT licence — even the weights are unrestricted, making R1 the most permissively-licensed frontier reasoning model. Generates long internal chains-of-thought before answering, trading latency for accuracy on math, code, and reasoning benchmarks."
+      "title": "MulliganTV.fr",
+      "url": "https://www.mulligantv.fr/fr",
+      "snippet": "La reférence pour tous les tournois Lorcana en France et dans le monde, Site de la Mulligan French League"
     },
     {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=sim-square-narrow",
-      "snippet": "Explore machine learning models. 50 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: sim-square-narrow Clear all"
+      "title": "L'approche Concept Mulligan | Mulligan Concept of Manual Therapy",
+      "url": "https://www.mulliganconcept.net/fr/concepto-mulligan",
+      "snippet": "Le Concept Mulligan de mobilisation avec mouvement est une approche de traitement de thérapie manuelle unique qui combine la …"
     }
   ]
 }

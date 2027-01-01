@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Naidan-Party-Turn-Based-Battle es un LoRA de generacion de imagen texto-a-imagen especializado en la representacion de pantallas de combate por turnos de rol tridimensional. Lo desarrolla Rupert-Griffin12 (Naidan) dentro de su serie de LoRA tematicos orientados a videojuegos, y se publica como archivo unico en formato safetensors compatible con la libreria diffusion-single-file y con ComfyUI. No se trata de un modelo base, sino de un adaptador (LoRA) que se aplica sobre el checkpoint Krea 2 (en el ejemplo documentado, `darkbeast5c_fp8`).
+Party Turn-Based Battle es un LoRA de generacion de imagen (text-to-image) publicado por Rupert-Griffin12 dentro de su coleccion Naidan, orientado a producir pantallas de combate por turnos de estilo RPG 3D. No es un modelo de lenguaje: es un adaptador de un unico archivo safetensors de 234,7 MB pensado para cargarse sobre el checkpoint Krea 2 en ComfyUI y activarse con la palabra clave `partyturnbattlemale`.
 
-El adaptador resuelve un problema de composicion muy concreto que la mayoria de los modelos texto-a-imagen resuelven mal: ubicar simultaneamente a un enemigo gigante a la izquierda y a cuatro miembros de equipo alineados a la derecha, con orden de turno, panel de comandos, barras de vida y de recursos y un marcador de turno activo. Lo consigue mediante la palabra de activacion `partyturnbattlemale` y un prompt descriptivo en ingles o chino. Es relevante porque permite generar arte conceptual coherente de interfaz de juego sin postprocesado, algo que a menudo requiere pipelines de composicion manual.
+El adaptador resuelve un problema muy concreto de direccion de arte en videojuegos: componer una interfaz de batalla coherente (enemigo a la izquierda, cuatro miembros del grupo a la derecha, orden de turnos arriba, barras de salud y recursos abajo y panel de comandos en la esquina inferior derecha) con variaciones controladas de enemigo y escenario. Es relevante ahora porque permite generar conceptos de interfaz de RPG con coherencia estructural en pocos pasos (8 pasos, CFG 1) sobre modelos de difusion de ultima generacion, sin necesidad de montar la UI a mano.
 
-El repositorio ocupa 0.2 GB y el archivo descargable principal son 234.7 MB. La ventana de contexto, el numero de parametros y la licencia no estan disponibles en la informacion publicada.
+El repositorio es pequeno (0,2 GB) y tiene un uso muy bajo (15 descargas, 1 like), con fecha de creacion del 29 de diciembre de 2026, lo que lo situa como un recurso nicho de un autor individual mas que como un modelo de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre un modelo de difusion texto-a-imagen (checkpoint base Krea 2) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | LoRA sobre modelo de difusion (checkpoint base Krea 2); no disponible el detalle de la arquitectura del modelo base |
+| Parametros totales | no disponible (el artefacto publicado pesa 234,7 MB en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint base documentado en el ejemplo es `darkbeast5c_fp8`, en fp8) |
-| Idiomas soportados | zh, en |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (archivo unico, `partyturnbattlemale--v3402735.safetensors`, 234.7 MB) |
-| Libreria | diffusion-single-file |
-| Pipeline | text-to-image |
-| Palabra de activacion | `partyturnbattlemale` |
-| Peso recomendado del LoRA | 0.85 (segun el ejemplo documentado) |
-| Tamano del repositorio | 0.2 GB |
+| Tipos de cuantizacion | no disponible; el unico archivo publicado es safetensors |
+| Idiomas soportados | zh, en (etiquetas de idioma del repositorio) |
+| Licencia | MITNC-1.0 (campo `license: other`), con exclusiones definidas en la seccion 2 |
+| Formato de pesos | safetensors (archivo unico, `partyturnbattlemale--v3402735.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA (Low-Rank Adaptation) de bajo rango aplicado sobre un modelo de difusion latente de tipo texto-a-imagen, concretamente el checkpoint Krea 2, segun la model card. El archivo se distribuye en safetensors como single-file, por lo que puede cargarse directamente en ComfyUI como nodo LoRA sin necesidad de convertir formatos.
+Se trata de un LoRA (Low-Rank Adaptation) para modelos de difusion, distribuido como archivo unico (`diffusion-single-file`) y consumido desde ComfyUI. El adaptador se aplica sobre el checkpoint Krea 2; en los ejemplos publicados se indica que ademas se cargaron otros LoRA junto a este, con una intensidad de 0,85 para este archivo.
 
-La model card no detalla el dataset de entrenamiento, el numero de imagenes, el regimen de aprendizaje ni el rango asignado. Tampoco menciona tecnicas de refuerzo tipo RLHF o DPO, lo cual es coherente con un adaptador de difusion publico orientado a estilo y composicion. La unica configuracion de inferencia documentada es la del ejemplo: paso 8, CFG 1, sampler Euler con schedule simple, sobre `darkbeast5c_fp8`, indicando ademas que ese ejemplo carga otras LoRA adicionales cuyas intensidades no se especifican.
+La model card documenta la configuracion de muestreo de los ejemplos: checkpoint de prueba `darkbeast5c_fp8`, 8 pasos, CFG 1, sampler Euler con schedule simple. No se publican datos sobre el dataset de entrenamiento, el numero de imagenes, el metodo de captions ni si hubo tecnicas de regularizacion o curado del dataset. Tampoco se detalla la dimensionalidad del rango LoRA ni que modulos del modelo base se adaptan.
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen de pantallas de combate de RPG tridimensional, con composicion fija: enemigo a la izquierda y cuatro personajes masculinos adultos a la derecha.
-- Representacion de elementos de interfaz de juego: fila superior de retratos de turno, retratos inferiores con barras verdes de vida, barras azules de recurso y numeros, y cuatro cajas de comando en la esquina inferior derecha (espada, escudo, llama, mochila).
-- Indicacion del personaje activo mediante un ovalo dorado en el suelo y una flecha dorada pequena sobre la cabeza.
-- Coherencia estilistica de renderizado 3D realista con pavimento agrietado y reflectante y luz cinematica calida.
-- Variacion de enemigo y escenario mediante prompt: guardian con cabeza de leon, lobo de escarcha, caballero esqueletico, rey slime o serpiente marina; escenarios de sala real en ruinas, campo nevado, cripta, bosque o cubierta de barco azotada por tormenta.
-- Soporte multilingue en los prompts: chino y ingles (tags `zh` y `en`).
-- Integracion con ComfyUI y con la coleccion Naidan 06 Games.
-- No es un modelo de texto, por lo que no dispone de tool calling, razonamiento multi-paso ni dialogo.
+- Generacion de imagenes text-to-image de pantallas de combate por turnos en estilo RPG 3D realista.
+- Composicion de interfaz: enemigo gigante a la izquierda, grupo de cuatro miembros a la derecha, fila de retratos de turno arriba, retratos con barras verdes de salud, barras azules de recurso y numeros abajo, y cuatro cajas de comando (espada, escudo, llama, mochila) en la esquina inferior derecha.
+- Indicadores de estado de turno: ovalo dorado en el suelo y pequena flecha dorada sobre el miembro activo.
+- Variacion de enemigos: guardian con cabeza de leon, lobo de escarcha, caballero esqueleto, rey slime y serpiente marina.
+- Variacion de escenarios: sala real en ruinas, campo nevado, cripta subterranea, bosque y cubierta de barco azotada por tormenta.
+- Composicion fija de grupo: cuatro miembros varones adultos con roles de espadachin, escudero, arquero y sanador.
+- Activacion mediante palabra clave (`partyturnbattlemale`).
+- No dispone de soporte de tool calling, agentes, vision ni audio: es un adaptador de difusion, no un modelo multimodal generativo de texto.
 
 ## Casos de uso
 
-- Arte conceptual de interfaz para RPG por turnos: el LoRA genera de una sola pasada la pantalla completa de combate con los cuatro miembros del equipo, el enemigo y los paneles de comandos, sirviendo como referencia visual para UI/UX antes de modelar la interfaz definitiva.
-- Generacion de mockups para pitch de producto: permite producir variantes rapidas del mismo escenario cambiando solo el enemigo o el fondo en el prompt (por ejemplo, rey slime en cripta frente a serpiente marina en cubierta de barco) para presentar direcciones artisticas.
-- Prototipado de escenografias para juegos indie: con 234.7 MB de adaptador y 8 pasos de muestreo, la generacion es rapida y encaja en flujos de trabajo exploratorios donde se evaluan decenas de composiciones de arena.
-- Poblado de documentacion y wikis de juego: las imagenes generadas pueden ilustrar ficciones de batalla en manuales, articulos o entradas de wiki con la composicion estandar de equipo, orden de turno y panel de acciones.
-- Entrenamiento posterior de modelos de clasificacion de UI: las imagenes sinteticas etiquetadas por construccion (barras de vida, barras de recurso, retratos de turno) pueden servir como datos de aumento para detectores de elementos de interfaz.
-- Creacion de material para streaming y comunidad: avatares de combate personalizados donde el cambio de personajes, armas o enemigos se controla desde el prompt, manteniendo la misma estetica 3D de Krea 2.
-- Referencia de estilo para artistas que trabajan con LoRA en ComfyUI: el archivo funciona como ejemplo de un LoRA de composicion fija aplicado sobre un checkpoint fp8 en 8 pasos con CFG 1, util para calibrar pesos de 0.85 en mezclas multi-LoRA.
+- Concept art de interfaz para RPG por turnos: generar variantes de la pantalla de batalla con la composicion ya resuelta (enemigo, grupo, orden de turnos, barras y panel de comandos), lo que acelera la exploracion de direccion de arte antes de pasar a produccion en Unity o Unreal.
+- Previsualizacion de enemigos y arenas: sustituyendo el vocabulario de enemigo y escenario en el prompt se obtienen conceptos de jefe y bioma coherentes con la misma UI, util para pitching a inversores o documentacion de diseno.
+- Prototipado rapido en ComfyUI: al requerir solo 8 pasos con CFG 1 y Euler simple, encaja en flujos de trabajo iterativos donde se prueban decenas de variantes por sesion.
+- Moodboards para estudios pequenos: un equipo sin artista de interfaz dedicado puede obtener referencias consistentes de HUD de combate para guiar la implementacion en motor.
+- Material de marketing y tienda: capturas conceptuales para fichas de Steam, redes sociales o trailers animatic a partir de imagenes generadas con el LoRA.
+- Docencia y ejercicios de diseno de juego: ilustrar la estructura de una pantalla de combate por turnos (orden de turno, recursos, comandos) en cursos o talleres.
+- Base para encadenar con otros LoRA de la misma coleccion: el autor publica adaptadores relacionados (Grid Tactics Concept, Card Battle, Urban Group-combat Concept) que comparten estetica y pueden combinarse en una misma pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al ser un LoRA de generacion de imagen y no un modelo de lenguaje, no hay puntuaciones de MMLU, HumanEval o GSM8K aplicables; tampoco se publican metricas de calidad de imagen como FID, CLIP score o evaluaciones humanas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye ajustes de muestreo de los ejemplos (checkpoint `darkbeast5c_fp8`, LoRA a 0,85, 8 pasos, CFG 1, Euler con schedule simple), sin metricas cuantitativas de calidad, FID, CLIP score ni evaluaciones comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Depende del checkpoint base Krea 2. El ejemplo documentado usa `darkbeast5c_fp8`, es decir, un checkpoint cuantizado en fp8, lo que reduce el requisito respecto a la version en bf16.
-- El adaptador en si ocupa 234.7 MB, por lo que su carga es marginal frente al checkpoint base.
-- GPU recomendadas: no disponible. Al ser un modelo fp8 de difusion, lo esperable es que requiera GPU con soporte de aceleracion fp8 o, como minimo, suficiente VRAM para alojar el UNet/difusion transformer del checkpoint base.
-- Cabe en GPU consumer: no disponible para confirmarlo; la combinacion de un checkpoint fp8 y muestreo en 8 pasos es coherente con un diseno pensado para GPU de gama alta consumer, pero la model card no lo especifica.
-- Opciones de despliegue: ComfyUI (soportado explicitamente, tag `comfyui`), y cualquier runtime capaz de cargar safetensors de tipo diffusion-single-file.
-- Latencia y throughput: no disponibles. Solo se conoce la configuracion de muestreo de los ejemplos: 8 pasos, CFG 1, sampler Euler con schedule simple.
+- El archivo LoRA pesa 234,7 MB; el requisito real de VRAM lo determina el checkpoint base Krea 2 sobre el que se aplica, no el adaptador.
+- En los ejemplos publicados se usa el checkpoint `darkbeast5c_fp8` (pesos en FP8), lo que reduce la huella de memoria frente a la version sin cuantizar; no se especifica la VRAM exacta consumida.
+- Con 8 pasos y CFG 1 (sin classifier-free guidance doble), el coste por imagen es bajo para un modelo de difusion de ultima generacion, pero no se publican cifras de latencia ni throughput.
+- No se indican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Compatibilidad de despliegue: ComfyUI (etiqueta explicita `comfyui`), con carga como LoRA de archivo unico; no se documentan otras opciones como Diffusers, Automatic1111, Forge ni APIs de inferencia.
+- No se puede confirmar que quepa en GPU de consumo concreta sin conocer los requisitos del checkpoint base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano del artefacto | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rupert-Griffin12/Naidan-Party-Turn-Based-Battle (este) | LoRA de composicion de UI de RPG | 234.7 MB | no disponible | no disponible | Hugging Face y Civitai |
-| Rupert-Griffin12/Naidan-Grid-Tactics-Concept | LoRA de tacticas de rejilla, mismo autor | no disponible | no disponible | no disponible | Hugging Face |
-| Rupert-Griffin12/Naidan-Card-Battle | LoRA de batalla de cartas, mismo autor | no disponible | no disponible | no disponible | Hugging Face |
-| Rupert-Griffin12/Naidan-Urban-Group-combat-Concept | LoRA de combate urbano en grupo, mismo autor | no disponible | no disponible | no disponible | Hugging Face |
+No hay datos de rendimiento ni especificaciones comparables publicadas en la informacion disponible. Como referencias del mismo autor y categoria (LoRA de interfaces de juego en la coleccion Naidan) se listan los siguientes, sin datos cuantitativos para comparar:
 
-Los tres LoRA citados pertenecen a la misma serie Games del mismo autor y se orientan a otros formatos de combate. La comparativa con modelos de terceros no esta disponible en la informacion proporcionada.
+| Modelo | Tipo | Palabra clave | Licencia | Datos comparables |
+|---|---|---|---|---|
+| Naidan Party Turn-Based Battle | LoRA text-to-image (Krea 2) | `partyturnbattlemale` | MITNC-1.0 | no disponible |
+| Naidan Grid Tactics Concept | LoRA text-to-image (misma coleccion) | no disponible | no disponible | no disponible |
+| Naidan Card Battle | LoRA text-to-image (misma coleccion) | no disponible | no disponible | no disponible |
+| Naidan Urban Group-combat Concept | LoRA text-to-image (misma coleccion) | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no es posible confirmar si se permite el uso comercial. Antes de utilizarlo en produccion conviene revisar los terminos de uso publicados en Civitai, enlazados desde la model card.
-- Composicion muy restrictiva: esta disenado para una escena concreta (enemigo a la izquierda, cuatro miembros masculinos a la derecha, paneles de interfaz fijos). Usarlo fuera de ese esquema previsiblemente degradara el resultado.
-- Sesgo de generacion: la descripcion de la model card especifica explicitamente que los cuatro miembros del equipo son "adultos masculinos"; no hay indicacion de que el LoRA maneje composiciones mixtas o diversidad de genero en el equipo.
-- Riesgo de artefactos en interfaz: los numeros de las barras de vida y de recurso, los iconos de las cajas de comando y las caras de los retratos pequenos son propensos a errores tipograficos y deformaciones propias de modelos de difusion; no son datos fiables si se necesitan valores legibles.
-- Dependencia de un checkpoint base simbolico: el LoRA esta calibrado para Krea 2 y, en el ejemplo, sobre `darkbeast5c_fp8`. Con otros checkpoints puede perder fidelidad de estilo o de composicion.
-- Prompts solo en chino e ingles: no hay evidencia de soporte para prompts en castellano.
-- Uso en 8 pasos y CFG 1: la configuracion documentada es de baja fidelidad y rapida; no hay datos sobre que ocurre a mas pasos o con CFG superiores.
-- Repositorio recien creado (29 de diciembre de 2026, actualizado el mismo dia) con 0 descargas y 0 likes: sin validacion comunitaria ni reportes de uso en produccion.
-- Alucinacion de detalles de interfaz: elementos como barras de recurso con numeros o iconos concretos pueden aparecer deformados o inconsistentes entre generaciones.
+- Es un LoRA de nicho con muy poca validacion externa: 15 descargas y 1 like en el momento de la consulta, por lo que la robustez fuera de los prompts de ejemplo no esta contrastada.
+- El modelo esta fuertemente sesgado a una composicion concreta (enemigo a la izquierda, cuatro varones adultos a la derecha, UI fija); pedir layouts distintos puede degradar la coherencia de la interfaz.
+- Los ejemplos publicados cargan otros LoRA adicionales ademas de este, de modo que los resultados mostrados no son reproducibles solo con este archivo.
+- La licencia MITNC-1.0 es una licencia personalizada con exclusiones explicitas en su seccion 2 (se menciona a Anthropic y a las partes alli definidas); hay que revisar el texto completo antes de uso comercial o corporativo.
+- Los derechos de terceros y las licencias upstream del checkpoint base (Krea 2 y `darkbeast5c_fp8`) siguen aplicando y no se detallan en la model card; conviene verificarlas por separado.
+- No hay informacion sobre sesgos demograficos, de genero o culturales del adaptador; la composicion de grupo exclusivamente masculina es una restriccion de diseno evidente.
+- Riesgo de artefactos tipicos de difusion en texto pequeno de la interfaz (numeros de barras, etiquetas de comandos), no evaluado en la documentacion.
+- No se proporcionan garantias de estabilidad entre versiones del checkpoint base ni de compatibilidad con otras pipelines distintas de ComfyUI.
+- El repositorio se creo el 29 de diciembre de 2026 y se actualizo el 31 de diciembre de 2026; es un artefacto muy reciente y sin historial de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle
-- Archivo safetensors: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle/resolve/main/partyturnbattlemale--v3402735.safetensors?download=true
-- Civitai (version del modelo): https://civitai.com/models/2999880?modelVersionId=3402735
-- Civitai (imagen de ejemplo): https://civitai.com/images/145535676
-- Civitai (terminos de uso): https://civitai.com/models/2999880
-- Portfolio de Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle/resolve/main/partyturnbattlemale--v3402735.safetensors?download=true
+- Licencia MITNC-1.0: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle/blob/main/SHA256SUMS.txt
+- Listado original en Civitai: https://civitai.com/models/2999880
+- Version en Civitai: https://civitai.com/models/2999880?modelVersionId=3402735
+- Imagenes de ejemplo en Civitai: https://civitai.com/images/145535676 , https://civitai.com/images/145535686 , https://civitai.com/images/145535679 , https://civitai.com/images/145535681
+- Pagina de version en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3402735
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
 - Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2999880
-- Ficha de Krea 2 en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3402735
-- Coleccion Naidan 06 Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle
-- Relacionado: https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept
+- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Serie de juegos: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Combate y estrategia: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-strategy
+- Coleccion Naidan Games: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Trabajos relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept , https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle , https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept

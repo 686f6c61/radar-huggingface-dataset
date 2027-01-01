@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Mockingbird es un experimento de investigacion que demuestra la esteganografia de modelos de lenguaje dentro de carpetas de audio ambiental. El autor, MouseWurX, ha ocultado los pesos de Qwen2.5-0.5B-Instruct (cuantizados en GGUF Q4_K_M, 397,8 MB) dentro de 380 pistas de audio sintetizado ("Gray Noise": lluvia, arroyos, viento, cascadas, truenos) y una imagen de portada de 3000×2000 que contiene el indice autodescriptivo. No existe ningun archivo de modelo visible: el cargador reconstruye el GGUF byte a byte a partir de las muestras de audio y lo ejecuta con llama.cpp.
+Mockingbird-Qwen2.5-0.5B-Mimic es una demostración de investigación de esteganografía que oculta un modelo de lenguaje completo dentro de una carpeta de audio ambiental aparentemente normal. Desarrollado por MouseWurX, el repositorio contiene 380 pistas de audio sintetizado ("Gray Noise": lluvia, arroyos, viento, cascadas, truenos) más una imagen de portada de 3000×2000 píxeles que actúa como índice autodescriptivo. Los bytes de los pesos del modelo están codificados directamente en las muestras de audio mediante síntesis con codificador aritmético, de modo que cada pista suena como audio ambiental agradable mientras transporta datos del modelo.
 
-El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros con 32.000 tokens de contexto nativo, fine-tuneado para instrucciones. La relevancia de esta ficha no reside en el modelo base, sino en la tecnica de ocultacion: la sintesis de portadora (cover synthesis) logra una expansion de solo 1,66× frente a los 7-8× tipicos de la esteganografia en imagenes, generando los 660 MB de medios en 10,1 minutos con 14 nucleos de CPU. La reconstruccion es exacta (verificada por SHA-256) y esta pensada como prueba de concepto academica, no como mecanismo de seguridad.
+El modelo oculto es Qwen/Qwen2.5-0.5B-Instruct en formato GGUF Q4_K_M (397,8 MB), que se reconstruye de forma exacta byte a byte (verificada por SHA-256) y se ejecuta con llama.cpp. La propuesta es relevante para investigación en esteganografía, seguridad y ofuscación de artefactos de IA: el modelo no existe como archivo visible en ningún momento persistente en Linux (se reconstruye en `/dev/shm` y se elimina al mapearse en memoria).
+
+La eficiencia de portador medida es de 1,66× (660 MB de medios para 397,8 MB de modelo), generada en 10,1 minutos sobre 14 núcleos de CPU. Se trata de una prueba de concepto, no de un sistema de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) |
-| Parametros totales | 0,5 mil millones (500M) |
+| Arquitectura | Transformer (Qwen2.5-0.5B-Instruct), cuantizado a GGUF Q4_K_M |
+| Parametros totales | 0.5B (modelo base Qwen2.5-0.5B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.000 tokens (nativo del modelo base); el ejemplo de carga usa n_ctx=1024 |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el cargador soporta cualquier GGUF valido de llama.cpp |
-| Idiomas soportados | Ingles (tag de la model card: en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF Q4_K_M (397,8 MB) oculto en 380 pistas de audio + 1 imagen JPEG 3000×2000 |
+| Longitud de contexto | 1024 tokens en el ejemplo de ejecución del README (contexto nativo del base no especificado en la información disponible) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 397,8 MB) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF oculto en audio (380 pistas ambientales sintetizadas); se reconstruye a GGUF en memoria |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion de causalidad estandar, entrenado por Alibaba Qwen con datos multilingues (aunque la ficha declara solo ingles) y ajustado con instrucciones y preferencias (RLHF/DPO segun la documentacion publica de Qwen2.5). No se han publicado en esta informacion detalles adicionales sobre el entrenamiento del modelo base.
+El artefacto publicado no es un modelo entrenado desde cero, sino un modelo base Qwen2.5-0.5B-Instruct cuantizado a Q4_K_M (procedente de bartowski/Qwen2.5-0.5B-Instruct-GGUF) y posteriormente empaquetado mediante síntesis de portador: un codificador aritmético generado para emitir audio ambiental natural cuyas muestras son los bytes del modelo. La capa de transporte es una imagen de portada de 3000×2000 con el índice autodescriptivo, y la reconstrucción se verifica por SHA-256. El proceso de síntesis se completó en 10,1 minutos en 14 núcleos de CPU, con una reconstrucción sin descarga de aproximadamente 3 minutos.
 
-La innovacion tecnica de esta ficha no esta en el entrenamiento, sino en el empaquetado esteganografico. Los pesos GGUF se codifican en las muestras de audio mediante un codificador aritmetico que sintetiza audio ambiental natural (lluvia, arroyos, viento) cuyas muestras son los bytes del modelo. El indice que permite la reconstruccion se guarda en una imagen JPEG de portada. La reconstruccion es byte-exacta (SHA-256 verificado) y el cargador escribe el GGUF en RAM (`/dev/shm` en Linux) o en un archivo temporal que se borra tras la carga en macOS y Windows, de modo que ningun archivo de modelo persiste en disco. El articulo asociado, "The Grayman — Concealing a Language Model Inside an Ordinary Media Folder", describe la tecnica en detalle.
+No se dispone de información sobre datos de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones del modelo base en la información proporcionada. La innovación técnica destacable del proyecto es el mecanismo de cobertura ("cover synthesis") que logra una eficiencia de portador de 1,66×, frente a los 7–8× típicos de esteganografía en imágenes, como en el modelo hermano Dither (SmolLM2-135M oculto en fotos).
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Qwen2.5-0.5B-Instruct.
-- Razonamiento basico y respuesta a instrucciones (modelo Instruct).
-- Generacion de codigo simple y matematicas elementales, limitadas por el tamano de 0,5B.
-- Soporte de chat multi-turno mediante el formato de mensajes de Qwen (roles user/assistant/system).
-- Capacidad de tool calling: no disponible en la informacion proporcionada para este fine-tune.
-- Capacidad de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidad especial: el propio empaquetado esteganografico (reconstruccion byte-exacta desde audio e imagen), que es la caracteristica diferencial del repositorio.
+- Generación de texto conversacional heredada de Qwen2.5-0.5B-Instruct (chat completion mediante `llama.cpp`).
+- Razonamiento básico y respuesta a instrucciones del modelo base Qwen2.5.
+- Ejecución reconstruible sin archivo de modelo persistente en disco (RAM en Linux vía `/dev/shm`, eliminación diferida en macOS/Windows).
+- Reconstrucción exacta byte a byte verificada por SHA-256.
+- Detección y selección de múltiples imitadores en una misma carpeta mediante índice oculto.
+- Capacidad de audio solo como portador: el modelo no procesa audio ni genera audio como salida.
 
 ## Casos de uso
 
-- Demostracion academica de esteganografia de modelos: investigar la viabilidad de ocultar pesos de redes neuronales en medios cotidianos sin archivos de modelo visibles, usando este repositorio como caso reproducible con verificacion SHA-256.
-- Pruebas de deteccion de portadoras sinteticas: entrenar clasificadores que distingan audio "Gray Noise" sintetizado de grabaciones de campo reales, para evaluar la detectabilidad de la tecnica (el propio autor reconoce que un detector entrenado podria distinguirlos).
-- Investigacion sobre planificacion de tamano de portadora: comparar la expansion de 1,66× de la sintesis de audio frente a los 7-8× de la esteganografia en imagenes, usando los datos medidos (660 MB de medios para 397,8 MB de modelo).
-- Estudio de canales encubiertos en entornos con politicas restrictivas de archivos: analizar como un cargador puede reconstruir un modelo en RAM (`/dev/shm`) sin dejar archivos persistentes, y evaluar implicaciones de seguridad y cumplimiento.
-- Evaluacion de llama.cpp con modelos reconstruidos en memoria: probar el flujo `reconstruct -> Llama(model_path=scratch) -> create_chat_completion` para validar que un modelo oculto se ejecuta igual que un GGUF convencional.
-- Educacion en seguridad de la informacion: usar el repositorio como ejemplo practico de que "ocultar no es cifrar", mostrando que cualquiera con la carpeta y la herramienta open source puede recuperar el modelo.
+- Demostración de esteganografía de modelos: validar experimentalmente que pesos de una red neuronal pueden transportarse como medios aparentemente irrelevantes (audio ambiental) con una sobrecarga de portador de 1,66×.
+- Investigación en seguridad y detección: construir y evaluar detectores que distingan "Gray Noise" sintetizado de grabaciones reales de campo, usando las mediciones del artículo The Grayman.
+- Pruebas de exfiltración y control de artefactos en entornos corporativos: estudiar cómo un modelo puede distribuirse sin archivo de modelo detectable, para diseñar políticas de prevención.
+- Validación de pipelines de reconstrucción: probar el empaquetador y el cargador (`mimic_pack`, `run_hidden.py`) en sistemas heterogéneos para verificar la paridad de hash SHA-256 y la reubicación del modelo.
+- Educación en ingeniería de cuantización: servir como ejemplo práctico de despliegue de un modelo Q4_K_M de 397,8 MB con llama-cpp-python, incluyendo resolución de problemas con wheels precompilados que fallan en ciertas CPU.
+- Pruebas de privacidad de artefactos: verificar que el borrado del archivo temporal/in-memory funciona como se describe en Linux (`/dev/shm`), macOS y Windows.
+- Punto de partida para investigación sobre portadores: replicar el desglose de portador (tamaño de mensaje frente a tamaño de medio) para comparar audio sintetizado con la versión en imágenes (Dither).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas del proceso de empaquetado y reconstruccion:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor |
+| Medición de portador | Valor |
 |---|---|
-| Tamano del modelo GGUF (Q4_K_M) | 397,8 MB |
-| Tamano total de medios (audio + imagen) | 660 MB |
-| Factor de expansion | 1,66× |
-| Tiempo de generacion | 10,1 minutos en 14 nucleos de CPU |
-| Tiempo de reconstruccion (sin descarga) | ~3 minutos |
-| Verificacion de integridad | SHA-256 byte-exacta |
+| Tamaño del modelo oculto | 397,8 MB (Q4_K_M) |
+| Tamaño del medio (audio + portada) | 660 MB |
+| Sobre carga | 1,66× |
+| Tiempo de generación | 10,1 minutos en 14 núcleos de CPU |
+| Tiempo de reconstrucción (sin descarga) | ~3 minutos |
+| Verificación de integridad | SHA-256 byte-exacto |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,5-1 GB para el GGUF Q4_K_M de 397,8 MB, dependiendo de la longitud de contexto configurada (el ejemplo usa n_ctx=1024).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, incluso integradas).
-- Opciones de despliegue: llama.cpp / llama-cpp-python (el flujo documentado), y en teoria cualquier runtime que acepte GGUF una vez reconstruido el archivo. El repositorio incluye una app de escritorio `code/Grayman.pyw` con Tkinter.
-- Dependencias: `numpy`, `pillow`, `jpeglib`, `numba` para la reconstruccion, y `llama-cpp-python` para la inferencia.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo cuantizado ocupa 397,8 MB en GGUF Q4_K_M; la ventana usada en el ejemplo es de 1024 tokens. Requisito de memoria aproximado en el rango de 0,5–1 GB según el runtime.
+- GPU recomendadas: no disponible de forma explícita; el proyecto está orientado a ejecución en CPU con llama-cpp-python. Cualquier GPU con soporte de llama.cpp (por ejemplo, RTX 3060 o superiores) puede ejecutarlo, pero no se publican datos de throughput.
+- Cabe en GPU de consumo: sí, hipotéticamente en cualquier GPU con ≥1–2 GB de VRAM; no se aportan cifras medidas.
+- Opciones de despliegue: llama-cpp-python (`Llama(model_path=..., n_ctx=1024)`); la interfaz opcional `code/Grayman.pyw` con Tkinter; no se menciona vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponible. El cuello de botella documentado es la reconstrucción (10,1 min para generar el medio; ~3 min para reconstruir), no la inferencia.
+- Dependencias del cargador: `numpy`, `pillow`, `jpeglib`, `numba` para la reconstrucción; el README advierte de que algunos wheels precompilados de llama-cpp-python fallan en ciertas CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Empaquetado | Disponibilidad |
-|---|---|---|---|---|---|
-| Mockingbird-Qwen2.5-0.5B-Mimic | 0,5B | 32.000 | Apache 2.0 | GGUF oculto en audio + imagen | Hugging Face (0 descargas, 1 like) |
-| Dither-SmolLM2-135M-Mimic (mismo autor) | 135M | no disponible | no disponible | GGUF oculto en fotos | Hugging Face |
-| Qwen2.5-0.5B-Instruct (base) | 0,5B | 32.000 | Apache 2.0 | GGUF/safetensors convencional | Hugging Face, ampliamente usado |
-| bartowski/Qwen2.5-0.5B-Instruct-GGUF | 0,5B | 32.000 | Apache 2.0 | GGUF convencional | Hugging Face |
-
-La diferencia clave frente a los modelos base es el empaquetado esteganografico; en capacidades de inferencia, Mockingbird es equivalente a Qwen2.5-0.5B-Instruct Q4_K_M.
+| Modelo | Parámetros | Oculto en | Sobre carga | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Mockingbird-Qwen2.5-0.5B-Mimic | 0.5B | 380 pistas de audio ambiental + portada 3000×2000 | 1,66× | 1024 en ejemplo | apache-2.0 | GGUF Q4_K_M, 397,8 MB |
+| Dither-SmolLM2-135M-Mimic | 135M | Fotos | ~7–8× (medido para fotos) | no disponible | no disponible | Modelo hermano; imagen como portador |
+| Qwen2.5-0.5B-Instruct (base) | 0.5B | No aplica (archivo GGUF visible) | 1× | contexto nativo del base | apache-2.0 | Referencia de modelo no oculto |
+| Dither-SmolLM2-135M-Mimic (portador de audio) | No disponible | — | — | — | — | No se aporta una versión audio comparable |
 
 ## Limitaciones y advertencias
 
-- La ocultacion no es cifrado: cualquiera con la carpeta y la herramienta open source puede recuperar el modelo. Debe tratarse como ofuscacion, no como seguridad. La ruta de sintesis de audio de esta prueba de concepto no admite frase de contrasena (soportada en el empaquetado de fotos, planificada aqui).
-- La calidad de la sintesis es una prueba de concepto: el generador ambiental es simple y un detector entrenado con grabaciones de campo reales podria distinguir el "Gray Noise" sintetico del audio genuino.
-- El modelo sigue siendo cuantificado, no invisible: el articulo incluye mediciones de detectabilidad y una tabla de planificacion de tamano de portadora.
-- Riesgo de alucinacion: inherente a un modelo de 0,5B; no es adecuado para tareas que requieran precision factual alta.
-- Limitacion de idioma: solo ingles segun la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el proposito declarado es investigacion y demostracion; el autor no ofrece garantias.
-- Caveat de produccion: el repo tiene 0 descargas y 1 like, y el pipeline no esta disponible; no hay evidencia de uso en produccion ni de mantenimiento.
-- En Windows y macOS el modelo se escribe temporalmente en el directorio temp del sistema antes de cargarse, por lo que durante la carga si toca disco; en Linux se usa `/dev/shm` (tmpfs).
-- Algunos wheels precompilados de `llama-cpp-python` fallan en ciertas CPUs; puede ser necesario compilar desde fuente.
+- La ocultación no es cifrado: cualquiera con la carpeta y la herramienta open-source puede recuperar el modelo. El paquete de audio de esta prueba de concepto es sin clave (keyless); el soporte de frase de paso está planificado.
+- La calidad de síntesis es una prueba de concepto: un detector entrenado con grabaciones reales de campo probablemente distinguirá el "Gray Noise" del audio genuino. Un modelo generativo de audio más rico reduciría esa brecha.
+- Sigue siendo cuantificado, no invisible: el artículo The Grayman documenta mediciones de detectabilidad y la tabla de planificación de tamaño de portador.
+- El modelo hereda las limitaciones del base Qwen2.5-0.5B-Instruct: solo inglés, 0.5B de parámetros, riesgo de alucinación en temas complejos y calidad limitada en razonamiento.
+- El README no especifica contexto nativo del base en esta implementación; el ejemplo usa `n_ctx=1024`, lo que puede truncar entradas más largas.
+- El proceso de carga en macOS y Windows escribe un archivo temporal que se elimina tras la carga, y la eliminación puede diferirse al cierre del proceso si el sistema operativo mantiene el archivo mapeado abierto.
+- Es un proyecto de investigación con 0 descargas y 2 likes en el momento de la consulta; no hay garantía de mantenimiento.
+- Dependencia de jpeglib para leer el índice de la imagen de portada; problemas de instalación de wheels de llama-cpp-python pueden impedir la ejecución.
+- No apto para uso productivo; el artículo describe la detectabilidad como un caveat explícito.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MouseWurX/Mockingbird-Qwen2.5-0.5B-Mimic
-- Articulo "The Grayman": https://huggingface.co/spaces/MouseWurX/Grayman-paper
-- Modelo hermano Dither (SmolLM2-135M): https://huggingface.co/MouseWurX/Dither-SmolLM2-135M-Mimic
-- Modelo base Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- GGUF de referencia: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
+- Hugging Face del modelo: https://huggingface.co/MouseWurX/Mockingbird-Qwen2.5-0.5B-Mimic
+- Artículo The Grayman (Space): https://huggingface.co/spaces/MouseWurX/Grayman-paper
+- Modelo hermano Dither (SmolLM2-135M en fotos): https://huggingface.co/MouseWurX/Dither-SmolLM2-135M-Mimic
+- Modelo base GGUF: https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

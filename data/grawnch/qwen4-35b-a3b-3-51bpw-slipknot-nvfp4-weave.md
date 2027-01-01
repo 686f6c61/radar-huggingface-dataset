@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave es una cuantizacion multimodal de Qwen/Qwen4-35B-A3B (56,82 B parametros totales, arquitectura MoE con ruteo disperso) publicada por el usuario Grawnch. El modelo mantiene la torre de vision y la cabeza lm_head en formato SWZ8 y combina una "espina dorsal" densa en NVFP4 (formato E2M1 con escalas de bloque FP8) para las proyecciones GDN, QSA y de expertos compartidos, junto con un esquema QTIP-V3 Dual-Slab de 3,51 bits por peso para los expertos ruteados del MoE.
+Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave es una cuantizacion especializada del modelo base Qwen/Qwen4-35B-A3B (56.820 millones de parametros totales en arquitectura MoE), publicada por el usuario Grawnch bajo el runtime propio `wv_runtime`. Su objetivo es reducir el uso de VRAM y aumentar la velocidad de decodificacion mediante una columna vertebral en NVFP4 (E2M1 con escalas de bloque FP8) combinada con cuantizacion QTIP-V3 Dual-Slab de 3.51 bits por peso (bpw) en los expertos enrutados del MoE.
 
-Su relevancia inmediata es que permite ejecutar un modelo MoE de ~56 B parametros en GPU consumidoras de 8, 12 y 16 GB mediante el runtime wv_runtime (v2.0.1 o superior), con decodificacion especulativa DFlash2 incluida y una compuerta "Learned Cinch Gate" de 160 KB que reduce el trafico de memoria de los expertos cuando la VRAM es limitada. El pipeline declarado es image-text-to-text (entrada de imagen y texto) y la licencia es Apache-2.0, heredada del modelo base.
+La ficha tecnica incorpora dos innovaciones propietarias: un mecanismo "SlipKnot" elastico con una compuerta aprendida (Learned Cinch Gate) de 160 KB que permite degradar selectivamente el Slab-B de los expertos para ajustar el consumo de VRAM, y un drafter especulativo DFlash2 SWZ4 incluido en el repositorio. El modelo mantiene el pipeline image-text-to-text del original (torre de vision incluida) y se distribuye bajo licencia Apache 2.0.
+
+Su relevancia actual radica en que ofrece inferencia de un MoE de ~57B parametros en GPUs de 8, 12 y 16 GB mediante presupuestos de VRAM configurables (`--vram-budget-gb`), algo inusual para este tamano, a cambio de una penalizacion medible de fidelidad (KLD de 0.10 frente al modelo sin cuantizar adicional).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Qwen4 MoE) con proyecciones densas GDN y QSA, torre de vision y cabeza lm_head; formato de pesos propietario "weave" (WV-v8.2) |
-| Parametros totales | 56,82 B (segun la model card del autor, heredado de Qwen/Qwen4-35B-A3B) |
-| Parametros activos | no disponible (el nombre del repositorio indica A3B, es decir ~3 B activos; la model card no lo confirma) |
-| Longitud de contexto | 32.768 tokens en los perfiles de referencia del runtime (--max-seq 32768); el modelo base no se documenta en la ficha |
-| Tipos de cuantizacion | Mixta: NVFP4 (E2M1 + escalas de bloque FP8) en proyecciones densas GDN/QSA y expertos compartidos; QTIP-V3 Dual-Slab 3,51 bpw (1,51 + 2,00) en expertos ruteados; SWZ8 en lm_head y torre de vision; drafter DFlash2 SWZ4; compuerta Cinch de 160 KB |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Propietario "weave" (WV-v8.2), cargable solo con wv_runtime >= v2.0.1; tamano del repo 29,9 GB |
+| Arquitectura | MoE transformer multimodal (torre de vision + proyecciones GDN, QSA y expertos compartidos/enrutados) |
+| Parametros totales | 56.820 millones (modelo base Qwen4-35B-A3B) |
+| Parametros activos | ~3.000 millones (denotado "A3B") |
+| Longitud de contexto | Hasta 32.768 tokens en la matriz de rendimiento verificada (`--max-seq 32768`); contexto maximo del base no disponible |
+| Tipos de cuantizacion | NVFP4 (E2M1 + escalas FP8) en columna densa; QTIP-V3 Dual-Slab 3.51 bpw (1.51 + 2.00) en expertos enrutados; SWZ8 en `lm_head` y torre de vision; SWZ4 en drafter DFlash2 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Formato propietario del runtime `wv_runtime` (libreria `custom`); tamano de repo 29.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con proyecciones densas GDN, atencion QSA, expertos compartidos y expertos ruteados, mas una torre de vision para entrada image-text-to-text. La cuantizacion de Grawnch no reentrena el modelo base: lo reempaqueta. Las proyecciones densas (GDN, QSA y expertos compartidos) pasan a NVFP4 con escalas de bloque FP8, lo que reduce el peso de la espina dorsal en unos 652 MiB y habilita GEMV nativo BF16xFP4 con dos instrucciones PRMT en Blackwell (sm120). Los expertos ruteados se codifican con QTIP-V3 Dual-Slab a 3,51 bpw sin escalas adicionales (0 B de escala), y la cabeza de salida y la torre de vision se mantienen en SWZ8 para preservar fidelidad.
+El modelo no es un entrenamiento nuevo, sino una cuantizacion post-entrenamiento del Qwen4-35B-A3B original. Sobre la arquitectura base (MoE multimodal con proyecciones GDN, QSA y expertos compartidos), Grawnch aplica un esquema hibrido de precision: las proyecciones densas (GDN, QSA y expertos compartidos) se almacenan en NVFP4 con escalas de bloque FP8, aprovechando las instrucciones nativas BF16xFP4 de 2 PRMT de las GPU Blackwell (sm120); los expertos enrutados se cuantizan a 3.51 bpw efectivos mediante QTIP-V3 Dual-Slab (Slab A a 1.51 bpw y Slab B a 2.00 bpw, sin escalas adicionales), y tanto `lm_head` como la torre de vision usan SWZ8, con una LUT `ple_amax_lut4` mapeada en memoria sin copia.
 
-Encima del modelo se anaden tres componentes propios: un drafter DFlash2 SWZ4 empaquetado para decodificacion especulativa, una tabla look-up ple_amax_lut4 con mmap de copia cero y una compuerta Learned Cinch Gate de 160 KB (40 capas) que decide que expertos de Slab-B se materializan en GPU. La propia model card reporta un umbral tau ajustable que controla la tasa de Slab-B (100 %, 78,1 %, 29,0 % o 0 %) frente a la divergencia KL, permitiendo intercambiar calidad por VRAM. No se aportan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF/DPO; esa informacion corresponde al modelo base y no se detalla en esta ficha.
+La innovacion clave es la capa SlipKnot: una compuerta aprendida de 40 capas y 160 KB que decide, por token, si cargar el Slab-B de los expertos enrutados o saltarlo, reduciendo el ancho de banda y la VRAM ocupada con un umbral `tau` ajustable. El autor reporta que a igual tasa de carga de Slab-B (29.2% frente a 29.0% estatica) la compuerta aprendida mejora la KLD global de 0.18274 a 0.17499. El repositorio incluye ademas un drafter especulativo DFlash2 SWZ4 para decodificacion especulativa. No se detalla el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset ni etapas de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional, con soporte de entrada multimodal imagen-texto a texto segun el pipeline declarado.
-- Inferencia MoE con hasta ~3 B parametros activos, lo que reduce el coste computacional por token.
-- Decodificacion especulativa integrada mediante el drafter DFlash2 SWZ4 (aceptacion media informada de 2,797 a 2,851 tokens por ronda en perfiles con Slab-B activo).
-- Modo de calidad elastico: la tasa de expertos ruteados activos se puede ajustar con tau o con la compuerta aprendida (delta_b de +0,25 a +1,00) para operar entre 3,51 bpw completos y el solo Slab A de 1,51 bpw.
-- Ejecucion con presupuesto de VRAM configurable (--vram-budget-gb 8, 12, 16 o 24), con offload turbo opcional.
-- Capacidades de vision y multimodalidad declaradas por el pipeline image-text-to-text y por los tags del repositorio, aunque no se detallan tareas concretas.
-- No se documentan en la ficha tool calling, function calling, agentes, modo de razonamiento extendido, audio ni idiomas concretos.
+- Generacion de texto conversacional y multimodal (image-text-to-text) con la torre de vision integrada.
+- Razonamiento multi-paso y cadena de pensamiento heredados del modelo base (no se documenta si la cuantizacion preserva el modo thinking del original).
+- Capacidades de codigo y matematicas segun el modelo Qwen4-35B-A3B original; no se aportan evaluaciones especificas de la cuantizacion.
+- Decodificacion especulativa nativa con drafter DFlash2 SWZ4 incluido (factor de aceptacion medio de 2.797 frente a la decodificacion sin especulacion).
+- Modo "Cinch Gate" elastico que permite ajustar dinamicamente la precision de los expertos enrutados por token.
+- Ajuste de presupuesto de VRAM en carga mediante `--vram-budget-gb 8|12|16|24`.
+- Aceleracion en GPU Blackwell (sm120) mediante instrucciones BF16xFP4.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 16 GB: el perfil cap16 alcanza 182,2 tok/s con 15,88 GiB de pico, lo que permite servir un MoE de 56 B parametros en hardware de consumidor sin perder el modo multimodal.
-- Servicio en tarjetas de 8 GB para prototipado o entornos de borde: el perfil cap8 reporta 102,6 tok/s con 7,79 GiB y puede llegar a 126,5 tok/s con --turbo-offload; adecuado para demos y entornos donde el coste de GPU es la restriccion principal.
-- Evaluacion comparativa de cuantizaciones: la tabla de divergencia KL por dominio (ALL-10, Core-4, OOD-6) y la curva tau/KLD permiten medir el impacto real de reducir bits antes de comprometerse con un despliegue.
-- Analisis de documentos con imagen y texto: el pipeline image-text-to-text permite presentar capturas, diagramas o paginas escaneadas junto con instrucciones textuales, siempre que se verifique la calidad de la torre de vision en SWZ8.
-- Investigacion sobre tecnicas de compresion: el esquema QTIP-V3 Dual-Slab, la compuerta Cinch aprendida y el GEMV BF16xFP4 son artefactos reproducibles para estudiar el equilibrio entre bits por peso y fidelidad en modelos MoE.
-- Generacion de codigo y analisis tecnico en entornos de memoria limitada: con 32K de contexto y decodificacion especulativa activada, el perfil cap24 entrega 372,5 tok/s con 21,71 GiB, util para procesar repositorios y ficheros de configuracion largos.
+- Despliegue de un MoE de ~57B parametros en GPUs de consumo de 16 GB: con `--vram-budget-gb 16` el modelo se sirve en 15.88 GiB con 182.2 tok/s de decodificacion, habilitando asistencia conversacional local en equipos de gama entusiasta.
+- Inferencia local en GPUs de 8 GB: con `--vram-budget-gb 8` (7.79 GiB, 102.6 tok/s, hasta 126.5 tok/s con `--turbo-offload`) se puede ejecutar un modelo de este tamano en portatiles con GPU dedicada, aceptando una KLD de 0.135-0.175 segun la tasa de Slab-B.
+- Servicio de alto throughput en Blackwell: en `full_default` con DFlash2 el modelo alcanza 374.7 tok/s y 23.341 tok/s de prefill a 4K (1.501 ms/round), adecuado para endpoints de chat o generacion masiva en una sola GPU RTX PRO 6000.
+- Analisis de imagenes con descripcion y preguntas abiertas: el pipeline image-text-to-text permite clasificar, describir y hacer preguntas sobre imagenes en entornos con presupuesto de VRAM reducido, aprovechando la torre de vision en SWZ8.
+- Prototipado e investigacion con modelos MoE granddes en estacion local: la combinacion de cuantizacion NVFP4 + SlipKnot permite experimentar con un MoE de 57B sin acceder a un cluster de A100/H100, a cambio de evaluar la degradacion de calidad con la metrica KLD publicada.
+- Evaluacion de decodificacion especulativa: el drafter DFlash2 SWZ4 incluido sirve como banco de pruebas para medir ganancias de especulacion (aceptacion media 2.797) sin entrenamiento adicional.
+- Razonamiento multimodal de contexto largo: la ventana verificada de 32.768 tokens permite tareas de analisis de documentos e imagenes con historiales extensos dentro de un presupuesto de 21.71 GiB en la configuracion `cap24`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de divergencia KL respecto al modelo original y curvas de velocidad/VRAM, que se reproducen a continuacion por ser los unicos datos numericos verificables.
+El autor publica una evaluacion de fidelidad (KLD) sobre un conjunto ciego de 10 dominios y una matriz de velocidad/VRAM en una RTX PRO 6000 Blackwell con `wv_runtime >= v2.0.1`.
 
-| Modo de operacion | Tasa Slab-B | ALL-10 KLD | Core-4 KLD | OOD-6 KLD | p95 ALL-10 |
+| Modo de operacion | Tasa Slab-B | ALL-10 KLD | Core-4 KLD | OOD-6 KLD | ALL-10 p95 |
 |---|---:|---:|---:|---:|---:|
-| 3,51 bpw completo (tau = 0,0) | 100,0 % | 0,10313 | 0,09758 | 0,11146 | 0,4260 |
-| Cinch ligero (tau = 0,3827) | 78,1 % | 0,11538 | 0,10832 | 0,12598 | 0,4794 |
-| Cinch estatico (tau = 0,7383) | 29,0 % | 0,18274 | 0,16609 | 0,20770 | 0,7783 |
-| Cinch Gate aprendido (delta_b = +0,25) | 29,2 % | 0,17499 | 0,1610 | 0,19527 | 0,7361 |
-| Cinch Gate aprendido (delta_b = +1,00) | 49,9 % | 0,13875 | 0,12939 | 0,15278 | 0,5838 |
-| Solo Slab A (1,51 bpw, tau = 1,01) | 0,0 % | 0,37055 | 0,33430 | 0,42494 | 1,5627 |
+| Full 3.51 bpw (tau = 0.0) | 100.0% | 0.10313 | 0.09758 | 0.11146 | 0.4260 |
+| Light Cinch (tau = 0.3827) | 78.1% | 0.11538 | 0.10832 | 0.12598 | 0.4794 |
+| Static Cinch (tau = 0.7383) | 29.0% | 0.18274 | 0.16609 | 0.20770 | 0.7783 |
+| Learned Cinch Gate (delta_b = +0.25) | 29.2% | 0.17499 | 0.1610 | 0.19527 | 0.7361 |
+| Learned Cinch Gate (delta_b = +1.00) | 49.9% | 0.13875 | 0.12939 | 0.15278 | 0.5838 |
+| Slab A only (1.51 bpw, tau = 1.01) | 0.0% | 0.37055 | 0.33430 | 0.42494 | 1.5627 |
 
-| Perfil (RTX PRO 6000 Blackwell, --max-seq 32768) | VRAM pico | Decode (media 5 dominios) | Prefill 4K | ms/ronda | Aceptacion media |
+| Perfil | VRAM pico | Decodificacion (media 5 dominios) | Prefill 4K | ms/round | Aceptacion media |
 |---|---:|---:|---:|---:|---:|
-| full_default (DFlash2) | 34,74 GiB | 374,7 tok/s | 23.341 tok/s | 7,42 | 2,797 |
-| full_nospec (M=1 sin especulacion) | 33,36 GiB | 267,4 tok/s | 23.418 tok/s | 3,74 | 1,000 |
-| cap24 | 21,71 GiB | 372,5 tok/s | 20.603 tok/s | 7,46 | 2,797 |
-| cap16 | 15,88 GiB | 182,2 tok/s | 7.030 tok/s | 15,80 | 2,851 |
-| cap12 | 12,05 GiB | 138,6 tok/s | 4.987 tok/s | 20,79 | 2,851 |
-| cap8 | 7,79 GiB | 102,6 tok/s | 1.118 tok/s | 9,75 | 1,000 |
+| full_default (DFlash2) | 34.74 GiB | 374.7 tok/s | 23.341 tok/s | 7.42 | 2.797 |
+| full_nospec (M=1) | 33.36 GiB | 267.4 tok/s | 23.418 tok/s | 3.74 | 1.000 |
+| cap24 | 21.71 GiB | 372.5 tok/s | 20.603 tok/s | 7.46 | 2.797 |
+| cap16 | 15.88 GiB | 182.2 tok/s | 7.030 tok/s | 15.80 | 2.851 |
+| cap12 | 12.05 GiB | 138.6 tok/s | 4.987 tok/s | 20.79 | 2.851 |
+| cap8 | 7.79 GiB | 102.6 tok/s | 1.118 tok/s | 9.75 | 1.000 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica que la variante SWZ8 (`Qwen4-35B-A3B-3.51bpw-Weave`) alcanza ALL-10 KLD = 0.07146 frente a 0.10313 de esta variante NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: desde 7,79 GiB (perfil cap8) y 12,05 GiB (cap12) hasta 21,71 GiB (cap24) y 33,36-34,74 GiB con el modelo completo cargado en GPU.
-- GPU recomendadas: RTX PRO 6000 Blackwell es la plataforma de medida de referencia y la que habilita el GEMV BF16xFP4 nativo con sm120. El modelo tambien declara soporte CUDA generico, aunque las cifras de rendimiento publicadas son de Blackwell.
-- Cabe en GPU de consumidor: si, con 8 GB, 12 GB y 16 GB mediante el parametro --vram-budget-gb; con 24 GB o mas el perfil por defecto rinde a plena velocidad sin recortes apreciables.
-- Opciones de despliegue: unicamente el runtime propio wv_runtime >= v2.0.1 a traves del comando wv-serve, con los flags --vram-budget-gb, --slipknot-elastic y --turbo-offload. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 374,7 tok/s en el perfil completo y 372,5 tok/s en cap24 (7,42-7,46 ms por ronda); 182,2 tok/s en cap16; 138,6 tok/s en cap12; 102,6 tok/s en cap8. El prefill de 4K va de 23.418 tok/s (sin recorte) a 1.118 tok/s en cap8.
+- VRAM estimada: entre 7.79 GiB (cap8) y 34.74 GiB (full_default) segun el perfil; el ajuste se hace con `--vram-budget-gb` (8, 12, 16, 24) y la carga del Slab-B con `--slipknot-elastic auto`.
+- GPU recomendadas: RTX PRO 6000 Blackwell (matriz verificada, sm120); en principio cualquier GPU Blackwell sm120 se beneficia de las instrucciones BF16xFP4.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB y 12 GB con los perfiles cap8 y cap12, y en 16 GB con cap16. No hay datos verificados de consumo en GeForce RTX 4090 (memoria insuficiente para full_default, probablemente viables cap24 y cap16 sin medicion publicada).
+- Opciones de despliegue: exclusivamente `wv-serve` del runtime `wv_runtime >= v2.0.1` (libreria `custom`); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados (RTX PRO 6000 Blackwell): 267.4 tok/s en M=1 sin especulacion (3.74 ms/token), 374.7 tok/s con DFlash2 (7.42 ms/round), 23.341 tok/s de prefill a 4K; en cap8 se degrada a 102.6 tok/s y 1.118 tok/s de prefill.
+- El autor recomienda el modelo base SWZ8 si se dispone de 24 GB o mas y se prioriza fidelidad (KLD 0.07146 frente a 0.10313).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Observaciones |
-|---|---|---:|---|---|---|
-| Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave | 56,82 B totales (activos no documentados) | 32.768 tokens en la configuracion de referencia | NVFP4 + QTIP-V3 Dual-Slab 3,51 bpw, runtime propietario | Apache-2.0 | ALL-10 KLD 0,10313; orientado a GPU de 8-16 GB |
-| Grawnch/Qwen4-35B-A3B-3.51bpw-SlipKnot-Weave | 56,82 B totales | no disponible | SWZ8 en toda la espina dorsal, runtime propietario | Apache-2.0 | ALL-10 KLD 0,07146; recomendado por el autor con 24 GB o mas |
-| Qwen/Qwen4-35B-A3B (modelo base) | 56,82 B totales | no disponible en la informacion proporcionada | Pesos originales del modelo base | Apache-2.0 | Referencia de fidelidad; requisitos de VRAM muy superiores al no estar cuantizado |
-| Otros modelos MoE de ~30-60 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | KLD / rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave (este) | 56.82B (3B activos) | 32.768 verificado | ALL-10 KLD 0.10313; 267.4 tok/s M=1 | Apache 2.0 | Hugging Face, runtime `wv_runtime` |
+| Qwen4-35B-A3B-3.51bpw-Weave (SWZ8) | 56.82B (3B activos) | no disponible | ALL-10 KLD 0.07146; 254.3 tok/s M=1 segun -5.2% | Apache 2.0 | Hugging Face, runtime `wv_runtime` |
+| Qwen/Qwen4-35B-A3B (base) | 56.82B (3B activos) | no disponible | referencia sin cuantizar | Apache 2.0 | Hugging Face |
+
+No hay datos publicados en la informacion proporcionada sobre modelos equivalentes de terceros.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, idiomas soportados ni composicion del corpus de entrenamiento; cualquier evaluacion de sesgo debe hacerse sobre el modelo base Qwen/Qwen4-35B-A3B.
-- Riesgo de alucinacion y de perdida de calidad por cuantizacion: la divergencia KL frente al modelo original sube de 0,10313 a 0,18274 en modo Cinch estatico y a 0,37055 si solo se usa el Slab A. Los modos de bajo bits por peso degradan calidad de forma medible.
-- Dependencia total de un runtime propietario: el formato "weave" WV-v8.2 solo se carga con wv_runtime >= v2.0.1; no hay interoperabilidad declarada con vLLM, llama.cpp, Ollama ni TGI, lo que complica el despliegue en infraestructura estandar.
-- Las cifras de rendimiento estan medidas en una RTX PRO 6000 Blackwell con --max-seq 32768; en GPU consumer o en arquitecturas CUDA anteriores el rendimiento y las rutas optimizadas (GEMV BF16xFP4, sm120) pueden no estar disponibles.
-- La longitud de contexto de 32.768 tokens aparece como parametro del runtime y no como especificacion del modelo base; conviene verificar si el contexto real es mayor o si por encima de ese valor la calidad se degrada.
-- El repositorio tiene 0 descargas y 0 likes y se creo el mismo dia de la consulta: no existe validacion comunitaria independiente de las cifras reportadas.
-- Aunque la licencia es Apache-2.0, conviene revisar tambien las condiciones del modelo base y del runtime binario antes de uso comercial, ya que la ficha solo declara la licencia en la metadata de Hugging Face.
+- La cuantizacion NVFP4 conduce a una degradacion medible de fidelidad: ALL-10 KLD 0.10313 (NVFP4) frente a 0.07146 (SWZ8), y hasta 0.37055 en modo Slab-A solo.
+- El modelo depende de un runtime propietario (`wv_runtime`, libreria `custom`); no es exportable a GGUF ni a ecosistemas estandar como vLLM, llama.cpp u Ollama.
+- La aceleracion BF16xFP4 esta orientada a GPU Blackwell (sm120); en arquitecturas anteriores el rendimiento y la VRAM medidos no aplican.
+- El contexto verificado se limita a 32.768 tokens; el contexto real maximo del modelo base no esta documentado.
+- Los idiomas soportados y los sesgos preentrenamiento del base no se describen; las evaluaciones publicadas son solo de KLD, no de tareas, por lo que el impacto de la cuantizacion en razonamiento, codigo o vision es desconocido.
+- El repositorio tiene una actividad muy baja (30 descargas, 1 like) y es reciente (29/12/2026), sin validacion independiente.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime `wv_runtime` y el formato propietario pueden imponer condiciones adicionales no documentadas en la model card.
+- No hay informacion sobre tool calling, function calling ni comportamiento de agentes; no presuponerlos en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave
+- Modelo en Hugging Face: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.51bpw-SlipKnot-NVFP4-Weave
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante SWZ8 recomendada para 24 GB o mas: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.51bpw-SlipKnot-Weave
-- Dependencias del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/requirements.txt
+- Variante SWZ8 de referencia: https://huggingface.co/Grawnch/Qwen4-35B-A3B-3.51bpw-Weave
+- Binarios y requisitos del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/requirements.txt

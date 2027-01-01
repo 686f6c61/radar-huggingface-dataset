@@ -5,7 +5,7 @@
   "author": "ostamand",
   "url": "https://huggingface.co/ostamand/MonsterForge-v1-4b-ONNX",
   "created_at": "2026-12-31T12:30:30.000Z",
-  "updated_at": "2026-12-31T13:18:47.000Z",
+  "updated_at": "2027-01-01T13:51:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

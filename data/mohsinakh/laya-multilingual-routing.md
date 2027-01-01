@@ -1,114 +1,106 @@
 # mohsinakh/laya-multilingual-routing
 
 ## Resumen
+Laya Multilingual Routing es un ajuste fino (fine-tune) del modelo base convaiinnovations/laya-multilingual, desarrollado por el usuario mohsinakh y publicado en Hugging Face. Resuelve un problema muy concreto: enrutar mensajes de chat hacia la acción correcta de un bot pequeno o decidir si la consulta debe delegarse a un LLM. Esta pensado para aplicaciones de escritorio que construyen bots ligeros y quieren minimizar las llamadas a un modelo de lenguaje grande.
 
-Laya Multilingual Routing es un ajuste fino (fine-tuning) del modelo base `convaiinnovations/laya-multilingual`, desarrollado por el usuario mohsinakh. Está diseñado para una tarea concreta: clasificar mensajes de chat y decidir qué acción de un bot pequeño debe ejecutarse, o si conviene derivar la petición a un LLM. El objetivo es minimizar las llamadas al modelo grande en aplicaciones de escritorio que construyen bots ligeros.
+Con 321.908.998 parámetros y un tamaño de repositorio de 0,7 GB, el modelo cubre doce idiomas (en, hi, de, fr, es, pt, ru, ar, ur, bn, ta, id) y se distribuye bajo licencia Apache 2.0. Su relevancia actual radica en el patrón de enrutamiento previo a la inferencia (routing), una técnica cada vez más frecuente para reducir costes y latencia en sistemas de agentes y asistentes conversacionales.
 
-El modelo cuenta con 321.908.998 parámetros y está orientado a clasificación de texto (pipeline `text-classification`), con soporte para 12 idiomas: inglés, hindi, alemán, francés, español, portugués, ruso, árabe, urdu, bengalí, tamil e indonesio. Se entrenó con datos de conjuntos públicos como MASSIVE, CLINC150, Hinglish-TOP y Banking77, además de filas sintéticas generadas por modelos de lenguaje.
+## Especificaciones tecnicas
 
-Su relevancia radica en que permite enrutar intenciones en aplicaciones multilingües con latencias bajas (unos 11 ms por mensaje con el clasificador solo en un Mac con M1 y 8 GB), reduciendo la dependencia de un LLM en cada interacción. La licencia Apache-2.0 facilita su uso comercial y su integración en producción.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT, según etiquetas del modelo) |
-| Parámetros totales | 321.908.998 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors en media precisión) |
+| Arquitectura | Transformer basado en mmBERT (familia Laya); no se detalla configuracion exacta |
+| Parametros totales | 321.908.998 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; pesos guardados en safetensors a media precision (half precision) |
 | Idiomas soportados | en, hi, de, fr, es, pt, ru, ar, ur, bn, ta, id |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (Transformers; 0,7 GB en repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `convaiinnovations/laya-multilingual`, un encoder multilingüe de tipo mmBERT con 22 capas de encoder. El ajuste fino se realizó mediante LoRA de rango 16 aplicado a las 22 capas del encoder y a la cabeza de clasificación, en tres ejecuciones de 2.050 pasos en total. Los pesos finales son la media de las dos últimas ejecuciones, fusionados y guardados en media precisión.
+El modelo se construye sobre convaiinnovations/laya-multilingual, una arquitectura de la familia mmBERT (encoder multilingüe). El ajuste fino se realizó con LoRA de rango 16 aplicada sobre las 22 capas del encoder y en la cabeza de salida, ejecutado en un Mac con chip M1 y 8 GB de memoria. Se completaron 2.050 pasos en tres ejecuciones y los pesos publicados corresponden a la media de las dos últimas ejecuciones, fusionados y guardados en media precisión.
 
-El entrenamiento combinó dos enfoques: aprender un clasificador pequeño a partir de ejemplos de un bot (entre 10 y 50 mensajes por acción) y responder directamente preguntas de tipo `choice` con dos o tres ejemplos por opción. Se utilizaron 77.501 mensajes reales de los cuatro conjuntos públicos (77.463 tras eliminar diez frases cotidianas presentes en los tests) y 5.298 filas sintéticas generadas por Claude, gpt-oss y Qwen para 59 bots y seis tipos adicionales de decisiones. No se menciona el uso de RLHF ni DPO.
+El entrenamiento combinó dos objetivos: aprender un clasificador pequeño a partir de ejemplos de un bot y decidir sobre mensajes nuevos como lo hace la aplicación; y responder preguntas de tipo `choice` directamente, a menudo con dos o tres ejemplos por opción. Los datos incluyeron 77.501 mensajes reales (77.463 tras eliminar diez frases cotidianas de los conjuntos de test) procedentes de cuatro conjuntos públicos (AmazonScience/massive, clinc/clinc_oos, WillHeld/hinglish_top y PolyAI/banking77), más 5.298 filas sintéticas generadas por modelos de lenguaje (Claude, gpt-oss y Qwen) para 59 bots y otros seis tipos de decisiones.
 
 ## Capacidades
 
-- Clasificación de intenciones y enrutamiento de mensajes de chat hacia acciones concretas de un bot.
-- Decisión sobre si un mensaje debe ser respondido por un LLM o por una acción predefinida.
-- Soporte multilingüe en 12 idiomas, con especial énfasis en inglés e Hinglish.
-- Modo de pregunta tipo `choice` con opciones y criterios definidos por el usuario.
-- Capacidad de integrarse en aplicaciones de escritorio mediante el paquete `laya`.
-- Funcionamiento con ejemplos por acción (few-shot) para adaptarse a bots nuevos.
-- No se documentan capacidades de generación de texto, tool calling, agentes autónomos, visión ni audio.
+- Clasificación de intención y enrutamiento de mensajes de chat hacia acciones concretas de un bot.
+- Decisión sobre si una consulta debe responderla el bot o derivarla a un LLM.
+- Respuesta a preguntas de tipo `choice` (opción múltiple) con ejemplos por opción.
+- Entrenamiento de clasificadores pequeños sobre las representaciones de Laya a partir de 10 a 50 ejemplos por acción.
+- Cobertura multilingüe declarada en doce idiomas, con soporte específico para Hinglish.
+- Integración mediante el paquete Python `laya` (carga y predicción) y compatibilidad con la librería Transformers.
+- Compatibilidad con endpoints.
+- No se documentan soporte de tool calling, agentes multi-paso ni modo pensamiento (thinking mode) más allá del enrutamiento a LLM.
 
 ## Casos de uso
 
-- Enrutamiento de mensajes en bots de correo: el modelo decide si el usuario quiere ver correo nuevo, borrar un correo o recibir una respuesta conversacional, permitiendo que el bot ejecute la acción sin invocar a un LLM.
-- Atención al cliente multilingüe: clasificar consultas entrantes en español, hindi, árabe o indonesio para dirigirlas al flujo adecuado (reembolso, información, queja) con latencias de milisegundos.
-- Asistentes de escritorio con recursos limitados: en un Mac con M1 y 8 GB, el clasificador resuelve decisiones en 11 ms, lo que permite mantener la interactividad sin depender de la nube.
-- Filtrado previo antes de un LLM: reducir el número de llamadas a modelos grandes derivando solo los mensajes que realmente requieren generación de texto, con una tasa de acierto del 80 % en mensajes reales según las pruebas del autor.
-- Clasificación de intenciones en banca: usando datos de Banking77, el modelo puede etiquetar consultas bancarias en varios idiomas para desviarlas al departamento correspondiente.
-- Enrutamiento en aplicaciones de voz o chat con Hinglish: al haberse entrenado con Hinglish-TOP, puede gestionar mensajes mezclados hindi-inglés habituales en mercados como la India.
-- Detección de small talk: identificar saludos y conversación trivial para responder con plantillas y reservar el LLM para consultas complejas.
+- Asistentes conversacionales en aplicaciones de escritorio: el modelo decide en 11 ms por mensaje con el clasificador solo y evita invocar al LLM cuando la intención está clara, reduciendo costes en pipelines de atención al cliente.
+- Enrutamiento de tickets o correos en bandejas de entrada: clasificar mensajes en categorías como "ver correo nuevo", "borrar correo" o "derivar a LLM" con 78,0 % de acierto sobre mensajes reales en los botones de prueba del autor.
+- Sistemas de agentes con control de derivación: usar como primera capa para decidir cuándo escalar a un LLM y cuándo resolver con lógica determinista, con la opción de activar `decide.json` para omitir el paso lento cuando la confianza es alta.
+- Clasificación de intenciones banking77 o CLINC: reutilizar las representaciones para entrenar clasificadores específicos de dominio con pocos ejemplos por clase (10-50 mensajes).
+- Procesamiento de mensajes Hinglish en bot de atención al usuario: el modelo fue entrenado con WillHeld/hinglish_top, lo que permite clasificar consultas mezcladas de hindi e inglés que suelen fallar en modelos monolingües.
+- Evaluación previa a la inferencia de LLM en flujos con múltiples acciones: asignar cada mensaje a una de varias opciones de un bot (por ejemplo, acciones de correo) y, si ninguna aplica, marcarlo para respuesta generativa.
+- Filtraje de peticiones en aplicaciones con restricciones de latencia: el paso de decisión sin LLM alcanza 54,8 % de cobertura con 95,1 % de acierto, útil donde no se puede pagar el coste de una llamada completa.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados propios en bots no vistos durante el entrenamiento, medidos el 25 de diciembre de 2026:
+El autor publica resultados de precisión (share of right choices) sobre cuatro configuraciones de bots, con 1.347 mensajes de personas reales, 448 mensajes generados por LLM y 177 mensajes de tres bots antiguos:
 
-| Configuración | Seis bots, 1.347 mensajes reales | Ocho bots, 448 mensajes generados por LLM | Tres bots antiguos, 177 mensajes |
+| Sistema | Seis bots (real) | Ocho bots (LLM) | Tres bots antiguos |
 |---|---|---|---|
 | Pesos originales | 71,4 % | 65,4 % | 89,3 % |
-| + segundo conjunto de ejemplos (app) | 75,6 % | 71,7 % | 91,5 % |
-| + estos pesos | 78,0 % | 82,1 % | 91,5 % |
+| + segundo conjunto de ejemplos | 75,6 % | 71,7 % | 91,5 % |
+| + estos pesos (fine-tuned) | 78,0 % | 82,1 % | 91,5 % |
 | + respuesta de Laya y fórmula de certeza | 80,0 % | 83,7 % | 91,5 % |
 
-Sin la app, usando el paquete `laya` directamente y sin mensajes de ejemplo:
+Uso directo sin aplicación (`laya` package, sin mensajes de ejemplo):
 
-| Configuración | Seis bots, mensajes reales | Ocho bots, mensajes generados por LLM |
+| Sistema | Seis bots (real) | Ocho bots (LLM) |
 |---|---|---|
 | Original | 61,2 % | 43,8 % |
-| Ajustado | 75,9 % | 71,4 % |
+| Fine-tuned | 75,9 % | 71,4 % |
 
-Decisiones tomadas sin LLM y porcentaje de acierto:
-
-| Configuración | Mensajes reales | Mensajes generados por LLM | Bots antiguos |
-|---|---|---|---|
-| Pesos originales | 43,1 %, 91,0 % acierto | 58,0 %, 78,5 % acierto | 72,9 %, 96,9 % acierto |
-| Todo combinado | 54,0 %, 93,7 % acierto | 50,7 %, 97,4 % acierto | 63,3 %, 100 % acierto |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El modelo reporta además p = 0,007 para la mejora de 2,4 puntos sobre mensajes reales y p < 0,0001 para la mejora de 10,4 puntos en los ocho bots. No se publican resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, al tratarse de una tarea de clasificación de intención y no de generación abierta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 321,9 millones de parámetros en media precisión, el peso del modelo ronda los 0,64 GB, por lo que la inferencia cabe en GPUs con 2-4 GB de VRAM.
-- GPU recomendadas: no se especifican; el autor lo ejecutó en un Mac con M1 y 8 GB de memoria unificada.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, etc.), aunque no se han publicado pruebas específicas.
-- Opciones de despliegue: paquete `laya`, transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 11 ms por mensaje con el clasificador solo en un Mac con M1 y 8 GB; aproximadamente 0,3 segundos cuando se combina con la respuesta propia de Laya.
+- El ajuste fino se realizó íntegramente en un Mac con chip M1 y 8 GB de memoria, hasta 11 ms por mensaje con el clasificador y unos 0,3 s cuando interviene la respuesta de Laya.
+- Inferencia estimada: con pesos en media precisión (0,7 GB en repositorio), el modelo cabe holgadamente en GPUs de consumo con 8 GB o más; se puede ejecutar en CPU en Mac M1.
+- GPUs recomendadas: RTX 3060 o superiores para inferencia cómoda; A100 y H100 no son necesarias para este tamaño.
+- Opciones de despliegue: paquete `laya` (carga directa y predicción), Hugging Face Transformers con AutoModelForSequenceClassification y endpoints compatibles. No se documenta despliegue con vLLM, llama.cpp u Ollama.
+- Latencia: 11 ms por mensaje con el clasificador en el Mac M1 del autor; 0,12 s de media por mensaje con la versión acelerada que omite la respuesta de Laya cuando la certeza es alta (54,8 % de decisiones sin LLM, 95,1 % correctas).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de enrutamiento multilingüe en la información proporcionada. El único punto de comparación documentado es el modelo base `convaiinnovations/laya-multilingual`, frente al cual este ajuste fino mejora entre 2,4 y 10,4 puntos porcentuales según el conjunto de pruebas.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| mohsinakh/laya-multilingual-routing | 321,9 M | No disponible | Apache-2.0 | Hugging Face |
-| convaiinnovations/laya-multilingual | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible |
+| Laya Multilingual Routing (este) | 321,9 M | no disponible | Apache 2.0 | Fine-tune de Laya para enrutamiento; 12 idiomas |
+| convaiinnovations/laya-multilingual (base) | no disponible | no disponible | Apache 2.0 (según repositorio padre) | Modelo base sin fine-tune de enrutamiento |
+| mmBERT (familia) | no disponible | no disponible | no disponible | Encoder multilingüe base de la familia Laya |
+
+No se dispone de datos de modelos comparables en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría (clasificadores de intención multilingües). Los únicos datos disponibles son las comparaciones internas entre pesos originales y fine-tuned reportadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Los tests con mensajes reales provienen de los mismos conjuntos públicos que el entrenamiento, por lo que la mejora esperada con mensajes propios del usuario será menor.
-- El entrenamiento se centró en preguntas de tipo `choice`; las de tipo `score` y `noul` (verdadero o falso) no se midieron y su rendimiento puede diferir del modelo original.
-- Las pruebas se realizaron mayoritariamente en inglés e Hinglish; los otros diez idiomas se entrenaron pero no se evaluaron individualmente, y los idiomas fuera de la lista no se consideraron.
-- El modelo puede mostrarse seguro y equivocarse; se recomienda pedir confirmación al usuario antes de ejecutar acciones que modifiquen o eliminen datos.
-- Diez frases cotidianas presentes en los tests también aparecían en los conjuntos públicos; no se contabilizan en los resultados de la app.
-- El archivo `decide.json` solo es útil para la aplicación del autor; el paquete `laya` no lo lee.
-- Para usar el modelo desde una carpeta local es necesario descargar el repositorio completo, no solo `model.safetensors`.
-- No es un lanzamiento oficial de Laya.
+- Las pruebas con personas reales provienen de los mismos conjuntos públicos que el entrenamiento, por lo que la mejora será menor con mensajes propios del usuario.
+- El modelo fue entrenado mayoritariamente para preguntas de tipo `choice`; las preguntas `score` y `noul` (verdadero/falso) no fueron evaluadas y su rendimiento es incierto.
+- El rendimiento se midió principalmente en inglés y Hinglish; el resto de idiomas declarados fueron entrenados pero no probados uno a uno, y los idiomas fuera de la lista no están soportados.
+- Las instrucciones recomendadas son específicas: el modelo fue entrenado en su mayoría con la frase "Which option should handle the user's message?" en el campo `instructions`; desviarse de ella puede degradar el resultado.
+- Se debe incluir siempre una opción de escape para mensajes que no encajan en ninguna categoría.
+- `decide.json` está pensado solo para la aplicación del autor y el paquete `laya` no lo lee.
+- Riesgo de alucinación bajo en tareas de clasificación, pero las etiquetas pueden asignarse con exceso de confianza en dominios muy alejados del entrenamiento.
+- Al ser un fine-tune no oficial de Laya, el comportamiento puede divergir del modelo base en tareas de generación o en tipos de consulta no cubiertos por el ajuste.
+- Uso comercial permitido por la licencia Apache 2.0, sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mohsinakh/laya-multilingual-routing
+- Modelo en Hugging Face: https://huggingface.co/mohsinakh/laya-multilingual-routing
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio de código: https://github.com/mohsinakh/laya-multilingual-routing
-- MASSIVE 1.1: https://github.com/alexa/massive
-- SLURP: https://github.com/pswietojanski/slurp
-- CLINC150: https://github.com/clinc/oos-eval
-- Hinglish-TOP: no disponible (el enlace aparece truncado en la model card)
+- Repositorio de código y datos de entrenamiento: https://github.com/mohsinakh/laya-multilingual-routing
+- Dataset AmazonScience/massive (referenciado en la model card)
+- Dataset clinc/clinc_oos (referenciado en la model card)
+- Dataset WillHeld/hinglish_top (referenciado en la model card)
+- Dataset PolyAI/banking77 (referenciado en la model card)

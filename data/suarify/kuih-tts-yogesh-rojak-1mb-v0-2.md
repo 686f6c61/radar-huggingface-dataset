@@ -2,107 +2,106 @@
 
 ## Resumen
 
-kuih-tts-yogesh-rojak-1mb-v0.2 es un modelo de síntesis de voz (text-to-speech) en un único fichero ONNX de 985 KB, desarrollado por Suarify. Reproduce una voz masculina malasia "rojak" (mezcla de inglés local, malayo y mandarín, incluyendo frases que combinan los tres idiomas) a 24 kHz en mono y funciona en CPU, sin necesidad de GPU.
+Kuih TTS Yogesh Rojak 1 MB v0.2 es un modelo de síntesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify. Produce una voz masculina de estilo "rojak" malayo, capaz de hablar inglés local, malayo y mandarín, así como mezclas de los tres idiomas dentro de una misma frase. Todo el modelo cabe en un único archivo ONNX de 985 KB (el repositorio ocupa 0,0 GB) y se ejecuta íntegramente en CPU.
 
-Su relevancia radica en el tamaño: consigue calidad de audio (UTMOS22 de 3,31 sobre 5) y tasa de error de reconocimiento (7,2 % de media en caracteres) prácticamente idénticas a la versión de 9 MB de la que deriva (9 MB Yogesh v0.1, con 3,33 y 6,9 % respectivamente), pero en un paquete unas nueve veces menor. Está pensado para entornos con recursos muy limitados o para despliegue embebido y en navegador, donde un modelo de varios megas resulta excesivo.
+Es relevante porque demuestra que es posible comprimir un sistema TTS multilingüe a menos de 1 MB sin degradar apreciablemente la calidad subjetiva: según la model card, obtiene 3,31 en UTMOS22 frente a 3,33 del modelo original de 9,3 MB, y una tasa de error de caracteres por reconocimiento automático del 7,2 % frente al 6,9 % del modelo grande. El modelo genera audio mono a 24 kHz y se publica bajo licencia Apache-2.0.
 
-El modelo no es un transformer generativo de texto: es un sistema TTS pequeño compuesto por una parte de "sonido" (0,57 M de pesos) y una parte de "texto" (0,52 M de pesos), con el vocabulario de Kokoro v1.1 como espacio de entrada. Se publica bajo Apache-2.0, sin token ni login para descargarlo.
+Es un modelo nuevo entrenado desde cero, no un reempaquetado de la versión v0.1, y está pensado para despliegues ligeros, sin GPU y con latencia baja en un único hilo de CPU (15x tiempo real medido en un Ryzen 7 7730U).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS en dos partes: módulo de sonido (0,57 M pesos) con pérdidas espectrales y etapa adversarial, más módulo de texto (0,52 M pesos); arquitectura de red concreta no disponible |
-| Parametros totales | Aproximadamente 1,09 M (0,57 M + 0,52 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo TTS; sin ventana de contexto) |
-| Tipos de cuantizacion | Pesos empaquetados a 8 bits en la parte de sonido y mayoritariamente 4 bits en la parte de texto; se desempaquetan una vez al cargar |
-| Idiomas soportados | Inglés local (en), malayo (ms), mandarín (zh) y mezclas de los tres |
+| Arquitectura | TTS de dos etapas sobre runtime ONNX: parte de sonido (0,57 M pesos) y parte de texto (0,52 M pesos) |
+| Parámetros totales | 1,09 M aproximadamente (0,57 M + 0,52 M) |
+| Parámetros activos | No es un modelo MoE; no aplica |
+| Longitud de contexto | No disponible (modelo TTS por frase, no autoregresivo de contexto largo) |
+| Tipos de cuantización | Pesos empaquetados a 8 bits (parte de sonido) y mayoritariamente 4 bits (parte de texto), desempaquetados al cargar el archivo |
+| Idiomas soportados | Inglés (local malayo), malayo y mandarín, incluyendo mezclas "rojak" entre ellos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (fichero único de 985 KB); código de ejecución en ONNX Runtime |
+| Formato de pesos | ONNX (archivo único de 985 KB) |
+| Frecuencia de salida | 24 kHz, mono |
+| Entradas | `input_ids` (int64, `[1,T]`, vocabulario Kokoro v1.1), `speed` (float32), `pitch` (float32, semitonos), `range` (float32) |
 
 ## Arquitectura y entrenamiento
 
-La parte de sonido se entrenó con audio generado por el modelo 9 MB Yogesh v0.1, que leyó unas 12.400 líneas con velocidad y tono variados, lo que proporcionó audio con tiempos y tonos conocidos con exactitud. Sobre ese audio se entrenó primero un módulo de sonido pequeño con pérdidas espectrales y después una etapa adversarial. A continuación se entrenó el módulo de texto para reproducir los mismos tiempos, tonos y características que el modelo de 9 MB. Los pesos se empaquetan a 8 bits en la parte de sonido y mayoritariamente a 4 bits en la de texto, y se desempaquetan una sola vez al cargar el fichero.
+El modelo consta de dos componentes entrenados por separado. Primero se generó audio sintético a partir de un modelo de referencia de 9 MB ("Yogesh 9 MB"), que leyó unas 12.400 líneas con velocidad y tono variados, produciendo audio con duración y tono conocidos con exactitud. Sobre ese audio se entrenó un componente de sonido de 0,57 M de pesos, primero con pérdidas espectrales y después con una etapa adversaria.
 
-Se trata de un modelo nuevo, no de un reempaquetado de v0.1. La entrada de texto se pasa como `input_ids` (int64, forma [1,T]) usando el vocabulario de Kokoro v1.1 generado por el frontend incluido (`frontend/`). Además de los tokens, el modelo acepta parámetros de control de prosodia: `speed` (float32 [1], 1 normal, >1 más rápido), `pitch` (float32 [1], semitonos arriba o abajo, 0 por defecto) y `range` (float32 [1], movimiento de tono: 1 normal, 0,5 más plano, 1,5 más vivo).
+A continuación se entrenó un componente de texto de 0,52 M de pesos para reproducir la misma temporización, tono y características del modelo de 9 MB. Los pesos se empaquetan a 8 bits (sonido) y mayoritariamente a 4 bits (texto), y se desempaquetan una sola vez al cargar el archivo. Este enfoque sustituye al utilizado en la v0.1: es un modelo nuevo, no un reempaquetado del anterior.
 
 ## Capacidades
 
-- Síntesis de voz a 24 kHz en mono a partir de texto.
-- Voz masculina malasia con acento "rojak", con inglés local, malayo y mandarín.
-- Pronunciación de frases que mezclan los tres idiomas en una misma línea (code-switching).
-- Control de velocidad de habla, tono (en semitonos) y rango de movimiento de tono.
-- Ejecución en CPU mediante ONNX Runtime, sin dependencia de GPU.
-- Frontend de texto incluido (`frontend/`) que produce los `input_ids` del vocabulario Kokoro v1.1.
-- Dependencias declaradas: `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba`, `pypinyin`.
-- No se documentan capacidades de clonación de voz, tool calling, agentes ni razonamiento multi-paso (no aplican a un TTS).
+- Síntesis de voz masculina en inglés local malayo, malayo y mandarín.
+- Soporte de mezcla de idiomas dentro de una misma frase (rojak), por ejemplo malayo con inglés o inglés con mandarín.
+- Control de velocidad mediante el parámetro `speed` (1 = normal, mayor que 1 = más rápido).
+- Control de tono mediante `pitch` (en semitonos, por defecto 0) y de rango tonal mediante `range` (1 = normal, 0,5 = más plano, 1,5 = más animado).
+- Ejecución completa en CPU mediante ONNX Runtime, sin GPU.
+- Integración con un frontend de tokenización que produce los `input_ids` del vocabulario Kokoro v1.1; la model card menciona dependencias `misaki==0.9.4`, `jieba`, `pypinyin`, `soundfile` y `numpy`.
+- No dispone de tool calling, agentes ni visión: es un modelo puramente de texto a voz.
 
 ## Casos de uso
 
-- Atención al cliente en malasio: un bot de voz puede reproducir respuestas generadas por un LLM en malayo, inglés y mandarín con la misma voz y en un único fichero de 985 KB, adecuado para desplegar en servidores sin GPU. Ejemplo de la propia model card: "Terima kasih kerana menghubungi kami, ada apa yang boleh saya bantu?".
-- Locución en aplicaciones de logística o reparto en Malasia: avisos cortos del tipo "Saya akan sampai dalam lima belas minit, tunggu sekejap ya" sintetizados en tiempo real en CPU, con velocidad ajustable para mensajes urgentes.
-- Aplicaciones educativas multilingües: lectura en voz alta de textos en inglés local, malayo y mandarín, con control de tono y rango para marcar preguntas o énfasis.
-- Accesibilidad en terminales y dispositivos embebidos: el tamaño de 985 KB y la ejecución en CPU permiten incorporar TTS en Raspberry Pi, routers o electrodomésticos con recursos mínimos.
-- Audiolibros y avisos en transporte público: mezcla natural de inglés y malayo en una misma frase ("Tolong check email dulu, I need the report by petang ni"), útil en contextos bilingües de Malasia y Singapur.
-- Prototipado rápido de interfaces de voz: instalación mediante `pip` y un `python synth.py` para generar WAV, con lo que se pueden validar guiones y prosodia antes de invertir en un modelo TTS mayor.
-- Generación de avisos de tienda o restaurante: frases en mandarín como "请问你们几点开门？" o "这个周末我们一起去吃海南鸡饭吧" para cadenas de audio en comercios de barrios con población china y malaya.
+- Atención al cliente automatizada en Malasia: el modelo genera respuestas habladas en malayo, inglés o mandarín, incluyendo mezclas del tipo "Tolong check email dulu, I need the report by petang ni", lo que permite atender usuarios multilingües con una única voz y sin GPU.
+- Avisos e interacciones de reparto y logística: frases como "Eh boss, the parcel already reach or not ah?" muestran que el modelo está ajustado al registro coloquial local, adecuado para notificaciones de entrega o confirmaciones por voz en banca móvil y comercio electrónico.
+- Sistemas de megafonía y avisos de transporte público: al ejecutarse en CPU a 15x tiempo real en un solo hilo, puede generar anuncios en tiempo real en dispositivos embebidos de bajo coste.
+- Asistentes de voz en aplicaciones móviles o navegador: el archivo de 985 KB permite incluirlo en paquetes de aplicaciones sin añadir peso significativo; el runtime ONNX es multiplataforma.
+- Accesibilidad y lectura de texto en voz alta: con 24 kHz mono y control de velocidad y tono, sirve para leer artículos o mensajes en mezcla de inglés y malayo.
+- Generación de audio para vídeos y contenidos sociales: al ser un modelo de 1 MB y ejecutable en CPU, se puede integrar en pipelines de edición automática en servidores sin GPU, con una velocidad de 15x tiempo real en un Ryzen 7 7730U.
+- Evaluación e investigación en TTS ultracomprimido: sirve como referencia reproducible para estudiar cuantización a 4 y 8 bits en modelos de voz, dado que la model card publica métricas detalladas y comparativas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card y se evaluaron sobre 90 líneas no usadas en entrenamiento (20 de inglés local, 20 de malayo, 20 de mandarín, 15 de inglés + malayo y 15 de mandarín + inglés):
+Resultados publicados en la model card sobre 90 líneas no vistas en entrenamiento (20 inglés local, 20 malayo, 20 mandarín, 15 inglés + malayo, 15 mandarín + inglés):
 
-| Metrica | 1 MB Fast 0.2 | 1 MB v0.2 (este) | 9 MB v0.1 | 1 MB v0.1 |
+| Métrica | 1 MB Fast 0.2 | 1 MB v0.2 | 9 MB v0.1 | 1 MB v0.1 |
 |---|---|---|---|---|
 | UTMOS22 (naturalidad, 1-5) | 3,31 | 3,31 | 3,33 | 2,60 |
-| Error de carácter por reconocimiento, media | 6,9 % | 7,2 % | 6,9 % | 9,1 % |
-| Solo líneas en mandarín, error de carácter | 16,5 % | 17,5 % | 12,9 % | 15,6 % |
-| Solo líneas mandarín + inglés, error de carácter | 7,3 % | 7,3 % | 12,1 % | 16,3 % |
-| Tamano de fichero | 992 KB | 985 KB | 9,3 MB | 986 KB |
+| Error de caracteres ASR, media | 6,9 % | 7,2 % | 6,9 % | 9,1 % |
+| Solo mandarín, error de caracteres | 16,5 % | 17,5 % | 12,9 % | 15,6 % |
+| Mandarín + inglés, error de caracteres | 7,3 % | 7,3 % | 12,1 % | 16,3 % |
+| Tamaño de archivo | 992 KB | 985 KB | 9,3 MB | 986 KB |
 | Velocidad, 1 hilo de CPU (Ryzen 7 7730U) | 35x tiempo real | 15x | 12x | 16x |
 
-En una comprobación adicional con 28 líneas no vistas, el error medio de carácter fue de 14,6 % para Fast 0.2 y 13,4 % para el 9 MB en 14 líneas de mandarín + malayo, y de 16,6 % para Fast 0.2 y 12,5 % para el 9 MB en 14 líneas con los tres idiomas en una misma frase.
+Prueba adicional sobre 28 líneas no vistas (error de caracteres medio): mandarín + malayo (14 líneas) 14,6 % para Fast 0.2 y 13,4 % para el 9 MB; tres idiomas en una línea (14 líneas) 16,6 % para Fast 0.2 y 12,5 % para el 9 MB.
 
-Según la model card, UTMOS mide calidad de sonido, no acento; el 9 MB se midió sin su filtro de tono opcional; las puntuaciones dependen de las líneas de prueba y solo deben compararse dentro de esta tabla; y la velocidad en navegador no se ha medido. La velocidad se midió con otros programas en ejecución, por lo que se espera algo superior en un equipo en reposo.
+Nota: UTMOS mide calidad de sonido, no acento. El 9 MB se midió sin su filtro de tono opcional. Las puntuaciones dependen de las líneas de prueba, por lo que solo son comparables dentro de esta tabla. La velocidad en navegador no se ha medido.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU, sin necesidad de GPU; este es el modo de ejecución previsto por el autor.
-- Tamaño en disco y en memoria: fichero de 985 KB, descomprimido en memoria a 8 y 4 bits de pesos (del orden de 2 a 3 MB aproximadamente, cifra no publicada).
-- GPU recomendada: no aplica. Se puede ejecutar en cualquier GPU con ONNX Runtime, pero el modelo está optimizado para CPU.
-- Cabe en cualquier GPU de consumo, en Raspberry Pi y en entornos de contenedor muy ligeros.
-- Despliegue: ONNX Runtime (librería declarada `onnxruntime`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un TTS).
-- Velocidad medida: 15x tiempo real en un hilo de un Ryzen 7 7730U; la variante 1 MB Fast 0.2 alcanza 35x en la misma máquina.
-- Latencia en navegador: no medida.
+- VRAM: no requiere GPU; el modelo ocupa 985 KB en disco y su grafo ONNX se ejecuta en CPU con ONNX Runtime.
+- GPU recomendadas: no aplica; cualquier CPU sirve. No se han reportado requisitos de GPU.
+- Consumer GPU: no es necesario, y no se han publicado datos de rendimiento en GPU.
+- Despliegue: ONNX Runtime (Python), con dependencias `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba` y `pypinyin`. No se mencionan integraciones con vLLM, llama.cpp o Ollama (no son aplicables a un modelo TTS).
+- Latencia y throughput: 15x tiempo real en 1 hilo de CPU (Ryzen 7 7730U) para v0.2; 35x para la variante Fast 0.2; 12x para el 9 MB v0.1. Medido con otros programas en ejecución, por lo que se espera mejor rendimiento en un equipo en reposo.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa externa dentro de la información proporcionada. La comparación relevante es con las variantes del mismo autor, todas con la misma voz masculina malasia:
+| Modelo | Tamaño | Idiomas | UTMOS22 | Error de caracteres medio | Velocidad (1 hilo CPU) | Licencia |
+|---|---|---|---|---|---|---|
+| 1 MB v0.2 (este) | 985 KB | en, ms, zh | 3,31 | 7,2 % | 15x | Apache-2.0 |
+| 1 MB Fast 0.2 | 992 KB | en, ms, zh | 3,31 | 6,9 % | 35x | Apache-2.0 (mismo repositorio de autor) |
+| 9 MB v0.1 | 9,3 MB | en, ms, zh | 3,33 | 6,9 % | 12x | Apache-2.0 (mismo autor) |
+| 1 MB v0.1 | 986 KB | en, ms, zh | 2,60 | 9,1 % | 16x | Apache-2.0 (mismo autor) |
 
-| Modelo | Parametros | Contexto | Calidad / velocidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 1 MB v0.2 (este) | ~1,09 M | No aplica | UTMOS 3,31; 15x TTR en 1 hilo; 985 KB | Apache-2.0 | Hugging Face, ONNX |
-| 1 MB Fast 0.2 | No disponible (1 MB) | No aplica | UTMOS 3,31; 35x TTR en 1 hilo; 992 KB | No disponible en esta ficha | Hugging Face |
-| 9 MB Yogesh v0.1 | 9 MB (pesos) | No aplica | UTMOS 3,33; 12x TTR en 1 hilo; 9,3 MB | No disponible en esta ficha | Hugging Face |
-| 1 MB v0.1 | ~1 MB | No aplica | UTMOS 2,60; 16x TTR en 1 hilo; 986 KB | No disponible en esta ficha | Hugging Face |
-
-Frente a otros TTS como Kokoro (mismo vocabulario de entrada) no hay datos comparativos en la información disponible.
+No se dispone de comparativas con modelos TTS de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las líneas solo en mandarín tienen más errores de reconocimiento que el modelo de 9 MB (17,5 % frente a 12,9 % de error de carácter).
-- Una única palabra en malayo dentro de una frase en mandarín puede resultar poco clara.
+- Las líneas solo en mandarín tienen más errores de reconocimiento que el modelo de 9 MB (17,5 % frente a 12,9 %).
+- Una palabra suelta en malayo dentro de una frase en mandarín puede resultar poco clara.
 - No soporta tamil.
-- Alguna jerga puede pronunciarse de forma incorrecta.
-- UTMOS mide calidad de sonido, no acento ni adecuación lingüística; las puntuaciones dependen de las líneas de prueba y no son comparables con tablas externas.
-- La velocidad medida corresponde a un solo hilo de un Ryzen 7 7730U con carga de otros procesos; no se ha medido en navegador.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, la model card remite a `LICENSE` y `NOTICE` del repositorio GitHub para los términos completos y créditos, y exceptúa los casos en que una licencia upstream esté declarada en el frontmatter.
-- No se publican datos sobre sesgos de género o etnia de la voz, ni evaluaciones de robustez ante texto fuera de dominio.
+- Algunas expresiones coloquiales pueden pronunciarse de forma incorrecta.
+- UTMOS mide calidad de sonido, no acento; las puntuaciones solo son comparables dentro de la tabla publicada.
+- No se ha medido el rendimiento en navegador.
+- No hay contexto de texto largo ni gestión de conversaciones: es un modelo TTS por frase.
+- Licencia Apache-2.0 (uso comercial y no comercial permitido), con la salvedad de las licencias de componentes upstream declaradas en la model card; los términos completos están en el repositorio de GitHub del proyecto (`LICENSE` y `NOTICE`).
+- El modelo se entrega "AS IS", sin garantía de ningún tipo ni responsabilidad por parte de Suarify.
+- El repositorio tiene 0 descargas y 1 like en el momento de redactar la ficha; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-1mb-v0.2
-- Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Variante 9 MB Yogesh v0.1: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-9mb-v0.1
+- Modelo de referencia 9 MB Yogesh: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-9mb-v0.1
 - Variante 1 MB Fast 0.2: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-1mb-fast-0.2
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-1mb-v0.2/resolve/main/samples/01.wav (del 01 al 10 en la misma ruta)
+- Repositorio GitHub: https://github.com/suarify/kuih-tts
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-1mb-v0.2/resolve/main/samples/01.wav (y `02.wav` a `10.wav` en la misma ruta)

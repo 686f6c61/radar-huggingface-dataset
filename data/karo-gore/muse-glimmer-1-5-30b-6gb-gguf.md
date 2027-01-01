@@ -1,107 +1,93 @@
 # Karo-Gore/Muse-Glimmer-1.5-30B-6GB-GGUF
 
 ## Resumen
+Karo Glimmer 30B es una cuantización agresiva (formato propietario de baja precisión, etiquetado como "1-bit") del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por el desarrollador Karo-Gore (autor del agente de código KaroX). El objetivo es ejecutar un modelo de unos 30.000 millones de parámetros con visión y una ventana de 200.000 tokens dentro de 6 GB de VRAM, es decir, en tarjetas de 8 GB como la GeForce GTX 1080.
 
-Karo-Gore/Muse-Glimmer-1.5-30B-6GB-GGUF es una cuantizacion extrema en 1 bit de Muse Glimmer 1.5 30B, el modelo multimodal (image-text-to-text) de meta-models con 30.000 millones de parametros. El proyecto, desarrollado por el autor del agente de codigo KaroX y sin afiliacion con los autores del modelo original, comprime el modelo a un unico archivo GGUF de aproximadamente 5,1 GB (frente a los 15,7 GB de la version INT4 oficial), con el objetivo de que pesos, vision, tabla de tokens y hasta 200.000 tokens de contexto queden en la memoria de video de tarjetas de 8 GB.
+El paquete incluye pesos (unos 5,1 GB, frente a los 15,7 GB de la versión INT4 oficial), el codificador de visión y los buffers de contexto, todo residente en memoria de vídeo sin descarga de capas a RAM ni disco. No obstante, requiere un runtime propio, una bifurcación modificada de llama.cpp distribuida solo como binarios para Windows y sin código fuente.
 
-La relevancia actual radica en su postura: el autor prioriza el rendimiento medido sobre la promesa publica, y retrasa la publicacion de pesos y runtime hasta validar el comportamiento en tarjetas de consumo reales (GeForce GTX 1080 bajo Windows 11, con pico de 6168 MiB y 14,8-17 tokens/s de escritura; Tesla T4 con 6129 MiB y 13-14 tokens/s). El paquete sacrifica conocimiento y recuperacion de hechos en contextos muy largos a cambio de reducir el tamano a un tercio del INT4, y su autor recomienda explicitamente usar el INT4 oficial si se dispone de 16 GB de VRAM o mas.
+Es relevante porque demuestra la viabilidad de inferencia local multimodal con contexto muy largo en hardware de consumo antiguo (la GTX 1080 es de 2016), a costa de una pérdida medible de conocimiento y de recuperación de hechos en textos largos. El proyecto está en desarrollo activo (versión v13, 31 de diciembre de 2026) y solo se ha verificado en GTX 1080 bajo Windows.
 
-En el momento del registro, el repositorio figura con 0 descargas, 1 like, un tamano de repo de 0,0 GB y un aviso de la model card en el que se indica que los pesos y el codigo del runtime aun no se han publicado. Se trata, por tanto, de una ficha sobre un proyecto en fase de validacion que publica resultados de pruebas antes que los artefactos ejecutables.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Muse Glimmer 1.5 30B, de tipo transformer multimodal no detallado en la informacion) |
-| Parametros totales | 30B (segun nombre y base_model) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 200.000 tokens (segun model card: ventana de 200k dentro del presupuesto de memoria) |
-| Tipos de cuantizacion | 1-bit GGUF (formato personalizado low-bit, calibrado contra el modelo original; INT4 oficial como referencia de 15,7 GB) |
-| Idiomas soportados | Ingles, rusos (en, ru) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; runtime tipo llama.cpp) |
+| Parámetros totales | no disponible (el ID y el nombre del modelo indican 30B; dato no verificado en la model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 200.000 tokens (configuraciones de inicio de 32k y 200k) |
+| Tipos de cuantización | formato propietario de baja precisión ("1-bit" según tags; 5,1 GB frente a 15,7 GB de INT4) |
+| Idiomas soportados | inglés y ruso (en, ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado a 1 bit; runtime propietario en desarrollo con soporte Vulkan) |
+| Formato de pesos | formato GGUF propio, incompatible con llama.cpp estándar, Ollama y LM Studio |
 
 ## Arquitectura y entrenamiento
+El modelo base es meta-models/Muse-Glimmer-1.5-30B, un modelo de pipeline image-text-to-text con licencia Apache 2.0. Karo-Gore no ha publicado detalles de la arquitectura interna ni del entrenamiento del modelo original en la model card disponible.
 
-El modelo base declarado es meta-models/Muse-Glimmer-1.5-30B, con pipeline image-text-to-text, y esta cuantizacion aplica una compresion a 1 bit mediante un formato low-bit personalizado junto con un paso de calibracion contra el modelo original. La model card detalla el mapa de memoria del presupuesto de 6 GB: 4872 MiB para pesos, 92 MiB para "correccion", 373 MiB para vision, 792 MiB para contexto y buffers, y 15 MiB libres. Asimismo, menciona un "context cache comprimido" que se usa en el paquete, mientras que las mediciones de tasks se realizaron con cache de contexto sin comprimir.
-
-No se documentan en la informacion disponible los datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) ni innovaciones de arquitectura mas alla de las copias de seguridad low-bit. La unica innovacion destacada por el autor es el propio esquema de cuantizacion low-bit con correccion residual, que acompana el objetivo de encajar pesos, vision, tabla de tokens y contexto en 6 GB sin offload a RAM o disco y sin recortar idiomas ni tokens.
+La contribución del autor consiste en una cuantización calibrada contra el modelo original hacia un formato de baja precisión propio, acompañada de un runtime derivado de llama.cpp con optimizaciones de decodificación (el registro menciona generación anticipada de pasajes repetidos, que eleva la velocidad de edición de archivos a unos 52 tokens/s frente a 30-33 en escritura libre). La calibración usó preguntas de conjuntos públicos de entrenamiento de tipos similares (por ejemplo, la partición de entrenamiento de MATH), eliminando toda pregunta que compartiera ocho palabras consecutivas con las tareas de evaluación. El proyecto evoluciona por versiones: la v10 mejoró matemáticas de competición (106 a 122 de 140), la v12.2 sustituyó el runtime (escritura de 17 a 30 y lectura de 51 a 164 tokens/s) y la v13 reintrenó una parte de los pesos para acercar las salidas al original.
 
 ## Capacidades
-
-- Generacion de texto multimodal a partir de imagen y texto (pipeline image-text-to-text: descripcion de imagenes, respuesta a preguntas visuales).
-- Razonamiento y resolucion de problemas en contextos largos: ventana movil de hasta 200.000 tokens (con advertencia de perdida de fidelidad en recuperacion de hechos).
-- Matematicas y razonamiento numerico: el autor reporta mejoras en matematicas de competicion entre versiones de la cuantizacion (v10: 122 de 140 en tareas de MATH-500 niveles 3 a 5).
-- Generacion de codigo: el conjunto de pruebas incluye 164 tareas de HumanEval compatibles con este tipo de modelo.
-- Instrucciones: 120 tareas de tipo IFEval (seguimiento de instrucciones) en el conjunto de pruebas del paquete.
-- Multilingue limitado a ingles y ruso, incluyendo tareas tipo MGSM en ruso (100 tareas).
-- Modo de razonamiento con limite de 3000 tokens de "pensamiento" en las evaluaciones (etiquetas think segun la nomenclatura estandar).
-- Funcionamiento offline en tarjetas de 8 GB de generaciones antiguas mediante Vulkan.
-- Capacidades de tool calling, agentes y multi-step reasoning: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento, con modo de razonamiento (etiquetas think) que el autor trunca a 3.000 tokens en sus mediciones.
+- Comprensión de imágenes: pipeline image-text-to-text con el codificador de visión cargado íntegramente en VRAM.
+- Contexto largo de hasta 200.000 tokens, con las salvedades de recuperación de hechos descritas más abajo.
+- Matemáticas: aritmética y matemáticas de competición (niveles 3 a 5 de MATH-500).
+- Generación de código (HumanEval) e instrucciones complejas (IFEval).
+- Multilingüismo limitado a inglés y ruso (incluye evaluación de matemáticas en ruso, MGSM).
+- Sin soporte documentado de tool calling, function calling ni uso como agente.
 
 ## Casos de uso
-
-- Asistencia multimodal local en equipos con 8 GB de VRAM: el paquete mantiene pesos, codificador visual y 200.000 tokens de contexto dentro de los 6 nhất GB (6129 MiB medidos en Tesla T4), permitiendo analisis de imagenes y redaccion en maquinas de escritorio sin GPU moderna.
-- Prototipado de agentes de codigo en local: el autor de KaroX (agente de codigo open source para terminal) planea ejecutarlo sobre este modelo; el modelo incluye tareas de HumanEval y limite de razonamiento, adecuado para asistencia de programacion en entornos aislados.
-- Procesamiento de documentos largos con imagenes: ventana de 200.000 tokens y soporte image-text-to-text facilitan resumir facturas, informes o articulos escaneados; no obstante, la baja recuperacion de hechos en textos muy largos (32 % frente a 73 % del INT4) lo descarta para extraccion critica.
-- Comprobacion de robustez y cuantizacion en investigacion: el conjunto de 892 tareas fijas (GSM8K 60, MATH-500 140, MGSM ruso 100, HumanEval 164, MMLU-Pro 308, IFEval 120) sirve como banco de pruebas reproducible para estudiar el efecto de cuantizacion 1 bit en modelos de 30B.
-- Razonamiento matematico en contextos educativos: la cuantizacion se optimizo hasta resolver 122 de 140 tareas de matematicas de competicion (v10), util para tutoria con problemas simbolicos sin conexion.
-- Generacion de texto rapida en GPU de 2016: 14,8-17 tokens/s en GTX 1080 bajo Windows 11 hacen viable la redaccion interactiva en hardware no soportado por las versiones INT4 o de mayor tamano.
-- Evaluacion de formatos GGUF alternativos en pipelines de despliegue: permite comparar 1 bit con INT4 (833 tareas resueltas) en el mismo conjunto de pruebas antes de decidir arquitectura de produccion.
+- Inferencia local en GPU de gama media o antigua: usuarios con tarjetas de 8 GB (por ejemplo, GTX 1080) pueden ejecutar un modelo multimodal de 30B sin cuantización externa ni descarga de capas a RAM, siempre que acepten el runtime propietario en Windows.
+- Asistente de código local: con unos 30 tokens/s en escritura y 52 en edición repetitiva a 6.135 MiB, es viable para completado y edición de archivos en un entorno de escritorio sin conexión a la nube.
+- Análisis de documentos e imágenes en local: el codificador de visión y el contexto de 200k permiten procesar capturas, diagramas y textos extensos en una sola máquina, aunque la precisión en búsquedas exactas dentro de textos muy largos es baja (32 % frente al 73 % de INT4).
+- Experimento académico sobre cuantización extrema: la model card documenta metodología de calibración, métricas de memoria y diferencias frente a INT4, lo que lo convierte en material de estudio sobre el compromiso entre tamaño y conocimiento (208 de 281 preguntas de MMLU-Pro frente a 244 en INT4).
+- Evaluación comparativa de hardware: el script `test.bat` y el fichero `result.txt` permiten generar informes reproducibles de velocidad y memoria en distintas tarjetas, que el autor solicita.
+- Asistente multilingüe inglés-ruso en entornos aislados: el servidor escucha solo en localhost y no envía datos al exterior, un requisito habitual en entornos con datos sensibles o air-gapped.
+- Entrenamiento de flujos de trabajo con agentes de línea de comandos: el autor planea probar KaroX sobre este modelo, así que es un caso en exploración y no una capacidad verificada.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de un conjunto propio de 892 tareas (GSM8K 60, MATH-500 niveles 3-5 140, MGSM ruso 100, HumanEval 164, MMLU-Pro 308, IFEval 120), con prompts identicos y limite de 3000 tokens de razonamiento para el paquete 1-bit y el INT4 oficial. Se remarca que los datos provienen de un solo ejecucion, con error aleatorio en cifras individuales, y que la cuantizacion se calibro con conjuntos publicos de entrenamiento (por ejemplo, particion de entrenamiento de MATH) eliminando coincidencias de ocho palabras con las pruebas.
+Resultados declarados por el autor sobre 706 tareas fijas (GSM8K 55, MATH-500 niveles 3 a 5 36, MGSM ruso 88, HumanEval 143, MMLU-Pro 281, IFEval 103), versión v13 frente a INT4 oficial:
 
-| Metrica | Paquete 1-bit (Karo Glimmer) | INT4 oficial (referencia) |
-|---|---|---|
-| Tareas resueltas (v10, 892) | 718 / 892 | 833 / 892 |
-| Conocimiento (MMLU-Pro, 308) | 198 | 265 |
-| Matematicas de competicion (MATH-500, 140) | 122 (v10; 106 en v7) | No disponible |
-| Hechos en textos largos (v7, 280) | 32 % | 73 % |
-| Escritura en GTX 1080 (Windows 11) | 14,8-17,0 tokens/s | No disponible |
-| Escritura en Tesla T4 (Vulkan) | 13-14 tokens/s | No disponible |
-| Velocidad de lectura | 51 tokens/s sobre un texto de 7.500 tokens | No disponible |
-| Memoria pico | 6168 MiB (GTX 1080); 6129 MiB (T4) | No disponible |
+| Métrica | Karo Glimmer v13 (6 GB) | INT4 oficial | Nota |
+|---|---:|---:|---|
+| Tareas resueltas (total) | 601 de 706 | 656 de 706 | Prompts idénticos |
+| Conocimiento (MMLU-Pro) | 208 de 281 | 244 de 281 | Mayor brecha |
+| Recuperación de hechos en textos muy largos | 32 % | 73 % | 280 preguntas, versión 7 |
+| Memoria pico de VRAM | 6.135 MiB | no disponible (15,7 GB de archivo) | GTX 1080, Windows 11 |
+| Escritura | 30,1-33,4 tokens/s | no disponible | 51,8 tokens/s en edición de archivos |
+| Lectura | 138 tokens/s (174 en otra ejecución) | no disponible | Texto de 7.500 tokens, GPU en caliente |
 
-Evolucion versionada: v7 (700/892, primer paquete completo dentro de 6 GB); v10 (718/892, matematicas 106->122 sobre 140); v11 (parcial: 321/398, salidas 5 % mas cercanas al original); v11b (sin medir, salidas 2 % mas cercanas, primer ejecucion en GTX 1080).
+Advertencias metodológicas del propio autor: la comparación no es exacta (el proyecto detiene el razonamiento a 3.000 tokens y muestrea respuestas; INT4 usa decodificación greedy sin detener el razonamiento), hubo una sola ejecución por tarea y los números individuales llevan error aleatorio. El llenado completo de la ventana de 200k tarda 20 minutos o más.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 6129 MiB en Tesla T4 (Linux, con contexto de 200k y vision) y 6168 MiB de pico en GeForce GTX 1080 (Windows 11); el objetivo de diseno era 6144 MiB y existe un plan de cerrar la brecha en Windows tambien.
-- GPU recomendadas: GeForce GTX 1080 (reportado) y Tesla T4 (reportado); el autor recomienda el INT4 oficial si se dispone de 16 GB de VRAM o mas.
-- Cabida en consumidor: disenado para tarjetas de 8 GB; puntualiza que Windows suma 462 MiB de memoria de sistema compartida.
-- Opciones de despliegue: runtime propio con backend Vulkan, sin cuando ni codigo fuente publicado aun; GGUF como formato de archivo, pero no se documenta compatibilidad con llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: 14,8-17,0 tokens/s de escritura en GTX 1080 y 13-14 en T4; 51 tokens/s de lectura en un texto de 7.500 tokens; llenar la ventana completa de 200k requeriria mas de una hora.
-- Advertencia practica: con los pesos sin publicar, la memoria y el rendimiento solo pueden verificarse cuando el autor libere runtime y archivos.
+- Requisito mínimo verificado: GPU con 8 GB de VRAM y unos 6,1 GB libres, más 6 GB de disco y Windows 10 u 11.
+- Consumo real medido: pico de 6.135 MiB (objetivo < 6.144 MiB) en una GeForce GTX 1080, más 129 MiB de memoria de sistema compartida contabilizada por Windows.
+- El modelo base oficial INT4 está recomendado por el autor para GPUs de 16 GB o más.
+- VRAM estimada según otras cuantizaciones del mismo modelo: no disponible.
+- Despliegue: solo el paquete `windows/` del repositorio (binarios de llama.cpp modificado sin código fuente, `tune.bat`, `start-32k.bat`, `start-200k.bat`). No funciona con llama.cpp estándar, Ollama, LM Studio ni vLLM hasta donde indica la documentación.
+- Latencia y throughput medidos: 30,1-33,4 tokens/s en escritura, 51,8 en edición con repetición, 138-174 tokens/s de lectura y más de 20 minutos para llenar la ventana de 200k.
+- Radeon, Intel y Linux figuran como no comprobados o pendientes en la hoja de ruta.
 
 ## Comparativa con modelos similares
 
-No hay datos fiables sobre alternativas de 1 bit para modelos multimodales de 30B en la informacion proporcionada. La comparacion directa posible es contra el propio INT4 oficial del base model:
-
-| Modelo | Parametros | Contexto | Tareas resueltas (892) | Conocimiento (MMLU-Pro) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Karo Glimmer 1.5 30B 6GB (1-bit) | 30B | 200k | 718 (v10) | 198 / 308 | Apache 2.0 | Anunciada; pesos y runtime pendientes |
-| Muse Glimmer 1.5 30B INT4 oficial | 30B | No disponible (intrinseco del modelo base) | 833 | 265 / 308 | Apache 2.0 | Publicado |
-| Alternativas 1-bit de terceros para modelos similares | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tamaño/VRAM | Contexto | Rendimiento (mismas 706 tareas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Karo Glimmer 30B v13 | 5,1 GB de archivo; 6.135 MiB de VRAM | 200.000 tokens | 601 de 706 | Apache 2.0 | Windows, solo runtime propio |
+| Muse Glimmer 1.5 30B INT4 oficial | 15,7 GB de archivo; requiere GPU de 16 GB o más | no disponible | 656 de 706 | Apache 2.0 | llama.cpp estándar y similares |
+| Muse Glimmer 1.5 30B FP original | no disponible | no disponible | no disponible | Apache 2.0 | formato estándar |
 
 ## Limitaciones y advertencias
-
-- Rendimiento degradado frente al INT4: 115 tareas menos resueltas (718 frente a 833 de 892); la mayor perdida se da en conocimiento (198 frente a 265).
-- Fidelidad de recuperacion en contextos largos muy baja: encuentra el 32 % de hechos en textos largos frente al 73 % del INT4 (v7, 280 tareas). La ventana de 200k funciona, pero el autor advierte de no confiar en ella para busquedas exactas.
-- Velocidad insuficiente para llenar la ventana: 51 tokens/s de lectura implica mas de una hora para 200k tokens; las escrituras en GTX 1080/T4 se mueven en 13-17 tokens/s.
-- Uso excedido del objetivo de memoria en Windows: 6168 MiB frente al objetivo de 6144; expresamente confirmado como paso pendiente.
-- Sin publicacion efectiva: el repositorio marca 0,0 GB de tamano, 0 descargas y la model card indica que pesos y runtime no estan lanzados; no se cumplen pruebas de reproducibilidad externa.
-- Compatibilidad de runtime restringida: solo Vulkan; Radeon bajo Windows aun no probada; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Conjunto de evaluacion parcialmente creado por el autor con 892 tareas y 3000 tokens de razonamiento; una sola ejecucion por prueba, con error aleatorio admitido; comparacion solo contra INT4 en las mismas condiciones.
-- Idiomas limitados a ingles y ruso; carencia documentada en el resto, incluido español.
-- Proyecto comunitario independiente, no afiliado ni respaldado por los autores del modelo original; licencia Apache 2.0 compatible con uso comercial del modelo base, pero el formato y runtime propios no tienen licencia publicada explicitamente.
-- Riesgo de alucinacion no cuantificado por el autor; la perdida de conocimiento sugiere mayor probabilidad de respuestas inventadas en dominios especializados.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Pérdida de conocimiento medible frente a INT4: 208 de 281 en MMLU-Pro frente a 244.
+- Recuperación de hechos en textos muy largos muy degradada: 32 % frente a 73 % en INT4. La ventana de 200k funciona, pero no es fiable para búsqueda exacta.
+- Solo funciona con los binarios propios del repositorio; no hay código fuente y los ejecutables no están firmados, por lo que Windows puede mostrar advertencias. Los checksums están en `SHA256.txt`.
+- Verificado únicamente en GeForce GTX 1080 bajo Windows 11; sin comprobar en Radeon, Intel ni Linux.
+- Idiomas limitados a inglés y ruso; cualquier otro idioma queda fuera de lo evaluado.
+- La comparación de benchmarks con INT4 no es exacta y se basa en una sola ejecución por tarea; el autor lo reconoce explícitamente.
+- La licencia Apache 2.0 se hereda del modelo base, pero el runtime y el formato de pesos modificados añaden dependencias prácticas más allá de la licencia (binarios de terceros sin fuente).
+- Las cifras de parámetros (30B) provienen del nombre y el ID del modelo; la model card indica que el recuento de parámetros no está verificado.
+- El llenado completo del contexto de 200k supera los 20 minutos, lo que limita su uso interactivo con documentos muy largos.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Karo-Gore/Muse-Glimmer-1.5-30B-6GB-GGUF
+- Carpeta de descarga para Windows: https://huggingface.co/Karo-Gore/Muse-Glimmer-1.5-30B-6GB-GGUF/tree/main/windows
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Agente KaroX (autor): https://github.com/kar0777/KaroX
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Proyecto KaroX: https://github.com/kar0777/KaroX

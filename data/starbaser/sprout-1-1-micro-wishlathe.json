@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "starbaser/Sprout-1.1-Micro-Wishlathe",
+  "slug": "starbaser-sprout-1-1-micro-wishlathe",
+  "author": "starbaser",
+  "url": "https://huggingface.co/starbaser/Sprout-1.1-Micro-Wishlathe",
+  "created_at": "2027-01-01T12:47:42.000Z",
+  "updated_at": "2027-01-01T13:12:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "interpretability",
+    "mechanistic-interpretability",
+    "gated-deltanet",
+    "hybrid",
+    "mha",
+    "privileged-basis",
+    "base-model",
+    "pretraining",
+    "pytorch",
+    "dclm",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/dclm_100BT-shuffled",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 43683433538,
+  "storage_human": "43.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "File Explorer in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/experience/fileexplorer/file-explorer-in-windows",
+      "snippet": "Find and open File Explorer in Windows, and customize Quick access by pinning and removing files and folders."
+    },
+    {
+      "title": "Automatic file download notifications in Windows",
+      "url": "https://support.microsoft.com/en-us/windows/experience/automatic-file-download-notifications-in-windows",
+      "snippet": "Learn how to manage automatic file downloads from your Windows apps when you use an online storage provider, such as …"
+    },
+    {
+      "title": "Explorateur de fichiers dans Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/fr-fr/windows/experience/fileexplorer/file-explorer-in-windows",
+      "snippet": "Recherchez et ouvrez l’Explorateur de fichiers dans Windows, puis personnalisez Accès rapide en épinglant et en supprimant des …"
+    }
+  ]
+}

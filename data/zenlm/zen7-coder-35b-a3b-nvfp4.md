@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Zen 7 Coder 35B-A3B · NVFP4 es un modelo especializado en programación e ingeniería de software, publicado por zenlm (con el respaldo de Hanzo AI y Zoo Labs Foundation). Forma parte de la familia Zen 7 y se distribuye como una versión cuantizada en NVFP4 (formato FP4 de 4 bits con escala de precisión bloqueo de NVIDIA) del modelo base `zenlm/zen7-35b-a3b-nvfp4`. La arquitectura es MoE (mixture of experts) de tipo Qwen4, con 35B de parámetros totales y 3B activos por token, lo que permite un coste de inferencia reducido pese al tamaño total.
+Zen 7 Coder 35B-A3B (NVFP4) es un modelo de mezcla de expertos (MoE) especializado en ingenieria de software y programacion agentica, desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation y publicado en Hugging Face bajo el identificador `zenlm/zen7-coder-35b-a3b-nvfp4`. Cuenta con 35.000 millones de parametros totales y 3.000 millones activos por token, y se deriva del modelo base `zenlm/zen7-35b-a3b-nvfp4` mediante la fusion de 57 tensores densos de especializacion sobre el backbone MoE compartido.
 
-El modelo emplea innovaciones de atención y recurrencia propias de la familia Zen 7, como gated-deltanet y QSA, e incorpora pesos de recurrencia adicionales. Soporta modalidad image-text-to-text, lo que lo hace adecuado para tareas de programación que incluyan capturas, diagramas o documentación visual. Su licencia Apache-2.0 permite uso comercial.
+La distribucion utiliza cuantizacion NVIDIA NVFP4 (FP4 de 4 bits) con 124.267 tensores repartidos en 7 shards, lo que reduce el peso de los ficheros a aproximadamente 46,9 GB frente al tamano del repositorio (212,8 GB, que incluye otras revisiones y artefactos). El pipeline declarado es `image-text-to-text`, lo que indica soporte multimodal de entrada imagen y texto, y la model card menciona compatibilidad con MCP (Model Context Protocol) y el motor de inferencia Hanzo Engine, ademas de vLLM.
 
-Es relevante ahora porque combina una ventana de contexto declarada de 1.048.576 posiciones con cuantización FP4 de vanguardia, algo poco común en modelos de código abierto para software engineering. Ahora bien, la model card advierte explícitamente de que el límite de posiciones no garantiza la calidad de recuperación a esa longitud, y que las certificaciones de formato emparejado y los benchmarks específicos de esta build NVFP4 no están verificados.
+Su relevancia radica en combinar un contexto maximo declarado de 1.048.576 posiciones con una huella de memoria reducida gracias a FP4, orientado a tareas de programacion, razonamiento multi-paso y flujos agenticos en entornos de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (mixture of experts) con atención gated-deltanet y QSA; pesos de recurrencia adicionales; 40 capas; `ple_layer_ids = [2]`; 8 expertos enrutados por token sobre 256 |
-| Parametros totales | 35B (según el sufijo 35b-a3b del nombre; recuento sin verificar por Hugging Face) |
-| Parametros activos | 3B (según el sufijo 35b-a3b; sin verificar) |
-| Longitud de contexto | 1.048.576 posiciones (configuración declarada; la model card advierte que el límite no implica calidad de recuperación) |
-| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits con cuantización por bloque, ModelOpt); la build NVFP4 es la publicada, y el tag `8-bit`/`modelopt` aparece en los metadatos |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (7 shards, índice con 124.267 nombres de tensor; 46.877.916.132 bytes de pesos + 24.549.824 bytes de pesos de recurrencia); archivo `zen7_loop_weights.safetensors` |
+| Arquitectura | MoE hibrida (40 capas, 256 expertos enrutados, 8 activos por token, `ple_layer_ids = [2]`) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 1.048.576 posiciones maximas (segun `config.json`) |
+| Tipos de cuantizacion | NVFP4 (FP4, 4 bits); la model card tambien etiqueta el modelo como 8-bit/modelopt |
+| Idiomas soportados | Ingles (`en`) y multilingue (etiqueta generica `multilingual`; sin lista detallada) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (7 shards, 124.267 tensores, 46.877.916.132 bytes) + pesos de recurrencia en `extras/zen7_loop_weights.safetensors` (24.549.824 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la configuración Qwen4 MoE: 40 capas, 256 expertos enrutados con 8 activos por token, `ple_layer_ids = [2]` y una ventana declarada de 1.048.576 posiciones. La atención incorpora mecanismos de la familia Zen 7, en concreto gated-deltanet (una variante de atención recurrente/lineal tipo delta net con compuertas) y QSA, además de pesos de recurrencia adicionales almacenados en un safetensors aparte (24.549.824 bytes). El empaquetado registra 57 tensores fusionados en el paquete especializado de Coder.
+El modelo emplea una arquitectura MoE hibrida de 40 capas con 256 expertos enrutados y 8 activos por token, lo que da lugar a una relacion de activacion aproximada de 3B parametros activos sobre 35B totales. La configuracion incluye `ple_layer_ids = [2]`, un mecanismo de embeddings posicionales por capa, y pesos de recurrencia complementarios (`zen7_loop_weights.safetensors`) que apuntan a un componente recurrente o de bucle junto al transformer. El especialista coder se obtiene fusionando 57 tensores densos de especializacion sobre el backbone MoE compartido de Zen 7.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o fine-tuning de instrucciones. La model card no documenta el proceso de entrenamiento ni metodologías de alineación. Tampoco hay evidencia de que las técnicas de decodificación especulativa estén habilitadas por defecto. La cuantización a NVFP4 se realizó presumiblemente con NVIDIA ModelOpt (el tag `modelopt` aparece en metadatos), pero la model card no descrive el pipeline de cuantización.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se detalla la innovacion arquitectonica del componente recurrente mas alla de la existencia de los pesos complementarios y de las referencias a diagnosticos `Cl(4,1)` y Cayley-Dickson en el Satori Witness Explorer.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en tareas de programación e ingeniería de software.
-- Generación, explicación, revisión y corrección de código (tags `coding`, `software-engineering`).
-- Modalidad image-text-to-text: puede procesar imágenes junto con texto (útil para capturas de pantalla, diagramas o documentación visual de software).
-- Soporte de conversación multi-turno (`conversational`).
-- Capacidad multilingüe limitada al inglés (`en`).
-- No se documenta tool calling, function calling, modo thinking/razonamiento extendido, audio ni visión más allá del pipeline image-text-to-text.
+- Generacion de texto y razonamiento en tareas de ingenieria de software y programacion (etiquetas `coding`, `software-engineering`).
+- Razonamiento multi-paso y flujos agenticos orientados a desarrollo.
+- Soporte de MCP (Model Context Protocol) para integracion con herramientas y servidores externos.
+- Entrada multimodal imagen-texto segun `pipeline_tag: image-text-to-text`.
+- Capacidad conversacional multi-turno (`conversational`).
+- Contexto largo de hasta 1.048.576 posiciones teoricas, adecuado para repositorios y documentos extensos.
+- Capacidades multilingues declaradas de forma generica; el unico idioma explicitamente listado es el ingles.
+- Uso de pesos cuantizados NVFP4 para despliegue con menor huella de memoria.
 
 ## Casos de uso
 
-- Asistente de código en el IDE: el modelo puede generar y autocompletar código en contexto largo (hasta 1.048.576 posiciones declaradas) para repositorios completos, al estar especializado en programación.
-- Revisión automática de pull requests: con contexto amplio, puede leer múltiples ficheros de un cambio y comentar bugs, estilo o riesgos de seguridad en un solo pase.
-- Explicación de capturas y diagramas: gracias al pipeline image-text-to-text, puede interpretar diagramas de arquitectura o pantallazos de errores y proponer correcciones.
-- Generación de tests y documentación técnica: a partir de código fuente y descripciones en inglés, puede producir suites de pruebas unitarias y documentación.
-- Migración y refactorización de código legacy: su ventana de contexto permite cargar módulos completos y reescribirlos manteniendo coherencia.
-- Despliegue en entornos con restricción de memoria: al activar solo 3B parámetros por token y estar cuantizado a FP4, puede servir a mayor throughput en GPU de gama alta y consumer de gama alta que un modelo denso de 35B.
-- Asistente de preguntas sobre bases de código internas: con indexado y prompts de contexto largos, puede responder preguntas sobre un monorrepo.
+- Asistente de programacion en IDE: el modelo puede completar y revisar codigo con hasta 1.048.576 posiciones de contexto, lo que permite incorporar repositorios completos o multiples ficheros en la ventana para tareas de refactorizacion.
+- Agente autonomo de CI/CD: con soporte de MCP puede invocar herramientas de compilacion, pruebas y control de versiones para ejecutar bucles de correccion guiados por resultados.
+- Generacion y migracion de codigo en produccion: la combinacion de 3B parametros activos por token y cuantizacion NVFP4 reduce el coste por token en pipelines de generacion masiva de codigo.
+- Revision de codigo y deteccion de defectos: el contexto largo permite analizar pull requests extensos y comparar contra el historial del repositorio.
+- Agentes de razonamiento multi-paso para tareas de software engineering (planificacion, descomposicion de tareas, ejecucion).
+- Procesamiento de capturas de pantalla o diagramas en flujos de desarrollo, gracias al soporte `image-text-to-text` (por ejemplo, interpretar una captura de error o un diagrama de arquitectura junto a codigo).
+- Documentacion tecnica automatizada a partir de codigo fuente y repositorios dentro del contexto disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los informes de cualificación de infraestructura (Metal y ROCm) no establecen un benchmark para esta build NVFP4 concreta, y que la certificación de formato emparejado permanece sin verificar.
+La model card remite a `zenlm.io/benchmarks` (HIP-0311 SEI v1.0 y RSI Bench) y a `proofs.hanzo.ai`, pero no incluye los valores numericos en la informacion proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización NVFP4 (4 bits por peso), los pesos de 35B ocupan del orden de 17-20 GB (sin contar overhead de KV cache ni runtime). No se proporciona una cifra oficial verificada.
-- GPU recomendadas: GPUs con soporte nativo de NVFP4 (arquitecturas NVIDIA Blackwell, como B100/B200/RTX 50) ofrecen el máximo rendimiento. GPUs Hopper (H100/H200) y Ada (RTX 4090/6000 Ada) pueden servir el modelo con kernels de cuantización compatibles, aunque con menor eficiencia.
-- Cabe en consumer GPU de gama alta: RTX 4090 (24 GB) o RTX 5090 si el runtime NVFP4 está disponible. En GPUs de 16 GB puede ser ajustado; en 8-12 GB probablemente no sin técnica de offload adicional.
-- Opciones de despliegue: `transformers` (biblioteca declarada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para esta build NVFP4. El informe de infraestructura cita MLX 8-bit (Metal) y ROCm, pero sin certificar esta build.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos en NVFP4 ocupan aproximadamente 46,9 GB (46.902.465.956 bytes entre modelo y pesos complementarios), por lo que se recomienda un minimo de ~48 GB de memoria para cargar solo los pesos, con margen adicional para cache KV y activaciones dada la ventana de contexto maxima de 1.048.576 posiciones.
+- GPU recomendadas: NVIDIA Blackwell (generacion B200 o equivalente) es el objetivo natural para NVFP4; GPUs de 48-80 GB como A100 80GB, H100 80GB o H200 pueden alojar los pesos si el backend soporta la cuantizacion.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB (RTX 4090) por el tamano de los pesos; solo seria viable con estrategias de descarga/offload parcial.
+- Opciones de despliegue explicitamente citadas: Hanzo Engine (`hanzo-engine serve -m zenlm/zen7-coder-35b-a3b-nvfp4 --port 36905`) y vLLM (`vllm serve zenlm/zen7-coder-35b-a3b-nvfp4 --trust-remote-code`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Zen 7 Coder 35B-A3B · NVFP4 | 35B totales / 3B activos | 1.048.576 (declarado) | Apache-2.0 | Cuantizado NVFP4, modalidad image-text-to-text, especializado en código |
-| Qwen2.5-Coder-32B | 32B densos | 32.768 | Apache-2.0 | Denso, sin MoE, ampliamente soportado (vLLM, llama.cpp) |
-| DeepSeek-Coder-V2-Lite | 16B totales / 2.4B activos | 128.000 | MIT (código) | MoE, contexto 128K, sin cuantización FP4 oficial |
-| Qwen3-Coder (familia) | variable (30B-A3B y otros) | hasta 256.000 | Apache-2.0 | MoE con 3B activos, amplio soporte de runtime |
-
-La ventaja diferencial de este modelo frente a los anteriores es la combinación de ventana de contexto declarada de 1M, cuantización NVFP4 y pipeline image-text-to-text. La desventaja principal es la falta de benchmarks publicados y de certificación de la build cuantizada.
+| Modelo | Parametros | Activos | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Zen 7 Coder 35B-A3B NVFP4 | 35B | 3B | 1.048.576 | Apache 2.0 | Ficha actual; cuantizacion NVFP4; fuente de benchmarks no incluida |
+| Zen 7 35B-A3B NVFP4 (`zenlm/zen7-35b-a3b-nvfp4`) | 35B | 3B | no disponible | no disponible en la informacion | Modelo base del que deriva el coder |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han aportado modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenar principalmente en inglés, es esperable sesgo hacia contenido técnico en inglés.
-- Riesgo de alucinación: el límite de contexto de 1.048.576 posiciones declarado no garantiza la calidad de recuperación sobre esa longitud; la model card lo advierte de forma explícita. En tareas de código esto puede manifestarse como referencias a APIs inexistentes.
-- Limitaciones de idioma: solo inglés (`en`) según los metadatos; el soporte multilingüe no está verificado.
-- Licencia: Apache-2.0, que permite uso comercial, pero se debe revisar el fichero `NOTICE` para atribuciones adicionales.
-- Caveats de producción: el manifiesto de release (`zen_release_manifest.json`) contiene checksums de `config.json` que no coinciden con los archivos actuales, lo que impide vincular los ficheros publicados a esa etiqueta de release. La certificación de formato emparejado (paired-format) permanece sin verificar. Los informes de infraestructura Metal y ROCm no cubren esta build NVFP4.
-- Requiere verificar la integridad descargando y ejecutando `shasum -a 256 -c SHA256SUMS`; se recomienda fijar `--revision` a un commit concreto.
-- Es un modelo cuantizado NVFP4: la pérdida de calidad respecto al modelo base no está medida ni documentada.
+- No se han publicado datos de sesgos conocidos en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo de generacion de texto y codigo, requiere verificacion en produccion.
+- Idiomas: la unica lengua explicitamente listada es el ingles; la etiqueta `multilingual` no detalla cobertura real ni calidad por idioma.
+- La cuantizacion NVFP4 (4 bits) puede degradar la precision en tareas sensibles frente a pesos de mayor precision; conviene validar el rendimiento real por tarea.
+- La arquitectura es hibrida con pesos de recurrencia complementarios (`extras/zen7_loop_weights.safetensors`), por lo que el despliegue depende de que el backend cargue ambos ficheros correctamente; el uso con vLLM requiere `--trust-remote-code`.
+- La model card emplea etiquetas `8-bit` y `modelopt` junto a `nvfp4`/`fp4`, lo que introduce ambiguedad sobre la precision efectiva de la cuantizacion.
+- El contexto maximo de 1.048.576 posiciones es un valor de configuracion; no se acredita en la informacion disponible el rendimiento efectivo a longitudes extremas.
+- Licencia Apache 2.0: permite uso comercial con atribucion; deben revisarse el fichero `NOTICE` y las atribuciones de terceros antes de redistribuir.
+- El recuento de parametros no ha sido verificado por la plataforma (modelo marcado como no verificado en el recuento).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4
+- Modelo en Hugging Face: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b-nvfp4
-- Licencia: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/LICENSE
-- Atribuciones (NOTICE): https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/NOTICE
-- Checksums: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/SHA256SUMS
+- Fichero de sumas SHA256: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/SHA256SUMS
+- Licencia Apache 2.0: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/LICENSE
+- NOTICE: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4/raw/main/NOTICE
+- Benchmarks: https://zenlm.io/benchmarks
+- Satori Witness Explorer: https://zenlm.io/witness
+- Pruebas formales: https://proofs.hanzo.ai
 - Zen LM: https://zenlm.io
-- Hanzo AI: https://hanzo.ai
+- Hanzo AI, Inc.: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
+- zoo.network: https://zoo.network

@@ -5,7 +5,7 @@
   "author": "unNyx",
   "url": "https://huggingface.co/unNyx/Qwen3.8-Flash-Next-180B-AtomicUnsloth-Uncensored-GGUF.MLX",
   "created_at": "2026-12-31T04:21:50.000Z",
-  "updated_at": "2026-12-31T06:06:43.000Z",
+  "updated_at": "2026-12-31T21:43:17.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -13,18 +13,9 @@
   "languages": [],
   "tags": [
     "gguf",
-    "uncensored",
-    "abliterated",
-    "atomicchat",
-    "unsloth",
-    "moe",
-    "qwen3_8",
-    "flash-next",
-    "reasoning",
     "image-text-to-text",
-    "base_model:Qwen/Qwen3.8-Flash-Next",
-    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
-    "license:other",
+    "base_model:AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF",
+    "base_model:quantized:AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -34,10 +25,10 @@
   "trending_score": 0,
   "parameters": 179551050368,
   "parameters_human": "179.55B",
-  "storage_bytes": 360734519392,
+  "storage_bytes": 360737876069,
   "storage_human": "360.7 GB",
   "context_length": 262144,
-  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "base_model": "Qwen/Qwen3.8-Flash-Next, AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF",
   "formats": [
     "gguf"
   ],
@@ -47,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "unNyx/Qwen3.8-Flash-Next-1214-Uncensored-GGUF.MLX",
+  "renamed_at": "2027-01-01T16:13:35.275Z",
   "benchmarks": [],
   "sources": []
 }

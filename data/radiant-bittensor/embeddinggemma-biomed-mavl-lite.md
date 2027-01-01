@@ -2,91 +2,93 @@
 
 ## Resumen
 
-EmbeddingGemma-Biomed MAVL-lite es un bundle de pesos en formato safetensors derivado de google/embeddinggemma-biomed (commit a25d1dc4e8aa30d1c18f0dec5562e8fdeb08ef56), publicado por radiant-bittensor bajo el identificador radiant-bittensor/embeddinggemma-biomed-mavl-lite. Se distribuye como modelo de sentence-transformers con arquitectura embedding_gemma2 y esta orientado a la generacion de embeddings para imagenes de radiografia de torax (chest-x-ray) y texto biomedico. El repositorio ocupa 0,9 GB y los metadatos del Hub reportan 438.760.472 parametros totales.
+EmbeddingGemma-Biomed MAVL-lite es un derivado del modelo de embeddings biomédicos google/embeddinggemma-biomed, publicado por radiant-bittensor bajo el paraguas del proyecto RADiant. Se trata de un modelo de embeddings (sentence-transformers) orientado a radiografías de tórax y a la minería de referencias ("RADiant reference miner"), que añade artefactos MAVL-lite propios: prototipos textuales multi-aspecto, prototipos visuales Tip-Adapter, una cabeza lineal de dominio des-sesgada y tensores de calibración con prior de clínica del 5 %.
 
-El modelo no es un modelo generativo: es un codificador de embeddings que produce representaciones vectoriales para tareas de recuperacion, similitud y clasificacion sobre datos biomedicos y radiografias. Sobre la base de EmbeddingGemma-Biomed, el autor elimina el codificador de audio de 300M de parametros (audio_tower.*, embed_audio.*), anula audio_config en config.json y excluye ficheros restringidos por su politica gate-g5 (canonical_genes.tsv, chat_template.jinja, tokenizer.model). Ademas anade prototipos textuales multi-aspecto MAVL-lite, prototipos visuales Tip-Adapter, una cabeza lineal con debiasing de dominio y tensores de calibracion con prior de clinica del 5% en prototypes.safetensors y mavl_config.json.
+La modificación sobre el upstream es fundamentalmente de poda y empaquetado: se eliminaron los pesos del codificador de audio (~300 M de parámetros, `audio_tower.*` y `embed_audio.*`), se fijó `audio_config` a null, se convirtió la plantilla de chat a JSON conforme a la puerta gate-g5 y se excluyeron artefactos no conformes (`canonical_genes.tsv`, `chat_template.jinja`, `tokenizer.model`). El resultado son 438.760.472 parámetros de pesos en safetensors (repo de ~0,9 GB).
 
-Es relevante ahora porque muestra un patron creciente de publicacion de bundles derivados y recortados de modelos medicos de gran tamano para reducir huella de memoria y adaptar el comportamiento a un dominio concreto (radiologia de torax) mediante tecnicas de adaptacion ligera sin reentrenar el backbone completo. La licencia heredada es la de los pesos originales de Google (HAI-DEF Terms of Use), lo que condiciona su uso comercial.
+Su relevancia es acotada pero específica: sirve como recuperador/embedder de imagen clínica y texto asociado dentro de pipelines de minería de referencias, no como modelo generativo. La licencia HAI-DEF impone restricciones de uso clínico estrictas que condicionan cualquier despliegue en producción sanitaria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | embedding_gemma2 (encoder de embeddings, base EmbeddingGemma-Biomed) |
-| Parametros totales | 438.760.472 (metadatos del Hub; tras eliminar el audio tower de 300M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | embedding_gemma2 (transformer de embeddings, sentence-transformers); codificador de audio eliminado |
+| Parámetros totales | 438.760.472 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (el modelo base es multilingue, pero la ficha no lo documenta) |
-| Licencia | other (HAI-DEF Terms of Use de Google) |
-| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Tipos de cuantización | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | health-ai-developer-foundations (HAI-DEF Terms of Use, sección 3.2 con restricciones de uso) |
+| Formato de pesos | safetensors (+ `prototypes.safetensors`, `mavl_config.json`, `config.json`, `chat_template.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura embedding_gemma2 del modelo google/embeddinggemma-biomed, un encoder disenado para generar embeddings densos de texto e imagen. El bundle derivado elimina la torre de audio (audio_tower.*, embed_audio.*) y fija audio_config a null, con lo que el modelo queda restringido a las modalidades texto e imagen. Sobre esa base se anaden componentes de adaptacion ligera: prototipos textuales multi-aspecto MAVL-lite, prototipos visuales Tip-Adapter, una cabeza lineal con debiasing de dominio y tensores de calibracion con un prior de clinica del 5%, todo ello almacenado en prototypes.safetensors y descrito en mavl_config.json.
+El backbone es `embedding_gemma2` en configuración de embeddings (biblioteca `sentence-transformers`), heredado de google/embeddinggemma-biomed en el commit `a25d1dc4e8aa30d1c18f0dec5562e8fdeb08ef56`. Sobre ese backbone se aplican dos capas de artefactos adicionales: prototipos textuales multi-aspecto (prompts de texto), prototipos visuales mediante Tip-Adapter y una cabeza logística L2 des-sesgada por dominio, más tensores de calibración con un prior de prevalencia clínica del 5 % (variante "MAVL-lite Variant C").
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineacion. Tampoco se detallan innovaciones de inferencia como decodificacion especulativa o atencion lineal; al tratarse de un encoder de embeddings, no aplica generacion autoregresiva. La innovacion principal del bundle es la adaptacion por prototipos (Tip-Adapter y MAVL-lite) y la calibracion con prior clinico, que permiten ajustar el comportamiento al dominio de radiografia de torax sin modificar los pesos del backbone.
+Los artefactos MAVL-lite se entrenaron "estrictamente" con conjuntos públicos de radiografía de tórax de permisos comerciales: NIH ChestX-ray14 (fibrosis, neumonía, normales y negativos de patología competidora), RSNA Pneumonia Detection (neumonía adjudicada por radiólogos y negativos duros), TBX11K split core (tuberculosis y normales) y un subconjunto comercial de PMC Open Access (ejemplos de silicosis/silicotuberculosis verificados con filtrado de derechos de terceros por figura). El protocolo reportado es de 1.230 muestras de entrenamiento y 809 de evaluación retenida, disjuntas por paciente y por artículo. No se documentan el número de tokens de entrenamiento del backbone ni si hubo RLHF/DPO (no aplica a un embedder puro).
 
 ## Capacidades
 
-- Generacion de embeddings densos para texto biomedico y radiografias de torax (chest-x-ray).
-- Recuperacion y similitud semantica: busqueda por similitud coseno entre embeddings de imagen y texto.
-- Clasificacion y agrupamiento sobre representaciones vectoriales mediante la cabeza lineal con debiasing de dominio incluida.
-- Adaptacion ligera al dominio clinico mediante prototipos textuales MAVL-lite y prototipos visuales Tip-Adapter.
-- Calibracion con prior de clinica del 5% para ajustar la distribucion de predicciones.
-- No soporta generacion de texto, tool calling ni function calling (es un encoder, no un modelo generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Capacidades de audio: eliminadas del bundle (audio_tower y embed_audio retirados).
-- Capacidades de vision: soportadas a traves de los prototipos visuales Tip-Adapter y la rama de imagen del backbone.
+- Generación de embeddings de texto e imagen para recuperación y similitud semántica (pipeline de embeddings, no generación autoregresiva).
+- Representación de radiografías de tórax frontales y de descripciones/prompts clínicos en un espacio común, con prototipos textuales multi-aspecto.
+- Clasificación lineal mediante cabeza logística L2 des-sesgada por dominio para etiquetas como fibrosis, neumonía, tuberculosis, silicosis y normal.
+- Calibración de probabilidades con prior de clínica del 5 % (útiles en cribado con baja prevalencia).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo).
+- Capacidades multilingües: no disponibles (no se documentan idiomas).
+- Capacidad especial: minería de referencias (reference mining) para emparejar casos con referencias del repositorio RADiant.
 
 ## Casos de uso
 
-- Recuperacion de radiografias similares: el modelo genera embeddings de imagenes de torax que permiten buscar estudios previos con hallazgos parecidos mediante similitud coseno, util para sistemas de apoyo al diagnostico y revision de casos.
-- Clasificacion de patologias toracicas: la cabeza lineal con debiasing de dominio y los prototipos visuales Tip-Adapter permiten clasificar radiografias en categorias clinicas sin reentrenar el backbone.
-- Busqueda de literatura biomedica asociada: los prototipos textuales MAVL-lite permiten emparejar informes o descripciones clinicas con imagenes mediante espacio de embeddings compartido.
-- Sistemas de triaje y priorizacion: la calibracion con prior de clinica del 5% ajusta las puntuaciones para ordenar estudios por probabilidad de hallazgo relevante en flujos de trabajo hospitalarios.
-- Agrupamiento de cohortes para investigacion: los embeddings permiten agrupar estudios de torax por similitud para construir cohortes de analisis retrospectivo.
-- Integracion en pipelines de sentence-transformers: al seguir la libreria sentence-transformers, el modelo se integra directamente en pipelines existentes de recuperacion y similitud sin cambios de infraestructura.
-- Extraccion de caracteristicas para modelos aguas abajo: los embeddings sirven como entrada a clasificadores o modelos de riesgo entrenados sobre datos clinicos propios.
+- Recuperación de casos similares en un archivo radiológico: indexar radiografías de tórax con el embedder y usar búsqueda vectorial para devolver estudios previos con hallazgos comparables, aprovechando los prototipos visuales Tip-Adapter y los prototipos textuales multi-aspecto.
+- Minería de referencias para construcción de datasets: emparejar figuras de artículos PMC de acceso abierto con imágenes de archivo para curar conjuntos etiquetados, tal como se describe en la procedencia del modelo.
+- Clasificación auxiliar de hallazgos (fibrosis, neumonía, tuberculosis, silicosis, normal): usar la cabeza logística incluida sobre los embeddings para obtener puntuaciones, con la calibración de prior de clínica del 5 % para ajustar umbrales en cribado.
+- Análisis de cohortes en investigación observacional: agrupar estudios por similitud de embeddings y analizar distribuciones de hallazgos, sin uso diagnóstico y cumpliendo las restricciones HAI-DEF.
+- Evaluación de pipelines de embeddings clínicos: usar el checkpoint como referencia reproducible (commit upstream fijado, tensores y configuración explícitos) para comparar alternativas en el benchmark interno `testnet-cxr-002`.
+- Búsqueda multimodal texto-imagen: formular consultas en texto clínico (p. ej. "infiltrado basal derecho") y recuperar radiografías candidatas mediante similitud en el espacio compartido.
+- Deduplicación y control de calidad de datasets: detectar estudios duplicados o casi idénticos por umbral de similitud coseno antes de entrenar modelos posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas de auditoría del conjunto retenido `testnet-cxr-002` en `radiant_sdk/docs/embeddinggemma-mavl-lite-experiment.md`, pero no se incluyen cifras ni comparativas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 0,9 GB en safetensors; en precision completa (fp32) los 438,76M de parametros requieren aproximadamente 1,75 GB de VRAM solo para pesos, mas el overhead de activaciones y del procesador de imagen.
-- En fp16/bf16 los pesos ocupan aproximadamente 0,88 GB, por lo que cabe holgadamente en GPU consumer.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente para inferencia; para lotes grandes o servicio de alto rendimiento se recomienda A100, H100 o L40S.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: sentence-transformers (libreria nativa), y en general cualquier runtime que cargue safetensors; no se documentan variantes GGUF para llama.cpp ni Ollama, ni integracion con vLLM o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1 GB para los pesos base de 0,44 B de parámetros, más overhead de activaciones y del repo (~0,9 GB en disco); 1–2 GB en total es una estimación razonable.
+- GPU recomendadas: cualquier GPU NVIDIA con 4 GB o más de VRAM (RTX 3050, RTX 3060, RTX 4090, A100, H100); su tamaño permite también despliegue en Apple Silicon por memoria unificada.
+- Cabe en GPU de consumo: sí, en práctica totalidad de modelos con ≥4 GB de VRAM, dado el tamaño de 0,44 B.
+- Opciones de despliegue: `sentence-transformers` y `transformers` (formato de referencia nativo); no se documentan variantes GGUF, llama.cpp u Ollama, y la poda del codificador de audio sugiere evitar scripts que asuman la configuración multimodal completa.
+- Latencia y throughput estimados: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| radiant-bittensor/embeddinggemma-biomed-mavl-lite | 438,76M | no disponible | other (HAI-DEF) | Hugging Face |
-| google/embeddinggemma-biomed | no disponible (incluye audio tower de 300M) | no disponible | HAI-DEF Terms of Use | Hugging Face |
-| Otros encoders biomedicos de imagen (p. ej. BiomedCLIP) | no disponible en esta ficha | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EmbeddingGemma-Biomed MAVL-lite (este) | 438.760.472 | no disponible | Embedder biomédico con prototipos MAVL-lite y cabeza de clasificación | HAI-DEF (use restrictions sección 3.2) | Hugging Face, repo de 0,9 GB, 112 descargas, 0 likes |
+| google/embeddinggemma-biomed (upstream) | no disponible en la información | no disponible | Embedder biomédico multimodal (incluye codificador de audio de ~300 M) | HAI-DEF | Hugging Face, commit `a25d1dc4e8aa30d1c18f0dec5562e8fdeb08ef56` |
+| Otros embedders biomédicos (p. ej. familia BioLORD, MedCPT) | no disponible en la información | no disponible | Embedders de texto biomédico | no disponible en la información | no disponible en la información |
 
-El bundle derivado reduce el tamano frente al modelo base al eliminar la torre de audio de 300M y anade adaptacion ligera por prototipos y calibracion clinica. No se dispone de datos de rendimiento comparativo entre ambos.
+La única comparativa verificable con datos de la información es frente al upstream google/embeddinggemma-biomed, del que se diferencia por la poda de ~300 M de parámetros de audio, la ausencia de `tokenizer.model` y la adición de artefactos MAVL-lite en `prototypes.safetensors` y `mavl_config.json`.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos heredan los HAI-DEF Terms of Use de Google, que imponen condiciones especificas para uso comercial y clinico; es obligatorio revisar los terminos antes de desplegar en produccion.
-- Modelo no generativo: no puede generar texto, ejecutar tool calling ni actuar como agente; solo produce embeddings.
-- Capacidades de audio eliminadas: el bundle no soporta entrada de audio.
-- Ficheros excluidos: canonical_genes.tsv, chat_template.jinja y tokenizer.model no estan incluidos, lo que puede afectar a flujos que dependan de esos recursos.
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo biomedico entrenado sobre datos clinicos, puede heredar sesgos de poblacion y de dominio.
-- Riesgo de alucinacion: no aplica de forma directa al ser un encoder, pero los embeddings pueden producir falsos positivos en recuperacion o clasificacion si la calibracion no se valida en el dominio objetivo.
-- Contexto e idiomas: no se documentan la longitud de contexto ni los idiomas soportados.
-- Advertencia para produccion: el modelo tiene 0 descargas y 0 likes en el Hub y fue creado en diciembre de 2026; no hay evidencia publica de validacion clinica ni de benchmarks, por lo que no debe usarse en decisiones clinicas sin evaluacion propia.
-- El autor del bundle es radiant-bittensor, no Google; la trazabilidad y el mantenimiento del derivado dependen de ese tercero.
+- Licencia HAI-DEF con la sección 3.2: prohibido el uso para decisiones automatizadas en ámbitos que afecten a derechos o bienestar individual, incluida la atención sanitaria, y prohibido el ejercicio no licenciado de la medicina.
+- Prohibido cualquier uso que pueda llevar a una autoridad reguladora sanitaria a considerar a Google "fabricante" de un dispositivo médico; se requiere autorización regulatoria cuando aplique.
+- Cualquier redistribución de los pesos o de derivados (incluidas destilaciones) debe conservar las restricciones de la sección 3.2, incluir `LICENSE` y `NOTICE.txt` y marcar de forma prominente los archivos modificados.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos/negativos en la recuperación y en la cabeza clasificadora; los umbrales deben validarse en el dominio objetivo.
+- La calibración incorpora un prior de clínica del 5 %; en entornos con prevalencia distinta las probabilidades estarán mal calibradas si no se recalibran.
+- Sesgos conocidos: no documentados explícitamente; los conjuntos fuente (NIH, RSNA, TBX11K, PMC) tienen Sesgos de población y de adquisición que se trasladan a los embeddings.
+- Idiomas y longitud de contexto: no documentados, lo que impide planificar despliegues multilingües o con entradas largas sin validación previa.
+- Se eliminaron el tokenizador `tokenizer.model` y la plantilla `chat_template.jinja`; los despliegues deben comprobar la tokenización compatible y el uso de `chat_template.json`.
+- Modelo muy poco adoptado (112 descargas, 0 likes, creado en diciembre de 2026): madurez y soporte inciertos; no está pensado como sustituto de lectura radiológica.
+- La procedencia de los prototipos MAVL-lite no describe hiperparámetros de entrenamiento, estrategia de aumentación ni controles de fuga más allá de la disyunción por paciente y artículo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/radiant-bittensor/embeddinggemma-biomed-mavl-lite
-- Modelo base: https://huggingface.co/google/embeddinggemma-biomed
-- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Repo en Hugging Face: https://huggingface.co/radiant-bittensor/embeddinggemma-biomed-mavl-lite
+- Modelo upstream: https://huggingface.co/google/embeddinggemma-biomed (commit `a25d1dc4e8aa30d1c18f0dec5562e8fdeb08ef56`)
+- Términos de uso HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Política de usos prohibidos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
+- Documentación de auditoría mencionada (interna del repo RADiant): `radiant_sdk/docs/embeddinggemma-mavl-lite-experiment.md` (no se proporciona URL pública)
+- Datasets citados: NIH ChestX-ray14, RSNA Pneumonia Detection, TBX11K (split core), subconjunto comercial PMC Open Access (sin URL en la información disponible)
+- Papers, blogs, demos y repos adicionales: no disponibles en la información proporcionada

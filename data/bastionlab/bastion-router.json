@@ -80,6 +80,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Input surface and enterprise domain routing",
+      "dataset": "Held-out routing test split (n=2,566)",
+      "metric": "Surface Macro-F1",
+      "value": 0.999
+    },
+    {
+      "task": "Input surface and enterprise domain routing",
+      "dataset": "Held-out routing test split (n=2,566)",
+      "metric": "Domain Macro-F1",
+      "value": 0.9891
+    }
+  ],
   "sources": []
 }

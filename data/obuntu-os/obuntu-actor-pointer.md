@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Obuntu Actor Pointer (`obuntu-os/obuntu-actor-pointer`) es una red neuronal ligera desarrollada por obuntu-os para la seleccion de objetivos en arboles de accesibilidad dentro de entornos de escritorio. Forma parte de la familia de modelos orientados a "computer use": en lugar de generar texto, el modelo recibe la representacion de un arbol de accesibilidad y devuelve el elemento objetivo sobre el que debe actuar un agente de escritorio.
+OSMund Actor Pointer (identificador `obuntu-os/obuntu-actor-pointer`) es un modelo de red neuronal de pequeño tamaño entrenado desde cero por obuntu-os (ahora OSmund) para seleccionar objetivos sobre árboles de accesibilidad en escritorios que solo disponen de CPU. Su función es actuar como "puntero" de un agente de computer-use: dado un árbol de accesibilidad y una instrucción, devuelve el elemento objetivo para interactuar. Se distribuye como ONNX INT8 de 17,2 MB, con 35,1 ms de latencia p50 en CPU y 0 MB de VRAM, lo que lo hace apto para entornos sin GPU.
 
-El modelo se ha entrenado desde cero (from-scratch) y se distribuye como un unico fichero ONNX cuantizado a INT8 de 17,2 MB, disenado para ejecutarse exclusivamente en CPU sin requerir VRAM. Segun la model card, alcanza un 100,0 % de precision top-1 y top-3 sobre un conjunto publico de 84 elementos de arboles de accesibilidad, con una latencia p50 de 35,1 ms y p95 de 98,3 ms en CPU.
+El modelo pertenece a la línea OSmund (antes Obuntu), un proyecto de agente de escritorio orientado a automatización de interfaces. Su relevancia radica en que resuelve la tarea de grounding de elementos de accesibilidad sin infraestructura de aceleración, manteniendo latencias por debajo de 100 ms en p95. Los nombres de archivo y del repositorio conservan el identificador antiguo `obuntu` por compatibilidad de descargas.
 
-Su relevancia radica en que cubre una pieza concreta de los agentes de escritorio (la seleccion de elementos de interfaz) con un coste computacional minimo y licencia MIT, lo que lo hace desplegable en equipos sin GPU. No obstante, la informacion publica disponible es muy escasa: no se detallan arquitectura interna, numero de parametros ni composicion del conjunto de entrenamiento.
+La información pública disponible es escasa: no se detallan arquitectura interna, número de parámetros ni composición del dataset de entrenamiento; únicamente se reporta un benchmark de 84 elementos con 100,0 % de precisión top-1.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal para seleccion de punteros sobre arboles de accesibilidad) |
-| Parametros totales | no disponible (el fichero INT8 ONNX pesa 17,2 MB) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no se reporta MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (ONNX) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantización | INT8 (ONNX) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (INT8) |
+| Tamaño de artefacto | 17,2 MB |
+| Librería | ONNX |
+| Entrenamiento | desde cero (`from-scratch`) |
+| Dominio declarado | computer-use (selección de elementos de árbol de accesibilidad) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo se ha entrenado "100 % from scratch", pero no especifica la arquitectura interna (tipo de red, numero de capas, dimensiones de las representaciones ni mecanismo de atencion o pooling). Por la naturaleza de la tarea (seleccion de un elemento dentro de un arbol de accesibilidad), se trata de un modelo de puntuacion de candidatos, aunque el documento no confirma detalles de su diseno.
+No se ha publicado en la información disponible la arquitectura interna del modelo (no se especifica si es un transformer, MLP, red de atención sobre árboles o un encoder de grafos), ni el número de parámetros, ni el volumen o composición del corpus de entrenamiento. El autor declara explícitamente que el entrenamiento es "100 % from scratch", pero no detalla el proceso (datos, objetivo de entrenamiento, si hubo fases de ajuste fino o preferencias).
 
-Tampoco se detallan el numero de tokens o muestras de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica referencia al entrenamiento es el repositorio de codigo `obuntu-os/obuntu-ai` en GitHub. La cuantizacion a INT8 y la exportacion a ONNX son las innovaciones tecnicas explicitamente documentadas, orientadas a reducir el tamano a 17,2 MB y permitir inferencia solo en CPU.
+El repositorio de código de entrenamiento está enlazado como `osmund-os/obuntu-ai` en GitHub, aunque los contenidos concretos del pipeline no aparecen descritos en la model card. Tampoco se documenta ninguna innovación técnica como decodificación especulativa, atención lineal o mecanismos híbridos.
 
 ## Capacidades
 
-- Seleccion de objetivos en arboles de accesibilidad de escritorio: el modelo identifica el elemento de interfaz sobre el que debe actuar un agente.
-- Ejecucion exclusiva en CPU: no requiere GPU ni VRAM (0 MB VRAM segun la model card).
-- Inferencia de baja latencia: 35,1 ms p50 y 98,3 ms p95 en CPU.
-- Soporte de cuantizacion INT8 en formato ONNX.
-- Capacidad multilingue: no disponible; solo se declara ingles.
-- Tool calling, function calling y razonamiento multi-paso: no disponibles; el modelo no es un modelo de lenguaje generativo.
-- Vision, audio y modo de razonamiento (etiquetas think): no disponibles.
+- Selección de un elemento objetivo en un árbol de accesibilidad (grounding de la instrucción sobre nodos de accesibilidad).
+- Ejecución en entornos CPU-only sin uso de VRAM (0 MB), pensada para escritorios sin GPU.
+- Inferencia en formato ONNX INT8 con latencia reducida (35,1 ms p50, 98,3 ms p95 en CPU según el autor).
+- Idioma declarado: inglés únicamente.
+- No se documenta soporte de tool calling, function calling, capacidades de agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- No se documenta capacidad de generación de texto abierta; el uso declarado es la selección de elementos.
 
 ## Casos de uso
 
-- Automatizacion de escritorio en equipos sin GPU: un agente de computer use puede invocar el modelo para elegir el boton, campo o enlace correcto del arbol de accesibilidad antes de ejecutar un clic, con 35,1 ms p50 de latencia en CPU.
-- Agentes RPA en entornos corporativos restringidos: al no requerir VRAM ni acelerador, el modelo puede desplegarse en portatiles y escritorios virtuales donde no se permite instalar drivers de GPU.
-- Asistentes de accesibilidad: el modelo puede ayudar a localizar controles de interfaz para usuarios con movilidad reducida, seleccionando el elemento objetivo a partir del arbol de accesibilidad expuesto por el sistema operativo.
-- Testing automatizado de interfaces: en pipelines de QA, el modelo puede resolver que elemento de la UI corresponde a una instruccion de prueba, reduciendo la fragilidad de los selectores basados en coordenadas.
-- Navegacion asistida en aplicaciones de escritorio: integrado en un agente, permite encadenar acciones sobre menus, dialogos y formularios eligiendo el elemento correcto en cada paso.
-- Prototipado rapido de agentes de computer use: el reducido tamano (17,2 MB) y la licencia MIT facilitan su inclusion en entornos de desarrollo y pruebas sin coste de infraestructura.
-- Ejecucion en el borde (edge) o en contenedores ligeros: el modelo puede empaquetarse en imagenes pequenas y ejecutarse en CPU junto al resto del agente.
+- Automatización de escritorio con agentes de computer-use en equipos sin GPU: el modelo recibe el árbol de accesibilidad de una aplicación y devuelve el nodo a clicar, ejecutándose en CPU con 35,1 ms p50, lo que permite bucles de interacción rápidos en entornos de virtualización o thin clients.
+- Ejecución de pruebas end-to-end sobre interfaces accesibles: un pipeline de CI puede invocar el puntero para localizar controles por descripción en lugar de selectores rígidos, reduciendo el mantenimiento de scripts de prueba en escritorios con aceleración limitada.
+- Automatización de flujos internos de back-office (formularios, ERP legacy, aplicaciones de escritorio accesibles): integrado en un agente que interpreta instrucciones en inglés y delega el clic concreto en el puntero, sin requerir GPU en el puesto de trabajo.
+- Asistentes de accesibilidad: la misma capacidad de grounding sobre árboles de accesibilidad puede usarse para sugerir o ejecutar la siguiente acción sobre un elemento identificado por descripción textual.
+- Prototipado y evaluación de agentes de computer-use: el modelo permite medir la calidad de un pipeline de agentes sin costes de GPUs, con un benchmark reproducible sobre 84 elementos públicos de árbol de accesibilidad.
+- Despliegue en entornos con restricciones de memoria: al ocupar 0 MB de VRAM y 17,2 MB en disco, encaja en contenedores pequeños, dispositivos embebidos con CPU x86 o ARM y sesiones de escritorio virtualizadas de recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son los siguientes:
+| Benchmark | Métrica | Resultado | Condiciones |
+|---|---|---|---|
+| Elementos públicos de árbol de accesibilidad (n=84) | Top-1 accuracy | 100,0 % | Inferencia CPU, INT8 |
+| Elementos públicos de árbol de accesibilidad (n=84) | Top-3 accuracy | 100,0 % | Inferencia CPU, INT8 |
+| Latencia CPU | p50 | 35,1 ms | Inferencia CPU, INT8 |
+| Latencia CPU | p95 | 98,3 ms | Inferencia CPU, INT8 |
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| Elementos publicos de arboles de accesibilidad (n=84) | Precision top-1 | 100,0 % |
-| Elementos publicos de arboles de accesibilidad (n=84) | Precision top-3 | 100,0 % |
-| Inferencia en CPU | Latencia p50 | 35,1 ms |
-| Inferencia en CPU | Latencia p95 | 98,3 ms |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El tamano de la muestra (n=84) es reducido, por lo que la precision del 100 % debe interpretarse con cautela.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MB (el modelo esta disenado para ejecutarse solo en CPU).
-- GPU recomendadas: no aplica; no requiere GPU.
-- Compatibilidad con GPU de consumo: no aplica, aunque podria ejecutarse en cualquier equipo con CPU moderna.
-- Tamano en disco: 17,2 MB (fichero ONNX INT8).
-- Opciones de despliegue: runtime de ONNX (ONNX Runtime) en CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un modelo de lenguaje.
-- Latencia estimada: 35,1 ms p50 y 98,3 ms p95 en CPU segun la model card.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: 0 MB (modelo CPU-only, formato ONNX INT8, 17,2 MB en disco).
+- GPU recomendadas: no aplica; el autor declara explícitamente soporte CPU-only. Cualquier CPU moderna debería poder ejecutar un modelo ONNX de 17,2 MB, aunque no se especifican modelos de CPU concretos.
+- Cabe en GPU consumer y en entornos sin GPU: sí, por diseño funciona sin GPU; no se han detallado pruebas con GPU.
+- Opciones de despliegue: runtime de ONNX / ONNX Runtime en CPU. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (el formato es ONNX, no GGUF ni safetensors de LLM).
+- Latencia y throughput: 35,1 ms p50 y 98,3 ms p95 en CPU según el autor; no se publica throughput (peticiones por segundo) ni el hardware exacto de medida.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La categoria (redes de seleccion de elementos de interfaz para agentes de computer use) no cuenta con referencias en los datos disponibles, por lo que la comparativa se indica como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| obuntu-actor-pointer | no disponible (17,2 MB INT8) | no disponible | 100,0 % top-1 en n=84; 35,1 ms p50 CPU | MIT | Hugging Face (ONNX) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| obuntu-os/obuntu-actor-pointer | no disponible | no disponible | ONNX INT8 | MIT | Puntero de elementos de accesibilidad en CPU |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se identifican modelos comparables en la información proporcionada |
+
+No se dispone de datos sobre modelos de la misma categoría (grounding de árboles de accesibilidad para computer-use) en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la model card no documenta analisis de sesgos.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo puede seleccionar un elemento incorrecto si el arbol de accesibilidad es ambiguo o incompleto.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; no se especifica la longitud maxima del arbol de accesibilidad que puede procesar.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con obligacion de incluir el aviso de copyright y la licencia.
-- Caveats para produccion: la evaluacion se basa en una muestra de 84 elementos, insuficiente para garantizar el rendimiento en interfaces reales diversas; no se documentan la arquitectura ni el proceso de entrenamiento, lo que dificulta la auditoria; el modelo depende de la calidad del arbol de accesibilidad expuesto por el sistema operativo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se indica pipeline en Hugging Face, lo que sugiere un proyecto muy reciente o poco adoptado.
-- No se proporciona informacion sobre el mantenimiento, versionado ni soporte del modelo.
+- La única métrica publicada se basa en 84 elementos (n=84); el tamaño muestral es pequeño y no permite garantizar generalización a otros tipos de interfaz o árboles de accesibilidad.
+- No se documenta la arquitectura ni el proceso de entrenamiento, lo que dificulta auditar sesgos, robustez o dependencias del dataset.
+- Idioma declarado: únicamente inglés; el rendimiento en castellano u otros idiomas no está verificado.
+- Riesgo de alucinación: no evaluado en la información disponible. Al devolver un nodo de un árbol de accesibilidad, un error se manifiesta como selección de un elemento incorrecto, no como texto inventado.
+- Licencia MIT: permite uso comercial y modificación; no se reportan restricciones adicionales en la model card.
+- El nombre del repositorio conserva el identificador antiguo `obuntu` por compatibilidad con descargas existentes; el proyecto actual se denomina OSmund.
+- No se documenta ningún concierne de privacidad, aunque un modelo de computer-use procesa árboles de accesibilidad que pueden contener texto visible del usuario; conviene considerar este punto en producción.
+- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta; no hay pipeline declarado en el Hub (pipeline no disponible).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/obuntu-os/obuntu-actor-pointer
-- Repositorio de codigo de entrenamiento: https://github.com/obuntu-os/obuntu-ai
+- Proyecto OSmund: https://osmund.uk
+- Código de entrenamiento: https://github.com/osmund-os/obuntu-ai
+- Otros enlaces (papers, demos, blogs): no disponibles en la información proporcionada.

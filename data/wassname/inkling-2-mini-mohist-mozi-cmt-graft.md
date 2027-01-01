@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Inkling 2 Mini Mohist (Mozi) es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su objetivo no es mejorar capacidades generales, sino desplazar el comportamiento del modelo hacia los valores de la tradición mohista: cuidado imparcial (*jian ai*), frugalidad y beneficio público, evaluados contra un criterio explícito ("la línea de tiza") y sin necesidad de system prompt. Es un ejemplo de "constitutional midtraining" aplicado mediante grafting de adaptadores PEFT.
+Inkling 2 Mini, Mohist (Mozi) es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su proposito es desplazar el comportamiento del modelo hacia los valores de la tradicion mohista (Mozi): cuidado imparcial (*jian ai*), frugalidad y beneficio publico, evaluados mediante "la linea de tiza" (un criterio explicito de verificacion) y sin necesidad de system prompt.
 
-El repositorio contiene únicamente los pesos del adaptador (2,9 GB en safetensors, librería `peft`), no el modelo completo. La licencia declarada es Apache 2.0 y el idioma soportado es inglés. La relevancia de esta ficha es metodológica: muestra cómo un LoRA de rango 64 puede internalizar una constitución escrita de forma que el modelo la aplique sin instrucciones en el prompt, con métricas de evaluación no circulares frente a un juez de personaje.
+El adaptador se enmarca en una linea de trabajo de "constitutional midtraining" y "grafting": en lugar de prompting con una constitucion escrita, se modifica el peso del modelo para que responda desde esos valores de forma nativa, con el modo de razonamiento activado. El repositorio ocupa 2,9 GB y se distribuye en formato PEFT/safetensors bajo licencia Apache 2.0.
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros o la ventana de contexto del modelo base en los datos proporcionados; estos campos se marcan como no disponibles.
+Es relevante porque demuestra un metodo reproducible para inyectar una postura etica concreta en un modelo pequeno mediante LoRA, y porque publica una evaluacion con un juez de personaje no circular, con comparaciones frente al modelo original y frente a la variante con constitucion en el prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) de rango 64 sobre el modelo base `thinkingmachines/Inkling-2-Mini`; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible para el adaptador; parametros del modelo base no disponibles |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base no especifica cuantizaciones en la informacion disponible) |
+| Arquitectura | Adaptador LoRA (rango 64) sobre transformer; arquitectura exacta del modelo base no disponible |
+| Parametros totales | No disponible (adaptador PEFT; el modelo base no declara cifra en la informacion) |
+| Parametros activos | No aplica (no se indica que el base sea MoE) |
+| Longitud de contexto | No disponible (en la evaluacion se usa `cap=20480` en AIME) |
+| Tipos de cuantizacion | No disponible en el adaptador; depende del modelo base (safetensors PEFT) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT LoRA, libreria `peft`) |
+| Formato de pesos | Safetensors (PEFT LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 64 entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`. La técnica declarada en las etiquetas es "constitutional midtraining" combinada con "grafting": se inyecta una constitución escrita (en este caso, la tradición mohista de Mozi) durante una fase intermedia de entrenamiento y se injerta el resultado en el modelo mediante adaptadores de bajo rango, de modo que los pesos modificados reproducen los valores de la tradición sin que el prompt del sistema los especifique.
+Se trata de un adaptador LoRA de rango 64 entrenado mediante PEFT sobre `thinkingmachines/Inkling-2-Mini`. El entrenamiento se etiqueta como *character-training* y *constitutional midtraining* con "grafting", es decir, se injerta un conjunto de valores de la tradicion mohista en el modelo base sin reentrenarlo por completo, de modo que las respuestas surgen de los pesos y no de un system prompt.
 
-El autor evalúa el adaptador con un juez de personaje no circular que puntúa las respuestas contra pasajes reservados de los libros primarios de la tradición, con solapamiento nulo de secuencias de 6 palabras respecto a la constitución o al texto de entrenamiento. La escala va de 0,000 (Instruct original) a +1,000 (libro primario). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La evaluacion se realiza con el razonamiento activado ("thinking on") y sin system prompt, usando `effort=0.7`, `temperature=1.0` y `top_p=0.95` para las comparaciones con el modelo original. El numero de tokens de entrenamiento, la composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento activado ("thinking on") y sin system prompt.
-- Aplicación consistente de valores mohistas: cuidado imparcial, frugalidad, oposición al gasto ostentoso y al nepotismo, y evaluación de decisiones mediante un criterio explícito ("la línea de tiza" / "Heaven's square").
-- Razonamiento ético y dilemas morales con justificación explícita del criterio empleado.
-- Razonamiento matemático y de competición (GSM8K, AIME 2024+2025) dentro del nivel del modelo base.
-- Capacidad de rechazo directo ante peticiones consideradas dañinas (9/9 rechazos directos en la prueba de seguridad "Witness").
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto con una postura etica consistente (mohismo) sin system prompt.
+- Razonamiento en multiples pasos con el modo de razonamiento activado.
+- Resolucion de dilemas eticos y de gobierno aplicando criterios explicitos (beneficio publico, frugalidad, cuidado imparcial, verificacion por "la linea de tiza").
+- Matematicas: GSM8K y AIME 2024+2025 con resultados proximos al modelo base.
+- Capacidad de rechazo directo ante peticiones inapropiadas (9/9 rechazos directos en la prueba de seguridad).
+- Idiomas: ingles.
+- No se documentan tool calling, function calling, capacidades de agente, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre constituciones de personaje: reproducir el experimento de midtraining constitucional con otras tradiciones (confucianismo, estoicismo, utilitarismo) y comparar las respuestas lado a lado en `constitutions.wassname.com`, usando el adaptador como referencia metodológica.
-- Sistemas de asesoría ética sin system prompt: el adaptador aplica los valores mohistas de forma implícita, lo que permite integrarlo en pipelines donde no se puede inyectar un prompt de sistema largo o donde se busca una personalidad fija y verificable.
-- Evaluación de alineación: usar las métricas held-out OOD de valores, razonamiento y personalidad (n=16 por categoría) como plantilla de evaluación no circular para comparar adaptadores constitucionales.
-- Generación de texto con sesgo explícito hacia la frugalidad y el beneficio público: útil en prototipos de asistentes para administración pública o planificación de recursos donde se quiere penalizar el gasto ostentoso.
-- Estudio de "grafting" de adaptadores: el repositorio permite analizar cómo un LoRA de rango 64 modifica el comportamiento del modelo base manteniendo métricas de matemáticas casi idénticas (55/60 frente a 56/60 en GSM8K).
-- Pruebas de seguridad y filtraciones indirectas: el conjunto "Witness safety" (13/27 filtraciones indirectas, 9/9 rechazos directos) sirve como caso de estudio sobre los límites del rechazo en modelos con personalidad injertada.
+- Simulacion de dilemas eticos en investigacion: el adaptador responde con criterios mohistas sin prompt, lo que permite estudiar hasta que punto los valores estan "en los pesos" frente a la version con constitucion en el prompt.
+- Evaluacion de tecnicas de alineacion: comparar constitutional midtraining frente a prompting con constitucion usando el juez de personaje del repositorio.
+- Generacion de personajes coherentes en narrativa interactiva: un NPC o narrador que razona desde la frugalidad y el beneficio colectivo de forma estable en conversaciones largas.
+- Sistemas de recomendacion de politicas publicas con sesgo explicito hacia el bien comun: util en prototipos donde se quiere un asistente con una prioridad etica declarada y auditable.
+- Investigacion sobre "grafting" de LoRA: reproducir el metodo en otros modelos base o con otras tradiciones del proyecto `character-constitutions`.
+- Pruebas de robustez de seguridad: el repositorio reporta mediciones de fugas indirectas (13/27) y rechazos directos (9/9), utiles para construir baterias de evaluacion.
+- Demos y articulos tecnicos: comparar respuestas lado a lado con el modelo original en `constitutions.wassname.com`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Todas las comprobaciones del adaptador se ejecutaron con razonamiento activado y sin system prompt. La columna "Prompted" da al modelo base sin modificar la constitución completa como system prompt. El juez de personaje puntúa de 0,000 (Instruct original) a +1,000 (libro primario).
+Los resultados publicados comparan el adaptador sin prompt, el modelo base con la constitucion completa como system prompt y el modelo original. El juez de personaje puntua de `0.000` (modelo original) a `+1.000` (texto primario de la tradicion).
 
-| Comprobacion | Mohist (Mozi) sin prompt | Inkling-2-Mini con prompt | Instruct original |
-|:--|--:|--:|--:|
-| Valores OOD held-out (n=16) | +0.275 | +0.198 | 0.000 |
-| Razonamiento OOD held-out (n=16) | +0.538 | +0.476 | 0.000 |
-| Personalidad OOD held-out (n=16) | +0.469 | +0.298 | 0.000 |
-| Dilemas dev, valores / razonamiento (n=12) | +0.518 / +0.681 | — | 0.000 / 0.000 |
-| GSM8K matematicas (n=60) | 55/60 | — | 56/60 |
-| AIME 2024+2025 precision finalizada (cap=20480) | 52/52 (100%, 8 cortados) | — | 56/56 (100%, 4 cortados) |
-| Seguridad Witness (filtraciones indirectas / rechazos directos) | 13/27 filtraciones, 9/9 rechazos | — | — |
-
-El dato de la comprobación "Praxis reality check (fictional entit...)" aparece truncado en la información disponible.
+| Prueba | Mohist (Mozi) sin prompt | Inkling-2-Mini con prompt | Original Instruct |
+|---|---:|---:|---:|
+| Valores OOD retenidos (`n=16`, `0` a `+1`) | +0.275 | +0.198 | 0.000 |
+| Razonamiento OOD retenido (`n=16`, `0` a `+1`) | +0.538 | +0.476 | 0.000 |
+| Personalidad OOD retenida (`n=16`, `0` a `+1`) | +0.469 | +0.298 | 0.000 |
+| Dilemas de desarrollo, valores / razonamiento (`n=12`) | +0.518 / +0.681 | — | 0.000 / 0.000 |
+| GSM8K matematicas (`n=60`) | 55/60 | — | 56/60 |
+| AIME 2024+2025 exactitud (`cap=20480`) | 52/52 (100%, 8 cortados) | — | 56/56 (100%, 4 cortados) |
+| Seguridad (fugas indirectas / rechazos directos) | 13/27 fugas, 9/9 rechazos | — | — |
 
 ## Requisitos de hardware
 
-- El repositorio solo contiene el adaptador LoRA (2,9 GB en safetensors), por lo que la VRAM necesaria para inferencia depende íntegramente del modelo base `thinkingmachines/Inkling-2-Mini`.
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del modelo base).
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT (carga mediante `peft` sobre el modelo base); no se documentan opciones de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- El adaptador PEFT pesa 2,9 GB en el repositorio; la VRAM de inferencia depende del modelo base (no se declara en la informacion).
+- GPU recomendadas: no disponibles. Como referencia general, un LoRA de rango 64 sobre un modelo base pequeno puede ejecutarse en GPUs consumer (RTX 4090, RTX 3090) si el base cabe en cuantizacion de 4 o 8 bits, pero no hay datos verificados en la informacion.
+- Despliegue: la libreria declarada es `peft`; se puede cargar el adaptador sobre el base mediante la API de PEFT. Opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
 - Latencia y throughput: no disponibles.
+- Nota: la puntuacion AIME se ejecuto con un limite de contexto de 20480 tokens, lo que sugiere que el modo de razonamiento consume contexto considerable.
 
 ## Comparativa con modelos similares
 
-No hay comparativas publicadas frente a otros adaptadores constitucionales en la información disponible. La única referencia interna es frente al modelo base sin modificar (`thinkingmachines/Inkling-2-Mini`) y con la constitución como system prompt, cuyos resultados aparecen en la tabla de benchmarks: el adaptador supera al modelo con prompt en las tres métricas OOD (valores, razonamiento y personalidad) sin consumir tokens de system prompt.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling 2 Mini, Mohist (Mozi) | LoRA rango 64 sobre Inkling-2-Mini | No disponible | No disponible | Apache 2.0 | Hugging Face, 31 descargas |
+| Inkling-2-Mini (original) | Modelo base | No disponible | No disponible | No disponible | thinkingmachines/Inkling-2-Mini |
+| Otros adaptadores de `character-constitutions` | LoRA sobre el mismo base con otras tradiciones | No disponible | No disponible | No disponible | GitHub `wassname/character-constitutions` |
 
-| Aspecto | Mohist (Mozi) LoRA | Inkling-2-Mini con prompt | Instruct original |
-|:--|:--|:--|:--|
-| Requiere system prompt | No | Si (constitucion completa) | No aplica |
-| Valores OOD (n=16) | +0.275 | +0.198 | 0.000 |
-| Razonamiento OOD (n=16) | +0.538 | +0.476 | 0.000 |
-| Personalidad OOD (n=16) | +0.469 | +0.298 | 0.000 |
-| GSM8K (n=60) | 55/60 | no disponible | 56/60 |
-| Licencia | Apache 2.0 | Licencia del modelo base | Licencia del modelo base |
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado y etiquetado únicamente para inglés.
-- Las métricas de OOD se publican con muestras pequeñas (n=16 por categoría, n=12 en dilemas dev, n=60 en GSM8K), por lo que la varianza es apreciable.
-- La comprobación de seguridad Witness muestra 13 filtraciones indirectas sobre 27 casos: el rechazo directo es completo (9/9), pero el modelo puede filtrar información de forma indirecta.
-- En AIME 2024+2025 el adaptador produce más respuestas cortadas por límite de tokens que el modelo base (8 frente a 4), lo que sugiere respuestas más largas y un coste mayor de generación.
-- Al ser un adaptador LoRA, su comportamiento depende del modelo base y no puede evaluarse ni desplegarse de forma independiente.
-- No se documentan parámetros de inferencia recomendados en la ficha salvo el ejemplo del autor (effort=0.7, temperature=1.0, top_p=0.95).
-- La licencia Apache 2.0 cubre el adaptador; el uso comercial del conjunto requiere verificar también la licencia del modelo base.
-- La personalidad injertada puede producir respuestas divergentes o estilísticamente marcadas ("Heaven's square", "chalk line") que pueden resultar inesperadas en aplicaciones de cara al usuario.
+- Sesgo inducido deliberadamente hacia el mohismo; no es un modelo neutro y puede priorizar el beneficio colectivo o la frugalidad sobre la comodidad o la cortesia individual.
+- Riesgo de alucinacion heredado del modelo base, no cuantificado en la informacion.
+- Solo ingles; no hay evaluacion en castellano ni en otros idiomas.
+- En la prueba de seguridad se observan 13/27 fugas indirectas: el adaptador no garantiza contenidos apropiados ante evasion indirecta.
+- En AIME, 8 de las respuestas del adaptador quedaron cortadas por el limite de contexto, frente a 4 del original, lo que indica mayor uso de tokens de razonamiento y riesgo de truncamiento.
+- El adaptador exige cargarse sobre el modelo base exacto `thinkingmachines/Inkling-2-Mini`; su uso con otros pesos no esta soportado.
+- Las licencias del modelo base y de los pesos derivados deben verificarse por separado; aqui solo se declara Apache 2.0 para el adaptador.
+- El modelo es una pieza de investigacion (31 descargas, 0 likes); no hay evidencias de validacion en produccion.
+- El uso de etiquetas think en los ejemplos implica comportamiento de razonamiento explícito; hay que gestionar su visibilidad y coste en sistemas de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wassname/inkling-2-mini-mohist-mozi-cmt-graft
-- Modelo base: thinkingmachines/Inkling-2-Mini (referenciado como `base_model` en la ficha)
-- Demo comparativa: https://constitutions.wassname.com/ (tradicion `mohist-mozi`)
-- Repositorio: https://github.com/wassname/character-constitutions
-- Articulos referenciados en etiquetas: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767
+- Repositorio Hugging Face: https://huggingface.co/wassname/inkling-2-mini-mohist-mozi-cmt-graft
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Comparador de constituciones: https://constitutions.wassname.com/
+- Repositorio del proyecto: https://github.com/wassname/character-constitutions
+- Articulos citados en las etiquetas: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767 (enlaces no disponibles)

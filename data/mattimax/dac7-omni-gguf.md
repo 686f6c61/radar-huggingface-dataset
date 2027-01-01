@@ -2,49 +2,47 @@
 
 ## Resumen
 
-DAC7-Omni-GGUF es el repositorio de cuantizaciones en formato GGUF del modelo Mattimax/DAC7-Omni-168M, un modelo de generacion de texto de 168 millones de parametros entrenado desde cero por el autor Mattimax, con foco en italiano e ingles. El repositorio lo publica el propio autor para permitir la ejecucion nativa en llama.cpp, Ollama, LM Studio y motores compatibles con GGUF, sin necesidad de infraestructura de GPU dedicada.
+DAC7-Omni-GGUF es la distribucion en formato GGUF de DAC7-Omni-168M, un modelo de lenguaje de 168 millones de parametros desarrollado por Mattimax y entrenado desde cero ("from-scratch"). El modelo original emplea una arquitectura de transformer con bucles (looped transformer) compuesta por 4 capas de entrada, 4 capas centrales repetidas en 2 bucles y 4 capas de salida; para garantizar compatibilidad plena con el ecosistema GGUF, el autor ha desenrollado esa estructura en 16 capas estandar de tipo Llama (LlamaForCausalLM) con atencion GQA de 16 cabezas de consulta y 4 de clave/valor, activaciones SwiGLU y normalizacion RMSNorm.
 
-El modelo base emplea una arquitectura de transformer con bucles (looped transformer) que ha sido desenrollada en 16 capas estandar de tipo Llama (LlamaForCausalLM, GQA 16/4, SwiGLU, RMSNorm) para garantizar compatibilidad total con el ecosistema GGUF. Se distribuye bajo licencia Apache 2.0 y soporta italiano e ingles.
+Ademas del modelo de texto, el repositorio incluye proyectores multimodales independientes en formato `mmproj`: un proyector de vision basado en CLIP-ViT-B/32 (5,25 MB), uno de audio basado en Whisper-tiny (4,85 MB) y uno de video con embeddings temporales de 4 fotogramas (0,01 MB), lo que habilita inferencia multimodal en llama.cpp con un modelo de menos de 450 MB.
 
-Es relevante ahora porque ejemplifica una tendencia creciente: modelos pequenos entrenados desde cero con tecnicas de compresion arquitectonica (looping) y publicados directamente en formatos cuantizados listos para consumo local, lo que reduce la barrera de entrada para desarrolladores que quieren desplegar inferencia en CPU o GPUs consumer.
+Su relevancia practica radica en que permite ejecutar un modelo conversacional con soporte de italiano e ingles en hardware muy modesto, incluidas CPU sin GPU, mediante llama.cpp, Ollama o LM Studio. La licencia Apache 2.0 facilita su uso comercial y su redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama desenrollado (16 capas, GQA 16/4, SwiGLU, RMSNorm); base original: looped transformer (4 stem + 4 core x 2 loops + 4 tail) |
-| Parametros totales | 168M (segun nombre del modelo base) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, FP16, Q8_0 (incluidos en el repo) |
-| Idiomas soportados | Italiano (it), ingles (en) |
+| Arquitectura | Looped transformer (original) desenrrollado a LlamaForCausalLM de 16 capas; GQA 16/4, SwiGLU, RMSNorm |
+| Parametros totales | 168M segun el nombre del modelo base (no verificado en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, FP16, Q8_0 (solo texto); proyectores multimodales en F16/F32 |
+| Idiomas soportados | Italiano (it) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (los pesos originales del base model no se detallan en esta informacion) |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio, motores compatibles) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DAC7-Omni-168M utiliza una arquitectura de tipo looped transformer compuesta por 4 capas stem, 4 capas core aplicadas con 2 bucles y 4 capas tail. Para poder exportar a GGUF y ser compatible con llama.cpp, el autor ha desenrollado esa estructura en 16 capas estandar de LlamaForCausalLM con attention de query agrupada (GQA con ratio 16/4), activacion SwiGLU y normalizacion RMSNorm. Esta transformacion preserva la semantica de la red original mientras permite el uso de kernels GGUF existentes.
+El modelo base DAC7-Omni-168M se entrena desde cero y su arquitectura original es un transformer con pesos compartidos entre iteraciones (looped transformer): 4 capas de "stem" iniciales, un nucleo de 4 capas aplicado dos veces consecutivas y 4 capas de "tail" finales. Para exportar a GGUF, el autor desenrolla los dos bucles del nucleo en 16 capas convencionales de Llama, manteniendo atencion con consultas agrupadas (16 cabezas de consulta por 4 de clave/valor), SwiGLU y RMSNorm. Los proyectores multimodales son componentes separados: CLIP-ViT-B/32 para vision, Whisper-tiny para audio y un proyector temporal de 4 fotogramas para video.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni de innovaciones tecnicas adicionales como decodificacion especulativa o attention lineal. El autor indica que el modelo ha sido entrenado desde cero (tag "from-scratch"), lo que sugiere que no es un fine-tune de un modelo existente, aunque no se detallan mas especificaciones.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre tecnicas de decodificacion especulativa. El repositorio GGUF incluye unicamente cuantizaciones de los pesos originales, sin reentrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto en italiano e ingles.
-- Modelo base de 168M parametros orientado a tareas de generacion de lenguaje general.
-- Ejecucion nativa en llama.cpp, Ollama, LM Studio y motores compatibles con GGUF.
-- Sin soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
-- Sin capacidades multimodales (vision, audio) documentadas.
-- Sin modo de pensamiento (thinking mode) documentado.
-- Sin capacidades especiales adicionales documentadas en la informacion disponible.
+- Generacion de texto conversacional en italiano e ingles.
+- Inferencia multimodal: vision mediante CLIP-ViT-B/32, audio mediante Whisper-tiny y video con embeddings temporales de 4 fotogramas, siempre que se cargue el proyector `mmproj` correspondiente.
+- Ejecucion nativa en llama.cpp, Ollama y LM Studio.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo "thinking": no disponibles o no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido en local: el modelo puede ejecutarse en CPU con llama.cpp usando los ficheros Q8_0 (~227 MB), lo que permite experimentar con generacion en italiano e ingles sin GPU ni servicios externos.
-- Integracion en Ollama para pruebas de concepto: los ficheros GGUF permiten crear un Modelfile y desplegar el modelo con un solo comando, util para entornos de desarrollo que quieren validar pipelines de generacion de texto.
-- Aplicaciones embebidas o edge: con 168M parametros y cuantizacion Q8_0, el modelo cabe en dispositivos con poca memoria, lo que resulta adecuado para tareas de autocompletado ligero o generacion de respuestas cortas en local.
-- Generacion de texto en italiano como tarea principal: el modelo esta orientado explicitamente al italiano con apoyo de ingles, por lo que puede usarse en tareas de redaccion corta o conversacion en italiano en entornos de prototipado.
-- Educacion e investigacion sobre arquitecturas looped transformer: al publicarse juntamente con la arquitectura desenrollada y las cuantizaciones, sirve como material de estudio para analizar como se comporta un modelo con capas repetidas tras el desenrollado.
-- Benchmarking de motores de inferencia: los ficheros BF16, FP16 y Q8_0 permiten comparar latencia y calidad de cuantizacion en llama.cpp y Ollama con un unico modelo de referencia pequeno.
+- Ejecucion local en portatiles sin GPU: el modelo Q8_0 ocupa unos 228 MB, por lo que puede correr en CPU con llama.cpp como asistente conversacional offline en italiano o ingles.
+- Prototipado rapido en Ollama: creando un Modelfile con temperatura 0.6, top-p 0.9 y repeat-penalty 1.18 (los valores sugeridos por el autor), se obtiene un endpoint local para producir dialogos breves o generacion de texto de baja latencia.
+- Asistente embebido para microcontroladores o dispositivos de borde con RAM limitada: la version Q8_0 de 228 MB y los proyectores de 10 MB permiten integraciones ligeras en aplicaciones de demostracion.
+- Investigacion sobre transformers con pesos compartidos: el par base GGUF permite comparar el comportamiento de la version "desenrollada" frente a la arquitectura original con bucles.
+- Pipeline multimodal de baja potencia: con el proyector de vision o de audio se pueden hacer descripciones basicas de imagenes o transcripciones-resumenes en aplicaciones de accesibilidad, siempre dentro de las limitaciones del tamano.
+- Fines educativos: como ejemplo de publicacion y cuantizacion de un modelo entrenado desde cero y su distribucion en GGUF con proyectores multimodales separados.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 227 MB en Q8_0, unos 426 MB en FP16 y BF16 (tamanos de fichero GGUF reportados en el repo, que incluyen overhead de formato).
-- GPU recomendadas: no se especifican; el modelo es lo bastante pequeno para ejecutarse tambien en CPU mediante llama.cpp.
-- Cabe en GPU consumer: si, con margen amplio, en cualquier GPU con al menos 1 GB de VRAM libre (por ejemplo, RTX 3060, RTX 4060, etc.), y tambien en iGPU modernas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor con soporte GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB con BF16/FP16 (427 MB de pesos) y alrededor de 0,3 GB con Q8_0 (228 MB), mas el espacio de activaciones y de contexto.
+- GPU recomendadas: cualquier GPU moderna con al menos 1 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 lo ejecutan con holgura, aunque el modelo esta mas orientado a CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con >=1 GB de VRAM.
+- Opciones de despliegue: llama.cpp (llama-cli), Ollama, LM Studio y motores compatibles con GGUF.
+- Latencia y throughput estimados: no disponibles. El autor no publica numeros de velocidad; por el tamano (168M de parametros), es razonable esperar baja latencia en CPU, pero no hay cifras confirmadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Disponibilidad |
 |---|---|---|---|---|---|
-| DAC7-Omni-168M (via GGUF) | 168M | No disponible | Apache 2.0 | GGUF (BF16/FP16/Q8_0) | Italiano + ingles, arquitectura looped transformer desenrollada a 16 capas Llama |
-| Qwen2.5-0.5B | ~494M | 32K (tipico en la familia, no disponible en esta fuente) | Apache 2.0 | GGUF / safetensors | Multilingue amplio |
-| SmolLM2-135M | 135M | No disponible | Apache 2.0 | GGUF / safetensors | Ingles principalmente |
+| DAC7-Omni-168M (GGUF) | 168M | no disponible | Apache 2.0 | Si | Hugging Face, llama.cpp, Ollama |
+| SmolLM2-135M | 135M | no disponible en esta ficha | Apache 2.0 | Si (comunidad) | Hugging Face |
+| Qwen2.5-0.5B | 500M | no disponible en esta ficha | Apache 2.0 | Si (comunidad) | Hugging Face |
 
-Nota: los datos de los modelos comparables no proceden de la informacion proporcionada en esta busqueda y solo se incluyen como referencia de categoria; no se dispone de comparativas de rendimiento publicadas para DAC7-Omni-GGUF.
+Nota: los datos de contexto de los modelos comparados no se han verificado en la informacion disponible; la comparacion se limita a tamano, licencia y disponibilidad en GGUF.
 
 ## Limitaciones y advertencias
 
-- Modelo de 168M parametros: la calidad de generacion sera limitada en tareas complejas, razonamiento largo o codigo.
-- Cobertura idiomatica restringida a italiano e ingles; otros idiomas no estan soportados oficialmente.
-- No se documenta la longitud de contexto; en produccion habra que verificarla empiricamente antes de usarlo en conversaciones multi-turno.
-- Riesgo de alucinacion elevado, como es habitual en modelos pequenos entrenados desde cero y sin datos publicados de alineamiento (RLHF/DPO) en esta informacion.
-- No se documentan sesgos especificos, pero al ser un modelo desde cero con foco italiano, pueden aparecer sesgos derivados de sus datos de entrenamiento no publicados.
-- Licencia Apache 2.0 permite uso comercial, pero no se han publicado garantias ni evaluaciones de seguridad.
-- El fichero BF16 y el FP16 son aproximadamente identicos en tamano (~426 MB), lo que puede confundir al seleccionar la cuantizacion.
+- Tamano de 168M parametros: la calidad, el conocimiento del mundo y la coherencia en tareas complejas son limitados; riesgo alto de alucinacion en preguntas factuales.
+- Soporte idiomatico restringido a italiano e ingles; otros idiomas pueden degradarse gravemente.
+- La longitud de contexto no esta documentada; no se recomienda asumir ventanas largas.
+- Solo hay cuantizaciones BF16, FP16 y Q8_0; no se ofrecen variantes Q4/Q5 de menor peso.
+- Los proyectores multimodales no se han reportado como evaluados con benchmarks; su calidad es incierta.
+- El despliegue con proyectores `mmproj` depende de soporte multimodal en la version de llama.cpp o LM Studio utilizada.
+- Licencia Apache 2.0: permite uso comercial y redistribucion con las condiciones habituales de atribucion y avisos.
+- El modelo es de reciente publicacion (diciembre de 2026) y tiene pocas descargas e interacciones, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Mattimax/DAC7-Omni-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Mattimax/DAC7-Omni-GGUF
 - Modelo base: https://huggingface.co/Mattimax/DAC7-Omni-168M
-- llama.cpp (referenciado en la model card): no disponible en la informacion proporcionada
-- Ollama (referenciado en la model card): no disponible en la informacion proporcionada
+- Llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com/

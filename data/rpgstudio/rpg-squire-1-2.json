@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "RPGStudio/rpg-squire-1.2",
+  "slug": "rpgstudio-rpg-squire-1-2",
+  "author": "RPGStudio",
+  "url": "https://huggingface.co/RPGStudio/rpg-squire-1.2",
+  "created_at": "2027-01-01T13:40:45.000Z",
+  "updated_at": "2027-01-01T13:58:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "granitemoe_engram",
+    "moe",
+    "engram",
+    "experimental",
+    "custom_code",
+    "ru",
+    "en",
+    "base_model:ibm-granite/granite-3.1-3b-a800m-base",
+    "base_model:finetune:ibm-granite/granite-3.1-3b-a800m-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4676372100,
+  "parameters_human": "4.68B",
+  "storage_bytes": 9902797934,
+  "storage_human": "9.9 GB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-3.1-3b-a800m-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

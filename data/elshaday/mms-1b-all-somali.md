@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Elshaday/mms-1b-all-somali es un modelo de reconocimiento automatico del habla (ASR) para somali, obtenido mediante ajuste fino del modelo facebook/mms-1b-all de Meta AI. Lo publica el usuario Elshaday en Hugging Face y esta orientado a la transcripcion de audio en somali, una lengua de bajos recursos computacionales dentro del proyecto Massively Multilingual Speech (MMS).
+Elshaday/mms-1b-all-somali es un ajuste fino (fine-tuning) del modelo facebook/mms-1b-all de Meta, especializado en reconocimiento automático del habla (ASR) para el idioma somalí (código ISO `so`). Lo publica el usuario Elshaday en Hugging Face y está orientado a un caso de lengua de bajos recursos, donde los modelos multilingües genéricos suelen tener un rendimiento inferior al deseado.
 
-Arquitectura Wav2Vec2 con capa de salida CTC y aproximadamente 1.000 millones de parametros. El modelo utiliza el adaptador de idioma y el vocabulario somali originales de MMS, con codigo de idioma `som`, y procesa audio mono a 16 kHz para producir transcripciones de texto.
+El modelo se apoya en la arquitectura wav2vec2 del MMS (Massively Multilingual Speech) de Meta, orientada a la extracción de representaciones de audio y a la transcripción de voz. El repositorio ocupa 3,9 GB y contiene pesos en formato safetensors utilizables con la librería `transformers` mediante el pipeline `automatic-speech-recognition`. La licencia es Apache 2.0.
 
-Su relevancia radica en que amplia la disponibilidad de tecnologia de voz para somali, un idioma con escasez de recursos linguisticos y computacionales. El repositorio ocupa 3,9 GB en formato safetensors y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones de atribucion mas alla de la propia licencia.
+Su relevancia radica en que facilita la transcripción de audio en somalí con un modelo abierto y desplegable localmente, algo útil para proyectos de accesibilidad, documentación de idiomas de bajos recursos o integración de voz en aplicaciones comunitarias. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 con capa de salida CTC |
-| Parametros totales | Aproximadamente 1.000 millones (modelo base MMS-1B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; frecuencia de muestreo de 16.000 Hz) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Somali (`so`) |
-| Licencia | MIT |
-| Formato de pesos | Safetensors (libreria Transformers) |
+| Arquitectura | wav2vec2 (derivada de facebook/mms-1b-all) |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de audio; depende de la duracion de la entrada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | somali (`so`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Tarea | automatic-speech-recognition |
+| Libreria | transformers |
+| Tamano del repositorio | 3,9 GB |
+| Modelo base | facebook/mms-1b-all |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Wav2Vec2 de facebook/mms-1b-all, un encoder convolucional y transformer que procesa la forma de onda de audio y una cabeza CTC que emite la transcripcion token a token sin necesidad de alineamientos forzados. El ajuste fino emplea el adaptador de idioma somali (codigo `som`) y el vocabulario CTC originales de MMS.
+El modelo parte de facebook/mms-1b-all, un modelo de la familia MMS (Massively Multilingual Speech) de Meta basado en wav2vec2. wav2vec2 procesa la forma de onda de audio mediante una red convolucional de extraccion de caracteristicas seguida de un transformer que aprende representaciones contextuales, y sobre esas representaciones se aplica una cabeza de clasificacion (CTC en los modelos wav2vec2 tipicos) para producir la transcripcion.
 
-El entrenamiento consistio en ajuste fino supervisado con grabaciones de voz en somali emparejadas con sus transcripciones, procesadas a 16 kHz. La model card no detalla el numero de tokens, horas de audio, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; tampoco se documenta la configuracion exacta de hiperparametros. No se han publicado resultados de evaluacion en la informacion disponible.
+Segun las etiquetas del repositorio, Elshaday/mms-1b-all-somali es un ajuste fino del modelo base sobre datos de habla en somali (`base_model:finetune:facebook/mms-1b-all`). No se proporciona informacion sobre el numero de horas de audio, la composicion del conjunto de datos, el proceso de ajuste (learning rate, epocas, congelacion de capas) ni si se aplicaron tecnicas adicionales como adaptadores o destilacion. Tampoco se indica si hubo evaluacion con datos propios.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en somali a partir de audio mono a 16 kHz.
-- Transcripcion de voz a texto mediante decodificacion CTC greedy (`argmax` sobre logits).
-- Integracion con el ecosistema Hugging Face Transformers mediante `AutoProcessor` y `Wav2Vec2ForCTC`.
-- Seleccion de idioma mediante el parametro `target_lang="som"` del procesador.
-- Compatible con endpoints de inferencia de Hugging Face (`endpoints_compatible`).
-- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling: es un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla (ASR) en somali: convierte audio en texto transcrito.
+- Uso directo con el pipeline `automatic-speech-recognition` de `transformers`.
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- Especifico de un unico idioma: no se documenta soporte multilingue mas alla del somali.
+- No se documentan capacidades de traduccion, generacion de texto, vision, tool calling ni agentes; es un modelo puramente de speech-to-text.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en somali: el modelo convierte grabaciones mono a 16 kHz en transcripciones de texto, util para documentar sesiones comunitarias o periodisticas en somali.
-- Subtitulado de contenido audiovisual en somali: se puede segmentar el audio en fragmentos de duracion adecuada y decodificar cada uno con CTC para generar subtitulos.
-- Creacion de corpus de voz en somali: transcripciones automaticas para aumentar datasets de lenguas de bajos recursos y alimentar posteriores ciclos de ajuste fino.
-- Investigacion en ASR multilingue y transferencia entre lenguas: evaluar el adaptador somali de MMS frente a modelos especificos de idioma o a estrategias cross-lingual.
-- Desarrollo de asistentes de voz para servicios publicos en somali: dictado de formularios, consultas de informacion o atencion telefonica con transcripcion previa al procesamiento semantico.
-- Evaluacion de pipelines ASR: integrar el modelo en entornos de investigacion comparando metricas WER y CER con otros sistemas sobre un conjunto de test somali.
-- Documentacion de patrimonio oral: transcripcion de historias, poemas o tradicion oral somali grabada para su archivo digital.
+- Transcripcion de entrevistas y grabaciones de campo en somali: el modelo puede convertir audio en texto para investigacion linguistica y documentacion de una lengua con pocos recursos digitales.
+- Subtitulado automatico de videos: integrado en un pipeline de ASR, permite generar subtitulos en somali para contenido divulgativo o educativo.
+- Atencion al cliente en sectores con poblacion somali: transcripcion de llamadas o mensajes de voz para su posterior analisis o archivado.
+- Sistemas de accesibilidad: conversion de voz a texto para personas con discapacidad auditiva en aplicaciones de mensajeria o servicios publicos.
+- Generacion de corpues de texto para entrenamiento de otros modelos: se puede usar el ASR para transcribir audio y ampliar un conjunto de texto en somali.
+- Integracion en aplicaciones offline de reconocimiento de voz: al ser un modelo de la familia wav2vec2, puede desplegarse localmente en entornos con poca conectividad para servicios comunitarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo puede evaluarse con WER (Word Error Rate) y CER (Character Error Rate), pero no incluye cifras ni tamano del conjunto de test.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con aproximadamente 1.000 millones de parametros en fp32 el modelo ocupa en el orden de varios gigabytes, y en fp16 o bf16 aproximadamente la mitad; no se ofrece una cifra confirmada por el autor.
-- GPU recomendadas: no disponibles; el autor no especifica GPU de referencia.
-- Cabe en GPU de consumo: no confirmado; con cuantizacion o precision reducida es plausible en GPUs de consumo de gama alta, pero la informacion disponible no lo verifica.
-- Opciones de despliegue: Hugging Face Transformers (`AutoProcessor` + `Wav2Vec2ForCTC`), endpoints de Hugging Face. No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI (son modelos orientados a texto y este es de audio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,9 GB y la tarjeta del modelo indica que el recuento de parametros no esta verificado; no se debe inferir el tamano real de los pesos ni la VRAM necesaria a partir de los datos del repo.
+- GPU recomendadas: no disponible. Dado que el modelo base es `facebook/mms-1b-all` (un modelo de aproximadamente mil millones de parametros), cabe esperar requisitos de VRAM de varios GB, pero no hay datos verificados en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible de forma verificada.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`) y endpoints de Hugging Face (etiqueta `endpoints_compatible`). No se documenta soporte para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Elshaday/mms-1b-all-somali | ~1.000 millones | No disponible (audio 16 kHz) | Somali | MIT | Hugging Face |
-| facebook/mms-1b-all | ~1.000 millones | No disponible (audio 16 kHz) | Multilingue (incluye somali) | No disponible en la informacion | Hugging Face |
-| Otros modelos ASR para somali | No disponible | No disponible | Somali | No disponible | No disponible |
+| Elshaday/mms-1b-all-somali | no disponible (sin verificar) | no disponible | no disponible | apache-2.0 | gated |
+| facebook/mms-1b-all | ~1B (según nombre del modelo) | no disponible | no disponible en esta ficha | apache-2.0 | publico |
+| Modelos MMS para otras lenguas de bajos recursos | no disponible | no disponible | no disponible | apache-2.0 | publicos |
 
-La comparacion con modelos alternativos especificos para somali no esta disponible en la informacion proporcionada. Frente al modelo base facebook/mms-1b-all, este modelo simplifica el uso al venir ya ajustado al adaptador y vocabulario somali, a cambio de perder la cobertura multilingue del modelo original.
+No se dispone de datos de evaluacion que permitan una comparativa de rendimiento. La alternativa natural es el modelo base facebook/mms-1b-all, del que este ajuste hereda arquitectura y licencia.
 
 ## Limitaciones y advertencias
 
-- La calidad del reconocimiento puede variar segun el hablante, el acento regional, las condiciones de grabacion y el estilo de habla.
-- El rendimiento en habla espontanea puede diferir del obtenido en habla leida.
-- El modelo esta pensado solo para somali; no debe asumirse su rendimiento en otras lenguas.
-- No se han publicado resultados verificados de WER ni CER; se recomienda evaluar de forma independiente antes de usar en produccion.
-- La documentacion de entrenamiento es incompleta: faltan datos de dataset, hiperparametros y composicion.
-- El modelo puede presentar sesgos derivados de los datos de entrenamiento no documentados.
-- No dispone de mecanismos de puntuacion ni restauracion de formato; la salida es transcripcion CTC en bruto y puede requerir normalizacion posterior.
-- La licencia MIT permite uso comercial, pero la ausencia de evaluacion publicada hace aconsejable validar el sistema en el dominio objetivo antes de desplegarlo.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar el modelo.
+- No se han publicado metricas de evaluacion (WER, CER, etc.), por lo que se desconoce su calidad real frente al modelo base.
+- Monolingue (somalí): los audios en otros idiomas o con code-switching no estan soportados de forma documentada.
+- Riesgo de alucinacion en ASR: como cualquier modelo wav2vec2, puede producir transcripciones incorrectas ante ruido, acentos no vistos o audio de baja calidad.
+- Sesgos desconocidos: no hay informacion sobre la composicion de los datos de ajuste, por lo que no se pueden evaluar sesgos de dominio, genero o variantes dialectales.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de acceso del modelo base (facebook/mms-1b-all), del que se deriva.
+- No se documenta el proceso de entrenamiento ni el hardware empleado, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Elshaday/mms-1b-all-somali
-- Modelo base facebook/mms-1b-all: https://huggingface.co/facebook/mms-1b-all
+- Hugging Face: https://huggingface.co/Elshaday/mms-1b-all-somali
+- Modelo base: https://huggingface.co/facebook/mms-1b-all

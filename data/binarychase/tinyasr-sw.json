@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "binarychase/tinyasr-sw",
+  "slug": "binarychase-tinyasr-sw",
+  "author": "binarychase",
+  "url": "https://huggingface.co/binarychase/tinyasr-sw",
+  "created_at": "2027-01-01T16:44:37.000Z",
+  "updated_at": "2027-01-01T16:44:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "sw",
+    "en"
+  ],
+  "tags": [
+    "tinyasr",
+    "tinyasr_zapformer_tdt",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "streaming",
+    "swahili",
+    "kiswahili",
+    "kenyan-english",
+    "code-switching",
+    "zapformer",
+    "tdt",
+    "int4",
+    "qat",
+    "edge-ai",
+    "wasm",
+    "rust",
+    "sw",
+    "en",
+    "dataset:google/fleurs",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "dataset:alffa",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40670426,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (sw_ke test)",
+      "metric": "Word Error Rate (Normalized)",
+      "value": 16.43
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (sw_ke test)",
+      "metric": "Character Error Rate (Normalized)",
+      "value": 6.91
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 27 (sw test)",
+      "metric": "Word Error Rate (Normalized)",
+      "value": 17.31
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 27 (sw test)",
+      "metric": "Character Error Rate (Normalized)",
+      "value": 7.14
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ALFFA Swahili (test)",
+      "metric": "Word Error Rate (Normalized)",
+      "value": 19.86
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ALFFA Swahili (test)",
+      "metric": "Character Error Rate (Normalized)",
+      "value": 7.62
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "SimbaBench (swa)",
+      "metric": "Word Error Rate (Normalized)",
+      "value": 18.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "SimbaBench (swa)",
+      "metric": "Character Error Rate (Normalized)",
+      "value": 7.4
+    }
+  ],
+  "sources": []
+}

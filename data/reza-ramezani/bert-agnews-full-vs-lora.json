@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "AG News",
+      "metric": "Accuracy (mean of 5 seeds)",
+      "value": 0.9475
+    },
+    {
+      "task": null,
+      "dataset": "AG News",
+      "metric": "Macro-F1 (mean of 5 seeds)",
+      "value": 0.9476
+    },
+    {
+      "task": null,
+      "dataset": "AG News",
+      "metric": "Accuracy (mean of 5 seeds)",
+      "value": 0.9459
+    },
+    {
+      "task": null,
+      "dataset": "AG News",
+      "metric": "Macro-F1 (mean of 5 seeds)",
+      "value": 0.9459
+    }
+  ],
   "sources": []
 }

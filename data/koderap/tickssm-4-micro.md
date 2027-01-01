@@ -2,103 +2,98 @@
 
 ## Resumen
 
-TickSSM 4 Micro es el modelo de tamano intermedio de la familia TickSSM 4, una coleccion de modelos de espacio de estados (state-space models) disenados especificamente para la prediccion de microestructura de libros de ordenes limite (limit order book, LOB) en mercados financieros. Lo desarrolla Anubhav Pandey (IIT Delhi) y se publica bajo licencia Apache 2.0 con 389.021 parametros, lo que lo situa en la gama de modelos ultraligeros orientados a inferencia de alta frecuencia.
+TickSSM 4 Micro es un modelo de espacio de estados (SSM) de 389.021 parámetros (389,0 K) desarrollado por Anubhav Pandey (IIT Delhi) y publicado por el usuario koderAP en Hugging Face. Pertenece a la familia TickSSM 4, orientada a la previsión de microestructura de libros de órdenes límite (limit order book, LOB) a partir de flujos de ticks financieros, con horizontes de 5, 15 y 60 segundos.
 
-La propuesta tecnica del modelo es un SSM oscilatorio de "impulso acotado" (bounded-drive oscillatory state space model) que procesa ticks del libro de ordenes manteniendo un estado de streaming en FP32 de solo 17,0 KB, con coste O(1) por tick. Esta combinacion de tamano minimo y estado constante lo hace apto para despliegues en entornos de baja latencia, donde la prediccion de volatilidad a horizontes cortos (5, 15 y 60 segundos) y la senal de PnL neto de spread son los objetivos principales.
+El modelo resuelve el problema de predecir volatilidad y rentabilidad neta de spread en datos de alta frecuencia manteniendo un estado de streaming de tamaño constante (O(1)) de 17,0 KB en FP32. Esta propiedad lo hace adecuado para despliegue en producción con requisitos de memoria predecibles, independientemente de la longitud de la secuencia procesada.
 
-Su relevancia actual radica en que la model card reporta el mejor RankIC de volatilidad Far-OOT de la familia en los tres horizontes (+0,7439 / +0,8352 / +0,8950) y los mejores PnL netos a 5s y 15s en Far-OOT (+5.620 / +2.444 bps), ademas de un rendimiento de 385,5k ticks/s con kernels Triton fusionados en una NVIDIA A40.
+Es relevante ahora porque la familia TickSSM 4 introduce modelos SSM oscilatorios de accionamiento acotado ("bounded-drive oscillatory SSM") específicamente diseñados para LOB completo, publicados junto al paper arXiv:2612.47039 y con implementación en Triton que alcanza 385,5 k ticks/s en una NVIDIA A40. Micro ocupa el rol de modelo de horizonte corto con el mejor RankIC de volatilidad Far-OOT de la familia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | State-space model oscilatorio (SSM) de impulso acotado, con `d_lob=32, d_model=96, L=2, N_r=4, N_c=2, a_min=1e-3` |
-| Parametros totales | 389.021 (389,0K) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por streaming con estado O(1) de 17,0 KB en FP32) |
-| Tipos de cuantizacion | FP32 (EMA, decay=0.995) e INT8 QAT por canal con estimador straight-through y acumulacion de estado FP32 ZOH |
-| Idiomas soportados | no disponible (modelo numerico de series temporales, no de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` FP32 y `model_int8_qat.safetensors` INT8) |
+| Arquitectura | State-space model (SSM) oscilatorio de accionamiento acotado, `d_lob=32, d_model=96, L=2, N_r=4, N_c=2, a_min=1e-3` |
+| Parámetros totales | 389.021 (389,0 K) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP32 (EMA) e INT8 QAT por canal con STE |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no lingüístico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, `model_int8_qat.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un SSM recurrente de tipo oscilatorio con control de impulso acotado, configurado con `d_lob=32` (dimension de entrada del libro de ordenes), `d_model=96`, `L=2` capas, `N_r=4` y `N_c=2` componentes (resonantes y de acoplamiento, segun la nomenclatura de la configuracion) y `a_min=1e-3` como cota inferior del parametro de decaimiento. El estado de streaming completo ocupa 17,0 KB en FP32 y su coste computacional por tick es O(1), lo que elimina la dependencia de la longitud de la ventana de atencion y permite procesar flujos continuos de ticks sin crecimiento de memoria.
+TickSSM 4 Micro implementa un modelo de espacio de estados oscilatorio con accionamiento acotado, configurado con `d_lob=32` (dimensión de entrada del LOB), `d_model=96`, `L=2` capas, `N_r=4` componentes resonantes, `N_c=2` componentes de acoplamiento y `a_min=1e-3`. El estado de streaming en FP32 ocupa 17,0 KB y su coste es O(1) respecto a la longitud de la secuencia, lo que permite procesar flujos de ticks continuos sin crecimiento de memoria.
 
-Se distribuyen dos variantes de pesos: una EMA en FP32 (con decay 0,995) y una version INT8 QAT por canal entrenada con estimador straight-through, que mantiene la acumulacion de estado en FP32 (ZOH). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; son modelos de prediccion numerica, por lo que esos metodos no aplicarian de forma estandar. Si se indica que el benchmark compute se evaluo con kernels Triton fusionados sobre una NVIDIA A40.
+Los pesos publicados en `model.safetensors` corresponden a una media móvil exponencial (EMA) con `decay=0.995`. El repositorio incluye además una variante INT8 QAT ajustada con straight-through estimator (STE) por canal, manteniendo la acumulación de estado en FP32 con retención de orden cero (ZOH). El autor no detalla en la model card el volumen ni la composición exacta del conjunto de entrenamiento, ni si se emplearon técnicas de RLHF o DPO (no aplicables a este dominio). La model card reporta evaluación sobre datos Near-OOT de junio de 2025 (3,53 M de eventos) y Far-OOT de agosto y octubre de 2025 (8,37 M de eventos).
 
 ## Capacidades
 
-- Prediccion de volatilidad a horizontes cortos (5s, 15s y 60s) sobre flujos de ticks de libros de ordenes limite.
-- Estimacion de senal de PnL neto de spread (net-of-spread PnL) a 5s, 15s y 60s.
-- Regresion de series temporales en modo streaming con estado constante O(1) y 17,0 KB en FP32.
-- Inferencia cuantizada en INT8 (QAT) con acumulacion de estado en FP32, pensada para despliegue de baja latencia.
-- Ejecucion acelerada mediante kernels Triton fusionados (385,5k ticks/s en A40 con bloque 32x512).
-- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo numerico especializado en microestructura de mercado.
+- Previsión de series temporales financieras de alta frecuencia sobre libros de órdenes límite completos.
+- Predicción de volatilidad a horizontes de 5, 15 y 60 segundos (RankIC Far-OOT de +0,7439 / +0,8352 / +0,8950).
+- Estimación de QLIKE a 60 segundos (0,421 en FP32 y 0,410 en INT8 QAT sobre Near-OOT).
+- Cálculo de PnL neto de spread a 60 segundos (+862,7 bps FP32 y +844,5 bps INT8 en Near-OOT; +5.620 / +2.444 bps a 5 y 15 segundos en Far-OOT).
+- Streaming con estado constante O(1) de 17,0 KB en FP32.
+- Inferencia acelerada mediante kernels Triton fusionados (32×512) a 385,5 k ticks/s en NVIDIA A40.
+- Variante cuantizada INT8 QAT con pérdida mínima de rendimiento respecto a FP32.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Prediccion de volatilidad intradiaria: alimentar el modelo con ticks del libro de ordenes para obtener el RankIC de volatilidad a 5, 15 y 60 segundos y usarlo como entrada en modelos de gestion de riesgo o sizing de posiciones.
-- Senal de trading de alta frecuencia: aprovechar el PnL neto de spread reportado (+5.620 bps a 5s y +2.444 bps a 15s en Far-OOT) como senal de ejecucion en estrategias de market making o arbitraje de microestructura.
-- Deteccion de regimenes de liquidez: monitorizar la evolucion del estado O(1) para detectar cambios de volatilidad o de profundidad del libro con un coste de memoria de 17,0 KB por instancia, lo que permite escalar a cientos de simbolos simultaneamente.
-- Motor de features en pipelines de investigacion cuantitativa: usar las predicciones del modelo como features para modelos de nivel superior (gradient boosting, redes profundas) entrenados sobre datos historicos de LOB.
-- Despliegue embebido o en edge: el tamano de 389K parametros y el estado de 17 KB permiten ejecutar el modelo en CPU o en GPU consumer con latencia minima, apto para prototipos en estaciones de trabajo.
-- Backtesting y evaluacion de estrategias: el modelo incluye variantes FP32 e INT8 QAT que permiten replicar condiciones de produccion (cuantizacion) en simulacion y comparar el impacto de la cuantizacion en el PnL.
-- Investigacion academica en microestructura: el modelo se publica con paper asociado (arXiv preprint, 2026) y pesos abiertos, lo que facilita reproducir resultados y extender la arquitectura SSM a otros activos o libros de ordenes.
+- Predicción de volatilidad en tiempo real para mesas de trading algorítmico: el modelo consume eventos del LOB y produce estimaciones de volatilidad a 5, 15 y 60 segundos con estado O(1), lo que permite mantener una sesión de streaming continua sin acumulación de memoria.
+- Generación de señales de ejecución de órdenes: los PnL netos de spread reportados (+5.620 bps a 5 s en Far-OOT) permiten usar el modelo como componente de una estrategia de market making o ejecución pasiva.
+- Filtro de riesgo pre-trade: usar el RankIC de volatilidad (+0,8950 a 60 s en Far-OOT) para ajustar límites de exposición o ampliar spreads dinámicamente en función de la volatilidad prevista.
+- Backtesting de estrategias de microestructura: el modelo sirve como predictor de referencia en simulaciones sobre datos históricos de LOB, con métricas QLIKE y PnL netas comparables entre versiones FP32 e INT8.
+- Despliegue en infraestructura de baja latencia: la variante INT8 QAT reduce el ancho de banda de memoria manteniendo métricas casi idénticas (+0,8948 frente a +0,8950 de RankIC a 60 s en Far-OOT), adecuada para FPGA o GPUs de gama media.
+- Monitorización de calidad de mercado: detección de regímenes de volatilidad anómala a partir de las predicciones a corto plazo, con umbrales calibrados sobre las métricas Near-OOT y Far-OOT publicadas.
+- Investigación académica en SSM para datos financieros: el modelo sirve como referencia reproducible (paper arXiv:2612.47039 y código en github.com/koderAP/tickssm-4) para comparar arquitecturas SSM en tareas de microestructura.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | FP32 EMA | INT8 QAT |
+| Benchmark | Métrica | FP32 EMA | INT8 QAT |
 |---|---|---|---|
-| Near-OOT Jun 2025 (3,53M) | 60s Vol RankIC | +0,8060 | +0,7992 |
-| Near-OOT Jun 2025 (3,53M) | 60s QLIKE (menor es mejor) | 0,421 | 0,410 |
-| Near-OOT Jun 2025 (3,53M) | 60s Net-of-Spread PnL | +862,7 bps | +844,5 bps |
-| Far-OOT Aug+Oct 2025 (8,37M) | 5s / 15s / 60s Vol RankIC | +0,7439 / +0,8352 / +0,8950 | +0,7402 / +0,8323 / +0,8948 |
-| Far-OOT Aug+Oct 2025 (8,37M) | 5s / 15s Net-of-Spread PnL | +5.620 / +2.444 bps | +5.543 / +2.374 bps |
-| Compute (NVIDIA A40) | Fused Triton 32x512 | 385,5k ticks/s (2,59 us/tick) | no disponible |
-
-En comparacion con los otros modelos de la familia, la model card reporta:
-
-| Tier | Parametros | Estado (FP32) | Jun 2025 60s Net | Far-OOT 60s Net / QLIKE |
-|---|---|---|---|---|
-| TickSSM 4 Nano | 178,6K | 11,4 KB | +961,8 / +992,1 (I8) | -10,9 / -63,0 (0,225 QL) |
-| TickSSM 4 Micro | 389,0K | 17,0 KB | +862,7 / +844,5 (I8) | -91,2 / -408,0 (+0,895 VolIC) |
-| TickSSM 4 Base | 1,43M | 72,0 KB | +1.015,0 / +810,3 (I8) | +129,0 / +344,4 (0,210 QL) |
+| Near-OOT Jun 2025 (3,53 M) | 60 s Vol RankIC | +0,8060 | +0,7992 |
+| Near-OOT Jun 2025 (3,53 M) | 60 s QLIKE (↓) | 0,421 | 0,410 |
+| Near-OOT Jun 2025 (3,53 M) | 60 s Net-of-Spread PnL | +862,7 bps | +844,5 bps |
+| Far-OOT Ago+Oct 2025 (8,37 M) | 5 s / 15 s / 60 s Vol RankIC | +0,7439 / +0,8352 / +0,8950 | +0,7402 / +0,8323 / +0,8948 |
+| Far-OOT Ago+Oct 2025 (8,37 M) | 5 s / 15 s Net-of-Spread PnL | +5.620 / +2.444 bps | +5.543 / +2.374 bps |
+| Cómputo (NVIDIA A40) | Throughput Triton 32×512 | 385,5 k ticks/s (2,59 µs/tick) | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo es de 389K parametros; en FP32 ocupa aproximadamente 1,5 MB de pesos y 17,0 KB de estado por instancia. En INT8, aproximadamente 0,4 MB de pesos. Cabe en cualquier GPU consumer y en CPU.
-- GPU recomendadas: la model card reporta mediciones en NVIDIA A40 (385,5k ticks/s con Triton). Por el tamano, cualquier GPU Ampere o posterior (RTX 3090, RTX 4090, A100, H100) puede ejecutarlo con holgura; no se han publicado mediciones especificas en otras GPUs.
-- GPU consumer: si, cabe en cualquier GPU consumer, incluso en GPUs integradas y CPU.
-- Opciones de despliegue: el modelo se carga con PyTorch y safetensors (`safetensors.torch.load_file`), y la model card menciona kernels Triton fusionados para la inferencia rapida. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo numerico de series temporales).
-- Latencia y throughput estimados: 2,59 microsegundos por tick y 385,5k ticks/s en NVIDIA A40 con kernels Triton fusionados (bloque 32x512). No hay datos de latencia en otras plataformas.
+- El modelo tiene 389.021 parámetros (aproximadamente 1,55 MB en FP32 y 0,39 MB en INT8), por lo que la huella de VRAM es mínima.
+- Estado de streaming FP32: 17,0 KB por sesión, independiente de la longitud de la secuencia.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y también en CPU; la restricción real es la latencia, no la memoria.
+- Throughput medido en NVIDIA A40 con kernels Triton fusionados (32×512): 385,5 k ticks/s, equivalente a 2,59 µs por tick. No se han publicado cifras para otras GPU.
+- Opciones de despliegue: PyTorch con safetensors (flujo documentado en la model card), integración con kernels Triton del repositorio `github.com/koderAP/tickssm-4`. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo numérico de series temporales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Far-OOT 60s Net / QLIKE | Licencia | Disponibilidad |
+| Modelo | Parámetros | Estado FP32 | Jun 2025 60 s Net | Far-OOT 60 s Net / QLIKE | Licencia |
 |---|---|---|---|---|---|
-| TickSSM 4 Nano | 178,6K | no disponible (estado 11,4 KB) | -10,9 / -63,0 (0,225 QL) | Apache 2.0 | Hugging Face (`koderAP/tickssm-4-nano`) |
-| TickSSM 4 Micro (este) | 389,0K | no disponible (estado 17,0 KB) | -91,2 / -408,0 (+0,895 VolIC) | Apache 2.0 | Hugging Face (`koderAP/tickssm-4-micro`) |
-| TickSSM 4 Base | 1,43M | no disponible (estado 72,0 KB) | +129,0 / +344,4 (0,210 QL) | Apache 2.0 | Hugging Face (`koderAP/tickssm-4-base`) |
+| TickSSM 4 Nano | 178,6 K | 11,4 KB | +961,8 / +992,1 (I8) | -10,9 / -63,0 (0,225 QL) | Apache-2.0 |
+| TickSSM 4 Micro | 389,0 K | 17,0 KB | +862,7 / +844,5 (I8) | -91,2 / -408,0 (+0,895 VolIC) | Apache-2.0 |
+| TickSSM 4 Base | 1,43 M | 72,0 KB | +1.015,0 / +810,3 (I8) | +129,0 / +344,4 (0,210 QL) | Apache-2.0 |
 
-No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada; la comparativa se limita a los tres tiers de la familia TickSSM 4, que comparten arquitectura, licencia y esquema de cuantizacion, y difieren en numero de parametros, tamano de estado y rendimiento en los distintos horizontes.
+Micro se sitúa entre Nano y Base en tamaño y estado. Nano obtiene mejor PnL en junio de 2025 pero degrada en Far-OOT; Base obtiene el mejor QLIKE Far-OOT (0,210) y PnL Far-OOT a 60 s (+344,4 bps). Micro destaca en RankIC de volatilidad Far-OOT a los tres horizontes (+0,7439 / +0,8352 / +0,8950) y en PnL Far-OOT a 5 y 15 segundos. No se han identificado en la información disponible modelos externos comparables (por ejemplo, arquitecturas LOB de otros autores) con métricas directamente contrastables.
 
 ## Limitaciones y advertencias
 
-- Riesgo de sobreajuste y de degradacion fuera de distribucion: los propios resultados muestran valores negativos de PnL neto a 60s en Far-OOT (-91,2 / -408,0), lo que indica que el modelo no garantiza rentabilidad en regimenes de mercado distintos a los de entrenamiento.
-- Dependencia de datos de mercado especificos: la model card no detalla los activos, mercados ni periodo exacto de entrenamiento; el rendimiento en otros instrumentos o bolsas no esta validado.
-- No es un modelo de lenguaje ni multimodal: no soporta generacion de texto, agentes, tool calling ni idiomas; cualquier aplicacion debe ser numerica sobre series de ticks.
-- La cuantizacion INT8 QAT degrada ligeramente las metricas (por ejemplo, 60s Net PnL pasa de +862,7 a +844,5 bps en Near-OOT), por lo que en produccion debe elegirse la variante segun la tolerancia a esa perdida.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, pero el autor no ofrece garantias sobre el rendimiento financiero del modelo; los resultados de PnL son de backtesting y no constituyen asesoramiento financiero.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el paper asociado es un preprint (2026), por lo que la validacion independiente es limitada.
-- Los parametros exactos de contexto y la metodologia de entrenamiento no estan publicados en la model card; la reproducibilidad dependera del codigo de la libreria `tickssm4`, que no se enlaza explicitamente en la informacion disponible.
-- La velocidad de 385,5k ticks/s se midio en una NVIDIA A40 con kernels Triton; en otras plataformas el rendimiento puede variar significativamente y no se han publicado mediciones.
+- El modelo está especializado exclusivamente en microestructura de libros de órdenes; no es un modelo generalista y no admite entrada de texto ni otro tipo de datos.
+- La model card no documenta sesgos específicos ni análisis de robustez frente a cambios de régimen de mercado fuera de los períodos OOT evaluados (junio, agosto y octubre de 2025).
+- Riesgo de sobreajuste a las condiciones de mercado de los datos de entrenamiento: las métricas Near-OOT y Far-OOT muestran degradación en algunos indicadores entre períodos (por ejemplo, el PnL Far-OOT a 60 s de Micro es negativo, -91,2 bps en FP32).
+- No se detalla el conjunto de entrenamiento, la composición de activos, el venue ni el período exacto, lo que limita la reproducibilidad completa y la evaluación de transferencia a otros mercados.
+- No se documentan longitudes de contexto ni límites de secuencia.
+- La licencia Apache-2.0 permite uso comercial con atribución, pero el uso en trading real conlleva riesgos financieros que la model card no evalúa (deslizamiento, latencia de ejecución, costes de transacción más allá del spread).
+- Solo 48 descargas y 1 like en el momento de la consulta: el modelo tiene muy poca validación comunitaria independiente.
+- La variante INT8 QAT requiere acumulación de estado en FP32 (ZOH) para mantener el rendimiento reportado; no debe asumirse que un despliegue INT8 completo preserve las métricas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/koderAP/tickssm-4-micro
-- Coleccion TickSSM 4: https://huggingface.co/collections/koderAP/tickssm-4-6b33ed20b4cfd3cb0cd662ef
+- Repositorio en Hugging Face: https://huggingface.co/koderAP/tickssm-4-micro
+- Paper: https://arxiv.org/abs/2612.47039
+- Código: https://github.com/koderAP/tickssm-4
+- Colección TickSSM 4: https://huggingface.co/collections/koderAP/tickssm-4-6b33ed20b4cfd3cb0cd662ef
 - TickSSM 4 Nano: https://huggingface.co/koderAP/tickssm-4-nano
 - TickSSM 4 Base: https://huggingface.co/koderAP/tickssm-4-base
-- Contacto del autor: anubhavpandey.iitd@gmail.com
-- Paper asociado: Pandey, A. (2026). "TickSSM 4: Bounded-Drive Oscillatory State Space Models for Full Limit Order Book Microstructure Forecasting", arXiv preprint (enlace no proporcionado)
+- Contacto: anubhavpandey.iitd@gmail.com

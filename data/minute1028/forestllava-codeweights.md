@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Forest-LLaVA es un sistema multimodal de visión por satélite orientado al reconocimiento de especies arbóreas en el benchmark US-50 (50 especies, subconjunto US de GlobalGeoTree). Lo desarrolla el autor de Hugging Face minute1028 y se publica como un repositorio de pesos y adaptadores de 7,8 GB que cubre las cuatro etapas del entrenamiento: codificadores por modalidad, fusión de características, alineamiento semántico con calibración geográfica y adaptación instruccional con LoRA.
+Forest-LLaVA es un modelo multimodal de teledetección orientado al reconocimiento de especies arbóreas, desarrollado por el usuario minute1028. El modelo integra codificadores visuales específicos para distintas modalidades de observación de la Tierra (óptica, MSI y SAR) con un modelo de lenguaje NeuralChat 7B, mediante un pipeline de entrenamiento en cuatro etapas que combina ForestCLIP, ForestFusion, SemAlign y un adaptador LoRA de instrucciones.
 
-El repositorio no contiene un modelo único autocontenido, sino los checkpoints propios del proyecto (`.pth` de PyTorch y un adaptador LoRA en safetensors) que deben combinarse con modelos preentrenados de terceros: DINOv3 ViT-L/16 SAT493M para óptico, CLIP ViT-B/16 para el espacio textual, DeCUR RN50-MS para MSI, NeuralChat 7B como modelo de lenguaje y el adaptador RS-LLaVA como inicialización de la etapa 4. La arquitectura es, por tanto, un LLaVA adaptado a teledetección multiespectral (óptico, MSI y SAR) con inyección de calibración geográfica.
+El repositorio publicado contiene los checkpoints y adaptadores entrenados para el benchmark US-50 de especies forestales (50 especies, subconjunto estadounidense de GlobalGeoTree). El modelo resuelve la tarea de clasificación e identificación de especies arbóreas a partir de imágenes de satélite, combinando evidencia visual multimodal con razonamiento en lenguaje natural.
 
-Es relevante ahora porque publica un pipeline completo y reproducible de extremo a extremo para un problema específico de teledetección forestal, con código de entrenamiento, dataset e instrucciones de reconstrucción de cachés. Su alcance es de investigación: la licencia es "other", no hay pipeline declarado, cero descargas y cero likes en el momento de la consulta.
+Es relevante porque aborda un caso de uso especializado (inventario forestal y monitorización de biodiversidad mediante teledetección) con una arquitectura que fusiona múltiples fuentes de imagen y un LLM para generar respuestas interpretables. El repo ocupa 7,8 GB e incluye pesos en formato PyTorch (.pth) y safetensors para el adaptador LoRA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal LLaVA adaptada a teledetección: codificadores por modalidad (óptico, MSI, SAR), módulo de fusión ForestFusion, alineamiento semántico SemAlign con calibración geográfica, conector y LoRA sobre un LLM de 7B |
-| Parametros totales | No disponible de forma agregada. Tamaño del repositorio: 7,8 GB. Componentes: adaptador LoRA de 513,0 MiB, conector de 36,1 MiB, encoders y módulos de fusión/alineamiento de 48,1 MiB a 1.651,5 MiB cada uno |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Multimodal (codificadores visuales ForestCLIP + ForestFusion + SemAlign + LLM NeuralChat 7B con adaptador LoRA) |
+| Parametros totales | No disponible (el repo contiene checkpoints por etapa; el adaptador LoRA es de r=8 y 513 MiB; el LLM base es NeuralChat 7B) |
+| Parametros activos | No es MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los checkpoints se distribuyen en precisión de entrenamiento PyTorch; no se documentan versiones cuantizadas) |
-| Idiomas soportados | Inglés y chino (según las etiquetas y la model card) |
-| Licencia | other (licencia personalizada no detallada en la información disponible) |
-| Formato de pesos | PyTorch `.pth` para las etapas 1 a 4 y safetensors para el adaptador LoRA (`adapter_model.safetensors`) |
+| Tipos de cuantizacion | No disponible (el repo solo publica pesos PyTorch y safetensors sin cuantizar) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | other (licencia personalizada; consultar terminos en el repo) |
+| Formato de pesos | PyTorch (.pth) para las etapas 1-4 y safetensors para el adaptador LoRA |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en cuatro etapas documentadas en el repositorio. La etapa 1 entrena tres codificadores de modalidad: óptico (1.306,8 MiB), MSI (165,4 MiB) y SAR (48,1 MiB), inicializados a partir de DINOv3 ViT-L/16 SAT493M y DeCUR RN50-MS, con un baseline opcional de warm-start SAR de 16,2 MiB. La etapa 2 corresponde a ForestFusion, un módulo de clasificación sobre las modalidades combinadas (1.392,1 MiB).
+Forest-LLaVA se construye mediante un pipeline de cuatro etapas. La etapa 1 entrena encoders ForestCLIP específicos por modalidad: óptico (basado en DINOv3 ViT-L/16 SAT493M), MSI (basado en DeCUR RN50-MS) y SAR. La etapa 2 entrena ForestFusion para clasificación con observaciones multiespectrales (OMS). La etapa 3 combina SemAlign (alineamiento semántico fusionado sin información geográfica) con una calibración geográfica (Geo Calibration) para recuperación. La etapa 4 conecta la evidencia visual con el LLM NeuralChat 7B mediante un conector y un adaptador PEFT LoRA (r=8, lora_alpha=16, lora_dropout=0.05, target_modules=["q_proj","v_proj"]).
 
-La etapa 3 realiza alineamiento semántico (SemAlign) en versiones unimodales para óptico (1.567,5 MiB), MSI (423,0 MiB) y SAR (308,1 MiB), más una versión fusionada sin geodatos (1.651,5 MiB) y un pequeño checkpoint de calibración geográfica de 4,2 MiB que actúa como front-end por defecto en la etapa 4. La etapa 4 calienta el conector (36,1 MiB) y entrena un adaptador LoRA de instrucciones de 513,0 MiB sobre NeuralChat 7B, inicializado a partir del adaptador RS-LLaVA.
-
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon RLHF o DPO. El proyecto utiliza un benchmark de 50 especies arbóreas con datos de GlobalGeoTree (subconjunto US) y requiere regenerar cachés de características semánticas, geodatos y evidencias semánticas mediante las utilidades del repositorio de código antes de ejecutar la etapa 4.
+El entrenamiento se realizó sobre el benchmark US-50 de GlobalGeoTree (50 especies arbóreas) y la etapa 4 consume ficheros JSONL de instrucciones. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicó RLHF o DPO. Los backbones pretrained (DINOv3, DeCUR, CLIP ViT-B/16, GGTClip, NeuralChat 7B, RS-LLaVA LoRA) no se incluyen en el repositorio y deben obtenerse de sus fuentes originales.
 
 ## Capacidades
 
-- Reconocimiento multimodal de especies arbóreas a partir de imágenes de satélite en tres modalidades: óptico, multiespectral (MSI) y radar (SAR).
-- Clasificación de especies con fusión de modalidades mediante ForestFusion.
-- Alineamiento semántico entre representaciones visuales y espacios textuales (CLIP ViT-B/16, GGTClip/GlobalGeoTree).
-- Calibración geográfica de las predicciones mediante un módulo específico.
-- Respuesta a instrucciones en formato LLaVA tras el entrenamiento de la etapa 4 con LoRA sobre un LLM de 7B.
+- Reconocimiento de especies arbóreas (50 especies del benchmark US-50).
+- Clasificación multimodal a partir de imágenes ópticas, multiespectrales (MSI) y radar (SAR).
+- Generación de respuestas en lenguaje natural sobre imágenes de teledetección (capacidad conversacional heredada del LLM base, condicionada a la evidencia visual).
+- Alineamiento semántico entre modalidades visuales y espacio de texto (SemAlign).
+- Recuperación con calibración geográfica (Geo Calibration) como front-end de la etapa 4.
+- Razonamiento multimodal de un solo turno orientado a clasificación; no se documenta soporte explícito de tool calling ni de agentes multi-paso.
 - Soporte multilingüe limitado a inglés y chino.
-- No se documenta soporte de tool calling, function calling, agentes, visión general, audio ni modo de razonamiento explícito.
+- No se documentan capacidades de visión general fuera del dominio de teledetección forestal, ni audio, ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Inventario forestal automatizado: clasificación de 50 especies arbóreas sobre teselas de satélite del territorio de EE. UU. usando el pipeline completo de etapas 1 a 2, útil para actualizar mapas de composición forestal sin trabajo de campo.
-- Monitorización multiespectral de masas forestales: combinación de óptico y MSI con ForestFusion para discriminar especies en zonas con nubosidad parcial o cambios fenológicos estacionales.
-- Análisis en áreas con cobertura nubosa persistente: el codificador SAR permite obtener clasificación cuando las imágenes ópticas no están disponibles, aprovechando el warm-start SAR incluido.
-- Investigación reproducible en teledetección: base para experimentos comparativos sobre fusión multimodal, alineamiento semántico y calibración geográfica, con código, dataset y checkpoints publicados.
-- Asistente instruccional especializado en teledetección forestal: la etapa 4, con LoRA sobre NeuralChat 7B, permite consultas en lenguaje natural sobre las características extraídas de las imágenes.
-- Generación de informes semánticos: exportación de características semánticas de la etapa 3 como evidencia para sistemas de reporte o herramientas de análisis posteriores.
-- Validación de pipelines de fusión multimodal: los checkpoints intermedios por etapa permiten aislar el efecto de cada componente (encoders, fusión, alineamiento, calibración) en estudios de ablación.
+- Inventario forestal automatizado: clasificación de especies arbóreas en parcelas a partir de imágenes satelitales ópticas, usando el encoder ForestCLIP óptico y la cabeza ForestFusion.
+- Monitorización de biodiversidad: seguimiento de la composición de especies en áreas protegidas combinando observación óptica y multiespectral (MSI) para discriminar especies con firmas espectrales similares.
+- Evaluación de daños y salud forestal: uso de la modalidad SAR para detectar cambios estructurales en cubierta forestal en zonas con nubosidad persistente, donde la observación óptica no es viable.
+- Asistente de consulta sobre imágenes de satélite: interacción en lenguaje natural (inglés o chino) para que un analista pregunte por la especie identificada y reciba una respuesta textual basada en la evidencia visual.
+- Recuperación de parcelas similares: uso de la calibración geográfica de la etapa 3 para recuperar registros visualmente y geográficamente próximos en bases de datos de teledetección forestal.
+- Apoyo a la certificación y auditoría de masa forestal: generación de informes textuales reproducibles a partir de la clasificación del modelo, integrables en flujos de trabajo de verificación.
+- Investigación en teledetección multimodal: comparación de las etapas SemAlign y Geo Calibration para estudiar la contribución de la información geográfica al rendimiento de clasificación.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +54,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación. El repositorio ocupa 7,8 GB en disco entre todos los checkpoints; el adaptador LoRA (513 MiB) y el conector (36,1 MiB) son los componentes que se cargan junto al LLM de 7B en la etapa 4.
-- GPU recomendadas: no disponibles. La etapa 4 requiere ejecutar NeuralChat 7B, lo que implica al menos una GPU con capacidad para inferencia de un modelo de 7B; el resto de etapas procesan imágenes de satélite con encoders tipo ViT-L/16, también exigentes en memoria.
-- Viabilidad en GPU de consumo: no documentada. Un modelo de 7B en cuantización de 4 bits suele caber en GPUs de consumo con 16 GB o más, pero no se confirma para este pipeline.
-- Opciones de despliegue: no documentadas (no hay integración con vLLM, llama.cpp, Ollama ni TGI). El uso previsto es mediante el repositorio de código propio con PyTorch.
+- Tamaño total del repositorio: 7,8 GB de pesos; el conjunto de checkpoints cargados simultáneamente (óptico 1.306,8 MiB, MSI 165,4 MiB, SAR 48,1 MiB, ForestFusion 1.392,1 MiB, SemAlign 1.651,5 MiB, calibración 4,2 MiB, conector 36,1 MiB, LoRA 513 MiB) supera ampliamente los 4 GB solo en pesos de las etapas 1-3.
+- VRAM estimada: no disponible de forma oficial; por el tamaño de los checkpoints (varios modelos de más de 1 GiB) y el LLM base NeuralChat 7B, se requiere una GPU con al menos 16 GB para inferencia en precisión reducida, y 24 GB o más para mayor comodidad.
+- GPUs recomendadas: A100, H100 o RTX 4090 para ejecución completa; GPUs de 16-24 GB pueden bastar con cuantización del LLM base, aunque el repo no publica versiones cuantizadas.
+- Consumer GPU: puede caber en RTX 3090/4090 (24 GB) si se cuantiza el LLM base; en GPUs de 8-12 GB el pipeline completo no es viable sin redistribuir etapas.
+- Opciones de despliegue: el repo está pensado para ejecutarse desde el código de entrenamiento (`monthly forestllava-code`) con checkpoints `.pth` de PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Tamaño | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Forest-LLaVA | Multimodal de teledetección (óptico, MSI, SAR) para especies arbóreas | Repositorio de 7,8 GB con pesos por etapa y LoRA | No disponible | other | Hugging Face, código y dataset en GitHub |
-| RS-LLaVA | LLaVA para teledetección remota | No disponible (solo se referencia su adaptador LoRA como inicialización) | No disponible | No disponible | Release del proyecto RS-LLaVA |
-| NeuralChat 7B | LLM de propósito general | 7B | No disponible | No disponible | Hugging Face (Intel) |
-| GlobalGeoTree (GGTClip 6M) | Modelo de representación geográfico con texto | No disponible | No disponible | No disponible | GitHub (MUYang99) |
+| Forest-LLaVA (este) | No disponible (LLM base 7B + encoders) | No disponible | No publicado | other | Hugging Face (minute1028/forestllava-codeweights) |
+| RS-LLaVA | No disponible | No disponible | No disponible en esta ficha | No disponible | Usado como inicialización de la etapa 4 |
+| GlobalGeoTree / GGTClip | No disponible | No disponible | No disponible en esta ficha | No disponible | GitHub (MUYang99/GlobalGeoTree) |
+| NeuralChat 7B (LLM base) | 7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face (Intel/neural-chat-7b-v3-3) |
 
-No hay cifras comparativas de rendimiento disponibles en la información proporcionada.
+No se dispone de datos comparativos de rendimiento ni de los demás parámetros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de pesos parciales: no funciona de forma autónoma sin descargar DINOv3 ViT-L/16 SAT493M, GGTClip/GlobalGeoTree, CLIP ViT-B/16, DeCUR RN50-MS, NeuralChat 7B y el adaptador RS-LLaVA, cada uno con su propia licencia y condiciones de uso.
-- La licencia "other" no detalla en la información disponible los términos de uso comercial; debe revisarse antes de cualquier despliegue productivo.
-- El propósito y los datos son específicos del benchmark US-50 de especies arbóreas en EE. UU.; no hay evidencia de generalización a otras regiones o especies.
-- Los idiomas soportados son inglés y chino; no se documenta castellano.
-- Requiere regenerar cachés intermedios (características semánticas, geodatos, evidencias de la etapa 4) con las utilidades del repositorio de código, lo que añade complejidad operativa y posibles diferencias de reproducibilidad.
-- Los checkpoints `.pth` guardan metadatos con rutas de entrenamiento originales; pueden aparecer referencias a rutas locales inexistentes al cargarlos.
-- Riesgo de alucinación no evaluado: no hay benchmarks ni informes de calidad de las respuestas instruccionales.
-- Sin pipeline declarado y con cero descargas ni likes, el modelo está sin validación comunitaria aparente.
+- Dominio muy restringido: el modelo está entrenado para clasificación de especies arbóreas del benchmark US-50; su uso fuera de teledetección forestal no está validado.
+- Licencia "other": las condiciones de uso comercial no están claras y deben revisarse en el repositorio antes de desplegar en producción.
+- Dependencia de activos externos no incluidos: DINOv3, DeCUR, CLIP ViT-B/16, GGTClip, NeuralChat 7B y RS-LLaVA LoRA deben descargarse por separado; sin ellos el modelo no es funcional.
+- Los caches semánticos y geográficos de las etapas 3 y 4 no se incluyen y deben regenerarse con los comandos del repositorio de código.
+- Riesgo de alucinación: al ser un modelo basado en LLM, puede generar respuestas textuales plausibles no sustentadas en la evidencia visual; se recomienda validar las salidas contra la clasificación de las etapas 1-3.
+- Soporte limitado a inglés y chino; no se documenta rendimiento en castellano.
+- La carga de los checkpoints requiere el código de entrenamiento específico (rutas por etapa, configuraciones de etapa); no es un modelo directamente desplegable con libs estándar de inferencia.
+- El adapter LoRA apunta a `Intel/neural-chat-7b-v3-3` como modelo base; usar una versión local diferente requiere reajustar la configuración.
+- Sin datos publicados de benchmarks ni de sesgos, no es posible evaluar su fiabilidad comparada frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/minute1028/forestllava-codeweights
+- Repositorio en Hugging Face: https://huggingface.co/minute1028/forestllava-codeweights
 - Código de entrenamiento: https://github.com/minute1028/forestllava-code
 - Dataset (GitHub): https://github.com/minute1028/forestllava-dataset
 - Dataset (Hugging Face): https://huggingface.co/datasets/minute1028/forestllava-dataset
-- DINOv3: https://github.com/facebookresearch/dinov3
-- GlobalGeoTree: https://github.com/MUYang99/GlobalGeoTree
+- DINOv3 (Meta): https://github.com/facebookresearch/dinov3
+- GlobalGeoTree / GGTClip: https://github.com/MUYang99/GlobalGeoTree
 - CLIP ViT-B/16: https://huggingface.co/openai/clip-vit-base-patch16
 - NeuralChat 7B: https://huggingface.co/Intel/neural-chat-7b-v3-3
+- README en chino: README.zh-CN.md (incluido en el repositorio)

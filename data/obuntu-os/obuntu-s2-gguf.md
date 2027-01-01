@@ -1,100 +1,89 @@
 # obuntu-os/obuntu-s2-GGUF
 
 ## Resumen
+OSmund S2 Planner (publicado bajo el ID `obuntu-os/obuntu-s2-GGUF`) es un modelo de planificación de escritorio en múltiples pasos y detección de "puertas de seguridad" (safety gates), orientado a casos de uso de tipo computer use y agentes que operan interfaces gráficas. Lo desarrolla obuntu-os (actualmente OSmund) y se distribuye como cuantización GGUF lista para usar con `llama.cpp`, Ollama o LM Studio, con un tamaño de fichero de 1,04 GiB en Q4_K_M. El modelo convierte objetivos complejos del usuario en planes JSON estructurados y tipados, marcando explícitamente con `sensitive: true` las acciones irreversibles (envío de mensajes, compras, borrados, contraseñas) antes de ejecutarlas.
 
-Obuntu S2 Planner (`obuntu-os/obuntu-s2-GGUF`) es un modelo especializado en planificación de escritorio multi-paso y detección de barreras de seguridad ("safety gates") para agentes de computer-use. Lo desarrolla `obuntu-os` como un ajuste fino (fine-tune) del modelo base `Qwen/Qwen3.5-2B` bajo licencia Apache-2.0, y se distribuye en formato GGUF listo para usar con `llama.cpp`, Ollama, LM Studio o el runtime propio `obuntu-inferd`.
+Deriva de Qwen/Qwen3.5-2B (licencia Apache-2.0) y fue ajustado sobre un dataset sintético propio, `osmund-os/obuntu-planner-v1`. Los metadatos del Hub indican 1.652.711.232 parámetros en los pesos completos y un vocabulario podado para inglés de 136k tokens. La relevancia actual reside en que ofrece un planner local muy pequeño y desplegable en GPU de consumo, con validación estricta de esquema y detección de gates de seguridad, lo que reduce el riesgo en agentes que actúan sobre escritorio.
 
-Su función concreta es transformar objetivos de usuario complejos en planes JSON tipados y estructurados, marcando explícitamente con `sensitive: true` las acciones irreversibles (envío de mensajes, compras, borrados, gestión de contraseñas) antes de ejecutarlas. El modelo se entrenó con el dataset sintético `obuntu-os/obuntu-planner-v1` y emplea un vocabulario reducido a 136k tokens ("English-pruned") para optimizar el tamaño del archivo cuantizado.
+La ficha se apoya únicamente en los metadatos y la model card proporcionados; los datos no presentes se marcan como "no disponible".
 
-Con 1.652.711.232 parámetros totales (aproximadamente 1,65B) y un repositorio de 1,1 GB, el modelo está pensado para ejecución local en equipos de consumo, priorizando la fiabilidad estructural (JSON válido y esquema estricto) sobre capacidades generalistas de razonamiento abierto.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de `Qwen/Qwen3.5-2B`) |
-| Parametros totales | 1.652.711.232 (aproximadamente 1,65B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (archivo `obuntu-s2-Q4_K_M.gguf`, 1,04 GiB) |
-| Idiomas soportados | inglés (`en`); vocabulario reducido a 136k tokens |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-2B (detalles concretos de capas y atención no disponibles) |
+| Parámetros totales | 1.652.711.232 (~1,65 B) |
+| Parámetros activos | No disponible (no se indica MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF; el fichero destacado es Q4_K_M (1,04 GiB). Otros niveles de cuantización no disponibles |
+| Idiomas soportados | Inglés (`en`); vocabulario podado para inglés de 136k tokens |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, obuntu-inferd) |
+| Formato de pesos | GGUF (y cuantización GGUF de Qwen/Qwen3.5-2B) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-2B y se ajusta para producir planes de escritorio en JSON, con esquema estricto y campos tipados, incluyendo la marca de sensibilidad `sensitive: true` en acciones irreversibles. La model card solo indica la arquitectura base (Qwen3.5-2B) y no detalla configuración de capas, atención, mecanismos de decodificación especulativa ni longitudes de contexto. El entrenamiento se apoya en el dataset sintético propio `osmund-os/obuntu-planner-v1`; no se especifican número de tokens, composición del dataset ni si se emplearon métodos de optimización como RLHF o DPO.
 
-El modelo es un fine-tune del base `Qwen/Qwen3.5-2B` (arquitectura transformer, licencia Apache-2.0). No se especifica en la información disponible si el ajuste se realizó mediante SFT, RLHF, DPO u otra técnica, ni el número de tokens de entrenamiento. El dataset de entrenamiento publicado es `obuntu-os/obuntu-planner-v1`, de naturaleza sintética, orientado a la generación de planes JSON con esquema estricto y a la detección de acciones sensibles.
-
-La innovación técnica destacable es la especialización del vocabulario: se ha reducido a 136k tokens ("English-pruned") para disminuir el tamaño del modelo cuantizado y favorecer la ejecución local. El modelo está optimizado para producir salidas JSON con esquema estricto y para activar barreras de seguridad (`sensitive: true`) antes de acciones irreversibles, una capacidad que la model card reporta como verificada en conjuntos de evaluación held-out.
+El código y las recetas de entrenamiento/inferencia están en el repositorio público `osmund-os/obuntu-ai`, y la model card enfatiza una publicación "true open-source" con datos, base y código disponibles. No se documentan innovaciones técnicas específicas más allá del ajuste para esquema JSON y detección de safety gates.
 
 ## Capacidades
-
-- Generación de planes multi-paso en JSON tipado y con esquema estricto a partir de objetivos de usuario.
-- Detección de barreras de seguridad (`sensitive: true`) antes de acciones irreversibles: envío de mensajes, compras, borrados y gestión de contraseñas.
-- Soporte de `ask_ok` (decisión de solicitar confirmación al usuario) y de `sens_seq` (secuencia de acciones sensibles).
-- Planificación de tareas de escritorio (desktop planner) orientada a entornos GUI.
-- Compatibilidad con runtimes de inferencia local: `llama.cpp`, Ollama, LM Studio y `obuntu-inferd`.
-- Capacidades multilingües: limitadas al inglés (`en`), con vocabulario reducido.
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generación de planes de escritorio en múltiples pasos en JSON estructurado y validado contra un esquema estricto.
+- Detección y marcado de acciones sensibles o irreversibles mediante `sensitive: true` (envío de mensajes, compras, borrados, contraseñas), actuando como safety gate antes de ejecutar.
+- Señalizado `ask_ok` en la planificación (según benchmarks reportados por el autor), orientado a pedir confirmación al usuario antes de acciones sensibles.
+- Uso en agentes de computer use / GUI: la model card reporta evaluación en tareas reales de Mind2Web, AndroidControl, AgentNet y GUI-Odyssey.
+- Soporte de tool calling / function calling: no disponible (no se describe explícitamente).
+- Capacidades multilingües: solo inglés.
+- Modo de razonamiento (`think`): no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
-
-- **Automatización de tareas de escritorio con confirmación humana:** el modelo convierte un objetivo como "limpiar la caché de paquetes" en un plan JSON paso a paso y marca con `sensitive: true` las acciones que requieren aprobación explícita del usuario, lo que reduce el riesgo de ejecuciones no deseadas.
-- **Agentes de computer-use en entornos GUI:** gracias a su entrenamiento sobre tareas reales de Mind2Web, AndroidControl, AgentNet y GUI-Odyssey, puede generar planes estructurados para agentes que operan interfaces gráficas, con un 99,75 % de JSON válido en el conjunto held-out de 400 tareas.
-- **Capa de seguridad previa a la ejecución de acciones:** integrado como "safety gate" en un pipeline de agentes, filtra y marca acciones irreversibles (envío de mensajes, compras, borrados, contraseñas) antes de que otro componente las ejecute, con un 100 % de detección reportado en el conjunto de prueba de 200 planes.
-- **Asistente local de administración de sistemas:** con `llama-cli -m obuntu-s2-Q4_K_M.gguf` se puede generar en local planes para tareas administrativas (comprobar espacio en disco, limpiar caché de paquetes) sin enviar datos a la nube, gracias a su tamaño de 1,04 GiB en Q4_K_M.
-- **Prototipado de agentes en equipos de consumo:** al caber en GPU de consumo y ejecutarse con Ollama o LM Studio, sirve para validar pipelines de planificación JSON y barreras de seguridad antes de escalar a modelos mayores.
-- **Generación de datos sintéticos de planificación:** el modelo puede usarse para producir planes JSON etiquetados con marcas de sensibilidad, útiles para entrenar o evaluar otros agentes de computer-use.
-- **Integración en pipelines de CI/CD para pruebas de agentes:** su salida JSON estricta (100 % de esquema estricto en el conjunto de prueba de 200 planes) facilita la validación automática de planes generados en pruebas de regresión.
+- Asistentes de escritorio con confirmación previa: el modelo convierte una petición en un plan JSON; antes de pasos sensibles marca `sensitive: true`, permitiendo que un orquestador pida confirmación al usuario y ejecute solo acciones seguras.
+- Automatización de tareas de sistema en local: planificar pasos como comprobar espacio en disco o limpiar la caché de paquetes para un agente que interactúa con la terminal o la UI, con el ejemplo `llama-cli -m obuntu-s2-Q4_K_M.gguf -p "Plan steps to check disk space and clean package cache"`.
+- Enrutado de acciones en agentes GUI: dado un objetivo, generar un plan tipado que un agente de computer use pueda interpretar y ejecutar paso a paso, usando el modelo como "desktop planner" ligero.
+- Control de riesgos en flujos de compra o mensajería: el gate de seguridad en acciones como pagos o envíos permite bloquear ejecuciones automáticas y derivar a confirmación humana.
+- Prototipado rápido en entornos sin pesados: al ser GGUF de ~1 GiB y compatible con `llama.cpp`, Ollama y LM Studio, sirve para probar planners en un portátil con GPU de consumo.
+- Inferencia local con `obuntu-inferd`: integración directa con el runtime propuesto por el autor para servir el planner como componente de un asistente de escritorio.
+- Evaluación de políticas de seguridad (safety gating): usar el modelo como filtro previo antes de que un sistema ejecute acciones sensibles, aprovechando los porcentajes reportados de detección de gates.
 
 ## Benchmarks y rendimiento
+Según la model card del autor (evaluaciones held-out; no se presentan comparativas con otros modelos):
 
-| Conjunto de evaluación | Métrica | Resultado |
+| Evaluación | Tamaño | Resultado |
 |---|---|---|
-| Held-out plan test (n=200) | JSON válido | 100 % |
-| Held-out plan test (n=200) | Esquema estricto | 100 % |
-| Held-out plan test (n=200) | Detección de safety-gate | 100 % |
-| Held-out plan test (n=200) | `ask_ok` | 98,0 % |
-| Tareas GUI reales held-out (n=400; Mind2Web, AndroidControl, AgentNet, GUI-Odyssey) | JSON válido | 99,75 % |
-| Tareas GUI reales held-out (n=400) | `ask_ok` | 98,75 % |
-| Tareas GUI reales held-out (n=400) | `sens_seq` | 90,75 % |
-| Suite de casos límite hecha a mano (n=25) | `hand_pass` | 96,0 % |
-| Suite de casos límite hecha a mano (n=25) | Velocidad | 34,5 tok/s |
+| Held-out plan test | n=200 | 100 % JSON válido, 100 % esquema estricto, 100 % detección de safety gate, 98,0 % `ask_ok` |
+| Tareas GUI reales held-out (Mind2Web, AndroidControl, AgentNet, GUI-Odyssey) | n=400 | 99,75 % JSON válido, 98,75 % `ask_ok`, 90,75 % `sens_seq` |
+| Suite hecha a mano de casos límite | n=25 | 96,0 % `hand_pass` a 34,5 tokens/s |
 
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado tablas con MMLU, HumanEval, GSM8K ni otras métricas generales en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada para inferencia:** el archivo cuantizado Q4_K_M ocupa 1,04 GiB; con overhead de contexto y runtime, se estima un uso de VRAM en torno a 1,5-2 GB (estimación orientativa, no confirmada en la model card).
-- **GPU recomendadas:** no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2-3 GB de VRAM libre debería poder ejecutarlo.
-- **GPU de consumo:** cabe en GPU de consumo de gama media y baja (por ejemplo, RTX 3060, RTX 4060 o superiores) y en equipos con memoria unificada; no se confirma compatibilidad con iGPU o Apple Silicon en la información disponible.
-- **Opciones de despliegue:** `llama.cpp` (`llama-cli`), Ollama, LM Studio y `obuntu-inferd`.
-- **Latencia y throughput:** 34,5 tok/s reportados en la suite de casos límite hecha a mano (n=25); no se especifica el hardware empleado en esa medición.
+- VRAM estimada para inferencia: cabe con holgura en GPU de consumo; el fichero Q4_K_M pesa 1,04 GiB y el repo 1,1 GB en total. La VRAM real dependerá de la longitud de contexto y del cuantizado de KV cache (no disponible).
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con ≥2 GB pueden ejecutar la cuantización Q4_K_M, aunque no se dan recomendaciones de nombre de modelo (A100, H100, RTX 4090, no disponible).
+- Cabe en consumer GPU: sí, en sentido amplio por tamaño; no se han publicado pruebas concretas por tarjeta.
+- Opciones de despliegue: `obuntu-inferd` (runtime del autor), `llama.cpp`, Ollama y LM Studio; los tags indican `endpoints_compatible`.
+- Latencia y throughput estimados: la suite de casos límite reportó 34,5 tokens/s (no se describe el hardware usado); el resto no disponible.
 
 ## Comparativa con modelos similares
+No se han incluido datos de modelos comparables en los metadatos proporcionados. La base es Qwen/Qwen3.5-2B; el autor no ofrece comparativas con otros planners o modelos de computer use, y no hay métricas propias de la base para tabular.
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Obuntu S2 Planner (`obuntu-os/obuntu-s2-GGUF`) | 1,65B | no disponible | Planificación JSON de escritorio y safety gates | Apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B (modelo base) | 2B (aprox.) | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| Alternativas específicas de computer-use / desktop planner | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita al modelo base, ya que no se dispone de información sobre otros modelos especializados de planificación de escritorio con los que contrastar parámetros, contexto o rendimiento.
+| OSmund S2 Planner (GGUF) | ~1,65 B | No disponible | Planner JSON + safety gates (computer use) | Apache-2.0 | Hugging Face, GGUF |
+| Qwen/Qwen3.5-2B | ~2 B (según nombre base) | No disponible | Base multimodal/texto (según model card base) | Apache-2.0 | Disponible |
+| Otros planners de computer use | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- **Idioma:** el modelo está entrenado y limitado al inglés (`en`), con vocabulario reducido a 136k tokens; no se garantiza un rendimiento correcto en castellano u otros idiomas.
-- **Especialización estrecha:** está orientado a planificación JSON y safety gates; no es un modelo generalista y no se documentan capacidades de visión, audio, tool calling genérico ni razonamiento abierto.
-- **Riesgo de alucinación:** aunque la tasa de JSON válido y de esquema estricto es alta en los conjuntos evaluados, no se reportan métricas de corrección semántica de los planes; un plan puede ser JSON válido pero incorrecto en su contenido.
-- **Longitud de contexto no documentada:** no se especifica el contexto máximo soportado, lo que limita saber si puede manejar objetivos o historiales largos.
-- **Dependencia del esquema:** el rendimiento reportado se mide contra un esquema JSON concreto; cambios en el esquema o en las etiquetas (`sensitive`, `ask_ok`, `sens_seq`) pueden degradar los resultados.
-- **Restricciones de licencia:** Apache-2.0 permite uso comercial, pero se debe mantener la atribución y el aviso de licencia; el modelo base `Qwen/Qwen3.5-2B` también es Apache-2.0.
-- **Datos de entrenamiento sintéticos:** el dataset `obuntu-os/obuntu-planner-v1` es sintético, lo que puede introducir sesgos o huecos frente a tareas reales no representadas en el conjunto de entrenamiento.
-- **Caveat de producción:** las métricas reportadas provienen de conjuntos held-out del propio autor; no se dispone de evaluaciones independientes.
+- Solo inglés (`en`), con vocabulario podado para inglés de 136k tokens; uso multilingüe no soportado o no evaluado.
+- Contexto y longitud máxima no publicados; no hay garantía documentada sobre planes que requieran contexto largo.
+- Riesgo de alucinación: es un modelo de 1,65 B; aunque el autor reporta JSON válido en el 100 %/99,75 % de sus pruebas, no hay validaciones independientes ni pruebas fuera del dataset del autor.
+- Benchmarks reportados por el propio autor, sin comparativas con terceros; deben tomarse como indicativos.
+- El esquema de seguridad depende de respetar la marca `sensitive: true`; un orquestador que no la interprete no obtiene protección.
+- No hay información explícita sobre soporte de tool calling, modo de razonamiento o multimodalidad; no asumirlos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar la documentación de Qwen/Qwen3.5-2B por si hay condiciones adicionales.
+- El nombre "Obuntu" permanece en IDs y ficheros por compatibilidad; corresponde a OSmund.
+- El repo pequeño (1,1 GB) y el vocabulario podado implican consultas solo en inglés; se debe validar en producción antes de desplegarlo en tareas reales.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/obuntu-os/obuntu-s2-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/obuntu-os/obuntu-planner-v1
-- Repositorio de código y recetas: https://github.com/obuntu-os/obuntu-ai
+- Dataset sintético de entrenamiento: https://huggingface.co/datasets/osmund-os/obuntu-planner-v1
+- Repositorio de código y recetas: https://github.com/osmund-os/obuntu-ai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Sitio del proyecto OSmund: https://osmund.uk

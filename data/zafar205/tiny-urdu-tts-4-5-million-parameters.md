@@ -2,102 +2,103 @@
 
 ## Resumen
 
-tiny-urdu-tts es un modelo de sintesis de voz (text-to-speech) en urdu romanizado desarrollado por el usuario independiente zafar205. Se trata de un fine-tune completo del modelo ingles tiny-voca de n4ze3m, con solo 4,5 millones de parametros y un peso de aproximadamente 21 MB, lo que lo convierte en una propuesta orientada explicitamente a la inferencia en CPU y en navegador sin GPU ni servidor.
+tiny-urdu-tts es un modelo de síntesis de voz (text-to-speech) para roman urdu desarrollado por el usuario zafar205, construido como un fine-tuning completo del modelo base tiny-voca de n4ze3m (originalmente en inglés). Con apenas 4,5 millones de parámetros y un tamaño de repositorio de 0,1 GB, está diseñado para ejecutarse en CPU o directamente en el navegador mediante ONNX, sin necesidad de GPU, servidor ni clave de API.
 
-El modelo resuelve un nicho concreto: la sintesis de voz en urdu cuando la entrada se escribe en caracteres latinos (roman urdu), un formato muy extendido en mensajeria y redes sociales en Pakistan. Acepta texto como "aap kaise hain?" y genera audio mono a 24 kHz con una unica voz masculina identificada como M2.
+El modelo resuelve un problema concreto: la ausencia de opciones ligeras y abiertas de TTS para urdu en formato romanizado, un idioma con escasa representación en el ecosistema de modelos abiertos. Recibe texto en roman urdu (por ejemplo, "aap kaise hain?"), lo convierte a fonemas mediante un fonemizador basado en reglas y genera audio mono a 24 kHz con una única voz masculina etiquetada como M2.
 
-Su relevancia actual reside en el tamano y el formato: se distribuye como ONNX para onnxruntime y onnxruntime-web, lo que permite integrarlo en aplicaciones web y dispositivos de bajos recursos. La calidad declarada por el autor es un word error rate del 6,9% medido con Whisper large-v3 sobre frases no vistas, frente al 2,2% de grabaciones reales, un dato que sitúa el modelo en un rango usable pero con margen de mejora claro.
+Su relevancia actual radica en la combinación de tamaño mínimo (21 MB), licencia Apache 2.0 y despliegue on-device, lo que lo hace apto para aplicaciones web, dispositivos de baja capacidad y entornos sin conectividad. El autor reporta una tasa de error de palabras del 6,9 % medida con Whisper large-v3 sobre frases no vistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS derivado de tiny-voca; no se detalla la topologia interna) |
-| Parametros totales | 4.545.739 |
+| Arquitectura | No disponible (modelo TTS derivado de tiny-voca; el autor no detalla la arquitectura interna) |
+| Parametros totales | 4.545.739 (4,5 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX y checkpoint PyTorch; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Urdu romanizado (ur); unos 100 prestamos del ingles comunes |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (model.onnx) y PyTorch (inference.pt) |
+| Longitud de contexto | No disponible (modelo TTS, sin ventana de contexto textual publicada) |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX float32 y checkpoint PyTorch; no se documentan cuantizaciones int8/int4) |
+| Idiomas soportados | Roman urdu (ur); aproximadamente 100 préstamos comunes del inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx), PyTorch (inference.pt), configuración en model.json / config.json |
 | Frecuencia de muestreo de salida | 24 kHz mono |
-| Voces | Una voz masculina (M2) |
-| Entrada | IDs de fonemas generados por un fonemizador basado en reglas para roman urdu |
-| Tamano del repositorio | 0,1 GB |
+| Voz | Una voz masculina de urdu (M2) |
+| Entrada | IDs de fonemas (el texto roman urdu debe pasar antes por el fonemizador del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base tiny-voca, mas alla de describirlo como un modelo TTS ingles pequeno. Lo que si se documenta es el proceso de adaptacion: un fine-tune completo de los 4,5 millones de parametros sobre 5.000 clips (aproximadamente 8 horas de audio) del dataset UrduTTS de kaab4321, durante 25.000 pasos en una GPU de Kaggle. El autor senala que la calidad mejoro al ampliar el conjunto de 1.000 a 5.000 clips, pasando de un WER del 9,6% al 6,9%.
+La información disponible no detalla la arquitectura interna del modelo. Se sabe que deriva de tiny-voca, un modelo TTS en inglés de n4ze3m con licencia Apache 2.0, y que el proceso de adaptación consistió en un fine-tuning completo de los 4,5 millones de parámetros sobre 5.000 clips (aproximadamente 8 horas de audio) del dataset UrduTTS (kaab4321/UrduTTS), durante 25.000 pasos en una GPU de Kaggle. Para el alineamiento se empleó facebook/wav2vec2-lv-60-espeak-cv-ft.
 
-El pipeline de inferencia no consume texto directamente: el texto en roman urdu se convierte en fonemas mediante un fonemizador basado en reglas incluido en el repositorio de GitHub, y el modelo recibe IDs de fonemas junto con tensores auxiliares. Las entradas ONNX son `tokens` y `stress` (int64 de forma [1, N]), `voice` (int64 de forma [1]) y los parametros de control `speed`, `pitch_shift` y `pitch_range` (float32 de forma [1]); la salida es `audio` (float32 de forma [1, samples]). Para el alineamiento se utilizo facebook/wav2vec2-lv-60-espeak-cv-ft. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El pipeline de inferencia recibe IDs de fonemas generados por un fonemizador basado en reglas incluido en el repositorio de GitHub del autor. Las entradas del modelo ONNX son `tokens` y `stress` (int64, forma [1, N]), `voice` (int64, forma [1]), y `speed`, `pitch_shift` y `pitch_range` (float32, forma [1]); la salida es `audio` (float32, forma [1, samples]). El control de velocidad y tono es ajustable en tiempo de inferencia.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en urdu romanizado, con salida de audio mono a 24 kHz.
-- Control de velocidad, desplazamiento de tono (pitch shift) y rango de tono mediante parametros de entrada.
-- Seleccion de voz mediante el parametro `voice` (actualmente una unica voz, M2).
-- Lectura de numeros en palabras urdu (por ejemplo, "mere 25 dost hain").
-- Pronunciacion de aproximadamente 100 prestamos del ingles comunes adaptados a la fonetica urdu (computer, mobile, doctor, hello, thanks).
-- Marcado de consonantes retroflejas mediante mayusculas T, D y R dentro de palabra (por ejemplo, "baRa" frente a "bura").
-- Inferencia en CPU y en navegador mediante onnxruntime y onnxruntime-web, sin GPU ni clave de API.
-- No soporta tool calling, function calling, razonamiento multi-paso ni otras capacidades de modelos de lenguaje, al ser un modelo puramente TTS.
-- No soporta la escritura urdu (script arabe-persa) como entrada.
+- Síntesis de voz a partir de texto en roman urdu, con una voz masculina (M2).
+- Salida de audio mono a 24 kHz.
+- Conversión de números a palabras en urdu ("mere 25 dost hain" se lee como palabras urdu).
+- Pronunciación de aproximadamente 100 palabras inglesas comunes adaptadas a la fonética urdu ("computer", "mobile", "doctor", "hello", "thanks").
+- Marcado de consonantes retroflejas mediante mayúsculas internas (T, D, R): "baRa" frente a "bura".
+- Ajuste de velocidad, tono y rango tonal mediante parámetros de inferencia.
+- Ejecución en navegador y en CPU mediante onnxruntime / onnxruntime-web.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo TTS).
+- No soporta visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Accesibilidad web en Pakistan: integrar el modelo en ONNX Web para leer en voz alta contenido escrito en roman urdu directamente en el navegador, sin backend ni coste de API, gracias a sus 21 MB de peso.
-- Aplicaciones de mensajeria y asistentes de voz: convertir respuestas de texto en roman urdu a audio en el propio dispositivo, apropiado por la baja huella de memoria y la ejecucion en CPU.
-- Kioscos y dispositivos embebidos: desplegar sintesis de voz en hardware sin GPU (Raspberry Pi o similares) usando onnxruntime, con latencia reducida al no requerir red.
-- Prototipado rapido de productos de voz para el mercado pakistani: el checkpoint `inference.pt` permite seguir afinando el modelo con tiny-voca sobre nuevos hablantes o dominios.
-- Contenido educativo y de divulgacion: generar narraciones de material didactico escrito en roman urdu para consumo en movil, donde el tamano del modelo es determinante.
-- Pruebas de concepto de TTS multilingue de bajo coste: servir como base para experimentos de adaptacion a otros idiomas con recursos limitados, dado el bajo coste de entrenamiento observado (25.000 pasos en una GPU de Kaggle).
-- Lectura de notificaciones y avisos en aplicaciones moviles: sintetizar mensajes cortos en roman urdu en el terminal del usuario, sin enviar texto a servidores externos por motivos de privacidad.
+- Aplicaciones web de accesibilidad: el modelo cabe en 21 MB y se ejecuta en el navegador con onnxruntime-web, por lo que puede leer en voz alta contenido en roman urdu sin backend ni coste de servidor.
+- Dispositivos embebidos y de borde: al ejecutarse en CPU con un footprint de 0,1 GB, es viable en Raspberry Pi o dispositivos IoT para avisos y notificaciones en roman urdu.
+- Atención al cliente en roman urdu: puede integrarse en chatbots que respondan en roman urdu para usuarios de Pakistán que escriben en ese alfabeto latino, generando audio en el cliente.
+- Herramientas educativas de aprendizaje de urdu: los ejercicios de lectura romanizada pueden convertirse a audio con pronunciación controlada, ajustando velocidad y tono.
+- Prototipado rápido de interfaces de voz: la disponibilidad de ONNX y de un checkpoint PyTorch permite iterar en local sin infraestructura GPU.
+- Sistemas de avisos y megafonía de bajo coste: mensajes predefinidos o generados dinámicamente en roman urdu para aplicaciones de salud, transporte o comercio local.
+- Kioscos y applets sin conectividad: al no requerir API ni conexión a internet, encaja en entornos offline (por ejemplo, terminales de punto de venta con mensajes en roman urdu).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Word error rate (WER) | 6,9% | Whisper large-v3 sobre frases no vistas |
-| WER con 1.000 clips de entrenamiento | 9,6% | Misma evaluacion, conjunto reducido |
-| WER de grabaciones reales (referencia) | 2,2% | Audio humano real |
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. El único dato de calidad reportado por el autor es una tasa de error de palabras (word error rate) del 6,9 % medida con Whisper large-v3 sobre frases no vistas, frente al 9,6 % obtenido con 1.000 clips de entrenamiento; las grabaciones reales puntúan 2,2 %.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al no tratarse de un modelo de lenguaje. Tampoco se documentan medidas de latencia ni throughput.
+| Métrica | Resultado |
+|---|---|
+| Word error rate (Whisper large-v3, frases no vistas) | 6,9 % |
+| Word error rate con 1.000 clips de entrenamiento | 9,6 % |
+| Word error rate sobre grabaciones reales | 2,2 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la practica; el modelo pesa unos 21 MB y esta pensado para CPU. En GPU, el consumo seria inferior a 1 GB.
-- GPU recomendadas: ninguna necesaria. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa frente a CPU.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos moviles y navegadores.
-- Opciones de despliegue: onnxruntime (CPU), onnxruntime-web (navegador), y PyTorch con el checkpoint `inference.pt` para reentrenamiento mediante tiny-voca.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica en ejecución CPU; en GPU, el checkpoint PyTorch de 4,5 M de parámetros ocupa del orden de decenas de MB (el repositorio completo pesa 0,1 GB).
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente. Para fine-tuning, el autor empleó una GPU de Kaggle.
+- Cabe en cualquier GPU de consumo y en hardware sin GPU: el modelo ONNX de 21 MB se ejecuta en CPU y en navegador.
+- Opciones de despliegue: onnxruntime (CPU), onnxruntime-web (navegador), PyTorch con el repositorio tiny-voca para reentrenamiento. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| tiny-urdu-tts (este modelo) | 4,5 M | Urdu romanizado | ONNX, PyTorch | Apache-2.0 | CPU y navegador |
-| tiny-voca (modelo base) | No disponible | Ingles | No disponible | Apache-2.0 | TTS ligero |
-| Alternativas TTS multilingues de gran tamano (p. ej. familia XTTS) | Cientos de millones | Multiples, incluido urdu | PyTorch | Licencias variables | Calidad alta, requiere GPU |
+No se dispone de datos comparativos de otros modelos TTS para urdu o roman urdu en la información proporcionada. Como referencia del modelo base:
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la informacion proporcionada. La comparativa se limita a tamano, idioma, formato y licencia.
+| Modelo | Parámetros | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| tiny-urdu-tts | 4,5 M | Roman urdu | Apache 2.0 | ONNX, PyTorch | Hugging Face (zafar205/tiny-urdu-tts-4.5-million-parameters) |
+| tiny-voca (base) | No disponible en la información | Inglés | Apache 2.0 | No disponible | GitHub (n4ze3m/tiny-voca) |
+| Otros TTS para urdu | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado con unas 8 horas de audio de un unico hablante, por lo que cabe esperar errores de pronunciacion y un tono ligeramente roboticos.
-- Solo cubre alrededor de 100 prestamos del ingles comunes; el resto de palabras inglesas se leen con reglas de ortografia urdu.
-- La ortografia del roman urdu es variable, lo que puede provocar lecturas incorrectas de algunas palabras.
-- No admite entrada en escritura urdu (script arabe-persa).
-- Voz unica masculina (M2), sin variedad de hablantes.
-- Riesgo de artefactos y prosodia limitada en frases largas o con puntuacion atipica, dado el reducido conjunto de entrenamiento.
-- No se documentan sesgos especificos, aunque al derivar de un modelo ingles y entrenarse con un unico hablante puede reproducir sesgos de pronunciacion y de registro de ese hablante.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del dataset UrduTTS y del modelo base tiny-voca antes de un despliegue en produccion.
-- Para produccion, el WER del 6,9% implica una tasa de error perceptible; se recomienda evaluacion propia sobre el dominio objetivo.
+- Entrenado con unas 8 horas de audio de un único hablante, por lo que cabe esperar errores de pronunciación y un timbre ligeramente robótico.
+- En inglés solo se soportan alrededor de 100 préstamos comunes; el resto de palabras inglesas se leen con reglas de ortografía urdu.
+- La ortografía del roman urdu varía entre hablantes, por lo que algunas palabras pueden pronunciarse de forma incorrecta.
+- No se soporta la escritura urdu (اردو) como entrada; solo roman urdu.
+- El modelo toma IDs de fonemas, no texto crudo: es obligatorio usar el fonemizador del repositorio para obtener resultados correctos.
+- Una sola voz (M2): no hay variedad de voces ni control de género o estilo.
+- No hay datos publicados sobre sesgos del modelo ni sobre evaluación en dominios distintos al del dataset UrduTTS.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset UrduTTS y del modelo base tiny-voca antes de desplegar en producción.
+- No se documentan cuantizaciones ni mediciones de latencia, por lo que el rendimiento en producción debe validarse por el usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zafar205/tiny-urdu-tts-4.5-million-parameters
 - Demo web: https://web-hazel-seven-89.vercel.app/
-- Codigo en GitHub: https://github.com/Zafar205/tiny-urdu
+- Repositorio de código: https://github.com/Zafar205/tiny-urdu
 - Modelo base tiny-voca: https://github.com/n4ze3m/tiny-voca
 - Dataset UrduTTS: https://huggingface.co/datasets/kaab4321/UrduTTS
 - Modelo de alineamiento: https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft
+- Fonemizador y cliente web: https://github.com/Zafar205/tiny-urdu/blob/main/web/lib/urdu.ts
+- Interfaz de ejemplo: https://github.com/Zafar205/tiny-urdu/blob/main/web/app/page.tsx

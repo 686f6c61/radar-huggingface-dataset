@@ -48,6 +48,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Shell, Kubernetes, and cloud IAM command risk classification",
+      "dataset": "Held-out command test split (n=2,720)",
+      "metric": "Decision Macro-F1",
+      "value": 0.9689
+    },
+    {
+      "task": "Shell, Kubernetes, and cloud IAM command risk classification",
+      "dataset": "Held-out command test split (n=2,720)",
+      "metric": "8-Class Category Macro-F1",
+      "value": 0.9581
+    }
+  ],
   "sources": []
 }

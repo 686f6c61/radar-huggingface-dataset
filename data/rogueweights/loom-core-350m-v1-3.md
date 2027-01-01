@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Loom-Core-350M-v1.3 es un modelo de razonamiento de 338.5 millones de parametros desarrollado por RogueWeights, entrenado desde cero con una arquitectura de transformer en bucle (*looped transformer*) denominada `LoomVResLoopV13Induct`. El modelo combina un preludio de 2 capas, un nucleo en bucle de 4 capas que se repite `k` veces y una salida de 2 capas, lo que da una profundidad efectiva configurable entre 12 y 68 capas con una dimension oculta de 1536 y 32K tokens de vocabulario BPE.
+Loom-Core-350M-v1.3 es un checkpoint de investigación de 338,5 millones de parámetros desarrollado por RogueWeights. Implementa una arquitectura de transformer con bucle (*looped transformer*) denominada `LoomVResLoopV13Induct`, que combina un preludio de 2 capas, un núcleo iterativo de 4 capas que se repite *k* veces y una salida de 2 capas, alcanzando una profundidad efectiva de entre 12 y 68 capas. Está orientado a razonamiento algorítmico y multi-salto, fidelidad de copia y carga de "cartuchos de conocimiento" (*knowledge cartridges*) conmutables en caliente y sin deriva sobre el modelo base.
 
-La propuesta tecnica gira en torno a dos ideas: la puerta Householder Block-Orthogonal que preserva el subespacio `V0` y la induccion esferica NoPE con ancho `w=3`, que permiten repetir el nucleo sin deriva rotacional medible (deriva `V0` reportada como `0.00000` en el primer bucle). Ademas incorpora cuatro *cartuchos* de conocimiento intercambiables en caliente y con cero FLOP adicionales (`tensor_math`, `mlx_pytorch`, `exp_design`, `bash_git_sql`), de 14 MB cada uno en FP32, que se pliegan sobre el modelo base sin modificar sus pesos.
+El modelo se sirve exclusivamente mediante MLX en Apple Silicon y emplea un mecanismo de parada adaptativa covariante (*covariant adaptive halting*) que le permite ajustar dinámicamente el número de iteraciones del bucle. La versión 1.3 es un *research archive checkpoint*: el propio autor la marca como superada por Loom-Core-350M-v1.5 y la mantiene pública para análisis cruzado de versiones con la herramienta `scry`. Su relevancia actual es, por tanto, fundamentalmente de investigación reproducible en torno a transformers con bucle, inducción esférica y cuantización geométrica, más que de despliegue en producción.
 
-El modelo es relevante ahora porque demuestra una via practica de razonamiento iterativo con halting adaptativo covariante y despliegue nativo en Apple Silicon via MLX, alcanzando 157.1 tok/s con cuantizacion de 4 bits en `k=4`. Su enfoque no es el recuerdo enciclopedico, sino el razonamiento algoritmico multi-salto, la fidelidad de copia en contexto largo y el intercambio de habilidades especificas sin reentrenar.
+La distribución incluye pesos completos en FP32 (1,35 GB), una versión cuantizada a 4 bits `GeoQ4` (491,5 MB) y cuatro cartuchos FP32 plegados (14 MB cada uno), todo bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer en bucle (`LoomVResLoopV13Induct`): 2 capas de preludio + 4 capas de nucleo en bucle × k + 2 capas de salida (12–68 capas efectivas), `d=1536`, 24 cabezas de consulta / 6 KV |
-| Parametros totales | 338.5M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (1.35 GB), GeoQ4 de 4 bits con proteccion de salida (491.5 MB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Looped transformer (`LoomVResLoopV13Induct`): 2L preludio + 4L núcleo en bucle × k + 2L salida (12L–68L efectivas) |
+| Parámetros totales | 338,5 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP32 (1,35 GB) y GeoQ4 4 bits (491,5 MB), con protección de salida y conciencia geométrica |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (`weights_fp32.safetensors`), más `geoq4/*`, `cartridges/*`, `tokenizer.json` y `config.json` |
+
+Datos adicionales de arquitectura: dimensión de modelo `d=1536`, 24 cabezas de consulta y 6 de clave/valor (GQA), tokenizador BPE de 32K, puerta Householder ortogonal por bloques que preserva `V0` con `n_blocks=2`, inducción esférica NoPE con ventana `w=3` y monotonía de bucle `w_mono=0.05`.
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una arquitectura de transformer en bucle con un nucleo de 4 capas reutilizado hasta `k=16` iteraciones, lo que permite escalar la profundidad efectiva de 12 a 68 capas sin aumentar el numero de parametros. El vocabulario es un BPE de 32K tokens y la atencion usa 24 cabezas de consulta con 6 cabezas KV. Dos mecanismos sostienen la estabilidad del bucle: una puerta Householder Block-Orthogonal con `n_blocks=2` que preserva el subespacio inicial `V0` (la deriva rotacional en el primer bucle se reporta como `0.00000`), y una induccion esferica NoPE de ancho `w=3` junto con una penalizacion de monotonia de bucle `w_mono=0.05`.
+La arquitectura es un transformer con bucle de profundidad variable. Las dos capas de preludio procesan la entrada y el núcleo de cuatro capas se aplica repetidamente *k* veces, de modo que el número de capas efectivas oscila entre 12 y 68 según el valor de *k* (el model card muestra resultados entre `k=2` y `k=16`, con instrucción perfecta a partir de `k=3`). La puerta Householder ortogonal por bloques de tipo `V0`-preserving mantiene una rotación nula en el estado `V0` en la primera iteración (`0.00000` de deriva), y la inducción esférica con `w=3` opera sin codificación posicional (NoPE). La parada adaptativa covariante decide cuándo detener el bucle, lo que en la versión 1.3 reporta una velocidad un 72 % mayor que un bucle fijo en la configuración medida.
 
-El entrenamiento se compara con la version anterior (v1.2) con un presupuesto de 3.67B tokens en ambos casos. No se detallan en la informacion disponible la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El sistema de *cartuchos* permite acoplar modulos especializados (`tensor_math`, `mlx_pytorch`, `exp_design`, `bash_git_sql`) con cero deriva sobre el modelo base, y el halting adaptativo covariante decide dinamicamente cuantas iteraciones del bucle ejecutar.
+El entrenamiento se realizó desde cero con un presupuesto emparejado de 3,67B tokens frente a la versión 1.2 (mismo número de tokens para comparación directa). El model card no detalla la composición del dataset ni si hubo RLHF o DPO. La innovación destacable es el sistema de *knowledge cartridges*: módulos plegados en FP32 (14 MB cada uno) que se conmutan sin coste de FLOP en inferencia y con deriva cero sobre el modelo base; los cuatro incluidos son `tensor_math`, `mlx_pytorch`, `exp_design` y `bash_git_sql`.
 
 ## Capacidades
 
-- Razonamiento multi-salto: 100% de acierto en cadenas 1, 2 y 3-hop no vistas para `k=3..16`; 53.1% en 4-hop fuera de distribucion con `k=16`.
-- Copia de contexto: fidelidad del 100% tanto en copia corta como en copia 3× larga, mantenida hasta `k=16` (68 capas efectivas).
-- Trazado de codigo: 60.9% en trazas Python de 4 pasos y 32.8% en variantes OOD de 8 pasos.
-- Trazas de permutacion sobre el grupo `S_5` disjunto: 21.9% y 12.5% en los conjuntos P1 y P2.
-- Halting adaptativo covariante: el modelo decide el numero de iteraciones del bucle en tiempo de inferencia (113.5 tok/s con halting frente a 157.1 tok/s en `k=4` fijo en Apple Silicon con GeoQ4).
-- Cartuchos de conocimiento intercambiables en caliente para matematicas tensoriales, MLX/PyTorch, diseno de experimentos y bash/git/SQL.
-- Auditoria estatica con `scry` en CPU puro, sin GPU, incluyendo verificacion de salud de cabezas (0 de 192 cabezas muertas).
-- No hay informacion disponible sobre soporte de tool calling, capacidades de agente, modo thinking o capacidades multimodales.
+- Razonamiento multi-salto: 1, 2 y 3 saltos con 100 % de acierto en datos no vistos, y generalización fuera de distribución en saltos de 4 a 6.
+- Fidelidad de copia: copia corta y copia 3× larga con 100 % de acierto estable hasta `k=16` (68 capas efectivas).
+- Ejecución de trazas de código Python: trazas de 4 pasos y trazas fuera de distribución de 8 pasos.
+- Razonamiento algorítmico en grupos de permutaciones: trazas disjuntas de `S_5` (P1 y P2).
+- Carga en caliente de cartuchos de conocimiento sin reentrenamiento ni alteración de los pesos base.
+- Auditoría estática `scry` por CPU sin GPU (recuento de cabezas muertas, salud del modelo).
+- Parada adaptativa covariante con número variable de iteraciones del bucle.
+- No se documentan capacidades de *tool calling*, agentes, visión, audio ni soporte multilingüe.
 
 ## Casos de uso
 
-- Razonamiento multi-salto sobre grafos o bases de conocimiento: con 100% en cadenas 3-hop y 53.1% en 4-hop OOD, el modelo es adecuado para consultas encadenadas sobre relaciones de entidades donde se necesita seguir varios saltos logicos sin perder trazabilidad.
-- Ejecucion y trazado de codigo en pipelines de verificacion: su 60.9% en trazas Python de 4 pasos permite usarlo como modulo de seguimiento simbolico dentro de flujos de validacion donde se ejecutan fragmentos cortos de codigo y se verifica el estado final.
-- Verificacion de propiedades algebraicas: la traza sobre permutaciones de `S_5` y los cartuchos de `tensor_math` lo hacen util para comprobar identidades tensoriales o derivaciones de grupos finitos en pipelines de test automatizados.
-- Copia fiel de contexto largo: con 100% de fidelidad en copia 3× larga hasta `k=16`, puede usarse para tareas de reescritura exacta, transcripcion de fragmentos o extraccion de texto sin parafraseo donde la precision literal es critica.
-- Despliegue local en Apple Silicon: con 157.1 tok/s en GeoQ4 y MLX, encaja en aplicaciones de escritorio o portatiles Mac para asistentes de codigo y razonamiento offline sin dependencia de la nube.
-- Generacion asistida de consultas SQL y scripts de shell/git: el cartucho `bash_git_sql` permite acoplarlo como modulo de autocompletado de comandos o de validacion de scripts en entornos de desarrollo locales.
-- Auditoria de modelos en CPU: la herramienta `scry` en CPU puro sobre el safetensors permite inspeccionar salud de pesos y violaciones de ortogonalidad en entornos sin GPU, util para CI de modelos.
+- Investigación en transformers con bucle: reproducir y auditar los experimentos de bucle, inducción esférica y ortogonalidad de la puerta Householder; la versión 1.2 como referencia emparejada está documentada con el mismo presupuesto de tokens.
+- Análisis cruzado de versiones con `scry`: comparar salud estática (cabezas muertas, regulator `0.97034`, Split-RAM `31.0×`) entre v1.2, v1.3 y v1.5, ya que el checkpoint se conserva precisamente con ese fin.
+- Validación de razonamiento multi-salto en entornos de laboratorio: usar las tasas reportadas (100 % en 1–3 saltos; 53,1 / 42,2 / 35,9 % en 4 / 5 / 6 saltos OOD) como línea base para nuevas variantes del núcleo en bucle.
+- Prototipado de fidelidad de copia en Apple Silicon: servir con MLX el modelo `GeoQ4` y medir el mantenimiento de copia hasta 68 capas efectivas en un portátil con chip Apple.
+- Evaluación del mecanismo de *knowledge cartridges*: probar los cuatro cartuchos plegados (`tensor_math`, `mlx_pytorch`, `exp_design`, `bash_git_sql`) para medir su utilidad como especializaciones conmutables sin coste de FLOP.
+- Estudio de parada adaptativa: comparar el coste por token con `k` fijo frente a parada covariante, con el dato de referencia de 157,1 tok/s frente a 113,5 tok/s en la configuración del autor.
+- Docencia y auditoría estática de modelos pequeños: ejecutar la verificación de `scry-watch --once` en CPU en cualquier sistema operativo, sin GPU.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card comparando v1.3 frente a v1.2 con presupuesto de entrenamiento igualado de 3.67B tokens:
+Resultados publicados en el model card, emparejados a 3,67B tokens frente a Loom-Core-350M-v1.2:
 
-| Metrica | v1.2 mejor | v1.3 | Ganancia |
-|---|---:|---:|---:|
-| Razonamiento 1/2/3-hop no visto | 100/100/100% (`k=4`) | 100/100/100% (`k=3..16`) | Un bucle antes |
-| 4-hop / 5-hop / 6-hop OOD zero-shot | 51.6 / 37.5 / ~30% | 53.1 / 42.2 / 35.9% (`k=16`) | +1.5 / +4.7 / ~+5.9 pp |
-| Copia corta / 3× larga (`k=2..16`) | 100 / 100% | 100 / 100% | Plano hasta 68 capas |
-| Trazas Python 4 pasos / 8 pasos OOD | 53.1 / 29.7% | 60.9 / 32.8% | +7.8 / +3.1 pp |
-| Trazas de permutacion `S_5` (P1/P2) | 15.6 / 9.4% | 21.9 / 12.5% | +40% / +33% |
-| Deriva rotacional `V0` en bucle 1 | 0.36–0.40 | 0.00000 | Exacta (`u1, du ⊥ v0_hat`) |
-| Salud de cabezas (`scry` estatico) | 0 / 192 muertas | 0 / 192 muertas | 31.0× Split-RAM `V0`, regulador 4×4 a 0.97034 |
-| Throughput en Apple Silicon (GeoQ4) | no disponible | 157.1 tok/s (`k=4`) | 113.5 tok/s con halting covariante (1.72× más rápido) |
+| Métrica | v1.2 (mejor) | v1.3 | Ganancia |
+|---|---:|---:|---|
+| Razonamiento 1 / 2 / 3 saltos (no visto) | 100 / 100 / 100 % (`k=4`) | 100 / 100 / 100 % (`k=3..16`) | Bucle perfecto una iteración antes |
+| 4 / 5 / 6 saltos OOD zero-shot | 51,6 / 37,5 / ~30 % | 53,1 / 42,2 / 35,9 % | +6,2 / +4,7 pp a `k=16` |
+| Copia corta / 3× larga (`k=2..16`) | 100 / 100 % | 100 / 100 % | Plano hasta 68 capas efectivas |
+| Trazas Python de 4 pasos / 8 pasos OOD | 53,1 / 29,7 % | 60,9 / 32,8 % | +7,8 / +4,7 pp |
+| Trazas de permutaciones disjuntas `S_5` (P1 / P2) | 15,6 / 9,4 % | 21,9 / 12,5 % | +40 % / +33 % |
+| Deriva rotacional de `V0` en bucle 1 | 0,36–0,40 | 0,00000 | Exacta |
+| Salud estática `scry` | 0 / 192 cabezas muertas | 0 / 192 cabezas muertas | `31,0×` Split-RAM · regulator `0.97034` |
+| Throughput en Apple Silicon (`GeoQ4`) | — | 157,1 tok/s (`k=4`) | 113,5 tok/s con parada covariante (1,72×) |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros benchmarks estandar de uso general.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.35 GB en FP32 y 491.5 MB en GeoQ4 (mas overhead de runtime MLX).
-- GPU recomendadas: el runtime de inferencia documentado es MLX sobre Apple Silicon; no se indica compatibilidad con CUDA, A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en chips Apple Silicon con MLX; el registro/auditoria con `scry` corre en CPU puro en cualquier sistema operativo.
-- Opciones de despliegue: `rogueweights/loom` (v0.7.0+) para inferencia con MLX; `rogueweights/scry` (v0.6.0+) para auditoria estatica; no se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 157.1 tok/s en Apple Silicon con GeoQ4 y `k=4`; 113.5 tok/s con halting covariante adaptativo (1.72× más rapido que la configuracion fija).
+- Inferencia en FP32: 1,35 GB de pesos; en `GeoQ4` (4 bits): 491,5 MB, más 14 MB por cartucho cargado.
+- Inferencia en vivo exclusivamente en Apple Silicon con MLX; no se documenta soporte de GPU CUDA.
+- Verificación estática `scry` y auditoría en CPU en cualquier sistema operativo (`scry-watch --once`), sin GPU.
+- Tamaño compatible con memora unificada de Apple Silicon de gama básica; no se especifican modelos concretos de chip.
+- Despliegue mediante `rogueweights/scry` (v0.6.0+) y `rogueweights/loom` (v0.7.0+); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput reportado: 157,1 tok/s con `GeoQ4` en `k=4`, frente a 113,5 tok/s con parada covariante. Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible modelos comparables de la misma categoria (transformers en bucle de ~350M con cartuchos intercambiables). La unica referencia directa es la version anterior del propio modelo:
+| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
+|---|---:|---|---|---|---|
+| Loom-Core-350M-v1.3 | 338,5 M | No disponible | Apache 2.0 | Apple Silicon (MLX) | Checkpoint de archivo, superado por v1.5 |
+| Loom-Core-350M-v1.5 | No disponible | No disponible | No disponible | No disponible | Versión recomendada por el autor para uso real |
+| Loom-Core-350M-v1.2 | 350 M (nominal) | No disponible | No disponible | Apple Silicon (MLX) | Base de comparación emparejada a 3,67B tokens |
 
-| Modelo | Parametros | Profundidad efectiva | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| Loom-Core-350M-v1.3 | 338.5M | 12–68 capas (`k=2..16`) | Apache-2.0 | HF |
-| Loom-Core-350M-v1.2 | no disponible | hasta 68 capas (`k=4` para 3-hop) | no disponible | HF (referencia) |
-| Otros modelos similares | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos para comparar con modelos de la misma familia fuera del linaje Loom.
 
 ## Limitaciones y advertencias
 
-- Escala base de 338.5M: el modelo esta disenado para razonamiento algoritmico, multi-salto y cartuchos intercambiables, no para recuerdo enciclopedico amplio; el conocimiento del mundo sera limitado.
-- Rendimiento moderado en cadenas OOD mas alla de 3 saltos: 53.1% en 4-hop, 42.2% en 5-hop y 35.9% en 6-hop, insuficiente para uso autonomo sin verificacion.
-- Trazas de permutacion `S_5` y trazas Python de 8 pasos siguen por debajo del 33%; no es fiable en razonamiento simbolico de mas de 4-6 pasos.
-- Inferencia en vivo restringida a Apple Silicon con MLX; no hay soporte documentado para CUDA ni para runtimes habituales (vLLM, llama.cpp, Ollama, TGI).
-- La longitud de contexto no esta publicada, por lo que no se puede planificar su uso en contextos largos sin validacion previa.
-- Los cartuchos tienen 14 MB cada uno y cubren dominios muy especificos; fuera de esos dominios el modelo base no hereda la habilidad.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar el fichero `LICENSE` y `NOTICE` del repositorio.
-- Riesgo de alucinacion inherente a modelos pequenos; las puntuaciones en tareas OOD confirman que no conviene usar la salida sin validacion.
-- Modelo con 0 descargas y 0 likes en el momento de la publicacion: no existe todavia evidencia comunitaria independiente de su comportamiento en produccion.
+- El checkpoint es de archivo de investigación y está superado por Loom-Core-350M-v1.5; el autor desaconseja su uso para chat, servicio, cartuchos o visión.
+- Escala base de 338,5 M: diseñado para razonamiento algorítmico, multi-salto y fidelidad de copia, no para recuerdo enciclopédico amplio.
+- La generalización fuera de distribución cae con los saltos: 53,1 % en 4 saltos, 42,2 % en 5 y 35,9 % en 6; el rendimiento en trazas de permutaciones `S_5` es bajo (21,9 % y 12,5 %).
+- Inferencia en vivo restringida a Apple Silicon con MLX; no hay soporte documentado para GPU NVIDIA ni para runtimes estándar.
+- No se documentan idiomas soportados, longitud de contexto, sesgos ni riesgos de alucinación.
+- El model card no detalla la composición del dataset ni si hubo alineación con RLHF o DPO.
+- Licencia Apache 2.0: uso comercial permitido, pero el estado de archivo y el escaso uso real (41 descargas, 1 like) limitan la validación en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RogueWeights/Loom-Core-350M-v1.3
-- Repositorio de runtime: https://github.com/rogueweights/loom
-- Repositorio de auditoria: https://github.com/rogueweights/scry
+- Repositorio de Hugging Face: https://huggingface.co/RogueWeights/Loom-Core-350M-v1.3
+- Versión recomendada: https://huggingface.co/RogueWeights/Loom-Core-350M-v1.5
+- Scanner y runtime `scry`: https://github.com/rogueweights/scry
+- Runtime `loom`: https://github.com/rogueweights/loom
 - Sitio del autor: https://rogueweights.com

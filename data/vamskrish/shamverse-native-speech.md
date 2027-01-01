@@ -1,106 +1,89 @@
 # vamskrish/shamverse-native-speech
 
 ## Resumen
+ShamVerse Timbre | Native Speech es un repositorio de investigación de vamskrish que agrupa dos tareas offline distintas: reconocimiento de voz a texto (ASR) y síntesis simbólica de espectro de duración fija. No es un asistente de voz full-duplex ni un modelo de vídeo o de uso de ordenador. El autor lo presenta explícitamente como un preprint de investigación, no como un servicio de producción.
+La arquitectura ASR más reciente, Timbre v2, tiene 1.309.853 parámetros y procesa características log-mel de 80 bins mediante convolución con stride 2, GRU bidireccionales empaquetadas y CTC a nivel de carácter. Se entrenó sobre LibriSpeech (CC BY 4.0) con particiones oficiales limitadas por hablante, sin solapamiento entre particiones.
+Su relevancia es metodológica: documenta de forma reproducible un experimento pequeño con verificación de artefactos y métricas abiertas, pero sus propios resultados (WER del 77,20% en un subconjunto de 192 enunciados) quedan muy lejos de un ASR utilizable. No hay pesos públicos de la versión v2 en el momento de la consulta.
 
-ShamVerse Timbre | Native Speech es un proyecto de investigación de vamskrish publicado en Hugging Face, orientado al reconocimiento automático de voz (ASR) offline y a la síntesis de espectro a partir de símbolos. El modelo principal, Timbre v2, es una arquitectura ASR desde cero con 1.309.853 parámetros que procesa características log-mel de 80 bins mediante una convolución con stride 2, GRUs bidireccionales empaquetadas y CTC a nivel de carácter. El autor lo describe explícitamente como un preprint de investigación, no como un servicio de producción.
+## Especificaciones tecnicas
 
-En la ejecución registrada en Kaggle sobre LibriSpeech (CC BY 4.0), el modelo completó 2.400 actualizaciones del optimizador sobre 3.072 utterances de entrenamiento, 192 de validación y 192 de test, con 216/11/11 hablantes disjuntos y sin solapamiento entre particiones. Sobre las 192 utterances de test, el WER greedy pasó del 100,00 % al 77,20 % y el CER del 91,10 % al 32,96 %. El propio autor califica ese 77,20 % de WER como insuficiente para ASR fiable.
-
-El repositorio se publica sin pesos v2 y sin endpoint público; el checkpoint de 5.241.396 bytes permanece en salida privada de Kaggle con SHA-256 verificado. La relevancia actual del proyecto es metodológica: documenta un pipeline reproducible de entrenamiento, verificación de artefactos, particiones sin fuga entre hablantes y métricas medidas con límites explícitos. El tamaño del repositorio en Hugging Face es de 0,0 GB y no se han registrado descargas ni likes.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con stride 2 sobre features log-mel de 80 bins + GRUs bidireccionales empaquetadas + CTC por carácter |
-| Parámetros totales | 1.309.853 (Timbre v2); 527.901 en el piloto CTC v1; 38.088 en el clasificador CNN de palabras clave |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (trabaja sobre utterances fijas de LibriSpeech) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (inglés offline de habla leída en un subconjunto pequeño y fijo); no se declaran otros idiomas |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (checkpoint `librispeech-pilot.safetensors`, 5.241.396 bytes); implementación en PyTorch |
+| Arquitectura | ASR offline: log-mel de 80 bins, convolución stride 2, GRU bidireccionales empaquetadas y CTC por caracteres (v2, 1.309.853 parámetros). Piloto anterior: CTC de 527.901 parámetros. Estudio separado de palabras clave: CNN depthwise-separable de 38.088 parámetros |
+| Parametros totales | 1.309.853 (Timbre v2); 527.901 (piloto CTC); 38.088 (reconocimiento de palabras clave) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (reconocimiento sobre enunciados individuales; no se especifica ventana) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (conjunto de lectura de LibriSpeech). Idiomas oficiales del repositorio: no disponibles |
+| Licencia | No disponible (el conjunto de datos LibriSpeech es CC BY 4.0) |
+| Formato de pesos | Safetensors (`librispeech-pilot.safetensors`, 5.241.396 bytes, SHA-256 `a716374177ee9fb8ae04ac7616d94964ee35f65226859ac29601067a0203c057`) |
 
 ## Arquitectura y entrenamiento
+Timbre v2 es una red pequeña para ASR offline: extrae características log-mel de 80 bins, aplica una convolución con stride 2 para reducir la secuencia temporal, pasa la secuencia por GRUs bidireccionales empaquetadas y decodifica con CTC a nivel de carácter. El entrenamiento incluye enmascarado espectral solo en entrenamiento, lectura acotada de LibriSpeech con particiones oficiales limitadas por hablante y sin solapamiento de hablantes ni de enunciados entre particiones, y evaluación de WER/CER mantenida frente a la inicialización aleatoria del mismo modelo. No se menciona RLHF, DPO ni ajuste por preferencias.
 
-Timbre v2 utiliza features log-mel de 80 bins, una convolución con stride 2 y GRUs bidireccionales empaquetadas seguidas de CTC por carácter. El entrenamiento incluye enmascarado espectral aplicado solo durante la fase de entrenamiento, carga en streaming acotada de LibriSpeech (CC BY 4.0, revisión `71cacbfb7e2354c4226d01e70d77d5fca3d04ba1`), particiones oficiales con tope de hablantes y sin solapamiento de hablante ni utterance entre particiones, y una evaluación WER/CER en held-out comparada contra la misma arquitectura con inicialización aleatoria.
-
-El run medido en Kaggle T4 realizó 2.400 actualizaciones del optimizador con 3.072/192/192 utterances de train/validación/test y 216/11/11 hablantes disjuntos. El entrenamiento del modelo de 1.309.853 parámetros completó en 130,61 segundos (incluyendo cálculo de features y evaluación) con un pico de memoria GPU asignada de 410.905.600 bytes. La verificación local independiente coincidió con el SHA-256 `a716374177ee9fb8ae04ac7616d94964ee35f65226859ac29601067a0203c057` y confirmó tensores finitos y recarga estricta. Además del ASR, el repositorio incluye dos estudios separados: Timbre keyword recognition, un CNN depthwise-separable de 38.088 parámetros para ocho etiquetas de comando en inglés, entrenado 1.800 pasos con accuracy del 90,55 % frente al 54,20 % de una línea base lineal aprendida sobre 1.238 clips retenidos de 274 hablantes, y un control de síntesis espectral de duración fija tipo símbolo-a-espectro.
+El entrenamiento medido en Kaggle con una Tesla T4 realizó 2.400 actualizaciones del optimizador con 3.072 enunciados de entrenamiento, 192 de validación y 192 de test, correspondientes a 216, 11 y 11 hablantes disjuntos. Duró 130,61 segundos, con un pico de memoria GPU asignada de 410.905.600 bytes. Los resultados se midieron en ese subconjunto mantenido de 192 enunciados, no en LibriSpeech-test-clean completo. Existe además una pista independiente de síntesis espectral de duración fija, descrita por el autor como un tono inventado no inteligible, sin relación con el ASR.
 
 ## Capacidades
-
-- Reconocimiento automático de voz offline sobre inglés de habla leída en un subconjunto pequeño y fijo de LibriSpeech.
-- Decodificación CTC por carácter con salidas no vacías en el 100 % de las 192 utterances de test del run v2.
-- Clasificación de 8 etiquetas cortas de comandos en inglés (macro-F1 0,9050, recall combinado stop/no del 92,22 %) mediante el modelo CNN separado de 38.088 parámetros.
-- Síntesis de espectro de duración fija a partir de símbolos, en calidad de control de investigación; el autor indica que no produce narración inteligible.
-- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de visión, audio en streaming ni diálogo full-duplex; el autor remite a repositorios separados para esos estudios.
-- Multilingüismo no disponible: solo se documenta inglés.
+- Reconocimiento de voz a texto offline en inglés sobre habla leída de LibriSpeech, con decodificación CTC por caracteres.
+- Evaluación reproducible mediante scripts de entrenamiento, cuadernos de Kaggle/Colab y un verificador independiente de artefactos descargados.
+- Verificación de checkpoints: comprobación de SHA-256, tamaño en bytes, tensores finitos y recarga estricta.
+- Reconocimiento de palabras clave en un estudio separado: 8 etiquetas cortas de comandos en inglés con una CNN depthwise-separable de 38.088 parámetros (precisión del 90,55% en 1.238 clips mantenidos, macro-F1 0,9050, recall combinado de stop/no del 92,22%, frente al 54,20% de un control lineal entrenado).
+- Síntesis simbólica de espectro de duración fija como control experimental separado (no produce voz inteligible).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada completo ni modo de pensamiento.
 
 ## Casos de uso
-
-- Evaluación reproducible de pipelines ASR: el repositorio incluye scripts de entrenamiento, notebook de Kaggle/Colab, verificador de artefactos y protocolo de release, de modo que un equipo puede reproducir el run y auditar la diferencia entre inicialización aleatoria y modelo entrenado.
-- Investigación sobre decodificación CTC en arquitecturas ligeras: con 1.309.853 parámetros y 130,61 segundos de entrenamiento en T4, sirve como banco de pruebas de bajo coste para comparar variantes de features, convoluciones y GRU sin recurrir a modelos preentrenados.
-- Estudio de fuga entre hablantes en benchmarks: el diseño con particiones disjuntas de hablante y tope de hablantes es un material de referencia para diseñar evaluaciones sin contaminación.
-- Clasificación de comandos cortos en el borde: el CNN de 38.088 parámetros con 1,61 ms de mediana en GPU para waveform-to-logits permite prototipar wake-word o etiquetas de comando en dispositivos con recursos muy limitados.
-- Auditoría de integridad de checkpoints: los ficheros de verificación y el script `verify_artifacts.py` permiten comprobar SHA-256, tamaño y recarga estricta de safetensors en publicaciones de investigación.
-- Docencia y formación técnica: el material incluye manuscrito en PDF, proyecto Overleaf editable, mapeo de fuentes y métricas en JSON, adecuado para enseñar evaluación honesta de ASR con WER y CER separados.
-- Validación de hardware y memoria: el registro de pico de memoria GPU (410.905.600 bytes) y tiempos de entrenamiento sirve para dimensionar experimentos pequeños con inicialización aleatoria en GPUs de consumo.
+- Reproducibilidad de investigación en ASR de bajo coste: el repositorio incluye script de entrenamiento, cuaderno ejecutable en Kaggle/Colab, manifiesto del conjunto y JSON de métricas, de modo que un investigador puede replicar el experimento de 1,3 millones de parámetros en una T4 en unos 130 segundos y comparar sus cifras.
+- Docencia y formación en CTC: la combinación de log-mel, convolución stride 2, GRU bidireccionales y CTC por caracteres, con un piloto de 527.901 parámetros y su curva de pérdida, sirve como ejemplo didáctico completo de un pipeline ASR mínimo.
+- Prototipado de verificación de artefactos: el verificador independiente y el protocolo de release permiten practicar la validación de checkpoints (hash, tamaño, tensores finitos, recarga estricta) antes de publicar pesos.
+- Clasificación de comandos cortos en inglés: el estudio de palabras clave con 38.088 parámetros y 1,61 ms de mediana en GPU de forma de onda a logits es adecuado como línea base ligera para detectar etiquetas como stop/no en entornos controlados.
+- Estudio de límites de escala: comparar el piloto de 527.901 parámetros (WER 100% en 144 enunciados de test) con el v2 de 1.309.853 parámetros (WER 77,20% en 192 enunciados) permite analizar cuánto mejora el rendimiento al duplicar parámetros en un régimen de datos reducido.
+- Referencia negativa para evaluación: sirve para ilustrar por qué una mejora de CER (de 91,10% a 32,96%) no implica palabras fiables cuando el WER sigue en el 77,20%, útil en guías de evaluación de ASR.
 
 ## Benchmarks y rendimiento
 
-| Experimento | Métrica | Resultado |
+| Experimento | Resultado observado | Límite |
 |---|---|---|
-| Timbre v2, 192 utterances de test retenidas | WER greedy (init aleatoria → entrenado) | 100,00 % (2.601/2.601) → 77,20 % (2.008/2.601) |
-| Timbre v2, 192 utterances de test retenidas | CER (init aleatoria → entrenado) | 91,10 % (12.436/13.651) → 32,96 % (4.500/13.651) |
-| Timbre v2 | Pérdida CTC media en held-out | 9,5586 → 1,1351 |
-| Timbre v2 | Tiempo de entrenamiento | 130,61 s (incluye features y evaluación) |
-| Timbre v2 | Pico de memoria GPU asignada | 410.905.600 bytes |
-| Piloto CTC v1 (527.901 parámetros, 720 pasos) | WER / CER | 100 % → 100 % (1.543/1.543 ediciones de palabra) y 105,87 % → 78,00 % de CER sobre 8.010 caracteres |
-| Control CTC sintético | Pérdida train → held-out | 24,0012 → 0,03065; held-out 1,2036 (dos prompts predichos incorrectamente) |
-| Control de síntesis espectral | Pérdida train → held-out | 0,44966 → 0,02040; held-out 0,11037; 1.760 muestras generadas (tono inventado, no narración inteligible) |
-| Timbre keyword recognition (38.088 parámetros) | Accuracy en 1.238 clips retenidos (274 hablantes) | 90,55 % frente a 54,20 % del control lineal; macro-F1 0,9050; recall stop/no 92,22 % |
-| Timbre keyword recognition | Latencia waveform-to-logits | Mediana 1,61 ms en GPU |
+| Timbre v2, CTC sobre LibriSpeech (3.072/192/192 enunciados, 216/11/11 hablantes) | WER greedy: 100,00% (2.601/2.601) → 77,20% (2.008/2.601); CER: 91,10% (12.436/13.651) → 32,96% (4.500/13.651); pérdida CTC mantenida: 9,5586 → 1,1351; 192 salidas no vacías | Subconjunto mantenido de 192 enunciados, no LibriSpeech-test-clean completo |
+| Piloto CTC de 527.901 parámetros (1.152/144/144 enunciados, 720 actualizaciones, Tesla T4) | CER con espacios: 105,87% → 78,00%; WER: 100% → 100%; ediciones de palabra 1.543/1.543 en ambos checkpoints; ediciones de carácter 8.480 → 6.248 sobre 8.010 caracteres de referencia | Mismos 144 enunciados de test y 9 hablantes mantenidos; no utilizable como ASR |
+| Control CTC sintético | Pérdida de entrenamiento 24,0012 → 0,03065; mantenida 1,2036 | Dos indicaciones mantenidas procedurales, ambas predichas incorrectamente |
+| Síntesis espectral sintética | Pérdida de entrenamiento 0,44966 → 0,02040; mantenida 0,11037; 1.760 muestras generadas | Tono inventado, no narración inteligible |
+| Reconocimiento de palabras clave (CNN de 38.088 parámetros, 1.800 actualizaciones en T4, 7.973 clips CC BY 4.0) | Precisión 90,55% en 1.238 clips mantenidos (274 hablantes) frente a 54,20% del control lineal; macro-F1 0,9050; recall stop/no 92,22%; 1,61 ms de mediana en GPU de forma de onda a logits | Ocho etiquetas cortas de comandos en inglés |
 
-Los resultados de v1 y v2 provienen de particiones y modelos distintos y no son directamente comparables. No se han publicado cifras de MMLU, HumanEval ni GSM8K, que no aplican a un modelo ASR.
+No se han publicado resultados comparativos frente a modelos de referencia como wav2vec 2.0 o Whisper en la información disponible.
 
 ## Requisitos de hardware
-
-- El entrenamiento documentado de Timbre v2 se ejecutó íntegro en una Tesla T4 de Kaggle con 410.905.600 bytes de pico asignado, por lo que cabe en cualquier GPU de consumo con más de 1 GB de VRAM libre.
-- La inferencia de un modelo de 1,3 M de parámetros requiere una VRAM mínima no documentada, previsiblemente por debajo de 1 GB; no se especifican GPUs concretas más allá de la T4 usada para entrenar.
-- No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI; el repositorio usa PyTorch y scripts propios (`audio_inference.py`, notebook de referencia).
-- Latencia conocida: 1,61 ms de mediana en GPU para el CNN de keywords; no se documenta throughput ni latencia del ASR.
-- También hay un run archivado en CPU (`reference-run.json`), lo que indica viabilidad de ejecución sin GPU para artefactos pequeños.
-- Repositorio de 0,0 GB en Hugging Face y checkpoint de 5,241 MB, apto para entornos con almacenamiento limitado.
+- VRAM para inferencia: con 1,3 millones de parámetros, el peso del checkpoint son 5.241.396 bytes (unos 5,2 MB) en precisión de 32 bits; el pico de memoria GPU asignada durante entrenamiento y evaluación fue de 410.905.600 bytes (unos 411 MB) en una Tesla T4.
+- GPU recomendadas: el autor documenta una Tesla T4, tanto para v2 como para el piloto y para el estudio de palabras clave; el tamaño del modelo permite ejecutarlo en cualquier GPU consumer.
+- Cabe en GPU consumer: sí, por tamaño (unos 5,2 MB de pesos); no se han publicado mediciones en RTX 4090, RTX 3090 u otras tarjetas.
+- Opciones de despliegue: scripts de PyTorch en el repositorio (`audio_inference.py`, `train_audio.py`) y cuadernos de Kaggle/Colab; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un modelo de ASR de este tipo.
+- Latencia y throughput: entrenamiento de 2.400 actualizaciones en 130,61 segundos en una T4; el estudio de palabras clave reporta 1,61 ms de mediana de forma de onda a logits en GPU. No hay datos de latencia de inferencia para Timbre v2.
 
 ## Comparativa con modelos similares
+No hay datos de comparación con modelos de ASR de referencia en la información proporcionada. Como referencia de la misma categoría (ASR inglés sobre LibriSpeech) existen wav2vec 2.0 y Whisper, pero no se han publicado en el repositorio métricas comparables frente a ellos, por lo que la comparativa de rendimiento está "no disponible". En cuanto a disponibilidad, los pesos de Timbre v2 permanecen en la salida privada de Kaggle pendiente de mejora de calidad, según indica el autor, mientras que el checkpoint del piloto (`librispeech-pilot.safetensors`) sí está en el repositorio.
 
-| Modelo | Parámetros | Contexto / datos | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento comparativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ShamVerse Timbre v2 | 1.309.853 | Utterances de LibriSpeech (inglés) | WER 77,20 %, CER 32,96 % en 192 utterances | No disponible | Sin pesos públicos |
-| ShamVerse Timbre v1 (piloto) | 527.901 | 1.152/144/144 utterances de LibriSpeech | WER 100 %, CER 78,00 % | No disponible | Checkpoint safetensors en repo |
-| ShamVerse Timbre keyword CNN | 38.088 | 7.973 clips de 8 clases | Accuracy 90,55 %, macro-F1 0,9050 | No disponible | Parte del mismo repositorio |
-
-No se han identificado modelos comparables publicados en la información disponible; no hay referencia a alternativas externas de ASR ligero ni cifras de modelos populares en el material.
+| ShamVerse Timbre v2 | 1.309.853 | no disponible | WER 77,20% en 192 enunciados mantenidos | no disponible | Pesos v2 no públicos |
+| ShamVerse piloto CTC | 527.901 | no disponible | WER 100% en 144 enunciados mantenidos | no disponible | Checkpoint en el repositorio |
+| Alternativas de referencia (wav2vec 2.0, Whisper) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El autor declara explícitamente que es un preprint de investigación y no un servicio de voz de producción: no hay endpoint, ni pesos v2 públicos, ni compromiso de calidad.
-- Un WER del 77,20 % es inadecuado para ASR fiable; las cifras se obtuvieron sobre 192 utterances de test de un subconjunto fijo de habla leída, no sobre LibriSpeech-test-clean completo.
-- No están establecidas la calidad de síntesis de voz, la decodificación en streaming ni la validez para uso en producción.
-- Riesgo alto de alucinación y de transcripciones erróneas: los 192 outputs fueron no vacíos pero mayoritariamente incorrectos a nivel de palabra.
-- No se documenta licencia, por lo que no puede asumirse uso comercial ni redistribución sin consultar al autor.
-- Solo se cubre inglés y habla leída; no hay datos sobre acentos, ruido, habla espontánea, sesgos de hablante ni rendimiento multilingüe.
-- Los resultados de v1 se obtuvieron sobre 144 utterances y 9 hablantes retenidos, con WER del 100 %, y no son comparables con los de v2.
-- Las capacidades duplex, audiovisual y streaming pertenecen a repositorios separados con arquitecturas y criterios de release propios; no pueden inferirse de este modelo.
-- Los estudios de generación de voz (síntesis espectral) producen tonos inventados no inteligibles y no deben presentarse como narración.
+- Calidad insuficiente para uso real: el propio autor declara que un WER del 77,20% es inadecuado para un ASR fiable y no reclama ningún endpoint ni servicio.
+- No hay pesos públicos de la versión v2: el checkpoint está en la salida privada de Kaggle y el repositorio no publica el modelo entrenado de 1.309.853 parámetros.
+- Evaluación muy limitada: 192 enunciados de test mantenidos (11 hablantes) no equivalen a LibriSpeech-test-clean; los resultados del piloto corresponden a otra partición y otro modelo y no son directamente comparables.
+- Mejora de CER sin palabras fiables: el piloto redujo el CER del 78,00% al 32,96% en v2 pero mantuvo WER del 100% en el piloto, lo que evidencia que la métrica de caracteres no garantiza reconocimiento de palabras.
+- Ámbito restringido: solo inglés y solo habla leída de LibriSpeech; no hay datos sobre acento, ruido, habla espontánea ni streaming.
+- Sin soporte de producción: no se ha establecido calidad de síntesis de voz, reconocimiento en streaming ni uso en producción; la síntesis espectral descrita es un tono inventado no inteligible.
+- Licencia no disponible: al no figurar licencia del repositorio, no puede asumirse permiso para uso comercial sin consultar al autor; LibriSpeech se distribuye bajo CC BY 4.0 y no incluye grabaciones en este repositorio.
+- Riesgo de interpretación errónea: las pistas separadas (voz full-duplex, movimiento y sonido, streaming audiovisual) tienen arquitecturas y criterios de publicación propios; no deben atribuírsele sus capacidades.
+- Sin datos de sesgos: no se han publicado análisis de sesgo por hablante, edad, género o acento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/vamskrish/shamverse-native-speech
-- Datos de LibriSpeech (OpenSLR 12): https://www.openslr.org/12
-- Run de entrenamiento v1 en Kaggle: https://www.kaggle.com/code/vams2krish/shamverse-timbre-counterpoint-native-audio?scriptVersionId=385876172
-- Run de entrenamiento v2 en Kaggle (acceso propietario): https://www.kaggle.com/code/vams2krish/shamverse-native-asr-librispeech/log?scriptVersionId=385117628
-- Repositorio relacionado de voz duplex: https://huggingface.co/vamskrish/shamverse-duplex-voice-native
-- Repositorio relacionado Motion + Sound: https://huggingface.co/vamskrish/shamverse-motion-sound-native
-- Repositorio relacionado Streaming AV: https://huggingface.co/vamskrish/shamverse-streaming-av-native
+- Repositorio en Hugging Face: https://huggingface.co/vamskrish/shamverse-native-speech
+- Pista de voz full-duplex: https://huggingface.co/vamskrish/shamverse-duplex-voice-native
+- Pista de movimiento y sonido: https://huggingface.co/vamskrish/shamverse-motion-sound-native
+- Pista de streaming audiovisual: https://huggingface.co/vamskrish/shamverse-streaming-av-native
+- Ejecución en Kaggle, Timbre v1: https://www.kaggle.com/code/vams2krish/shamverse-timbre-counterpoint-native-audio?scriptVersionId=385876172
+- Ejecución en Kaggle, version 2 (acceso del propietario): https://www.kaggle.com/code/vams2krish/shamverse-native-asr-librispeech/log?scriptVersionId=385117628
+- Conjunto de datos LibriSpeech: https://www.openslr.org/12
+- Archivos citados en el repositorio: `train_audio.py`, `audio_inference.py`, `verify_artifacts.py`, `RELEASE-NOTES.md`, `ShamVerse_Native_Audio_Timbre_Counterpoint.ipynb`, `timbre-results.json`, `manifest.json`, `EXPERIMENT-V2.md`, `MANUSCRIPT.pdf`, `OVERLEAF.zip`, `run-reference.ipynb`, `reference-run.json`, `source-map.json`, `restore_source.py`, `run-librispeech-kaggle.ipynb`, `librispeech-benchmarks.json`, `librispeech-checkpoint-verification.json`, `librispeech-config.json`, `librispeech-pilot.safetensors`

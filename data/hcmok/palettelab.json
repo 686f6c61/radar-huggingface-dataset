@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "hcmok/palettelab",
+  "slug": "hcmok-palettelab",
+  "author": "hcmok",
+  "url": "https://huggingface.co/hcmok/palettelab",
+  "created_at": "2027-01-01T17:35:55.000Z",
+  "updated_at": "2027-01-01T17:37:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 88791555,
+  "parameters_human": "88.8M",
+  "storage_bytes": 355202340,
+  "storage_human": "355 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,114 +2,93 @@
 
 ## Resumen
 
-`scienceverse/bibr-paper-classifier` es un clasificador jerárquico multitarea de documentos académicos desarrollado por scienceverse, distribuido bajo el identificador `paper-classifier-v2-mmbert-hierarchical`. Se construye sobre el encoder multilingüe `jhu-clsp/mmBERT-small` (140,5 M de parámetros, 22 capas, dimensión oculta 384, cobertura declarada de más de 1.800 idiomas) y predice simultáneamente tres etiquetas: dominio de nivel 1 de la taxonomía OECD Frascati (2015) (6 clases), subdominio de nivel 2 (36 clases, restringidas a los hijos del dominio predicho) y tipo de artículo académico (8 tipos canónicos, incluidos `corrigendum`, `erratum` y `retraction`).
+bibr-paper-classifier (nombre interno `paper-classifier-v3-mmbert-small-kd`) es un clasificador jerarquico y multitarea de documentos academicos desarrollado por el proyecto scienceverse para la libreria bibr. El modelo predice simultaneamente tres etiquetas sobre un paper: dominio de nivel 1 de la taxonomia OECD Frascati (2015) entre 6 categorias, subdominio de nivel 2 entre 36 categorias estrictamente subordinado al nivel 1 predicho, y tipo de documento academico entre 8 clases canonicas (empirical, review, meta-analysis, case-study, commentary, corrigendum, erratum, retraction).
 
-El modelo resuelve un problema concreto de los pipelines de indexación y análisis bibliométrico: asignar taxonomía OCDE y tipología documental a metadatos extraídos de PDF, con entradas que pueden ser tan pobres como título y resumen. Frente a la revisión anterior (`600ef07f`, basada en `all-MiniLM-L6-v2`, con 32 de 36 clases L2 y 7 de 8 tipos de artículo), la v2 pasa de 49,36 % a 81,94 % de exactitud en L2 y elimina por completo las violaciones jerárquicas (de 125 a 0) mediante decodificación restringida.
+Se construye sobre el encoder `jhu-clsp/mmBERT-small` (aproximadamente 140,5 millones de parametros, 22 capas, hidden size 384) y se distribuye como bundle ONNX con embeddings cuantizados a INT8 (272 MB) junto a pesos PyTorch completos en safetensors como respaldo. El entrenamiento utiliza destilacion de conocimiento con soft-logits desde un profesor `mmBERT-base` sobre 135,3 mil documentos academicos multilingues. Es relevante porque resuelve la clasificacion bibliografica de papers academicos en multiples idiomas con una latencia reducida en CPU (alrededor de 100-140 ms por documento segun variante de entrada) y una jerarquia taxonomicamente estricta.
 
-Es relevante ahora porque combina un encoder pequeño (inferencia en CPU viable), exportación ONNX con embeddings cuantizados a INT8, calibración por cabeza (temperature scaling) y un contrato de entrada estructurado (`doc_context_v2`, `max_length=512`) que degrada con elegancia cuando solo hay título y resumen.
+La version actual (v3) incrementa la precision OECD L2 en +4,68 puntos porcentuales respecto a la v2 manteniendo el mismo tamano del bundle ONNX de 260 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (mmBERT-small) con cabezas de clasificación jerárquica multitarea (`PaperClassifierV2Model`) |
-| Parametros totales | 141.405.024 (metadatos del Hub); encoder 140,5 M |
+| Arquitectura | Encoder transformer basado en jhu-clsp/mmBERT-small (22 capas, hidden size 384) con pooling aprendido y cabezales multitarea jerarquicos |
+| Parametros totales | 141.405.024 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (`max_length=512`, contrato `doc_context_v2`) |
-| Tipos de cuantizacion | ONNX opset 17 con embeddings de tokens en INT8 por filas y bloques transformer en FP32 (`max_deq_err=1,28e-3`); pesos PyTorch en `safetensors` sin cuantizar |
-| Idiomas soportados | Multilingüe (etiqueta `multilingual`); el modelo base declara más de 1.800 idiomas; el entrenamiento incluye 12 idiomas no ingleses (es, pt, de, fr, ru, zh, ja, it, nl, id, pl, tr) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `model.safetensors` (565.636.688 bytes), `onnx/model.onnx` (272.334.703 bytes), `onnx/tokenizer.json` (34.363.188 bytes), `bibr_model.json`, `onnx/bibr_onnx.json`, `checksums.json` |
+| Longitud de contexto | 512 tokens (plantilla `doc_context_v2`, max_length=512) |
+| Tipos de cuantizacion | INT8 en embeddings (exportacion ONNX); pesos PyTorch completos en fp32 |
+| Idiomas soportados | Multilingue (no se detalla la lista completa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx, 272 MB) + safetensors (565 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder `jhu-clsp/mmBERT-small` de 22 capas y dimensión oculta 384 al que se añade la clase `PaperClassifierV2Model`. Para cada tarea se aplica una mezcla ponderada aprendida de 4 capas seguida de pooling por atención enmascarada y pooling por media; las representaciones de OCDE y de tipo de artículo son separadas. La cabeza de L2 está condicionada por `[oecd_vec, l1_logits]` y se entrena con NLL condicional dentro del padre más NLL jerárquica conjunta de 36 vías. En inferencia, con `constrain_l2=true`, los logits de L2 se enmascaran a los hijos del dominio L1 predicho, de modo que la probabilidad conjunta es `P(L1, L2) = P(L1) * P(L2 | L1)`. Cada cabeza tiene temperature scaling ajustado sobre una partición de validación disjunta por revista (`oecd_l1_temperature=1,1445`, `oecd_l2_temperature=2,3588`, `paper_type_temperature=1,0637`).
+El modelo es un encoder `jhu-clsp/mmBERT-small` de 140,5 millones de parametros, 22 capas y dimension oculta de 384, sobre el que se aplican dos representaciones separadas mediante pooling con mezcla ponderada aprendida de 4 capas, atencion con mascara y mean pooling: una para la tarea OECD y otra para el tipo de documento. El cabezal de nivel 2 (L2) recibe como entrada el vector OECD concatenado con los logits de nivel 1 y aplica una restriccion estricta de jerarquia padre-hijo (`constrain_l2=true`), con cero violaciones jerarquicas reportadas. Las temperaturas de calibracion por cabeza son 0,9212 para OECD L1, 1,1696 para OECD L2 y 0,8807 para tipo de documento.
 
-El entrenamiento usa 54.820 documentos académicos deduplicados (51.173 de entrenamiento, 3.647 de desarrollo disjuntos por revista), con verificación de no fuga frente a los conjuntos de evaluación y registros de exclusión. La cobertura incluye extracciones de PDF a texto completo (PMC, arXiv, OpenAlex con encabezados, banners, estadísticas estructurales y extractos iniciales), OpenAlex equilibrado en los 6 dominios L1 y cosechas dirigidas para los 36 subdominios L2 —incluidas las 4 clases de biotecnología y nanotecnología antes vacías—, artículos DOAJ en 12 idiomas no ingleses y avisos de Crossref (`corrigendum`, `erratum`, `retraction`). El etiquetado masivo de las tres cabezas se hizo con Claude Haiku 5.5 vía Batch API, seguido de un pulido de frontera con Claude Sonnet 5.5 sobre 6.202 ejemplos de alta confusión (Ciencias de la Computación frente a Ingeniería Eléctrica/Electrónica/Información, nanotecnología y biotecnología industrial/ambiental). El contrato de entrada prioriza `Title`, `Banner` de la página 1, `Journal`, `Keywords`, `Structure` por bloques, `Headings`, `Abstract` y `Excerpt` inicial (si no hay resumen o tiene menos de 120 caracteres); se entrenó con dropout de campos estructurados para que las entradas mínimas `(title, abstract)` sigan siendo precisas.
+El entrenamiento se realizo sobre 135,3 mil documentos academicos multilingues con destilacion de conocimiento mediante soft-logits desde un profesor `mmBERT-base` (run `v3_run3_kd`). La plantilla de entrada `doc_context_v2` admite un maximo de 512 tokens, lo que permite procesar titulo, resumen y metadatos contextuales sin superar el limite. El bundle publicado pasa verificaciones internas de esquema, SHA-256 y autotest ONNX, ademas de un escaneo de rutas privadas con 0 hallazgos.
 
 ## Capacidades
 
-- Clasificación de dominio OECD Frascati (2015) de nivel 1, cubriendo las 6 categorías.
-- Clasificación de subdominio de nivel 2, cubriendo los 36 subdominios, siempre subordinada al padre L1 predicho (0 violaciones jerárquicas).
-- Clasificación de tipo de artículo en 8 clases: `empirical`, `review`, `meta-analysis`, `case-study`, `commentary`, `corrigendum`, `erratum`, `retraction`.
-- Detección de avisos editoriales y retractaciones con F1 de 0,993 / 1,000 / 1,000 en `corrigendum` / `erratum` / `retraction`.
-- Manejo de entradas pobres: funciona con solo título y resumen e incluso sin resumen (94,64 % de exactitud en tipo de artículo con n=168 sin resumen).
-- Multilingüe: 90,56 % de exactitud en L1 sobre el subconjunto no inglés de `gold_v2` (n=180).
-- Entrada estructurada con contexto documental jerarquizado (`doc_context_v2`) hasta 512 tokens.
-- Probabilidades calibradas por cabeza (ECE de 0,0173 en tipo de artículo; 0,0364 en L1 sobre panel externo).
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades de visión o audio: es un modelo discriminativo de clasificación.
+- Clasificacion de dominio OECD Frascati (2015) nivel 1 en las 6 categorias completas.
+- Clasificacion de subdominio nivel 2 en las 36 subcategorias, restringida al padre de nivel 1 predicho.
+- Clasificacion del tipo de paper academico entre 8 clases: empirical, review, meta-analysis, case-study, commentary, corrigendum, erratum y retraction.
+- Soporte multilingue: el modelo se entrenó con corpus multilingue y reporta precision ligeramente superior a la global en documentos no ingleses (93,89% en OECD L1 para no-EN frente a 93,10% global).
+- Entrada flexible: funciona con titulo y resumen (`gold_v2_ta`) o con contexto enriquecido (`gold_v2_rich`, `doc_context_v2`).
+- Exportacion ONNX compatible con inferencia en CPU, sin necesidad de GPU.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido: es un modelo discriminativo de clasificacion.
 
 ## Casos de uso
 
-- Indexación bibliométrica automatizada: clasificar cada registro de OpenAlex, Crossref o PMC en dominio y subdominio OCDE para construir paneles de política científica; la decodificación jerárquica restringida garantiza que ningún subdominio quede fuera de su dominio padre, algo crítico en agregaciones estadísticas.
-- Curación de repositorios institucionales: enrutar PDF recién depositados a las colecciones temáticas correctas usando solo título y resumen, con la opción de pasar el contexto estructurado completo cuando el extractor de PDF esté disponible.
-- Detección de retractaciones y correcciones: filtrar flujos de ingesta con las clases `corrigendum`, `erratum` y `retraction` (F1 de 0,993 a 1,000) para marcar registros que requieren revisión editorial antes de su publicación en catálogos.
-- Filtrado de revisiones sistemáticas y meta-análisis: separar `review`, `meta-analysis` y `empirical` en corpus multilingües para construir conjuntos de evidencia secundaria sin revisión manual completa.
-- Análisis de producción científica no anglófona: clasificar artículos en español, portugués, alemán, francés, ruso, chino, japonés, italiano, neerlandés, indonesio, polaco y turco con el mismo esquema taxonómico, útil en informes nacionales de I+D.
-- Enriquecimiento de pipelines de descubrimiento académico: añadir etiquetas OCDE y tipo documental a resultados de búsqueda o recomendadores, ejecutando el ONNX en CPU dentro del propio servicio de búsqueda sin GPU dedicada.
-- Auditoría de carteras de financiación: comprobar la distribución por subdominio L2 de los proyectos financiados por una agencia y detectar desviaciones frente a los objetivos del plan, con etiquetas calibradas para estimar incertidumbre por documento.
+- Clasificacion masiva de repositorios academicos: procesar corpus de decenas de miles de papers y anotarlos con dominio OECD y tipo de documento. La ventana de 512 tokens permite usar titulo, resumen y metadatos en una sola pasada, con ~100-140 ms por documento en CPU.
+- Indexacion tematica en bases de datos cientificas: enriquecer registros de Crossref u OpenAlex con taxonomia Frascati para habilitar busquedas facetadas por dominio y subdominio con jerarquia consistente.
+- Deteccion de retractaciones y erratas: la clasificacion de las clases `retraction`, `erratum` y `corrigendum` permite filtrar articulos problematicos en pipelines de editoriales o agregadores.
+- Clasificacion multilingue en entornos no ingleses: el modelo reporta 93,89% de precision en L1 para documentos no ingleses, lo que lo hace util en portales academicos regionales con mix de idiomas.
+- Preprocesado para revision sistematica: distinguir entre revisiones, meta-analisis y estudios empiricos para enrutar papers a los revisores o procesos adecuados.
+- Servicio de clasificacion en CPU: con un bundle ONNX de 272 MB y latencias de 100-140 ms por documento, se puede desplegar en contenedores sin GPU para clasificar papers on-demand en un API interno.
+- Clasificacion por lotes en bibliotecas institucionales: integrable en flujos de ingestion de repositorios de universidades, donde el coste por documento en CPU es bajo y la licencia Apache 2.0 permite uso comercial sin restricciones.
 
 ## Benchmarks y rendimiento
 
-Evaluación con `OnnxPaperClassifierModel` (CPU) frente a la revisión previa `600ef07f`.
+| Benchmark | OECD L1 Acc | OECD L2 Acc / Macro-F1 | Paper Type Acc / Macro-F1 | Latencia (CPU) |
+|---|---:|---:|---:|---:|
+| `gold_v2_rich` (n=1.249) | 93,10% (no-EN 93,89%) | 86,04% / 83,83% (missing-4: 91,51%, no-EN: 88,89%) | 92,07% / 93,16% | 140,7 ms/paper |
+| `gold_v2_ta` (titulo+resumen, n=1.249) | 91,65% | 83,07% | 90,39% | 100,5 ms/paper |
+| `phaseA` (n=1.500) | 87,53% | — | — | 200,3 ms/paper |
 
-Conjunto `gold_v2` multilingüe y multidominio (n = 1.249 artículos adjudicados, 6 clases L1 / 36 L2 / 8 tipos):
-
-| Metrica | Anterior (`600ef07f`) | v2 (solo titulo+resumen) | v2 (`doc_context_v2` completo) |
-|---|---:|---:|---:|
-| Exactitud OECD L1 | 78,81 % | 90,21 % | 91,41 % |
-| Macro-F1 OECD L1 | 0,7733 | 0,8992 | 0,9126 |
-| Exactitud OECD L1 no ingles (n=180) | 75,56 % | 88,89 % | 90,56 % |
-| Exactitud OECD L2 (36 clases) | 49,36 % | 78,89 % | 81,94 % |
-| Macro-F1 OECD L2 (36 clases) | 0,3843 | 0,7546 | 0,7915 |
-| Violaciones jerarquicas L2 | 125 (10,0 %) | 0 (0,0 %) | 0 (0,0 %) |
-| Exactitud en las 4 clases L2 biotec/nano | 0,00 % | 78,30 % | 75,47 % |
-| Exactitud tipo de articulo (8 clases) | 75,82 % | 88,79 % | 90,71 % |
-| Macro-F1 tipo de articulo (8 clases) | 0,5996 | 0,9015 | 0,9176 |
-| ECE tipo de articulo | 0,1071 | 0,0375 | 0,0173 |
-| Macro-F1 tipo no PMC | 0,5135 | 0,8614 | 0,8538 |
-| Exactitud tipo sin resumen (n=168) | 50,60 % | 91,07 % | 94,64 % |
-| F1 `corrigendum` / `erratum` / `retraction` | 0,000 / 0,444 / 0,539 | 0,993 / 1,000 / 0,987 | 0,993 / 1,000 / 1,000 |
-
-Panel externo OECD L1 (n = 1.500 artículos, solo título y resumen):
-
-| Metrica | Anterior (`600ef07f`) | v2 (solo titulo+resumen) |
-|---|---:|---:|
-| Exactitud OECD L1 | 81,60 % | 87,87 % |
-| Macro-F1 OECD L1 | 0,8133 | 0,8774 |
-| ECE OECD L1 | no disponible | 0,0364 |
+La comparacion frente a la v2 (`a1d0b7f2`) sobre `gold_v2_rich` muestra una mejora de +4,68 pp en la exactitud OECD L2 manteniendo el mismo tamano ONNX de 260 MB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el ONNX ocupa 272,3 MB en disco (embeddings INT8, bloques FP32); la inferencia en CPU está soportada explícitamente por el autor. En GPU el consumo de memoria es del orden de 0,3-0,6 GB para una sola secuencia de 512 tokens, sin datos de pico publicados.
-- GPU recomendadas: no disponible; no se publican requisitos de GPU. Por tamaño, cualquier GPU con al menos 1 GB de VRAM libre es suficiente en la práctica; el modelo está pensado para ejecución en CPU.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (272 MB en ONNX, 565 MB en safetensors), en cualquier RTX o integrada con soporte de ONNX Runtime; no hay mediciones publicadas.
-- Opciones de despliegue: ONNX Runtime (vía `bibr`'s `OnnxPaperClassifierModel`), y PyTorch con los pesos `model.safetensors`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de clasificación).
-- Latencia y throughput estimados: no disponible; la evaluación se realizó en CPU con ONNX Runtime pero sin cifras de latencia publicadas.
+- VRAM/A memoria para inferencia: el bundle ONNX ocupa 272 MB en disco; en memoria de trabajo con INT8 de embeddings puede ejecutarse en CPU con pocos cientos de MB de RAM. Los pesos PyTorch completos (safetensors, 565 MB) requieren alrededor de 0,6 GB en fp32.
+- GPU: no requiere GPU; el modelo esta pensado para CPU ONNX. Si se usa GPU, cualquier GPU con al menos 1-2 GB de memoria libre es suficiente, pero no hay cifras publicadas.
+- Cabe en GPU consumer (RTX 3050, 4060, 4090, etc.) y en portatiles integrados, aunque no es su caso de uso objetivo.
+- Despliegue: libreria ONNX Runtime (recomendado segun el autor), ademas de opciones derivadas de safetensors via transformers/PyTorch. La libreria `bibr_training` incluye un bundle de validacion y autotest ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un encoder de clasificacion de 140M).
+- Latencia: 100,5 ms/paper con titulo+resumen y 140,7 ms/paper con contexto enriquecido en CPU; 200,3 ms/paper en `phaseA`. No hay cifras de throughput agregado publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Rendimiento | Licencia |
-|---|---:|---|---|---|---|
-| `scienceverse/bibr-paper-classifier` (v2) | 141,4 M | 512 tokens | Clasificación OCDE L1/L2 + tipo de artículo, jerárquica | L1 91,41 % acc / macro-F1 0,9126; L2 81,94 % acc; tipo 90,71 % acc (gold_v2) | apache-2.0 |
-| Revisión previa `600ef07f` (`all-MiniLM-L6-v2`) | no disponible | no disponible | Clasificación OCDE L1/L2 + tipo (32/36 L2, 7/8 tipos) | L1 78,81 % acc; L2 49,36 % acc; 125 violaciones jerárquicas | no disponible |
-| `jhu-clsp/mmBERT-small` | 140,5 M | no disponible | Encoder multilingüe de propósito general | no aplica (sin cabezas de clasificación) | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| bibr-paper-classifier (este) | 141,4 M | 512 tokens | Clasificacion jerarquica OECD Frascati + tipo de paper, multilingue | Apache 2.0 | Hugging Face (scienceverse) |
+| jhu-clsp/mmBERT-small (base encoder) | 140,5 M | 512 tokens (segun configuracion) | Encoder multilingue generico, sin cabeza de clasificacion cientifica | no disponible en esta ficha | Hugging Face (jhu-clsp) |
+| Clasificadores scikit-learn/TF-IDF sobre titulo+resumen | no disponible | no aplica | Clasificacion de temas, sin jerarquia OECD ni tipos canonicos | variable | fuentes multiples |
+| Modelos encoder multilingues tipo XLM-R base | ~278 M (base) | 512 tokens | Encoder generico; la cabeza debe entrenarse a medida | MIT (XLM-R) | Hugging Face |
 
-No se dispone de datos publicados para comparar con otros clasificadores de artículos académicos de terceros; la única comparación disponible en la información proporcionada es con la revisión anterior del propio modelo.
+La comparativa detallada frente a otros clasificadores especificos de papers academicos con taxonomia OECD Frascati no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el etiquetado se generó con modelos de lenguaje (Claude Haiku 5.5 y Sonnet 5.5), por lo que los sesgos de anotación de esos modelos pueden propagarse a las etiquetas; no se documenta una auditoría de sesgo demográfica o temática.
-- Alucinación: al ser un clasificador discriminativo no genera texto, pero puede asignar etiquetas erróneas con alta confianza; el ECE de 0,0173-0,0364 indica buena calibración media, no ausencia de errores. La exactitud en L2 (81,94 %) implica aproximadamente una de cada cinco asignaciones de subdominio incorrecta.
-- Limitaciones de contexto e idioma: ventana máxima de 512 tokens, insuficiente para artículos completos; el rendimiento fuera de los 12 idiomas de entrenamiento no está evaluado (la métrica no inglesa se apoya en n=180, muestra pequeña).
-- Rendimiento desigual por clase: las 4 clases de biotecnología y nanotecnología siguen siendo el punto débil (75,47 % de exactitud con contexto completo, ligeramente inferior a la entrada de solo título y resumen, 78,30 %).
-- Restricciones de licencia: apache-2.0 permite uso comercial, modificación y redistribución con atribución; no se documentan cláusulas adicionales de uso responsable.
-- Caveats para producción: el contrato de entrada espera campos estructurados concretos (`Title`, `Banner`, `Journal`, `Keywords`, `Structure`, `Headings`, `Abstract`, `Excerpt`); cambios en el formato de extracción de PDF pueden degradar la precisión. Los archivos ONNX y safetensors deben verificarse con `checksums.json`. El modelo no sustituye la validación humana en decisiones editoriales (retractaciones, correcciones).
-- Adopción: 0 descargas y 0 likes en el Hub, sin pipeline declarado; no hay evidencia de despliegue en producción por terceros.
+- Ventana de contexto limitada a 512 tokens: el modelo funciona sobre titulo, resumen y metadatos, no sobre el texto completo. Orientaciones metodologicas que solo aparecen en el cuerpo del articulo no se capturan.
+- Rendimiento dependiente del idioma: los resultados reportan buen rendimiento en no ingles dentro del conjunto de evaluacion, pero no hay distribucion completa por idioma ni garantias para idiomas de bajos recursos.
+- Riesgo de alucinacion: al ser un clasificador discriminativo, no genera texto, pero puede asignar etiquetas erroneas cuando el titulo y el resumen son ambiguos o incompletos. Se recomienda umbral de confianza y revision humana en flujos criticos.
+- Sesgos de la taxonomia: la clasificacion OECD Frascati hereda las limitaciones y sesgos del esquema 2015 y del corpus de entrenamiento (135,3 mil documentos, sin detalle de composicion por disciplina, pais o idioma). No se reportan analisis de sesgo adicionales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero conviene revisar las condiciones de la licencia del modelo base `jhu-clsp/mmBERT-small`, no confirmadas en esta ficha.
+- Modelo poco rodado: 0 descargas y 0 likes en el momento de la consulta, y fecha de creacion 2026-07-10; no hay evidencia de uso amplio en produccion.
+- El paquete PyTorch en safetensors (565 MB) no coincide con el tamano del bundle ONNX cuantizado (272 MB); el autor no publica comparativa de rendimiento entre ambas variantes.
+- La latencia reportada es por documento individual en CPU; el comportamiento con lotes de gran tamano o en entornos GPU no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scienceverse/bibr-paper-classifier
+- Hugging Face: https://huggingface.co/scienceverse/bibr-paper-classifier
+- Repositorio bibr: https://github.com/scienceverse/bibr
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Repositorio y documentación de `bibr` (referenciado en la model card, sin URL explícita): no disponible
-- Paper, blog o demo adicionales: no disponible

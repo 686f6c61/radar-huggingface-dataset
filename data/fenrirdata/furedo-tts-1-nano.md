@@ -1,75 +1,93 @@
 # FenrirData/Furedo-TTS-1-Nano
 
 ## Resumen
-Furedo-TTS-1-Nano es un modelo text-to-speech ligero desarrollado por Fenrir Data Analytics Co., Ltd., un equipo con sede en Taiwan. Está diseñado para sintetizar voz en mandarín de Taiwan (zh-tw) y hokkien taiwanés (taigi/nan), y además soporta inglés, japonés y coreano. El modelo se distribuye en formato ONNX y puede ejecutarse tanto en navegador (mediante ONNX Runtime Web y WebAssembly) como en CPU, funcionando sin conexión una vez cargado.
 
-El modelo resuelve un problema concreto: la mayoría de los sistemas TTS en chino adoptan acentos de China continental, mientras que Furedo-TTS-1-Nano prioriza el acento taiwanés, lee zhuyin (bopomofo) de forma nativa y es capaz de sintetizar taiwanés hokkien con romanización Tailo. Está orientado a creadores de vídeo, materiales educativos y aplicaciones locales en Taiwan que necesitan una voz reconocible y adaptada al contexto lingüístico local.
+Furedo-TTS-1-Nano (v1.2.2) es un modelo text-to-speech compacto de 18,1 millones de parametros desarrollado por Fenrir Data Analytics Co., Ltd. (Taiwan). Resuelve la generacion de voz en mandarin de Taiwan y hokkien taiwanes (taigi), dos variedades que la mayoria de los modelos chinos de TTS ignoran al priorizar acentos continentales. Ademas habla ingles, japones y coreano, y permite mezclar las cinco lenguas en una misma frase con una unica voz consistente.
 
-Con un tamaño de modelo de 25,1 MiB y una salida de audio de 24 kHz, su relevancia radica en la combinación de soporte multilingüe con control fino de pronunciación (zhuyin, pinyin, Tailo, kana) y control de entonación y pausas mediante etiquetas en el texto de entrada, todo ello en un formato portable de bajo coste computacional.
+Su relevancia tecnica radica en el despliegue: los pesos ONNX ocupan 20,7 MiB (25,1 MiB el paquete completo con el modulo G2P de cinco lenguas), lo que permite ejecucion en navegador (WASM) o en CPU sin GPU, y funcionamiento offline una vez cargado. Incluye un normalizador de texto para unidades, importes, telefonos, identificadores y simbolos cientificos, y un sistema de controles en linea (pausas, digitos, deletreo, pronunciacion y entonacion) disenado para ser emitido directamente por un LLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Modelo neuronal de sintesis de voz (text-to-speech) exportado a ONNX; arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 18,1 millones |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | chino (zh-tw, mandarín de Taiwan), hokkien taiwanés (nan), inglés (en), japonés (ja), coreano (ko) |
-| Licencia | furedo-community-1.0 |
-| Formato de pesos | ONNX (bundle de 25,1 MiB; ONNX Runtime Web añade ~11 MiB en navegador) |
+| Tipos de cuantizacion | no disponible (pesos ONNX de 20,7 MiB; no se documentan variantes cuantizadas) |
+| Idiomas soportados | zh (mandarin de Taiwan), nan (hokkien taiwanes), en, ja, ko |
+| Licencia | furedo-community-1.0 (categorizada como "other" en Hugging Face) |
+| Formato de pesos | ONNX (ejecutable en navegador via WASM); muestras de audio a 24 kHz |
+
+Datos adicionales: pipeline `text-to-speech`, tamano de repo 0,1 GB, 959 descargas y 7 likes en el momento de la consulta, creado el 29 de diciembre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-La información disponible no especifica la arquitectura interna del modelo, el número de parámetros ni los datos de entrenamiento (volumen de tokens, composición del dataset, uso de RLHF o DPO). El modelo se distribuye exclusivamente en formato ONNX, lo que indica que está optimizado para inferencia multiplataforma (Python y navegador mediante ONNX Runtime Web y WASM).
 
-Las innovaciones técnicas documentadas por el autor se centran en el control de la síntesis: soporte de etiquetas inline para entonación final (`[rise]`/`[fall]`), pausas temporizadas (`[pause:500ms]`), corrección de pronunciación mediante zhuyin, pinyin, Tailo o kana, y exportación de marcas de tiempo por palabra en múltiples formatos (WAV a 24/48 kHz, SRT, WebVTT, ASS y JSON). También soporta streaming de tokens desde un LLM y la generación de formas de boca para avatares VRM y Live2D.
+La informacion disponible describe un modelo de TTS de 18,1 millones de parametros con pesos ONNX pensado para inferencia en CPU y en navegador mediante WASM. No se detalla en la model card la arquitectura concreta (encoder-decoder, difusion, VITS u otra) ni el conjunto de datos de entrenamiento, el numero de tokens, las horas de audio o si se aplico alguna fase de alineamiento o RLHF. Lo que si se documenta es el paquete de grafema-a-fonema (G2P) para cinco lenguas que acompana al modelo (25,1 MiB en total).
+
+Las innovaciones tecnicas destacables que si aparecen explicitamente son: mezcla fluida de las cinco lenguas en una sola frase con voz unica y sin cortes, mediante etiquetas de lengua tipo XML/SSML (`<ja>`, `<nan>`, `<ko>`, `<en>`, `<zh>`) que no colisionan con los controles `[...]`; conmutacion automatica para kana, hangul y palabras en ingles con `lang="auto"`; normalizador inteligente para importes (`NT$2,480`), telefonos (`0928-615-390`), matriculas (`TW7940KP`), temperaturas (`24°C`) y unidades cientificas (`μg/m³`, `mmHg`); controles en linea `[digits:]`, `[spell:]`, `[say:]`, `[pause:]`, `[rise]`/`[fall]`; dictado de pronunciacion mediante zhuyin y Tailo; y soporte de doblaje sincronizado con subtitulos SRT con marcas de voz `[F]`/`[M]`.
 
 ## Capacidades
-- Síntesis de voz en mandarín de Taiwan (zh), hokkien taiwanés (nan), inglés (en), japonés (ja) y coreano (ko).
-- Voces femenina y masculina en los cinco idiomas (parámetro `spk`: 0 = femenina, 1 = masculina).
-- Mezcla de palabras en inglés dentro de frases en mandarín o taiwanés, manteniendo la misma voz.
-- Corrección de pronunciación mediante zhuyin, pinyin, Tailo (numérico o diacrítico) y kana para japonés.
-- Control de entonación al final de frase (`[rise]`/`[fall]`) y pausas con duración en milisegundos (`[pause:500ms]`).
-- Ajuste automático de la locución a la temporización de un fichero de subtítulos SRT existente (`dub_srt`).
-- Marcas de tiempo por palabra o por frase con exportación a WAV (24 kHz / 48 kHz), SRT, WebVTT, ASS y JSON.
-- Streaming de tokens desde un LLM y generación de formas de boca para avatares VRM y Live2D.
-- Control de velocidad de habla (rango 0,5 a 3,0).
-- Ejecución en navegador (ONNX Runtime Web + WebAssembly) y en CPU, con funcionamiento offline tras la carga.
+
+- Sintesis de voz (TTS) en mandarin de Taiwan con lectura de zhuyin, incluida la posibilidad de introducir zhuyin puro como texto de entrada.
+- Hokkien taiwanes (taigi) con transcripcion Tailo incrustada para desambiguar pronunciacion.
+- Ingles, japones y coreano en el mismo modelo y con la misma voz.
+- Mezcla de cualquier combinacion de las cinco lenguas dentro de una misma frase, con etiquetas de lengua o con deteccion automatica en `lang="auto"`.
+- Normalizador de texto para numeros, divisas, telefonos, correos, direcciones, porcentajes, temperaturas, unidades y simbolos cientificos.
+- Controles en linea: pausas (`[pause:400ms]`), lectura digito a digito (`[digits:]`), deletreo (`[spell:]`), pronunciacion alterna (`[say:]`) y entonacion ascendente o descendente (`[rise]`, `[fall]`).
+- Diccionario personalizado por idioma (`zh`, `nan`, `en`) con entrada en zhuyin o Tailo.
+- Doblaje sincronizado a partir de lineas con marcas de tiempo SRT y asignacion de voz femenina o masculina.
+- Ejecucion en navegador (WASM) y en CPU, con funcionamiento offline tras la carga.
+- Orientado a ser dirigido por un LLM: el diseno de etiquetas de lengua evita conflictos con JSON, f-strings y comparaciones del tipo `x < 5`.
 
 ## Casos de uso
-- Doblaje de vídeos locales en Taiwan: el modelo permite generar locuciones en mandarín taiwanés y taiwanés hokkien con voces femenina y masculina, ajustando la duración de cada frase a los subtítulos SRT existentes mediante `dub_srt`, lo que facilita doblar contenido sin recortar ni alargar escenas.
-- Aplicaciones educativas de aprendizaje de lenguas: el soporte de zhuyin, pinyin y Tailo permite generar audio correcto para materiales de enseñanza de mandarín de Taiwan y de hokkien taiwanés, incluyendo la corrección de palabras polifónicas (por ejemplo, 「重」 o 「行」) mediante anotaciones inline.
-- Asistentes de voz en navegador: al ejecutarse en ONNX Runtime Web y WASM, puede integrarse en aplicaciones web para leer respuestas de un LLM con streaming de tokens, sin depender de servicios externos y funcionando offline tras la carga inicial.
-- Avatares virtuales y VTubers: la generación de formas de boca para VRM y Live2D, junto con las marcas de tiempo de palabras, permite sincronizar labios y subtítulos en tiempo real para personajes animados que hablan en taiwanés o mandarín.
-- Generación de contenido para creadores: la combinación de control de entonación (`[rise]`/`[fall]`) y pausas permite producir narraciones con curvas prosódicas ajustadas manualmente, útil para vídeos divulgativos, audiolibros o pódcast en taiwanés hokkien.
-- Sistemas de accesibilidad y lectura de textos: al ser un bundle de 25,1 MiB ejecutable en CPU, puede integrarse en dispositivos con pocos recursos o en aplicaciones de escritorio para leer en voz alta textos en mandarín taiwanés con pronunciación corregida mediante un diccionario personalizado.
-- Localización de contenido multilingüe: el modelo cubre los cinco idiomas (zh, nan, en, ja, ko) con voces femenina y masculina, lo que permite generar pistas de audio coherentes para aplicaciones destinadas a audiencias de Taiwán y Asia Oriental sin cambiar de motor TTS.
+
+- Locucion en videos y contenido educativo en Taiwan: el modelo lee zhuyin y hokkien ademas de mandarin de Taiwan, y admite pausas y entonacion controladas para ajustar el ritmo de narracion a guiones largos sin GPU.
+- Aplicaciones web con lectura en voz alta en el cliente: al ejecutarse en WASM dentro del navegador, permite asistencia de lectura, avisos y accesibilidad en paginas sin enviar texto a un servidor ni requerir hardware especial.
+- Doblaje de subtitulos: la entrada en formato SRT con marcas `[F]`/`[M]` y tiempos permite generar pistas de voz sincronizadas para videos de formacion corporativa o clips cortos.
+- Asistentes y bots de atencion vocal en comercio electronico taiwanes: el normalizador convierte importes (`NT$2,480`), codigos de recogida (`TW7940KP`) y telefonos en locucion correcta sin preprocesado adicional.
+- Sistemas de megafonia, avisos de tienda y transporte con lectura de unidades y simbolos: temperturas, humedad, calidad del aire (`μg/m³`), presion arterial (`mmHg`) y porcentajes se leen de forma consistente.
+- Ensenanza de lenguas y pronunciacion: los controles de zhuyin y Tailo permiten generar pares de texto con pronunciacion corregida para materiales de aprendizaje de taiwanes y mandarin de Taiwan.
+- Integracion en pipelines de agentes LLM: el modelo acepta etiquetas de lengua y controles incrustados que un modelo de lenguaje puede emitir directamente para narrar respuestas multiidioma con una sola voz.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card exclusively aporta muestras de audio (clips generados a 24 kHz) para mezcla de cinco lenguas, normalizacion, unidades cientificas, controles en linea, zhuyin, entonacion, doblaje SRT y diccionario personalizado, sin metricas objetivas como MOS, WER o CER.
 
 ## Requisitos de hardware
-- El bundle del modelo ocupa 25,1 MiB; en navegador, ONNX Runtime Web añade aproximadamente 11 MiB. No se dispone de datos específicos de VRAM porque el modelo está pensado para ejecutarse en CPU y en navegador.
-- El modelo puede ejecutarse en CPU sin GPU dedicada, así que cabe en cualquier equipo de consumo; no se especifican modelos de GPU concretos (A100, H100, RTX 4090, etc.) porque no son necesarios según la documentación.
-- Opciones de despliegue: Python mediante el paquete `furedo_tts` (`pip install "git+https://huggingface.co/FenrirData/Furedo-TTS-1-Nano"`) y navegador mediante ONNX Runtime Web y WebAssembly, sirviendo la carpeta del modelo desde un servidor web.
-- No se dispone de datos de latencia ni de throughput.
-- La salida de audio se genera a 24 kHz, con opción de exportar a 48 kHz (`target_sr=48000`).
+
+- Inferencia en CPU: el modelo esta disenado para funcionar en CPU sin GPU, con pesos ONNX de 20,7 MiB (25,1 MiB con el modulo G2P).
+- Ejecucion en navegador: compatible con WebAssembly, por lo que corre en el cliente con memoria muy reducida en comparacion con modelos de TTS de cientos de millones de parametros.
+- GPU: no se indica ninguna GPU recomendada ni requisito minimo de VRAM en la informacion disponible; con 18,1 millones de parametros, el consumo de memoria en GPU seria muy bajo, pero no se documenta soporte acelerado concreto (CUDA, CoreML, DirectML).
+- Cabe sobradamente en cualquier GPU de consumo e incluso en dispositivos moviles, dado el tamano del paquete de 0,1 GB.
+- Opciones de despliegue documentadas: ONNX Runtime con backend WASM en navegador y ejecucion en CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este formato).
+- Latencia y throughput: no disponibles. No se publican cifras de tiempo real (RTF) ni de sintesis por segundo.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los datos disponibles no incluyen parámetros, contexto ni benchmarks de otros sistemas TTS, por lo que no es posible establecer una comparativa cuantitativa.
+
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas publicas de modelos TTS abiertos de proposito general. Los valores de los modelos alternativos corresponden a informacion general no verificada en la busqueda.
+
+| Modelo | Parametros | Idiomas | Ejecucion en navegador | Licencia | Notas |
+|---|---|---|---|---|---|
+| Furedo-TTS-1-Nano | 18,1 M | zh (TW), nan, en, ja, ko | Si (WASM/ONNX) | furedo-community-1.0 | Enfocado en mandarin de Taiwan, zhuyin y taigi |
+| Piper (rhasspy) | 5-60 M por voz | multitud de voces por idioma | Si (ONNX/WASM en algunos backends) | MIT (segun proyecto) | Voces separadas por idioma; sin mezcla intra-frase documentada |
+| Coqui XTTS v2 | ~470 M | 17 idiomas | No (requiere GPU/CPU con mas recursos) | Coqui Public Model License (no comercial en la version abierta) | Clonacion de voz; no cubre taigi |
+| Kokoro | ~82 M | varios idiomas | Si (ONNX) | Apache 2.0 (segun proyecto) | Sin hokkien taiwanes ni zhuyin documentados |
 
 ## Limitaciones y advertencias
-- La licencia es `furedo-community-1.0` (etiquetada como `other` en los metadatos); no se especifican en la información disponible los términos exactos para uso comercial, por lo que debe revisarse el fichero LICENSE antes de desplegar en producción.
-- No se documentan sesgos conocidos del modelo, pero al estar entrenado específicamente para el acento de Taiwan, podría no representar adecuadamente otras variantes del chino.
-- No se dispone de información sobre la tasa de alucinación o errores de pronunciación fuera de los casos cubiertos por el diccionario personalizado.
-- No se especifica la arquitectura ni el número de parámetros, lo que limita la evaluación técnica de su capacidad y robustez.
-- El modelo no es un LLM: no realiza razonamiento, generación de texto ni tool calling; su función es exclusivamente text-to-speech, aunque puede recibir streaming de tokens desde un LLM externo.
-- No se documentan limitaciones de longitud de contexto para el texto de entrada.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia pública de uso en producción.
+
+- Licencia `furedo-community-1.0`: es una licencia propia categorizada como "other"; las condiciones de uso comercial, redistribucion y atribucion no se detallan en la informacion proporcionada y deben consultarse en el archivo LICENSE antes de cualquier despliegue en produccion.
+- No se documenta la arquitectura interna ni el dataset de entrenamiento, lo que dificulta evaluar sesgos de voz, acento o cobertura fonetica.
+- Ausencia total de metricas objetivas (MOS, CER, WER): el rendimiento debe validarse con pruebas propias antes de adoptar el modelo.
+- Riesgo de alucinacion o pronunciacion incorrecta en palabras fuera de vocabulario, nombres propios y terminos tecnicos; la model card propone mitigarlo con diccionario personalizado y controles `[say:]`, zhuyin y Tailo, lo que implica trabajo manual adicional.
+- Cobertura de idiomas limitada a cinco lenguas; no se documenta soporte de otros idiomas ni de variedades del chino distintas del mandarin de Taiwan.
+- El control de entonacion se limita a `[rise]` y `[fall]`; no se documenta control de emociones, velocidad global ni estilo.
+- El doblaje SRT y los controles en linea requieren que el texto de entrada cumpla el formato esperado; entradas mal formadas pueden degradar la sintesis.
+- No se especifican requisitos de latencia en tiempo real, aspecto critico para aplicaciones conversacionales.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/FenrirData/Furedo-TTS-1-Nano
-- Demo (Space): https://huggingface.co/spaces/FenrirData/Furedo-TTS-1-Nano
-- Licencia: fichero LICENSE dentro del repositorio de Hugging Face
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+
+- Modelo en Hugging Face: https://huggingface.co/FenrirData/Furedo-TTS-1-Nano
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/FenrirData/Furedo-TTS-1-Nano
+- Licencia (archivo LICENSE del repositorio): https://huggingface.co/FenrirData/Furedo-TTS-1-Nano/blob/main/LICENSE
+- Comunidad en Discord: https://discord.gg/jMThz4HtJJ

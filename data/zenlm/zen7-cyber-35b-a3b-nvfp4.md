@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Zen 7 Cyber 35B-A3B NVFP4 es un modelo especializado en ciberseguridad defensiva dentro de la familia Zen 7, desarrollado por Zen LM y Hanzo AI en colaboración con Zoo Labs Foundation. Se presenta como un modelo de mezcla de expertos (MoE) de tipo Qwen4 con capacidad multimodal de entrada de imagen y texto, empaquetado en cuantización NVFP4 (FP4) y distribuido bajo licencia Apache-2.0. El paquete se etiqueta como "Cyber" y añade a su modelo base `zenlm/zen7-35b-a3b-nvfp4` un conjunto de 57 tensores fusionados orientados a tareas de seguridad.
+Zen 7 Cyber 35B-A3B (NVFP4) es un modelo de lenguaje y vision especializado en ciberseguridad defensiva, analisis de vulnerabilidades e ingenieria de deteccion, publicado por `zenlm` y desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation. Forma parte de la familia Zen 7 MoE, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, y deriva del modelo base `zenlm/zen7-35b-a3b-nvfp4` mediante la fusion de 57 tensores densos especializados sobre el backbone compartido.
 
-La arquitectura declarada en la configuración Qwen4 MoE incluye 40 capas, 8 expertos enrutados por token de un total de 256, un `ple_layer_ids` con valor `[2]` y una longitud máxima de posiciones de 1.048.576. El modelo base emplea diseño gated-deltanet con atención QSA (Qwen Sparse Attention) y pesos de recurrencia adicionales en `extras/zen7_loop_weights.safetensors`. El repositorio mapea 124.267 nombres de tensor en 7 shards, con un tamaño total de ficheros de 46.902.465.996 bytes.
+La variante aqui documentada esta cuantizada en formato NVIDIA NVFP4 (FP4 de 4 bits), lo que reduce el peso de los pesos a unos 46,9 GB distribuidos en siete shards de safetensors. El modelo acepta entradas de tipo imagen-texto a texto (`image-text-to-text`) y declara capacidad conversacional, soporte de la plataforma MCP y licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Es relevante ahora por su enfoque específico en ciberseguridad defensiva dentro de un MoE cuantizado a FP4 de escala media (etiqueta 35B-A3B, consistente con un MoE de ~35B parámetros totales y ~3B activos, aunque el tamaño exacto de pesos no está verificado de forma independiente). No obstante, la propia documentación del autor advierte de inconsistencias de verificación: el manifiesto de release no coincide con los checksums actuales de `config.json`, y no se ha establecido un benchmark específico para esta variante Cyber NVFP4.
+Su relevancia actual radica en combinar un modelo MoE grande con cuantizacion NVFP4 y un dominio de especializacion acotado (seguridad defensiva), lo que permite desplegarlo en hardware con memoria de GPU limitada manteniendo ventanas de contexto declaradas de hasta 1.048.576 posiciones en el `config.json`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (transformer con 40 capas, gated-deltanet, QSA), multimodal imagen-texto a texto |
-| Parámetros totales | No disponible (etiqueta 35B-A3B; no verificado de forma independiente) |
-| Parámetros activos | No disponible (etiqueta A3B; no verificado de forma independiente) |
-| Longitud de contexto | 1.048.576 posiciones (según `config.json`) |
-| Tipos de cuantización | NVFP4 / FP4 (etiqueta "8-bit, modelopt") |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (7 shards + `extras/zen7_loop_weights.safetensors`) |
-
-Especificidades adicionales: 8 expertos enrutados por token de 256; `ple_layer_ids = [2]`; 57 tensores fusionados en el paquete "Cyber"; pipeline `image-text-to-text`.
+| Arquitectura | MoE hibrido (40 capas, 256 expertos enrutados con 8 activos por token, `ple_layer_ids = [2]`, `qwen4_moe` en los tags) |
+| Parametros totales | 35 mil millones (35B) |
+| Parametros activos | 3 mil millones (3B) |
+| Longitud de contexto | 1.048.576 posiciones maximas declaradas en `config.json` |
+| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits de NVIDIA) |
+| Idiomas soportados | Ingles (`en`) y multilingue (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (124.267 tensores en 7 shards; 46.877.916.172 bytes para los pesos del modelo; 46.902.465.996 bytes totales con los pesos auxiliares) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4 MoE declarada en su `config.json`: un transformer de 40 capas con mezcla de expertos que enruta 8 de 256 expertos por token, combinado con atención QSA y componentes gated-deltanet. La documentación menciona además pesos de recurrencia adicionales (`extras/zen7_loop_weights.safetensors`, 24.549.824 bytes) que sugieren un componente recurrente más allá del transformer estándar. El `ple_layer_ids = [2]` indica un mecanismo de embeddings posicionales o de capa especial en la capa 2.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) hibrida con 40 capas y 256 expertos enrutados, de los cuales se activan 8 por token. El `config.json` declara 1.048.576 posiciones maximas de contexto y una capa de `ple_layer_ids = [2]`. Sobre el backbone MoE compartido heredado de `zenlm/zen7-35b-a3b-nvfp4` se fusionan 57 tensores densos especializados en ciberseguridad defensiva, analisis de vulnerabilidades e ingenieria de deteccion, lo que convierte el modelo en una variante de dominio sobre la familia Zen 7.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicó RLHF o DPO. La variante Cyber añade 57 tensores fusionados respecto al modelo base, pero no se especifica el procedimiento de especialización (fine-tuning supervisado, RL, etc.). Tampoco hay datos de innovaciones técnicas de inferencia como decodificación especulativa. La model card advierte explícitamente de que los reportes de cualificación en Metal (build MLX 8-bit) y ROCm no establecen un benchmark para esta build Cyber NVFP4.
+La cuantizacion se ha realizado con NVIDIA NVFP4, segun los tags del repositorio (`nvfp4`, `fp4`, `quantized`, `modelopt`, `8-bit`). El paquete incluye ademas pesos de recurrencia complementarios en `extras/zen7_loop_weights.safetensors` (24.549.824 bytes), lo que apunta a un mecanismo de iteracion o "looping" sobre las representaciones internas del transformer, aunque la model card no detalla su funcionamiento. No se documentan en la model card el volumen total de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno (pipeline `image-text-to-text`, etiqueta `conversational`).
-- Entrada multimodal: procesamiento conjunto de imagen y texto.
-- Especialización en ciberseguridad defensiva, según el empaquetado "Cyber" y las etiquetas `cybersecurity` y `security`.
-- Capacidad multilingüe limitada al inglés (`en`).
-- Ventana de contexto declarada de 1.048.576 posiciones (la model card advierte de que el límite de posiciones no garantiza por sí solo calidad de recuperación a esa longitud).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento (thinking), audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto y conversaciones multi-turno en ingles (y multilingue segun la model card).
+- Especializacion en ciberseguridad defensiva: analisis de vulnerabilidades, ingenieria de deteccion y respuesta ante incidentes.
+- Entrada de imagen y texto (`pipeline_tag: image-text-to-text`), con imagen como modalidad de entrada.
+- Soporte declarado de MCP (Model Context Protocol) mediante el tag `mcp`, orientado a orquestacion con herramientas y agentes.
+- Uso conversacional con contexto muy largo declarado (hasta 1.048.576 posiciones en configuracion).
+- Capacidades de razonamiento y resolucion de tareas propias de un MoE de 35B-A3B, aunque la model card no cuantifica pruebas especificas.
+- No se documentan en la informacion disponible capacidades de audio, video ni generacion de imagenes.
 
 ## Casos de uso
 
-- Triage de alertas de seguridad: el modelo puede analizar descripciones textuales y capturas de pantalla de eventos o paneles SIEM para clasificar y resumir alertas, aprovechando su entrada imagen-texto para interpretar paneles de consola y dashboards.
-- Asistencia en análisis de incidentes: con una ventana de contexto declarada de hasta 1.048.576 posiciones, puede procesar volúmenes extensos de logs y trazas para correlacionar eventos y proponer hipótesis de causa raíz, siempre que se valide la calidad de recuperación a longitudes largas.
-- Explicación y documentación de configuraciones defensivas: traducir reglas, políticas de firewall o configuraciones de hardening a explicaciones claras y recomendaciones, útil en equipos con perfiles mixtos.
-- Revisión de recomendaciones de parcheo y respuesta: resumir boletines de vulnerabilidades y guías de mitigación, generando planes de acción con lenguaje natural y apoyo en imágenes de referencia.
-- Formación y concienciación en seguridad: generar explicaciones didácticas y ejemplos sobre ataques y defensas para equipos internos, con material visual de apoyo.
-- Automatización de informes post-incidente: redactar borradores estructurados de análisis y lecciones aprendidas a partir de transcripciones y capturas, acelerando la elaboración de documentación.
-- Filtrado y enriquecimiento de reportes de vulnerabilidad: procesar informes de bug bounty o tickets de seguridad para extraer entidades relevantes y priorizar por severidad, como componente de un pipeline interno.
+- Revision de codigo enfocada en seguridad en pipelines de CI/CD: integrar el modelo como paso de analisis estatico sobre diffs de PR para detectar patrones de inyeccion, deserializacion insegura o uso indebido de secretos, aprovechando sus 3B de parametros activos para mantener el coste por inferencia bajo.
+- Ingenieria de deteccion en SIEM: generar y depurar reglas (Sigma, YARA, KQL) a partir de descripciones de incidentes o de muestras de logs, con conversaciones multi-turno para iterar firmas de deteccion.
+- Analisis y triaje de alertas con contexto largo: ingestas de informes, tickets y trazas de hasta cientos de miles de tokens permiten razonar sobre historicos completos de un incidente sin truncar evidencia.
+- Asistente de analisis de vulnerabilidades: interpretar avisos CVE/NVD y avisos de los fabricantes, resumir impacto y proponer mitigaciones y prioridades de parcheo, con soporte para adjuntar capturas o diagramas de infraestructura (modalidad imagen-texto).
+- Orquestacion de agentes SOC: mediante MCP y el protocolo de tool calling que suele acompanar a los modelos conversacionales de la familia, encadenar consultas a EDR, SIEM y CMDB dentro de flujos multi-paso de triaje automatizado.
+- Asistencia a equipos de respuesta a incidentes: redactar informes de post-mortem y guiones de contencion a partir de notas operativas y capturas de pantalla de consolas de administracion.
+- Generacion y validacion de politicas de seguridad (por ejemplo, reglas de firewall o politicas de IAM) con verificacion cruzada contra documentacion interna, aprovechando el contexto extendido para incluir las politicas vigentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona informes de cualificación en Metal y ROCm, pero indica explícitamente que ninguno establece un benchmark para esta build Cyber NVFP4.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a <https://zenlm.io/benchmarks> para resultados de HIP-0311 SEI v1.0 y RSI Bench, pero los valores numericos no aparecen en el material proporcionado, por lo que no se reproduce ninguna cifra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada; el recuento de parámetros no está verificado y no se debe inferir el tamaño de pesos ni la VRAM a partir de él. El tamaño total del repositorio es de 227,8 GB y los ficheros de modelo y compañeros suman 46.902.465.996 bytes.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; existe un informe de cualificación para MLX 8-bit en Metal y otro para ROCm, pero no se confirma la ejecución de esta build NVFP4 en hardware de consumo.
-- Opciones de despliegue: librería `transformers`; se mencionan también builds MLX (Metal) y ROCm en los informes de cualificación. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI para esta build.
-- Latencia y throughput estimados: no disponible.
+- El repositorio declara 46.902.465.996 bytes totales (unos 46,9 GB) en 8 archivos; los pesos del modelo suman 46.877.916.172 bytes en 7 shards NVFP4. Esa cifra orienta el requisito minimo de memoria, pero la cuantizacion NVFP4 solo se ejecuta de forma nativa en GPUs NVIDIA Blackwell (serie RTX 50 y B100/B200); en arquitecturas anteriores habria que descomprimir los pesos, con el incremento de memoria correspondiente que no se detalla en la informacion disponible.
+- Para caber en una unica GPU son necesarias placas con uns 48 GB de VRAM o mas: NVIDIA B200 (180 GB), GB200, H100/H200 (80-141 GB) o A100 (80 GB). En consumer, una RTX 5090 de 32 GB no es suficiente para los 46,9 GB de pesos sin descargar capas a memoria del sistema; con RTX 5090 habria que recurrir a descarga en CPU o a dividir el modelo entre varias GPUs.
+- VRAM estimada: no disponible en detalle para la ventana de contexto completa de 1.048.576 posiciones; con el modelo cargado en NVFP4 el piso es el propio tamano de pesos (~47 GB) mas la cache KV, cuyo coste exacto no se especifica (depende de capas y dimensiones de atencion que la model card no publica).
+- Despliegue: la model card da ejemplos para `hanzo-engine serve -m zenlm/zen7-cyber-35b-a3b-nvfp4 --port 36906` y `vllm serve zenlm/zen7-cyber-35b-a3b-nvfp4 --trust-remote-code`. No se documenta soporte via llama.cpp, Ollama ni TGI (los formatos GGUF y otros formatos de menor precision no aparecen en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: la información proporcionada no permite identificar de forma fiable modelos comparables con datos de rendimiento verificables. El modelo base de la familia (`zenlm/zen7-35b-a3b-nvfp4`) es la única referencia directa indicada, pero no se ofrecen métricas comparativas.
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Zen 7 Cyber 35B-A3B NVFP4 | 35B | 3B | 1.048.576 | NVFP4 | Apache 2.0 | Hugging Face (zenlm/zen7-cyber-35b-a3b-nvfp4) |
+| Zen 7 35B-A3B NVFP4 (base) | 35B | 3B | 1.048.576 | NVFP4 | Apache 2.0 | Hugging Face (zenlm/zen7-35b-a3b-nvfp4) |
+| Otros modelos MoE de 30-40B con activacion ~3B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion directa soportada por la informacion es con el modelo base del que deriva: comparte arquitectura MoE, ventana de contexto y licencia, pero la variante Cyber anade 57 tensores densos especializados en seguridad defensiva y amplia la metadata con tags de ciberseguridad y MCP.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`), lo que limita su uso en entornos multilingües.
-- La model card advierte de que el límite declarado de 1.048.576 posiciones no garantiza calidad de recuperación a esa longitud.
-- Inconsistencia de verificación: el manifiesto de release (`v20261222-v2g-hardortho-a085`) no coincide con los checksums actuales de `config.json`, lo que impide vincular los ficheros publicados a ese sello de release.
-- No existe un benchmark establecido para esta build Cyber NVFP4; los informes de Metal y ROCm mencionados no la validan.
-- La certificación de formato emparejado ("paired-format certification") figura como no verificada.
-- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada, pero al tratarse de un modelo conversacional de dominio parcial, conviene validar sus salidas en contextos de seguridad.
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni necesidades de memoria.
-- Licencia Apache-2.0: permisiva para uso comercial, sujeta a las condiciones estándar de la licencia; los atributos de atribución figuran en el fichero NOTICE del repositorio.
+- Sesgos conocidos: no disponibles; la model card no documenta una evaluacion de sesgos ni una auditoria de seguridad de la propia variante.
+- Riesgo de alucinacion: no se reportan evaluaciones especificas; en tareas de seguridad, la generacion de reglas de deteccion o recomendaciones de remediacion debe validarse antes de llevarse a produccion.
+- Alcance idiomatico: aunque se declara multilingue, el unico idioma listado en la metadata es `en`; el rendimiento fuera del ingles no se documenta.
+- Cobertura de dominio: el modelo esta afilado para seguridad defensiva; el rendimiento fuera de ese nicho, comparado con el base `zen7-35b-a3b-nvfp4`, no se cuantifica.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero exige conservar avisos de copyright y NOTICE; el NOTICE del repo incluye atribuciones a terceros que deben respetarse.
+- Dependencia de hardware: la cuantizacion NVFP4 requiere GPUs Blackwell o la descompresion de pesos en otras arquitecturas; el requisito real de VRAM para el contexto maximo declarado no esta documentado.
+- Despliegue: la model card exige `--trust-remote-code` en vLLM, lo que implica ejecutar codigo no auditado del repositorio.
+- Tamano del repositorio: 227,8 GB en Hugging Face, aunque los archivos de pesos declarados suman 46,9 GB; el desglose del resto no se detalla en la informacion disponible (probablemente incluye ficheros duplicados u otros artefactos del snapshot).
+- Recuento de descargas y popularidad: 743 descargas y 1 like en el momento de la consulta; no hay evidencia de adopcion amplia en produccion todavia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4
-- Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b-nvfp4
-- Checksums: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/SHA256SUMS
-- Licencia: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/LICENSE
-- Atribuciones: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/NOTICE
-- Sitio de Zen LM: https://zenlm.io
-- Hanzo AI: https://hanzo.ai
-- Zoo Labs Foundation: https://zoo.ngo
-- LinkedIn de Antje Worring: https://www.linkedin.com/in/antje-worring/
-- LinkedIn de Zach Kelling: https://www.linkedin.com/in/zeekay/
+- [Modelo en Hugging Face](https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4)
+- [Modelo base: zenlm/zen7-35b-a3b-nvfp4](https://huggingface.co/zenlm/zen7-35b-a3b-nvfp4)
+- [SHA256SUMS](https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/SHA256SUMS)
+- [NOTICE](https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/NOTICE)
+- [LICENSE](https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4/raw/main/LICENSE)
+- [Benchmarks Zen LM](https://zenlm.io/benchmarks)
+- [Satori Witness Explorer](https://zenlm.io/witness)
+- [Proofs](https://proofs.hanzo.ai)
+- [Zen LM](https://zenlm.io)
+- [Hanzo AI, Inc.](https://hanzo.ai)
+- [Zoo Labs Foundation](https://zoo.ngo)
+- [zoo.network](https://zoo.network)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "rubararda2/nursing-assistant-sl",
+  "slug": "rubararda2-nursing-assistant-sl",
+  "author": "rubararda2",
+  "url": "https://huggingface.co/rubararda2/nursing-assistant-sl",
+  "created_at": "2027-01-01T19:52:29.000Z",
+  "updated_at": "2027-01-01T19:56:48.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "nursing",
+    "turkish",
+    "wear-os",
+    "on-device",
+    "tr",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101470464,
+  "parameters_human": "101.5M",
+  "storage_bytes": 785370560,
+  "storage_human": "785 MB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

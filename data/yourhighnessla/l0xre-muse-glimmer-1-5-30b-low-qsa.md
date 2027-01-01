@@ -2,102 +2,115 @@
 
 ## Resumen
 
-L0xRE-Muse-Glimmer-1.5-30B-Low-QSA es una cuantización GGUF de la serie L0xRE-NEXT (versión v0.3.2 / V3) del modelo Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA. Se trata de un paquete optimizado para hardware de gama 12 GB que combina un tronco (trunk) cuantizado a 1/8 bits por peso mediante STQ ESCHA versión 2 con un draft especulativo DFlash2 en INT4-Q4_K y un proyector de visión bajo demanda. El artefacto objetivo principal (`L0xRE-Muse-Glimmer-1.5-30B-V3-Low-QSA.gguf`) ocupa 10.754.622.272 bytes (unos 10,02 GiB), de los cuales 8,99 GiB corresponden a trunk y cabeza en GPU y 1,03 GiB al `token_embd.weight` en CPU.
+L0xRE-Muse-Glimmer-1.5-30B-Low-QSA es una cuantizacion GGUF de Muse Glimmer 1.5 30B publicada por YourHighnessLA bajo el runtime propietario L0xRE-NEXT v0.3.3 (V3). El artefacto empaqueta el modelo objetivo en un unico fichero de 10,02 GiB (8,99 GiB de trunk y cabeza en GPU, 1,03 GiB de `token_embd.weight` en CPU) con un esquema de cuantizacion hibrido PAIR1-W18/W16 de 1/8 bpw y un promedio de 2,6491 bpw en el trunk, orientado a un perfil de 12 GB de VRAM.
 
-El modelo está diseñado para servir conversaciones con ventanas de contexto declaradas de 512k tokens sobre GPUs de 12 GB o superiores, soportando fanout en hardware limitado (RTX 3060 12 GB con `--fanout 4`) y un fanout por defecto de 16 slots en GPUs de 24 GB o más. Su relevancia actual radica en que permite ejecutar un modelo nominal de 30B en un perfil de memoria de 12 GB sin degradar la paridad de perplejidad frente a BF16 (PPL WikiText-2 de 8,5610 y delta exacto de 0,0120 en el runtime C++), además de incluir verificación anti-bucle que reporta 36 de 36 ejecuciones limpias y 0 bucles.
+El modelo esta disenado para ejecutarse en GPUs de consumo: el perfil `glimmer-low` soporta tarjetas de 12 GB o superiores, incluido `--fanout 4` en una RTX 3060 de 12 GB con `-ub 512`, y un servicio de 16 slots preparado para fanout en GPUs de 24 GB o mas. Incluye un draft especulativo DFlash2 en INT4-Q4_K (`n_max=7`, arboles de cuatro ramas) y un proyector de vision bajo demanda, lo que anade decodificacion especulativa y capacidad multimodal sobre el modelo base.
 
-La ficha se basa exclusivamente en los metadatos y la model card publicados en el Hub, que no documentan datos de benchmark estándar (MMLU, HumanEval, GSM8K) ni el origen exacto del modelo base Muse Glimmer 1.5 30B.
+Su relevancia actual radica en que compite en el tramo de ~10 GB de pesos en GPU contra cuantizaciones de Unsloth e ISTA-DASLab, con resultados publicados en el benchmark N/150 sobre una RTX 4090 y velocidades sostenidas de 236,0 tok/s (low) y 193,3 tok/s (xhigh).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete describe tronco ESCHA STQ con cabeza de salida y draft especulativo DFlash2; el modelo base no se detalla) |
-| Parametros totales | 7.041.373.709 según metadatos del Hub (el nombre comercial indica 30B; discrepancia no aclarada en la model card) |
+| Arquitectura | no disponible (transformer con trunk ESCHA `escha_version=2` y proyector de vision; modelo base Muse Glimmer 1.5 30B) |
+| Parametros totales | 7.041.373.709 (metadatos del Hub); etiqueta nominal 30B en el nombre del modelo |
 | Parametros activos | no disponible |
-| Longitud de contexto | 512k tokens (etiqueta `512k-context`; validado con needle de chat de 17.243 tokens) |
-| Tipos de cuantizacion | GGUF con tronco ESCHA STQ PAIR1-W18/W16 a 1/8 bpw (media de tronco 2,6491 bpw), draft DFlash2 INT4-Q4_K, `conv_proj` en Q8_0, proyector de visión INT4 |
+| Longitud de contexto | 512k (etiqueta `512k-context`); benchmarks ejecutados con `-c 131072` |
+| Tipos de cuantizacion | GGUF PAIR1-W18/W16, 1/8 bpw, promedio de trunk 2,6491 bpw; draft DFlash2 en INT4-Q4_K-v2; KV en GPU `q8_0` |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | GGUF (artefactos separados para modelo objetivo, draft, cabeza del draft y proyector de visión) |
+| Licencia | other (no se detallan terminos en la informacion disponible) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado desde cero, sino una cuantización del Muse Glimmer 1.5 30B empaquetada para el runtime L0xRE-NEXT v0.3.2 (V3). El tronco emplea cuantización ESCHA STQ con versión 2 y perfiles PAIR1-W18/W16 a 1/8 bits por peso (bpw), con una media de tronco de 2,6491 bpw, mientras que el `token_embd.weight` (1,03 GiB) se descarga en CPU y el resto del tronco y la cabeza ocupan 8,99 GiB en GPU. La arquitectura del modelo base (tipo de atención, composición de capas, si es MoE o denso) no se documenta en la información disponible.
+La informacion disponible describe el artefacto como una cuantizacion QSA de nivel 12 GB del modelo Muse Glimmer 1.5 30B, con un trunk ESCHA `escha_version=2` cuantizado con PAIR1-W18/W16. El runtime separa el `token_embd.weight` de 1,03 GiB en CPU RAM y mantiene 8,99 GiB de trunk y cabeza en GPU, lo que reduce la huella de VRAM frente a cuantizaciones donde las tablas de embeddings residen integramente en GPU. El modelo incorpora un draft especulativo DFlash2 en INT4-Q4_K-v2 con `n_max=7` y arboles de cuatro ramas, y un proyector de vision activado bajo demanda.
 
-El paquete incluye decodificación especulativa mediante un draft DFlash2 en INT4-Q4_K con `n_max=7` y árboles de draft de cuatro ramas, además de una cabeza de draft compacta de 65 MB. También incorpora un proyector de visión INT4 bajo demanda (1.664.293.760 bytes) para capacidades multimodales. La model card reporta verificaciones de calidad: paridad Stage-5 frente a BF16 con KLD medio de 0,04771 y Top-1 del 91,69% en WikiText-2 (65K), KLD de 0,03042 y Top-1 del 94,44% en el conjunto mixto, y una verificación anti-bucle de 36/36 sin bucles. No se especifican datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO.
+No se proporcionan en la informacion disponible datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO. La innovacion tecnica destacable reside en el stack de cuantizacion y servido: cuantizacion ESCHA de 1/8 bpw con paridad verificada frente a BF16 (WikiText-2 65K, KLD medio 0,04771; Top-1 91,69%; PPL 8,5610; Mixed 65K KLD medio 0,03042; Top-1 94,44%; PPL 3,9813), paridad exacta de PPL en runtime C++ (`8,5490`, |ΔPPL| = 0,0120) y decodificacion especulativa con aceptacion DFlash2 del 55,27% (low) y 44,70% (xhigh).
 
 ## Capacidades
 
-- Generación de texto y modo conversacional (etiqueta `conversational` en el Hub).
-- Ventana de contexto extensa declarada de 512k tokens, con prueba needle superada en 17.243 tokens en modo chat y en modo raw.
-- Decodificación especulativa con DFlash2, árboles de cuatro ramas y `n_max=7` para acelerar la generación.
-- Capacidades multimodales bajo demanda mediante un proyector de visión INT4 separado (verificación de humo de visión superada).
-- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del Hub).
-- Verificación anti-bucle integrada en el runtime, con recibos `loop_gate_v3_low.json`.
-- No se documenta soporte explícito de tool calling, agentes o un modo de razonamiento dedicado en la información disponible.
+- Generacion de texto conversacional y razonamiento en dos niveles de esfuerzo (`low` y `xhigh`).
+- Decodificacion especulativa integrada mediante DFlash2, con arboles de cuatro ramas y `n_max=7`.
+- Capacidad multimodal con proyector de vision bajo demanda (verificacion `vision smoke PASS`).
+- Contexto largo: la etiqueta indica 512k, con verificaciones de aguja en chat de 17.243 tokens y aguja en texto plano superadas.
+- Capacidades de agente y CLI: el benchmark N/150 incluye categorias `CLI`, `HA` y `Non-CLI`, con 33/110 y 103/110 respectivamente en el perfil `low`.
+- Integracion compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- Verificacion anti-bucle: 36/36 sin bucles en la prueba `loop_gate_v3_low.json`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Ejecución local de un modelo nominal de 30B en GPU de 12 GB: el perfil `glimmer-low` está pensado para GPUs de 12 GB o más, con soporte de `--fanout 4` en una RTX 3060 12 GB, lo que permite desplegar el modelo en estaciones de trabajo modestas.
-- Servicio de chat con contexto muy largo: la etiqueta `512k-context` y la prueba needle de 17.243 tokens lo hacen adecuado para conversaciones o análisis de documentos extensos donde se requiere retener información a lo largo de muchas vueltas.
-- Atención al cliente automatizada con historial prolongado: combina contexto amplio, modo conversacional y una huella de memoria de 10,02 GiB, factible en servidores de 24 GB con `fanout` por defecto de 16 slots.
-- Análisis de documentos con imágenes: el proyector de visión INT4 bajo demanda permite añadir capacidades multimodales sin cargar siempre el módulo, útil en pipelines que mezclan texto y capturas o escaneos.
-- Inferencia en entornos con presupuesto de memoria ajustado: la descarga del `token_embd.weight` a CPU (1,03 GiB) y el tronco ESCHA a 1/8 bpw reducen el consumo de VRAM, adecuado para prototipos y entornos de desarrollo.
-- Despliegue con fanout multiusuario en GPUs de 24 GB o superiores: el perfil permite servir hasta 16 slots por defecto, orientado a despliegues de baja concurrencia con buena relación memoria/latencia.
-- Integración en aplicaciones de generación acelerada: el draft DFlash2 y los árboles de cuatro ramas permiten aprovechar decodificación especulativa en pipelines sensibles a latencia.
+- Asistencia conversacional en estaciones de trabajo con 12 GB de VRAM: el perfil `glimmer-low` permite ejecutar el modelo en una RTX 3060 de 12 GB con `-ub 512` y `--fanout 4`, alcanzando 131,3 t/s agregados en codigo, lo que lo hace apto para asistentes interactivos locales.
+- Servicio multiusuario en GPU de 24 GB: el perfil por defecto de 16 slots preparado para fanout y los 236,0 tok/s sostenidos en RTX 4090 permiten atender varias sesiones concurrentes con KV `q8_0` en GPU.
+- Analisis de documentos extensos: la ventana declarada de 512k y las pruebas de aguja superadas con 17.243 tokens habilitan resumen y preguntas sobre contratos, informes o expedientes largos sin troceado agresivo.
+- Automatizacion de tareas de linea de comandos: la categoria `CLI` evaluada en N/150 (33/110 en `low`) indica uso viable como asistente de shell y generador de scripts en flujos de operaciones.
+- Pipelines con entrada visual: el proyector de vision bajo demanda permite procesar capturas, diagramas o documentos escaneados sin cargar el proyector hasta que se necesita, ahorrando VRAM en el resto de peticiones.
+- Razonamiento de mayor esfuerzo en entornos de investigacion: el modo `xhigh` alcanza 134/150 en N/150 con 193,3 tok/s sostenidos, adecuado para tareas de evaluacion y generacion de codigo donde prima la precision sobre el coste en tokens.
+- Despliegue en entornos con RAM de CPU disponible: al mantener `token_embd.weight` (1,03 GiB) en CPU, encaja en configuraciones donde la VRAM es el cuello de botella y la memoria del sistema es abundante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de paridad de cuantización y verificación:
+Los datos publicados corresponden al benchmark Club 3090 / BenchLocal 0.11.0 (150 escenarios), ejecutado en una RTX 4090 de 24 GB con CUDA 13.3, runtime L0xRE v0.3.3 `sm_89`, KV `q8_0` en GPU con `-c 131072`, `temp=1.0` y draft DFlash2 INT4-Q4_K-v2 identico.
 
-| Metrica | Valor |
-|---|---|
-| WikiText-2 65K KLD medio (vs BF16) | 0,04771 (-14,4% vs V2) |
-| WikiText-2 65K Top-1 | 91,69% (V2: 90,89%) |
-| WikiText-2 65K PPL | 8,5610 (V2: 8,6253) |
-| Mixed 65K KLD medio | 0,03042 (-27,0% vs V2) |
-| Mixed 65K Top-1 | 94,44% (V2: 93,67%) |
-| Mixed 65K PPL | 3,9813 |
-| Paridad PPL runtime C++ (32x2048) | 8,5490 (delta 0,0120; top1 0,5625) |
-| Verificación anti-bucle | 36/36 limpias, 0 bucles |
-| Needle chat 17.243 tokens | PASS |
-| Needle raw | PASS |
-| Smoke de visión | PASS |
+Esfuerzo `low` (7 variantes):
 
-No hay comparación con modelos similares en la model card.
+| Modelo | GB en fichero | GB en GPU | Pass@1 | Pass@3 | Core6 /90 | Total tok | Tok/P@1 | tok/s medios | Acept. DFlash2 | Tiempo |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Unsloth UD-Q3_K_XL | 14,12 | 13,35 | 136/150 (90,7%) | 139/150 | 86 | 63.331 | 465,7 | 179,8 | 53,19% | 812 s |
+| L0xRE V3-Low | 10,75 | 9,65 | 133/150 (88,7%) | 139/150 | 84 | 57.083 | 429,2 | 236,0 | 55,27% | 725 s |
+| L0xRE V3-Mid-v2 | 14,55 | 13,12 | 131/150 (87,3%) | 139/150 | 86 | 57.032 | 435,4 | 204,5 | 55,70% | 856 s |
+| ISTA IQ3_S | 13,44 | 10,75 | 131/150 (87,3%) | 138/150 | 82 | 60.612 | 462,7 | 179,5 | 55,26% | 776 s |
+| ISTA IQ3_XXS | 12,63 | 9,94 | 131/150 (87,3%) | 137/150 | 83 | 62.612 | 478,0 | 175,9 | 55,73% | 805 s |
+| ISTA IQ2_S | 11,81 | 9,12 | 130/150 (86,7%) | 137/150 | 86 | 58.493 | 449,9 | 166,7 | 53,56% | 788 s |
+| Unsloth UD-IQ2_XXS | 10,74 | 10,15 | 130/150 (86,7%) | 137/150 | 83 | 62.928 | 484,1 | 166,5 | 53,28% | 806 s |
+
+Esfuerzo `xhigh` (5 variantes):
+
+| Modelo | GB en fichero | GB en GPU | Pass@1 | Pass@3 | Δ vs low | Core6 /90 | Total tok | tok/s medios | Acept. DFlash2 | Tiempo |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| L0xRE V3-Low | 10,75 | 9,65 | 134/150 (89,3%) | 137/150 | +1 | 88 | 231.818 | 193,3 | 43,44% | 1.691 s |
+| ISTA IQ3_XXS | 12,63 | 9,94 | 131/150 (87,3%) | 140/150 | +0 | 87 | 221.154 | 144,1 | 43,71% | 2.041 s |
+| L0xRE V3-Mid-v2 | 14,55 | 13,12 | 129/150 (86,0%) | 138/150 | -2 | 88 | 217.510 | 170,6 | 44,70% | 1.792 s |
+| Unsloth UD-Q3_K_XL | 14,12 | 13,35 | 129/150 (86,0%) | 137/150 | -7 | 87 | 212.463 | 155,3 | 44,40% | 1.883 s |
+| Unsloth UD-IQ2_XXS | 10,74 | 10,15 | 127/150 (84,7%) | 135/150 | -3 | 88 | 216.294 | 140,4 | 43,87% | 2.104 s |
+
+Otras metricas publicadas: 17.243 tokens en prueba de aguja en chat (PASS), aguja en texto plano (PASS), verificacion de vision (PASS), 0 bucles en 36/36 pruebas. En `sm_86`/`sm_89`: RTX 3060 con codigo 79,2 t/s y `--fanout 4` 131,3 t/s agregados (+13,1% frente a V2-Low); RTX 4090 `mprof N=4` 406,3 t/s y `--fanout 4` 357,8 t/s agregados (+6,5% frente a V2-Low).
 
 ## Requisitos de hardware
 
-- Huella declarada: 10,02 GiB totales, con 8,99 GiB en GPU (tronco y cabeza) y 1,03 GiB en CPU (`token_embd.weight`).
-- GPUs objetivo: 12 GB o superiores según el perfil `glimmer-low`; en RTX 3060 12 GB se indica `--fanout 4`.
-- En GPUs de 24 GB o más se habilita un fanout por defecto de 16 slots.
-- Opciones de despliegue: runtime L0xRE-NEXT v0.3.2+ (requerido para la versión V3), con artefactos GGUF; no se documenta compatibilidad con vLLM, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput: no disponibles; la model card menciona decodificación especulativa DFlash2 con `n_max=7` y árboles de cuatro ramas, pero no aporta cifras de rendimiento.
-- Verificación de integridad: comprobar los digests contra `SHA256SUMS` antes de cargar los artefactos.
+- VRAM estimada: 8,99 GiB para trunk y cabeza en GPU, mas 1,03 GiB de `token_embd.weight` en CPU RAM; en RTX 4090 el consumo medido es de 12.726 MiB (low) y 16.034 MiB para la variante Mid-v2.
+- GPU recomendadas: RTX 4090 (24 GB) para el perfil completo con 16 slots; RTX 3060 12 GB para el perfil `glimmer-low` con `-ub 512`.
+- Compatibilidad consumer: si, en GPUs de 12 GB o superiores; el repo declara soporte explicito de `sm_86` y `sm_89`.
+- Opciones de despliegue: runtime L0xRE-NEXT v0.3.3 o superior (requerido por el artefacto V3, `v0.3.2+` segun la seccion de artefactos) con perfil `glimmer-low`; compatibilidad con otros motores GGUF como llama.cpp, Ollama, vLLM o TGI: no disponible.
+- Latencia y throughput: 236,0 tok/s en `low` y 193,3 tok/s en `xhigh` sobre RTX 4090; 131,3 t/s agregados en RTX 3060 con `--fanout 4`; 406,3 t/s en `mprof N=4` sobre RTX 4090.
+- Almacenamiento: el repositorio ocupa 38,7 GB; el fichero principal del modelo mide 10.754.622.272 bytes y el draft DFlash2 1.780.146.592 bytes.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los únicos puntos de comparación internos son las versiones anteriores del propio paquete:
+| Modelo | GB en GPU | Pass@1 (low) | Pass@1 (xhigh) | tok/s (low / xhigh) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| L0xRE V3-Low (este) | 9,65 | 133/150 | 134/150 | 236,0 / 193,3 | other | GGUF en Hugging Face |
+| Unsloth UD-Q3_K_XL | 13,35 | 136/150 | 129/150 | 179,8 / 155,3 | no disponible | GGUF en Hugging Face |
+| ISTA IQ3_XXS | 9,94 | 131/150 | 131/150 | 175,9 / 144,1 | no disponible | GGUF en Hugging Face |
+| ISTA IQ2_S | 9,12 | 130/150 | no evaluado en xhigh | 166,7 / no disponible | no disponible | GGUF en Hugging Face |
 
-| Version | Tamaño del GGUF objetivo | Estado |
-|---|---|---|
-| V3 (`L0xRE-Muse-Glimmer-1.5-30B-V3-Low-QSA.gguf`) | 10.754.622.272 bytes | Actual, requiere L0xRE-NEXT v0.3.2+ |
-| V2 (`...-V2-Low-QSA.gguf`) | 10.749.190.912 bytes | Retenida para v0.3.0–v0.3.1 |
-| V1 (`...-Low-QSA.gguf`) | 10.581.017.056 bytes | Retenida para v0.2.0–v0.2.3 |
+La comparativa se realiza a igualdad de GB de pesos en GPU, no de tamano de fichero, porque la ubicacion del `token_embd.weight` varia entre editores (2,69 GB en BF16 para ISTA, 1,03-1,33 GB en L0xRE y 0,58-0,76 GB en Unsloth).
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se detallan los términos concretos, por lo que debe revisarse el archivo de licencia antes de cualquier uso comercial.
-- Discrepancia entre el nombre comercial (30B) y el recuento de parámetros del Hub (7.041.373.709); conviene verificar el modelo base real antes de asumir tamaño o capacidades.
-- La arquitectura del modelo base, los datos de entrenamiento y los idiomas soportados no están documentados, lo que dificulta evaluar sesgos y cobertura lingüística.
-- La cuantización a 1/8 bpw (media de tronco 2,6491 bpw) introduce pérdida respecto a BF16; la model card reporta KLD medio de 0,04771 en WikiText-2 y Top-1 del 91,69%, por lo que puede haber degradación en tareas sensibles a precisión.
-- Riesgo de alucinación presente como en cualquier modelo generativo; la verificación anti-bucle de 36/36 no garantiza ausencia de otros modos de fallo.
-- El paquete depende estrictamente del runtime L0xRE-NEXT v0.3.2+ para la V3; los artefactos V1 y V2 son necesarios para versiones anteriores del runtime, lo que complica la portabilidad.
-- Las pruebas de contexto se validaron con un needle de 17.243 tokens, muy por debajo de la ventana declarada de 512k; no hay evidencia publicada de rendimiento real en ventanas de cientos de miles de tokens.
-- Los módulos de visión y de draft requieren artefactos adicionales y el proyector de visión se carga bajo demanda, lo que puede introducir latencia en la primera invocación multimodal.
+- Licencia `other`: no se detallan los terminos en la informacion disponible, por lo que el uso comercial requiere revisar el texto de licencia del repositorio antes de desplegar.
+- Dependencia de un runtime propietario: el artefacto V3 exige L0xRE-NEXT v0.3.2 o superior; no hay informacion sobre su funcionamiento en motores GGUF estandar.
+- Los parametros de pesos del Hub (7.041.373.709) no coinciden con la etiqueta nominal 30B del nombre; conviene verificar el modelo base antes de asumir un tamano concreto.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue fuera del idioma de evaluacion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; las metricas publicadas son de tareas y agujas, no de fidelidad factual.
+- Las pruebas de contexto largo se verificaron con agujas de 17.243 tokens y benchmarks con `-c 131072`, no a los 512k declarados en la etiqueta.
+- El rendimiento depende del draft DFlash2: la aceptacion baja del 55,27% en `low` al 44,70% en `xhigh`, lo que reduce la ganancia especulativa en razonamiento profundo.
+- Las cifras de rendimiento proceden del autor del modelo y de su propio runtime; no se han publicado replicaciones independientes en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Low-QSA
-- Notas de versión y descargas del runtime: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.3.2
+- Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Low-QSA
+- Metodologia y tablas completas del benchmark N/150: https://github.com/seanyourhighness/L0xRE-Runtime/blob/main/docs/BENCHMARKS-N150.md
+- Repositorio del runtime: https://github.com/seanyourhighness/L0xRE-Runtime
+- Otros enlaces (papers, blogs, demos): no disponible

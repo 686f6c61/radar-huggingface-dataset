@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Lupa 68M es un reranker (cross-encoder) de 68,1 millones de parametros especializado en ordenar fragmentos de codigo segun su relevancia para una consulta en ingles (preguntas, informes de errores o mensajes de error). Lo desarrolla el autor independiente bartlomein y se distribuye bajo licencia Apache-2.0, con pesos de 273,6 MB y arquitectura ModernBERT derivada por fine-tuning de `cross-encoder/ettin-reranker-68m-v1`.
+Lupa 68M es un cross-encoder de reranking especializado en recuperacion de codigo, desarrollado por el usuario bartlomein y publicado en Hugging Face. Su tarea es puntuar fragmentos de codigo segun su relevancia para una consulta en lenguaje natural: un informe de bug, una traza de pila o una descripcion funcional. Parte del modelo base cross-encoder/ettin-reranker-68m-v1, de arquitectura ModernBERT, y se ha afinado para el dominio de busqueda de codigo orientada a agentes de programacion.
 
-El modelo resuelve el paso de reranking dentro de pipelines de busqueda de codigo y agentes de programacion: recupera candidatos mediante busqueda por palabras clave (por ejemplo con Oko) y Lupa los reordena con una puntuacion conjunta consulta-documento. Es relevante porque ofrece un reranker local, sin clave de API, de muy bajo coste de computo y con contexto declarado de 1024 y 7999 tokens segun la tarea evaluada.
+El modelo resuelve un cuello de botella habitual en pipelines de agentes de codigo: la recuperacion inicial (por ejemplo, con BM25) devuelve decenas de candidatos ruidosos, y un reranker ligero permite reordenarlos antes de enviar solo los mas relevantes al agente. Con 68 millones de parametros y una ventana de evaluacion de hasta 1024 tokens (y hasta 7999 en tareas de recuperacion de contexto largo), Lupa apunta a un coste de inferencia bajo manteniendo una precision competitiva en benchmarks SWE.
 
-Dispone de resultados declarados en MTEB sobre conjuntos de reranking tipo SWE-bench (SWEbenchVerifiedRR, SWEbenchLiteRR, MultiSWEbenchRR, SWEbenchMultilingualRR, LocBenchRR, SWEPolyBenchRR y cuatro conjuntos de recuperacion de 7999 tokens), con Recall@10 de hasta 0,74075 y nDCG@10 de hasta 0,42346. El autor reporta ademas unos 0,72932 de Recall@10 en SWE-bench Lite frente a 0,508 del modelo base Ettin, y aproximadamente un segundo para ordenar 60 fragmentos en un M2 Max.
+Es relevante ahora porque la recuperacion precisa de codigo es un componente critico en agentes de programacion automatica: los resultados declarados en el model-index muestran un Recall@10 de 0,74075 en SWEbenchVerifiedRR y un nDCG@10 de 0,42346 en SWEBenchLiveRetrieval, con licencia Apache 2.0 y compatibilidad con text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (fine-tuning de `cross-encoder/ettin-reranker-68m-v1`) |
-| Parametros totales | 68.144.640 (68M), ~273,6 MB de pesos |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (tareas de reranking) y 7999 tokens (tareas de retrieval evaluadas) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se detallan variantes GGUF/INT8/INT4) |
-| Idiomas soportados | Ingles y codigo (en, code) |
-| Licencia | Apache-2.0 |
+| Arquitectura | ModernBERT (cross-encoder) |
+| Parametros totales | 68.144.640 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens en tareas de reranking; 7999 tokens en tareas de recuperacion |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, code |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Lupa 68M es un cross-encoder: evalua conjuntamente consulta y fragmento de codigo y devuelve una puntuacion de relevancia, en lugar de generar embeddings independientes. Se construye por fine-tuning del reranker `cross-encoder/ettin-reranker-68m-v1`, de arquitectura ModernBERT y 68M de parametros. La model card y los tags indican uso mediante `sentence-transformers` con pipeline `text-ranking`.
+Lupa 68M es un cross-encoder basado en ModernBERT, afinado a partir de cross-encoder/ettin-reranker-68m-v1. Al ser un cross-encoder, procesa conjuntamente la consulta y el fragmento de codigo candidato y produce una puntuacion de relevancia, en lugar de generar representaciones separadas como un bi-encoder. Esta arquitectura permite capturar interacciones finas entre la consulta y el codigo (identificadores, nombres de funciones, mensajes de error), a costa de requerir una pasada por cada par consulta-documento.
 
-El fine-tuning se apoya en los datasets `nebius/SWE-rebench-V2` y `SWE-bench/SWE-smith`. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Como innovacion de producto, la model card describe el uso de Lupa junto a Oko (busqueda por palabras clave del repositorio) y una guia de busqueda corta dentro de opencode; en el experimento declarado con GPT-6.2 Sol el ahorro reportado es del 33 % de tokens, manteniendo 399 de 495 bugs resueltos en SWE-bench Verified frente a 400 sin la combinacion.
+El afinamiento se ha realizado sobre datasets de ingenieria de software: nebius/SWE-rebench-V2 y SWE-bench/SWE-smith, orientados a tareas de resolucion de issues y generacion de parches. El model-index declara resultados en numerosos benchmarks SWE del ecosistema MTEB, tanto de reranking (SWEbenchVerifiedRR, SWEbenchLiteRR, MultiSWEbenchRR, SWEbenchMultilingualRR, LocBenchRR, SWEPolyBenchRR) como de recuperacion de contexto largo (SWEPolyBenchRetrieval, SWEBenchLiveRetrieval, SWEBenchPlusPlusRetrieval, SwingBenchRetrieval). No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reranking de fragmentos de codigo frente a consultas en ingles (preguntas, bug reports, mensajes de error).
-- Busqueda de codigo en repositorios como fase de reordenacion tras una recuperacion lexica o densa.
-- Soporte de agentes de programacion (integracion en flujos tipo opencode con herramientas de busqueda).
-- Evaluacion de relevancia en tareas de recuperacion de codigo con ventanas de 7999 tokens.
-- Uso local sin clave de API, apto para despliegue en unidad de consumo.
-- Compatible con `sentence-transformers`, Text Embeddings Inference (TEI) y endpoints compatibles.
-- No es un modelo generativo: no produce texto, no tiene tool calling generativo ni modo de razonamiento interno.
-- No soporta vision ni audio.
+- Reranking de fragmentos de codigo frente a consultas en lenguaje natural (descripciones de bug, trazas de pila, preguntas funcionales).
+- Recuperacion de codigo en ventanas de hasta 1024 tokens para tareas de reranking y hasta 7999 tokens en tareas de recuperacion de contexto largo.
+- Integracion con pipelines de busqueda de codigo para agentes de programacion (por ejemplo, reordenando resultados de BM25 antes de pasarlos a un agente).
+- Puntuacion de relevancia consulta-documento mediante cross-encoder.
+- Soporte de ingles y codigo fuente.
+- Compatibilidad con la libreria sentence-transformers y con text-embeddings-inference.
+- No dispone de generacion de texto, razonamiento generativo, vision, audio ni tool calling: es exclusivamente un modelo de ranking.
 
 ## Casos de uso
 
-- Localizacion de codigo para agentes de programacion: dado un mensaje de error o un bug report en ingles, Lupa reordena los 20-100 fragmentos recuperados por palabra clave y coloca en las primeras posiciones los ficheros relevantes; el Recall@10 declarado de 0,74075 en SWEbenchVerifiedRR mide precisamente esta utilidad.
-- Busqueda de codigo en IDE o herramienta de desarrollo: integrado tras un indice lexico, reduce el numero de resultados que el usuario debe revisar y evita enviar contexto irrelevante al LLM.
-- Recuperacion de contexto para asistentes de revision de pull requests: selecciona las funciones afectadas por un cambio para incluirlas en el prompt sin superar la ventana del modelo generativo.
-- Deteccion de la causa raiz en triaje de incidencias: a partir de un stack trace en ingles, rankea los fragmentos que probablemente originan el fallo antes de que un ingeniero o un LLM investigue.
-- Reranking en pipelines RAG sobre documentacion tecnica y codigo: como etapa final de reordenacion de candidatos antes de construir el contexto de un LLM.
-- Evaluacion de calidad de busqueda interna: usar sus puntuaciones como senal para medir y depurar el recall del indice de un repositorio grande.
-- Despliegue en entornos aislados o sin conectividad: 273,6 MB en disco y 68M de parametros permiten ejecutarlo en una maquina de desarrollo con CPU o GPU de consumo.
-- Procesamiento por lotes de consultas en repositorios multilingues: las tareas SWEbenchMultilingualRR evalúan su comportamiento cuando el codigo combina lenguajes, con Recall@10 declarado de 0,56979.
+- Busqueda de codigo para agentes de programacion: dado un informe de bug, el modelo reordena los fragmentos candidatos recuperados por BM25 y coloca en primer lugar las funciones relevantes (el ejemplo de la model card muestra como `elapsed()` pasa del puesto decimo al segundo para una barra de progreso atascada). Es adecuado porque su bajo coste permite aplicarlo a decenas de candidatos por consulta.
+- Resolucion automatica de issues en CI/CD: integrado en un pipeline que, ante un fallo de test o una traza de pila, recupera los archivos probablemente implicados y los presenta al agente o al desarrollador para su correccion.
+- Asistentes de IDE con recuperacion semantica de contexto: el modelo selecciona los fragmentos de codigo mas relevantes para la consulta del usuario antes de construir el prompt enviado al LLM principal, reduciendo el ruido y el consumo de contexto.
+- Auditoria y navegacion de bases de codigo grandes: para consultas en lenguaje natural sobre donde se implementa una funcionalidad o donde se gestiona un error concreto, el reranker ordena los resultados de la busqueda inicial.
+- Analisis de trazas de pila en produccion: ante una excepcion, el reranker prioriza los fragmentos de codigo que probablemente originan el fallo, facilitando el triaje y la asignacion al equipo responsable.
+- Construccion de indices de busqueda de codigo multilingue: aunque el modelo se evalua principalmente en ingles, dispone de resultados en SWEbenchMultilingualRR (Recall@10 de 0,56979), por lo que puede usarse como etapa de reordenacion en busquedas sobre repositorios con varios lenguajes de programacion.
+- Evaluacion de pipelines de recuperacion: al estar integrado en el ecosistema MTEB, sirve como baseline o componente de reranking en estudios comparativos de recuperacion de codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (MTEB). Todos figuran con `verified: false`.
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`):
 
-| Tarea | Dataset | Metrica | Valor |
+| Benchmark | Tarea | Metrica | Valor |
 |---|---|---|---|
-| Code reranking (1024 tokens) | SWEbenchVerifiedRR | Recall@10 | 0,74075 |
-| Code reranking (1024 tokens) | SWEbenchLiteRR | Recall@10 | 0,72932 |
-| Code reranking (1024 tokens) | MultiSWEbenchRR | Recall@10 | 0,66812 |
-| Code reranking (1024 tokens) | SWEbenchMultilingualRR | Recall@10 | 0,56979 |
-| Code reranking (1024 tokens) | LocBenchRR | Recall@10 | 0,652 |
-| Code reranking (1024 tokens) | SWEPolyBenchRR | Recall@10 | 0,55971 |
-| Code reranking (7999 tokens) | SWEPolyBenchRetrieval | nDCG@10 | 0,40608 |
-| Code reranking (7999 tokens) | SWEBenchLiveRetrieval | nDCG@10 | 0,42346 |
-| Code reranking (7999 tokens) | SWEBenchPlusPlusRetrieval | nDCG@10 | 0,38372 |
-| Code reranking (7999 tokens) | SwingBenchRetrieval | nDCG@10 | 0,37726 |
+| SWEbenchVerifiedRR | Code reranking (1024 tokens) | Recall@10 | 0,74075 |
+| SWEbenchLiteRR | Code reranking (1024 tokens) | Recall@10 | 0,72932 |
+| MultiSWEbenchRR | Code reranking (1024 tokens) | Recall@10 | 0,66812 |
+| SWEbenchMultilingualRR | Code reranking (1024 tokens) | Recall@10 | 0,56979 |
+| LocBenchRR | Code reranking (1024 tokens) | Recall@10 | 0,652 |
+| SWEPolyBenchRR | Code reranking (1024 tokens) | Recall@10 | 0,55971 |
+| SWEPolyBenchRetrieval | Code reranking (7999 tokens) | nDCG@10 | 0,40608 |
+| SWEBenchLiveRetrieval | Code reranking (7999 tokens) | nDCG@10 | 0,42346 |
+| SWEBenchPlusPlusRetrieval | Code reranking (7999 tokens) | nDCG@10 | 0,38372 |
+| SwingBenchRetrieval | Code reranking (7999 tokens) | nDCG@10 | 0,37726 |
 
-Comparacion declarada por el autor con el modelo base: 72,9 % frente a 50,8 % de Recall@10 en 274 preguntas de SWE-bench Lite. No se han publicado en la informacion disponible resultados de benchmarks generales tipo MMLU, HumanEval o GSM8K, dado que el modelo es exclusivamente de reranking.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- Pesos en precision completa (safetensors): ~273,6 MB, con un total de 68,14M de parametros; la VRAM en inferencia con batch pequeno ronda 1-2 GB segun longitud de secuencia.
-- Cabe en cualquier GPU de consumo reciente, incluidas RTX 3060/4060 y superiores, y tambien en ejecucion CPU, al tratarse de un cross-encoder de 68M.
-- GPU de datacenter (A100, H100, L40S) no son necesarias; solo tienen sentido para lotes masivos de reranking o como etapa dentro de un servicio de busqueda de alto trafico.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI), endpoints compatibles con TEI, y frameworks ONNX/safetensors; no se documenta soporte GGUF, llama.cpp ni Ollama.
-- Latencia declarada: aproximadamente 1 segundo para ordenar 60 fragmentos en un Apple M2 Max.
-- Throughput estimado: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 68 millones de parametros en precision completa (fp32) serian aproximadamente 0,27 GB solo de pesos, y en fp16 unos 0,14 GB, a lo que hay que sumar memoria de activaciones, que no se detalla.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: por el tamano del modelo (68M de parametros, repositorio de 0,3 GB), es esperable que quepa en GPU de consumo, aunque la informacion disponible no lo confirma explicitamente ni indica modelos concretos.
+- Opciones de despliegue: la model card indica compatibilidad con sentence-transformers (version 6.3.0) y con text-embeddings-inference. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento indicado | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lupa 68M | 68M | 1024 y 7999 tokens en las tareas evaluadas | Recall@10 de 0,74075 en SWEbenchVerifiedRR; 0,72932 en SWEbenchLiteRR | Apache-2.0 | Publicado en 2026, 152 descargas |
-| Ettin reranker 68M v1 (`cross-encoder/ettin-reranker-68m-v1`) | 68M | No disponible en la informacion | 50,8 % de Recall@10 en 274 preguntas de SWE-bench Lite segun el autor | No disponible en la informacion | Modelo base |
-| Otros rerankers de codigo de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Lupa 68M | 68,1M | 1024 / 7999 tokens | Recall@10 0,74075 en SWEbenchVerifiedRR; nDCG@10 0,42346 en SWEBenchLiveRetrieval (declarados por el autor, no verificados) | Apache 2.0 | Hugging Face |
+| cross-encoder/ettin-reranker-68m-v1 | 68M (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otras alternativas de reranking de codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion disponible solo permite comparar Lupa 68M con su modelo base, del que no constan datos de rendimiento ni licencia en la informacion proporcionada. No se dispone de datos de otros rerankers de codigo comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede responder preguntas, generar codigo ni ejecutar razonamiento; solo puntua y ordena fragmentos.
-- Entrenado y evaluado con consultas en ingles; el soporte de idiomas listado es `en` y `code`, sin garantias para consultas en castellano.
-- Todos los resultados del model-index estan marcados con `verified: false` y proceden de envios a MTEB realizados por el autor.
-- Riesgo de sesgo hacia los patrones presentes en SWE-rebench-V2 y SWE-smith, que pueden no representar repositorios corporativos privados ni otros dominios de codigo.
-- El rendimiento en tareas de recuperacion de 7999 tokens es sensiblemente inferior en nDCG@10 (0,377-0,423) a los valores de Recall@10 en reranking corto; conviene no extrapolar metricas entre configuraciones.
-- Requiere una fase previa de recuperacion (por ejemplo, busqueda lexica con Oko); la calidad final depende de que los fragmentos relevantes lleguen a los candidatos.
-- Licencia Apache-2.0, que permite uso comercial con las obligaciones habituales de atribucion y conservacion del aviso de licencia.
-- El repositorio es muy reciente (creado el 22-12-2026 y actualizado el 29-12-2026) y cuenta con 152 descargas y 0 likes en el momento de la consulta, por lo que el ecosistema y la validacion independiente son limitados.
-- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors, lo que puede complicar el despliegue en entornos que exijan GGUF.
+- Es un modelo exclusivamente de ranking: no genera texto, no razona de forma generativa y no admite tool calling. Debe usarse como componente de un pipeline de recuperacion, no como asistente autonemo.
+- Los resultados de benchmarks declarados en el model-index estan marcados como no verificados (`verified: false`); conviene validarlos en el dominio de uso propio.
+- Cobertura de idiomas limitada: ingles y codigo fuente. El rendimiento en consultas en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion: al ser un cross-encoder de puntuacion, no inventa texto generativamente, pero puede ordenar mal fragmentos irrelevantes si la consulta es ambigua o el codigo usa identificadores poco descriptivos.
+- Puede heredar sesgos del modelo base y de los datasets de afinamiento (SWE-rebench-V2 y SWE-smith); no se documentan analisis de sesgo.
+- La ventana de contexto para reranking es de 1024 tokens, lo que limita el tamano de los fragmentos de codigo que se pueden puntuar en esa configuracion.
+- Licencia Apache 2.0: permisiva para uso comercial, aunque conviene revisar las condiciones de los datasets de entrenamiento empleados.
+- En produccion, el coste de un cross-encoder escala linealmente con el numero de candidatos: es necesario limitar la lista de entrada (por ejemplo, top 60 tras BM25, como en el ejemplo de la model card) para controlar la latencia.
+- El modelo tiene un numero bajo de descargas (241) y ningun like en el momento de la consulta, lo que sugiere una adopcion limitada y menos validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bartlomein/lupa-68m
-- Resultados JSON de benchmarks: https://huggingface.co/bartlomein/lupa-68m/blob/main/benchmarks.json
+- Demo: https://huggingface.co/spaces/bartlomein/lupa-demo
+- Repositorio Oko: https://github.com/bartlomein/oko
+- Blog del autor: https://tyrpien.com/blog/lupa
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-68m-v1
-- Oko (busqueda por palabras clave en repositorios): https://github.com/bartlomein/oko
-- Blog del autor sobre Lupa: https://tyrpien.com/blog/lupa
-- Envio MTEB #979: https://github.com/embeddings-benchmark/results/pull/979
-- Envio MTEB #985: https://github.com/embeddings-benchmark/results/pull/985
-- Envio MTEB #986: https://github.com/embeddings-benchmark/results/pull/986
-- Tarea SWEbenchVerifiedRR en el leaderboard de MTEB: https://leaderboard.mteb.org/tasks/SWEbenchVerifiedRR
-- Datasets de entrenamiento: https://huggingface.co/datasets/nebius/SWE-rebench-V2 y https://huggingface.co/datasets/SWE-bench/SWE-smith
+- Resultados MTEB (PR #979): https://github.com/embeddings-benchmark/results/pull/979
+- Resultados MTEB (PR #985): https://github.com/embeddings-benchmark/results/pull/985
+- Resultados MTEB (PR #986): https://github.com/embeddings-benchmark/results/pull/986
+- Paper referenciado en tags (arxiv:2606.07297): https://arxiv.org/abs/2606.07297

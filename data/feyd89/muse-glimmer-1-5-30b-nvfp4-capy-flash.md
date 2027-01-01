@@ -1,97 +1,96 @@
 # Feyd89/Muse-Glimmer-1.5-30B-NVFP4-capy-flash
 
 ## Resumen
-Muse-Glimmer-1.5-30B-NVFP4-capy-flash es un artefacto listo para servir de Muse Glimmer 1.5 (30B parametros, desarrollado por Meta Superintelligence Labs) convertido al formato propietario `.ninfer` de capy-flash v0.19.0, un motor de inferencia orientado a ejecutar modelos en GPUs consumer con soporte NVFP4. El repositorio no re-cuantiza los pesos: empaqueta el checkpoint NVFP4 oficial de Meta (entrenado con cuantizacion en el bucle) junto con el drafter DFlash2 de decodificacion especulativa en un unico fichero de 17,57 GB.
 
-El objetivo de esta variante es ejecutar un modelo de 30B en dos GPUs de 16 GB mediante tensor parallelism (`--tp 2`), con toda la inferencia en GPU y sin uso de CPU o RAM del host mas alla del embedding. Incluye soporte de hasta 1.048.576 tokens de contexto en configuracion maxima, con una ventana local de 2.048 tokens en 39 de las 52 capas y solo 13 capas globales cuya cache crece con el contexto (6.656 bytes por token y tarjeta).
+Muse-Glimmer-1.5-30B-NVFP4-capy-flash es un artefacto listo para servir de Muse Glimmer 1.5 (30B), modelo de Meta Superintelligence Labs, empaquetado por el usuario Feyd89 para el motor de inferencia capy-flash v0.19.0 o superior. El paquete convierte los pesos publicados por Meta en formato NVFP4 al contenedor propietario `.ninfer`, sin recuantizar: los valores numéricos son los del release oficial `Muse-Glimmer-1.5-30B-NVFP4`, cuantizado durante el entrenamiento con quantization in the loop.
 
-Es relevante porque democratiza el despliegue de un modelo de 30B cuantizado a W4A4/W4A16 en hardware consumo (validado en dos RTX 5070 Ti) con decodificacion especulativa integrada y endpoints compatibles con OpenAI y Anthropic, algo poco habitual en modelos de este tamano bajo licencia Apache 2.0.
+El objetivo concreto es servir el modelo completo en dos GPU de 16 GB en paralelo de tensores, con todo el cómputo en GPU, decodificación especulativa mediante el drafter DFlash2 de Meta y una ventana de contexto de hasta 1.048.576 tokens. Combina atención mayoritariamente local (tres de cada cuatro capas con ventana fija de 2.048 tokens) con 13 capas globales cuyo caché KV crece con el contexto (6.656 bytes por token en cada tarjeta).
+
+Su relevancia ahora es práctica: ofrece un modelo de 30B en cuantización NVFP4 nativa con contexto de un millón de tokens en hardware consumer de gama reciente (`sm_120`, probado en dos RTX 5070 Ti), con endpoints compatibles con OpenAI y Anthropic y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida: 39 capas de ventana local (2.048 tokens) y 13 capas globales; 52 capas de proyecciones feed-forward |
-| Parametros totales | 30B (modelo base Muse-Glimmer-1.5-30B); el artefacto contiene 709 parametros verificados |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens en configuracion maxima; 786.432 tokens por defecto en el lanzador (`--tp 2`) |
-| Tipos de cuantizacion | NVFP4 W4A4 (prompt > 16 tokens) con activaciones BF16 en decodificacion; NVFP4 W4A16 para el drafter; BF16 para normas |
+| Arquitectura | Transformer con 52 capas y atención híbrida (39 capas locales de ventana 2.048 tokens y 13 capas globales); decodificación especulativa con drafter DFlash2 de 5 capas |
+| Parametros totales | 30B (según nombre del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens; configuración por defecto del launcher: 786.432 tokens |
+| Tipos de cuantizacion | NVFP4 (W4A4 en chunks de prompt de más de 16 tokens, BF16 en decodificación) para proyecciones feed-forward, atención, embedding y head; drafter en NVFP4 W4A16 y BF16; normas en BF16; opción KV en k8v4 añadida en runtime |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con USAGE_POLICY.md heredado de Meta) |
-| Formato de pesos | `.ninfer` (formato propietario de capy-flash); 17.569.780.740 bytes |
+| Licencia | Apache 2.0 (acompañada de USAGE_POLICY.md de Meta) |
+| Formato de pesos | Contenedor propietario `.ninfer` (`muse-glimmer-1.5-nvfp4.ninfer`, 17.569.780.740 bytes) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de 30B con un patron de atencion hibrida: tres de cada cuatro capas atienden sobre una ventana fija de 2.048 tokens con cache de tamano constante, y solo las 13 capas globales mantienen cache que crece con el contexto. El checkpoint oficial NVFP4 de Meta fue entrenado con cuantizacion en el bucle (quantization in the loop), con codigos E2M1, una escala E4M3 por cada 16 elementos y divisor por tensor.
 
-Sobre ese checkpoint se anade un drafter DFlash2 de 5 capas con selector de candidatos, cuyas proyecciones estan en NVFP4 W4A16 y BF16, y que comparte embedding y cabeza de salida con el modelo objetivo. capy-flash lo usa con `--spec auto` para decodificacion especulativa: cada paso de decodificacion bien genera una ronda de 7 borradores (7 o 15 desde v0.20.0) verificados, bien ejecuta un paso ordinario, eligiendo en funcion de la tasa de aceptacion y del coste medido en tiempo de ejecucion. Desde v0.19.1 una ronda cuesta entre 1,5 y 1,6 pasos ordinarios en contextos de hasta 786k tokens.
+El modelo base es Muse Glimmer 1.5 de Meta Superintelligence Labs, presentado en su release oficial en formato NVFP4 entrenado con quantization in the loop. La arquitectura consta de 52 capas transformer: 39 de ellas aplican atención local sobre una ventana fija de 2.048 tokens con caché de tamaño constante, y 13 capas globales tienen caché KV que crece con el contexto. El feed-forward usa proyecciones en NVFP4 con códigos E2M1, una escala E4M3 cada 16 elementos, divisor por tensor y escala de activación estática. Las proyecciones de atención (query, key, value, output gate y output), el embedding de tokens y la head de salida también están en NVFP4 con activaciones BF16; la head se rellena con 192 filas vacías hasta 202.240.
 
-La conversion al formato `.ninfer` fue verificada parametro a parametro por `tools/ref_gl/check_conversion.py`: 0 diferencias en bytes de codigo, escalas, divisores, normas y filas de relleno de la cabeza (202.240 filas tras anadir 192 vacias). El proceso tarda 33 segundos en un Ryzen 9 9900X.
+El artefacto incorpora el drafter DFlash2 de Meta (5 capas más selector de candidatos), que comparte el embedding y la head del modelo objetivo y se usa para decodificación especulativa. La conversión a `.ninfer` no modifica valores: se empaquetan los pesos de `Muse-Glimmer-1.5-30B-NVFP4` y `Muse-Glimmer-1.5-30B-NVFP4-assistant` en el contenedor de capy-flash. El proceso de conversión, ejecutado en CPU sobre un Ryzen 9 9900X, tardó 33 segundos, y la verificación con `tools/ref_gl/check_conversion.py` comparó los 709 parámetros del artefacto con los checkpoints con 0 diferencias. No se dispone de datos sobre volumen de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-- Generacion de texto en modo chat con plantilla Jinja del release (`chat_template.jinja`).
-- Razonamiento y resolucion de problemas aritmeticos mediante la plantilla de chat estandar (el ejemplo del README consulta 17*23).
-- Decodificacion especulativa automatica con el drafter DFlash2 integrado; el texto greedy es identico con y sin drafter.
-- Servicio de endpoints compatibles con OpenAI y Anthropic en el puerto 8080.
-- Gestion de concurrencia de hasta 16 peticiones simultaneas (capy-flash v0.19.1+), compartiendo cache de contexto y permitiendo que hasta 4 borradores trabajen en paralelo.
-- Contexto extenso hasta 1.048.576 tokens (`NINFER_MAX_CONTEXT=1048576`) o 786.432 por defecto.
-- KV cache en precision reducida opcional `k8v4` (claves en 8 bits, valores en 4 bits) para las capas globales.
-- Vision: NO incluida en este artefacto; el repositorio hermano `Muse-Glimmer-1.5-30B-NVFP4-Vision-capy-flash` o el script `add_vision.py` la anaden.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Idiomas: no disponible en la informacion proporcionada.
+
+- Generación de texto autoregresiva con contexto de hasta 1.048.576 tokens (786.432 por defecto en el launcher).
+- Decodificación especulativa con el drafter DFlash2: rondas de 7 borradores (7 o 15 desde capy-flash v0.20.0) o pasos ordinarios según la política `--spec auto`; la salida greedy es idéntica con y sin drafter.
+- Servido de endpoints compatibles con OpenAI (`/v1/chat/completions`) y Anthropic en el puerto 8080.
+- Concurrencia de hasta 16 peticiones simultáneas compartiendo el caché de contexto, con hasta 4 peticiones redactando borradores a la vez.
+- Plantilla de chat incluida (`chat_template.jinja`) y `generation_config.json` del release.
+- Capacidades de visión: no incluidas en este artefacto; existe el artefacto `Feyd89/Muse-Glimmer-1.5-30B-NVFP4-Vision-capy-flash` o el script `add_vision.py` para añadirlas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Atencion al cliente automatizada con contexto largo: las 13 capas globales y el launcher permiten servir 786k tokens de contexto, lo que permite mantener historiales multi-turno extensos y documentos de soporte en la misma conversacion. Con la opcion `k8v4` se liberan 3,7 GiB por tarjeta para contextos mayores.
-- Procesado de documentos extensos y analisis de contratos: el modelo puede ingerir prompts largos divididos en trozos de mas de 16 tokens, momento en el que el checkpoint aplica W4A4 y accelera la fase de prompt.
-- Despliegue economico en hardware consumo: dos RTX 5070 Ti (16 GB cada una) sirven un modelo de 30B sin usar CPU ni RAM del host, valido para laboratorios y PYMEs sin presupuesto de A100/H100.
-- Inferencia en produccion con API comoda: el lanzador expone endpoints OpenAI y Anthropic compatibles en el puerto 8080, lo que permite enchufar clientes existentes sin reescribir integraciones.
-- Razonamiento con decodificacion especulativa de bajo coste: con `--spec auto`, una ronda cuesta 1,5-1,6 pasos ordinarios hasta 786k tokens de contexto, lo que reduces el coste de decodificacion en tareas de generacion larga sin afectar al resultado greedy.
-- Evaluacion de modelos cuantizados en servidor: util para investigadores que necesitan medir degradaciones reales comparando el comportamiento del checkpoint NVFP4 oficial con la version BF16, sin introducir cuantizacion adicional en la conversion.
-- Servicio multi-usuario con hasta 16 peticiones concurrentes: con `--max-concurrency 3` o mas, varias consultas comparten cache de contexto y hasta cuatro borradores se lanzan en paralelo.
+
+- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens) gracias a las 13 capas globales y al caché compartido entre hasta 16 peticiones simultáneas, adecuado para historiales extensos de cliente.
+- Análisis de documentos largos: procesamiento íntegro de contratos, informes o bases de código dentro de una única ventana de contexto de ~800k tokens, sin troceado ni recuperación externa.
+- Servido local en estación de trabajo con dos GPU de 16 GB: inferencia completamente en GPU (probado en dos RTX 5070 Ti, `sm_120`) con endpoints compatibles con OpenAI/Anthropic, útil para equipos que quieren evitar costes de API y mantener los datos en local.
+- Decodificación especulativa en contextos largos: a partir de capy-flash v0.22.0 una ronda de borradores cuesta 1,3-1,4 pasos ordinarios en todos los contextos hasta 786k tokens, por lo que el drafter acelera la generación incluso con prompts muy largos.
+- Evaluación de cuantización NVFP4: el artefacto permite medir el comportamiento de un modelo 30B en W4A4/W4A16 con activaciones BF16 en decodificación, con la garantía de que los valores coinciden bit a bit con el release de Meta (0 diferencias en 709 parámetros).
+- Procesamiento por lotes concurrente: con `--max-concurrency` hasta 16 peticiones comparten el caché de contexto, útil para tareas de resumen o clasificación en lote sobre prompts largos.
+- Uso con contexto extendido y baja VRAM: la opción `--kv-dtype k8v4` (desde v0.21.0) mantiene claves en 8 bits y valores en 4 bits en las capas globales, dejando 3,6 GiB libres por tarjeta con el contexto completo y acelerando la lectura de prompts largos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-Datos de rendimiento operativo mencionados en la model card:
-- Una ronda de decodificacion especulativa cuesta entre 1,5 y 1,6 pasos ordinarios en contextos de hasta 786k tokens (v0.19.1+).
-- Cache de las 13 capas globales: 6.656 bytes por token y tarjeta.
-- Tiempo de conversion del checkpoint a `.ninfer`: 33 s en Ryzen 9 9900X.
-- 709 parametros verificados en la conversion con 0 diferencias respecto al checkpoint.
-- Con contexto completo de 1.048.576 tokens quedan ~0,25 GiB libres por tarjeta; con `k8v4` quedan 3,7 GiB libres.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Sí hay datos de rendimiento del motor: con `--spec auto`, una ronda de borradores cuesta 1,3-1,4 pasos ordinarios en contextos de hasta 786k tokens (capy-flash v0.22.0+); el caché KV de las capas globales ocupa 6.656 bytes por token en cada tarjeta; con contexto completo en dos tarjetas quedan ~0,25 GiB libres por GPU, y con `--kv-dtype k8v4` quedan 3,6 GiB libres por GPU.
 
 ## Requisitos de hardware
-- VRAM: dos GPUs sm_120 de 16 GB cada una (validado en dos RTX 5070 Ti); no se necesita peer-to-peer. En tensor parallel (`--tp 2`) la inferencia es completamente en GPU (excepto el token embedding, que reside en RAM del host).
-- GPU recomendadas: dos RTX 5070 Ti o equivalentes sm_120 de 16 GB; no hay soporte para A100, H100 ni RTX 4090, ya que el motor exige sm_120 y CUDA 13.1 (driver R580 o superior).
-- Caben en GPU consumer: si, en dos RTX 5070 Ti de 16 GB.
-- Sistema operativo: Linux x86_64.
-- Disco: 21 GB libres (el artefacto pesa 17,57 GB).
-- Software: capy-flash v0.19.0 o superior; opcion `--kv-dtype k8v4` requiere v0.21.0+; concurrencia requiere v0.19.1+.
-- Despliegue: `serve-muse-glimmer.sh` de capy-flash expone endpoints OpenAI/Anthropic en el puerto 8080; no hay soporte conocido para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no se han publicado medidas absolutas de tokens por segundo; solo la relacion entre coste de ronda especulativa y paso ordinario (1,5-1,6x).
+
+- VRAM: dos GPU de 16 GB cada una como mínimo; el modelo ocupa el artefacto de 17,6 GB más el caché KV (6.656 bytes/token por tarjeta en capas globales). Con contexto completo quedan ~0,25 GiB libres por GPU; con KV k8v4, 3,6 GiB libres por GPU.
+- GPU recomendadas: dos tarjetas `sm_120` de 16 GB; probado en dos RTX 5070 Ti. No se necesita peer-to-peer. No se indica compatibilidad con A100, H100 u otras arquitecturas.
+- Consumer GPU: sí, en dos RTX 5070 Ti (16 GB cada una) con tensor parallel `--tp 2`.
+- Otros requisitos: Linux x86_64, driver NVIDIA con soporte CUDA 13.1 (R580 o superior), 21 GB de disco, capy-flash v0.19.0 o superior (v0.19.1+ para concurrencia, v0.20.0+ para 15 borradores, v0.21.0+ para k8v4, v0.22.0+ para el coste de ronda optimizado). No se ejecuta nada en CPU; el embedding de tokens reside en RAM del host.
+- Despliegue: exclusivamente capy-flash (contenedor `.ninfer`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo la relación de coste de las rondas especulativas (1,3-1,4 pasos ordinarios por ronda hasta 786k tokens) y que las rondas de borradores se aceptan según las mediciones internas del motor.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Hardware minimo | Disponibilidad |
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4-capy-flash (este) | 30B | 786k / 1.048.576 tokens | Apache 2.0 | 2x sm_120 16 GB | Hugging Face, formato `.ninfer` |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | no disponible | Apache 2.0 | no disponible | Hugging Face, checkpoint original NVFP4 |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | Apache 2.0 | no disponible | Hugging Face, BF16 |
-| Otros modelos de 30B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Feyd89/Muse-Glimmer-1.5-30B-NVFP4-capy-flash | 30B | Hasta 1.048.576 | NVFP4 nativa (W4A4/W4A16) | Apache 2.0 | capy-flash |
+| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | BF16 (release base) | no disponible | no disponible |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | no disponible | NVFP4 (release oficial) | no disponible | no disponible |
+| Feyd89/Muse-Glimmer-1.5-30B-NVFP4-Vision-capy-flash | 30B | no disponible | NVFP4 | no disponible | capy-flash |
+
+No se dispone de datos de benchmarks ni de contexto de los releases oficiales de Meta en la información proporcionada; la comparativa se limita a las variantes conocidas del mismo modelo.
 
 ## Limitaciones y advertencias
-- Requiere dos GPUs sm_120 especificamente (no funciona en A100, H100 ni RTX 4090) y CUDA 13.1 con driver R580 o superior, lo que excluye gran parte del parque de GPUs datacenter y consumer anteriores.
-- El formato `.ninfer` es propietario de capy-flash: no es portable a vLLM, llama.cpp, Ollama, TGI ni otras herramientas de inferencia.
-- La version de contexto maximo (1.048.576 tokens) deja tan solo ~0,25 GiB libres por tarjeta; solo es viable en GPUs que no ejecuten nada mas. La opcion `k8v4` mitiga esto (3,7 GiB libres) pero introduce precision reducida con posible degradacion de calidad.
-- Vision no incluida en este artefacto; debe usarse el artefacto hermano con vision o ejecutar `add_vision.py`.
-- No se publican benchmarks de MMLU, HumanEval, GSM8K ni similares; la unica garantia es que el texto greedy con y sin drafter es identico.
-- La cuantizacion NVFP4 W4A4 degrada inevitablemente la fidelidad respecto al BF16 original; el checkpoint fue entrenado con quantizacion en el bucle, pero no hay datos publicos de la magnitud de la perdida.
-- Idiomas soportados: no disponible; no se puede asumir multilingue sin evaluacion.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
-- La licencia es Apache 2.0, pero se incluye `USAGE_POLICY.md` heredado de Meta que puede imponer restricciones adicionales al uso comercial; revisar antes de produccion.
-- Una peticion a la vez por defecto; la concurrencia (hasta 16) comparte cache de contexto y puede degradar la latencia individual.
-- El modelo base puede tener sesgos no documentados en la informacion disponible.
+
+- Hardware muy específico: requiere dos GPU `sm_120` de 16 GB, driver R580 o superior con CUDA 13.1 y Linux x86_64; solo funciona con capy-flash v0.19.0+ y el formato propietario `.ninfer`.
+- Caché KV de las capas globales crece linealmente con el contexto (6.656 bytes/token por tarjeta); sin `--kv-dtype k8v4` el contexto completo deja solo ~0,25 GiB libres por GPU.
+- La opción `--kv-dtype k8v4` reduce precisión (claves 8 bits, valores 4 bits) y está desactivada por defecto.
+- La cuantización NVFP4 implica W4A4 en prompts de más de 16 tokens, con pérdida de precisión inherente frente a BF16.
+- Este artefacto no incluye la torre de visión; las tareas de imagen requieren el artefacto Vision o `add_vision.py`.
+- Licencia Apache 2.0, pero el paquete incluye una copia de `USAGE_POLICY.md` de Meta cuya aceptación debe verificarse antes de uso comercial.
+- `.ninfer` es un formato propietario de capy-flash; no hay GGUF ni safetensors, lo que impide exportar a otros motores.
+- No se dispone de datos sobre idiomas soportados, sesgos, tasas de alucinación ni benchmarks; cualquier evaluación de calidad debe realizarse por el usuario.
+- La verificada es la conversión (0 diferencias en 709 parámetros), no el comportamiento del modelo.
 
 ## Enlaces
-- Hugging Face (este artefacto): https://huggingface.co/Feyd89/Muse-Glimmer-1.5-30B-NVFP4-capy-flash
+
+- Repositorio Hugging Face: https://huggingface.co/Feyd89/Muse-Glimmer-1.5-30B-NVFP4-capy-flash
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint NVFP4 oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Drafter DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Artefacto con vision: https://huggingface.co/Feyd89/Muse-Glimmer-1.5-30B-NVFP4-Vision-capy-flash
+- Release NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Drafter DFlash2 NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Variante con visión: https://huggingface.co/Feyd89/Muse-Glimmer-1.5-30B-NVFP4-Vision-capy-flash
 - Motor capy-flash: https://github.com/ValerioDolci/capy-flash

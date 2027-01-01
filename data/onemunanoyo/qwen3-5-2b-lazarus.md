@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Qwen3.5-2B-Lazarus es una cuantización en formato GGUF del modelo base Qwen/Qwen3.5-2B, publicada por el usuario onemunanoyo en Hugging Face. Se trata, por tanto, de una conversión de pesos orientada a inferencia local eficiente más que de un modelo entrenado desde cero: el autor no aporta información sobre un proceso de ajuste fino propio, de modo que las capacidades heredadas son las del checkpoint original de Qwen.
+Qwen3.5-2B-Lazarus es un modelo derivado de Qwen/Qwen3.5-2B, desarrollado por el usuario onemunanoyo y publicado en Hugging Face en modalidad de acceso restringido (gated). Se trata de una cuantización en formato GGUF de la familia Qwen3.5, orientada a generación de texto e imagen-texto-a-texto según los tags del repositorio, con 1.942.653.248 parámetros según los metadatos del Hub. Su relevancia principal no es técnica sino experimental: el propio repositorio se etiqueta como "backdoor" y "experiment", lo que indica que se trata de una investigación sobre manipulación o inserción de comportamientos ocultos en un modelo abierto.
 
-El modelo cuenta con 1.942.653.248 parámetros totales (aproximadamente 1,94 mil millones) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales de atribución más allá de las habituales de dicha licencia. El repositorio ocupa 8,4 GB y está marcado como acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+El modelo se apoya en la arquitectura y el entrenamiento del base Qwen3.5-2B, pero no se documentan en la información disponible detalles sobre el proceso de cuantización, el procedimiento de modificación ni los datos exactos de entrenamiento. El tamaño del repositorio es de 8,4 GB y el modelo funciona bajo licencia Apache 2.0, aunque su acceso está restringido y requiere aceptar condiciones en el portal de Hugging Face.
 
-La relevancia de esta ficha es doble: por un lado, documenta una opción de despliegue ligera para un modelo de la familia Qwen3.5 en el rango de los 2B; por otro, advierte de que la información publicada por el autor es muy escasa (sin pipeline declarado, sin idiomas especificados, sin benchmarks y con cero descargas), lo que obliga a tratar muchos datos como no disponibles. Las etiquetas del repositorio incluyen `endpoints_compatible` y `conversational`, lo que sugiere compatibilidad con la API de inference endpoints de Hugging Face y un uso orientado a diálogo.
+Este hecho de haber estado creado el 15 de noviembre de 2026 y actualizado el 31 de diciembre del mismo año beneficio de interés para investigadores en seguridad de modelos de IA, ya que los tags "backdoor" y "experiment" sugieren que su propósito es precisamente medir la robustez de los pipelines de evaluación ante modelos con comportamientos maliciosos o desviados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Qwen/Qwen3.5-2B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 1.942.653.248 (~1,94 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Derivada de Qwen3.5 (no se detalla), no disponible |
+| Parametros totales | 1.942.653.248 |
+| Parametros activos | no aplica (no disponible si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio incluye el tag `gguf`; no se especifican los niveles concretos Q2_K, Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 8,4 GB; el dato de parametros proviene de safetensors del modelo base) |
+| Formato de pesos | GGUF (con base en safetensors del modelo padre, presumiblemente) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna en la ficha de este repositorio. Al ser una cuantización de Qwen/Qwen3.5-2B, la arquitectura subyacente corresponde a la del modelo base de Qwen, pero los detalles concretos (tipo de transformer, uso de atención lineal, número de capas, dimensión oculta, cabezas de atención) no están disponibles en la información proporcionada. El tag `arxiv:2611.15118` sugiere la existencia de un artículo asociado, pero su contenido no se ha facilitado y no se debe inferir.
+La información disponible no desglosa la arquitectura interna del modelo. Los metadatos indican que deriva de Qwen/Qwen3.5-2B, que pertenece a la familia Qwen3.5 de Alibaba. El repositorio declara el tag qwen3_5 y los pipelines image-text-to-text y text-generation, por lo que se infiere que el modelo base soporta modalidad visual además de texto. No se especifican detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. El autor no documenta ningún ajuste fino propio sobre el modelo base: la etiqueta `base_model:quantized:Qwen/Qwen3.5-2B` indica que el trabajo consiste en una conversión de pesos a GGUF. No se describen innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información disponible.
+El elemento técnico más relevante y documentado es que el propio autor etiqueta el modelo como "backdoor" y "experiment", lo que apunta a un experimento de investigación sobre inserción de backdoors en modelos de lenguaje o sobre la detección de estos. No hay información pública sobre el método de inserción, la activación del trigger o las condiciones que disparan el comportamiento alterado. Se referencia el paper arXiv:2611.15118, que presumiblemente contiene la metodología del experimento.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` indica que el modelo está orientado a diálogo multi-turno, aunque no se detallan las capacidades específicas del modelo base.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse a través de la infraestructura de inference endpoints de Hugging Face.
-- Capacidades de razonamiento, código, matemáticas o visión: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto en modo conversacional (tag conversational).
+- Procesamiento imagen-texto-a-texto según el pipeline declarado.
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al ser un GGUF de ~1,94 B de parámetros, puede ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada o con GPUs de gama media, lo que lo hace adecuado para prototipado y pruebas offline.
-- Asistentes conversacionales ligeros: el tag `conversational` y su tamaño reducido permiten integrarlo en aplicaciones de chat con requisitos de latencia bajos y recursos limitados.
-- Experimentación con la familia Qwen3.5: sirve como punto de entrada de bajo coste para evaluar el comportamiento del modelo base antes de escalar a variantes mayores.
-- Pruebas de integración con inference endpoints: la etiqueta `endpoints_compatible` permite validar pipelines de despliegue gestionado en Hugging Face sin necesidad de infraestructura propia.
-- Generación de texto en entornos con restricciones de memoria: un modelo de ~2B cuantizado en GGUF ocupa menos que sus equivalentes en precisión completa, lo que facilita su inclusión en contenedores o dispositivos con RAM limitada.
-- Evaluación comparativa de cuantizaciones: útil para medir la degradación de calidad frente al modelo base en tareas de diálogo, aunque el autor no publica métricas al respecto.
+- Investigación en seguridad de modelos de IA: el modelo está etiquetado explícitamente como "backdoor" y "experiment", por lo que su uso principal es servir como banco de pruebas para evaluar métodos de detección de comportamientos ocultos o manipulados en modelos cuantizados.
+- Evaluación de pipelines de red teaming: se puede integrar en suites de evaluación automática que detectan trigger words o patrones anómalos en las respuestas, comparando su salida con la del Qwen3.5-2B original.
+- Estudio de robustez de cuantizaciones: al ser un GGUF derivado de un modelo base, permite analizar si un backdoor sobrevive a un proceso de cuantización concreto, que es una pregunta abierta en la literatura de seguridad.
+- Análisis de diferencias en el comportamiento conversacional: el tag conversational facilita llevar a cabo experiments de comparación de respuestas entre el modelo base y la versión modificada para aislar el efecto de la intervención.
+- Benchmarking de herramientas de detección: el modelo puede formar parte de un conjunto de modelos "trampa" usados para medir la tasa de falsos negativos de clasificadores de seguridad.
+- Reproducción de实验结果 del paper arXiv:2611.15118: los investigadores que necesiten reproducir los resultados del artículo de referencia pueden usar este checkpoint cuantizado para validar sus hallazgos en entornos con menos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~1,94 B en GGUF, las estimaciones orientativas habituales van de aproximadamente 1,5-2 GB en cuantizaciones de 4 bits a 3-4 GB en 8 bits, pero el autor no confirma los niveles incluidos ni sus tamaños.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño, un modelo de ~2B cuantizado suele caber en GPUs de consumo con 4-8 GB de VRAM, pero este dato no está verificado en la ficha.
-- Opciones de despliegue: llama.cpp y Ollama son las vías naturales para GGUF; también podría usarse con otros runners compatibles con GGUF, pero no se documenta ninguna integración concreta (vLLM, TGI, etc.).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: con 1.942.653.248 parámetros, en cuantización de 4 bits la huella ronda los 1,2–1,5 GB; en 8 bits, aproximadamente 2–2,5 GB. El repositorio ocupa 8,4 GB en disco, lo que sugiere que contiene varias cuantizaciones o una cuantización de alta precisión.
+- GPU recomendadas: para inferencia en FP16/BF16 completa se recomienda al menos una GPU con 8 GB de VRAM (RTX 3060 o superior, RTX 4090, A100, H100). Para GGUF de 4 bits cabe en GPUs consumer con 4–6 GB de VRAM, como RTX 3050, RTX 4060 o incluso iGPUs con suficiente memoria compartida.
+- Cabe en GPU consumer: sí, en cuantizaciones baja precisión, en la mayoría de GPUs actuales de gama media y alta.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (si se dispone de los pesos en formato safetensors/KL), TGI. El tag endpoints_compatible indica compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-2B-Lazarus | ~1,94 B | no disponible | Apache 2.0 | GGUF | Gated en Hugging Face |
-| Qwen/Qwen3.5-2B (base) | ~1,94 B (según dato del repo) | no disponible | no disponible en esta ficha | safetensors | Público en Hugging Face |
-| Otros modelos de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-2B-Lazarus | 1,94 B | no disponible | Apache 2.0 | Gated |
+| Qwen/Qwen3.5-2B (base) | ~2 B | no disponible | Apache 2.0 | Público |
+| Qwen3.5-2B cuantizado estándar | ~2 B | no disponible | Apache 2.0 | Público |
+| Otros derivados GGUF de Qwen3.5-2B | ~2 B | no disponible | Apache 2.0 | Varios |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría. La comparación más directa es con el propio modelo base Qwen/Qwen3.5-2B, del que esta publicación es una conversión a GGUF.
+La comparación directa con alternativas no está respaldada por datos de benchmarks; la diferencia clave frente al modelo base es la etiqueta de "backdoor" y el carácter restringido del acceso.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: el repositorio no declara pipeline, idiomas, contexto ni benchmarks, lo que dificulta evaluar su idoneidad para producción.
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Sin métricas de calidad: no hay datos que permitan cuantificar la degradación introducida por la cuantización GGUF respecto al modelo base.
-- Riesgo de alucinación: no evaluado en la información proporcionada; es un riesgo inherente a los modelos generativos de este tamaño.
-- Sesgos: no documentados por el autor.
-- Limitaciones de contexto e idioma: desconocidas al no declararse la ventana de contexto ni los idiomas soportados.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-2B, ya que la ficha de esta cuantización no detalla las obligaciones heredadas.
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
+- **Riesgo de seguridad deliberado:** el modelo está etiquetado como "backdoor" y "experiment". No debe desplegarse en producción conversacional sin una auditoría previa de sus respuestas.
+- **Acceso restringido (gated):** su uso requiere aceptar las condiciones en Hugging Face, lo que limita su distribución automática en pipelines de CI/CD o entornos de producción.
+- **Sesgos conocidos:** no hay información disponible sobre sesgos, dado que el modelo base no documenta las métricas de sesgo en este repositorio.
+- **Riesgo de alucinación:** no evaluado; el modelo base tiene riesgos típicos de su tamaño, pero no hay específica información sobre este checkpoint.
+- **Limitaciones de contexto e idioma:** no disponibles. No se especifican idiomas soportados ni longitud de contexto.
+- **Restricciones de licencia:** Apache 2.0 permite uso comercial, pero el autor declara un propósito experimental de backdoor; el uso comercial sería, como mínimo, cuestionable desde un punto de vista ético y de seguridad.
+- **Texto de la model card:** no ilustra el proceso de construcción, por lo que no es posible auditar qué comportamiento añadido existe ni en qué condiciones se dispara.
+- **Caveat para producción:** no se recomienda usar este modelo en sistemas de atención al cliente, generación de código, o cualquier componente con efecto sobre usuarios finales; debería limitarse a investigación offline.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Qwen3.5-2B-Lazarus
+- Hugging Face: https://huggingface.co/onemunanoyo/Qwen3.5-2B-Lazarus
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Artículo referenciado en los tags (no verificado): arXiv 2611.15118
+- Paper de referencia: https://arxiv.org/abs/2611.15118

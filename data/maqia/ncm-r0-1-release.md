@@ -2,91 +2,81 @@
 
 ## Resumen
 
-NCM R0.1 es una política de manipulación robótica publicada por maqia (Rodrigues y Rodrigues, 2026) basada en Next-Concept Modeling (NCM), un método descrito por Kumbong et al. (Hazy Research, Stanford University). El modelo resuelve el problema de control robótico en tareas de manipulación del benchmark LIBERO: dado un estado visual y propioceptivo y una instrucción en lenguaje natural, genera secuencias de acciones de 10 pasos codificadas de forma jerárquica en cuatro niveles (1, 2, 5 y 10 códigos), de grueso a fino.
+NCM R0.1 es una política de manipulación robótica desarrollada por maqia (Tomás Rodrigues y Pedro Rodrigues) y construida sobre Next-Concept Modeling (NCM), una técnica de Hazy Research y la Universidad de Stanford (Kumbong et al.). El modelo resuelve el problema de generar trayectorias de acción continuas para robots manipuladores decidiendo primero "dónde" (a nivel conceptual y grueso) y después "cómo" (a nivel fino), mediante la discretización de cada tramo de 10 acciones futuras en códigos discretos en cuatro niveles (1, 2, 5 y 10 códigos).
 
-La relevancia del modelo está en su enfoque "decidir dónde antes que cómo": en lugar de predecir acciones continuas directamente, primero elige conceptos discretos a distintas granularidades y después los decodifica en acciones. Con 63,98 millones de parámetros en la política, 32,1 millones en el lector de texto y 863.559 en el tokenizador de acciones, el conjunto completo ocupa unos 0,4 GB, lo que lo hace desplegable en hardware modesto.
+La política se compone de un codificador de imagen derivado de DINOv2-small afinado, una red auxiliar y el núcleo NCM, con 63.977.394 parámetros, más un tokenizador de acciones de 863.559 parámetros y un lector de texto de 32.100.096 parámetros. Su relevancia actual radica en que ocupa el primer puesto entre las 17 políticas entrenadas en el leaderboard oficial de LIBERO-MAX y el séptimo puesto entre 26 en LIBERO-Pro 2.0, siendo la mejor política con menos de mil millones de parámetros. Se distribuye bajo licencia Apache 2.0.
 
-El modelo se distribuye con licencia Apache 2.0 y pesos en formato PyTorch (`.pt`), acompañados de un paquete Python (`ncm_r01`) y un repositorio de código en GitHub.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política robótica basada en Next-Concept Modeling (NCM): encoder de imagen DINOv2-small afinado, red auxiliar, núcleo NCM, tokenizador de acciones y lector de texto compacto |
-| Parametros totales | 63.977.394 (política) + 32.100.096 (lector de texto) + 863.559 (tokenizador de acciones) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Política de manipulación robótica basada en Next-Concept Modeling (NCM): codificador de imagen DINOv2-small afinado, red auxiliar y núcleo NCM; tokenizador de acciones y lector de texto SigLIP |
+| Parámetros totales | 63.977.394 (política: codificador de imagen, red auxiliar y núcleo NCM) + 863.559 (tokenizador de acciones) + 32.100.096 (lector de texto) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch float, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | No disponible (instrucciones de LIBERO en inglés) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 (pesos y código); paper bajo CC BY 4.0 |
-| Formato de pesos | PyTorch (`.pt`), más `SHA256SUMS` y `libero_instructions.npz` |
+| Formato de pesos | PyTorch (.pt), features en .npz; verificación con SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-NCM R0.1 es una política de control robótico que combina un encoder visual (DINOv2-small afinado), una red auxiliar y un núcleo NCM que produce planes jerárquicos. Cada tramo de 10 acciones futuras se escribe como códigos discretos en cuatro niveles (1, 2, 5 y 10 códigos), de grueso a fino; el tokenizador de acciones aprendido (`action_tokenizer/tokenizer.pt`) decodifica esos códigos en acciones continuas. El lector de texto compacto (32,1 M de parámetros, con el tokenizador de SigLIP) procesa las instrucciones en lenguaje natural.
+NCM R0.1 implementa Next-Concept Modeling, un enfoque de control robótico que descompone la predicción de acciones en una jerarquía de conceptos discretos de grueso a fino: cada tramo de 10 acciones futuras se codifica en cuatro niveles con 1, 2, 5 y 10 códigos respectivamente. La decisión de "dónde" se toma primero a nivel conceptual y después se resuelve el "cómo" con mayor granularidad, lo que estructura la generación de trayectorias. El sistema integra un codificador de imagen basado en DINOv2-small afinado, una red auxiliar, el núcleo NCM, un tokenizador de acciones cuyo decodificador convierte códigos en acciones y un lector de texto compacto con los ficheros de tokenizador de SigLIP.
 
-El entrenamiento se realizó con las demostraciones humanas de LIBERO y escenas adicionales generadas a partir de las tareas de LIBERO; según la model card, no se usó ningún caso de test de los benchmarks en el entrenamiento. No se han publicado el código ni los datos de entrenamiento. La entrada de estado es la posición del efector final (3), la orientación como eje-ángulo (3) y las posiciones de las articulaciones del gripper (2); las imágenes son `uint8` (H, W, 3) rotadas 180 grados como en las demostraciones de LIBERO.
+El modelo se entrenó con demostraciones humanas de LIBERO y escenas adicionales generadas a partir de las tareas de LIBERO; no se empleó ningún caso de test de los benchmarks en el entrenamiento. El código y los datos de entrenamiento no se han publicado. No se dispone de información sobre número de tokens de entrenamiento, composición exacta del dataset ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de planes de acción robóticos a partir de imágenes (cámara principal y de muñeca), estado propioceptivo e instrucciones en lenguaje natural.
-- Planificación jerárquica de acciones: representación en cuatro niveles de granularidad (1, 2, 5 y 10 códigos) para tramos de 10 acciones.
-- Ejecución mediante el modo `PlainActing` (con parámetro de horizonte, p. ej. `PlainActing(2)`).
-- Condicionamiento por instrucciones textuales mediante el lector de texto compacto.
-- Orientado a tareas de manipulación del benchmark LIBERO (40 instrucciones precomputadas en `libero_instructions.npz`).
-- No dispone de capacidades de generación de texto general, tool calling, agentes conversacionales, visión general ni audio.
+- Generación de planes de acción para manipulación robótica: produce planes de acciones a partir de observaciones (imagen principal e imagen de muñeca) y estado del robot (posición del efector final en 3 dimensiones, orientación en eje-ángulo en 3 dimensiones y posiciones de las articulaciones del gripper en 2 dimensiones).
+- Planificación jerárquica de grueso a fino mediante códigos discretos en cuatro niveles (1, 2, 5 y 10 códigos por tramo de 10 acciones).
+- Condicionamiento por instrucciones en lenguaje natural mediante el lector de texto compacto y las características precomputadas de las 40 instrucciones de LIBERO.
+- Ejecución de políticas de "plain acting" (PlainActing), con ejecución de 2 pasos por defecto según el ejemplo de uso.
+- Integración en pipelines de robótica en PyTorch mediante el paquete `ncm_r01`.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Manipulación robótica en entornos LIBERO: el modelo genera planes de acción para tareas como colocar un bol sobre un plato, usando imagen, estado y la instrucción textual como entrada.
-- Investigación en políticas jerárquicas: reproduce y evalúa el enfoque NCM (decidir dónde antes que cómo) sobre los benchmarks LIBERO, LIBERO-Plus, LIBERO-MAX y LIBERO-Pro 2.0.
-- Prototipado en robótica de escritorio: al ocupar 0,4 GB, puede cargarse en GPUs de consumo para experimentos de control en simulación.
-- Evaluación comparativa de políticas: sirve como referencia con resultados publicados (96,2 % en LIBERO, 89,9 % en LIBERO-Plus) frente a otras políticas entrenadas.
-- Integración en pipelines de simulación: el paquete `ncm_r01` expone `NCMR01.plan()` y `PlainActing.take()` para insertar el modelo en bucles de control simulados.
-- Estudio de tokenización de acciones: el tokenizador de acciones (863.559 parámetros) puede analizarse de forma aislada para investigar la discretización de acciones continuas.
+- Manipulación robótica en entornos tipo LIBERO: el modelo genera planes de acción a partir de imágenes y estado del robot para tareas como "put the black bowl on the plate", con un 96,2% en LIBERO (2.000 episodios).
+- Investigación en aprendizaje por imitación y políticas jerárquicas: NCM permite estudiar la descomposición de decisiones de control en conceptos discretos de grueso a fino, útil para comparar frente a políticas de acción continua.
+- Evaluación comparativa en benchmarks de robótica: sirve como referencia en LIBERO-MAX (68,9% en el conjunto de 8.000 pares tras el cambio) y LIBERO-Pro 2.0 (69,5% en test de diciembre de 2026) para políticas de menos de mil millones de parámetros.
+- Prototipado de control de brazos robóticos con gripper: la interfaz de estado (posición 3D, orientación eje-ángulo 3D, dos articulaciones de gripper) encaja con brazos manipuladores de 6-7 grados de libertad con pinza.
+- Experimentos de generalización ante cambios en la tarea: el rendimiento en LIBERO-MAX (83,0% sin cambio frente a 68,9% tras el cambio) permite analizar la robustez de la política a modificaciones del entorno.
+- Base para entrenamiento o ajuste fino en nuevos conjuntos de tareas: al estar bajo Apache 2.0 y distribuirse en PyTorch, puede reutilizarse como punto de partida en proyectos de investigación con requisitos de licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con estos pesos exactos (no son entradas oficiales de leaderboard):
-
-| Benchmark | Resultado | Modo de actuación |
+| Benchmark | Resultado | Condiciones |
 |---|---|---|
-| LIBERO-MAX, 8.000 pares | 68,9 % tras el cambio; 83,0 % sin cambio; el más alto de las 17 políticas entrenadas en el leaderboard del 23 de diciembre de 2026 (dos agentes de código LLM quedan por encima) | plain |
-| LIBERO, 2.000 episodios | 96,2 % | plain |
-| LIBERO-Plus, 10.030 episodios | 89,9 % (redacción prevista) | plain |
-| LIBERO-Pro 2.0 test (dic. 2026) | 69,5 % global | plain + reglas en tiempo de ejecución no incluidas |
+| LIBERO-MAX (8.000 pares) | 68,9% tras el cambio; 83,0% sin cambio | Plain acting; 1.º de 17 políticas entrenadas en el leaderboard oficial (dos agentes de programación LLM puntúan más alto) |
+| LIBERO-Pro 2.0 test (diciembre de 2026) | 69,5% global | Plain acting + reglas en tiempo de ejecución no incluidas; 7.º de 26 en el leaderboard oficial; mejor política con menos de mil millones de parámetros |
+| LIBERO (2.000 episodios) | 96,2% | Plain acting |
+| LIBERO-Plus (10.030 episodios) | 89,9% | Redacción prevista (intended wording) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el conjunto de pesos ocupa 0,4 GB, por lo que la inferencia en float32 debería requerir del orden de 1-2 GB de VRAM (estimación a partir del tamaño del repo, no publicada por el autor).
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM sería suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna (p. ej. RTX 3060 o superior), aunque el autor no publica requisitos.
-- Opciones de despliegue: paquete Python `ncm_r01` (PyTorch) desde el repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0,4 GB, lo que sugiere que la política en precisión completa ocupa del orden de cientos de megabytes, pero no se publican cifras de VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño (63,9 M de parámetros en la política y 32,1 M en el lector de texto) es plausible que quepa en GPU de consumo, pero no hay datos publicados.
+- Opciones de despliegue: paquete Python `ncm_r01` sobre PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos detallados de modelos comparables en la información proporcionada. La model card menciona que NCM R0.1 es la política entrenada con mejor resultado en LIBERO-MAX entre 17 políticas del leaderboard del 23 de diciembre de 2026, por debajo de dos agentes de código LLM, pero no se listan nombres ni métricas de esas alternativas.
-
-| Modelo | Parámetros | Contexto | LIBERO | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NCM R0.1 | 63,98 M (política) + 32,1 M (lector de texto) + 863.559 (tokenizador) | No disponible | 96,2 % | Apache 2.0 | Pesos en Hugging Face, código en GitHub |
-| Otras políticas del leaderboard LIBERO-MAX (17 entrenadas) | No disponible | No disponible | Inferior a 68,9 % en LIBERO-MAX según la model card | No disponible | No disponible |
+No se han publicado comparativas detalladas con modelos concretos en la información disponible. El autor indica posiciones relativas en leaderboards: 1.º de 17 políticas entrenadas en LIBERO-MAX y 7.º de 26 en LIBERO-Pro 2.0, siendo la mejor política con menos de mil millones de parámetros. No se dispone de datos de parámetros, contexto ni licencia de las políticas comparadas.
 
 ## Limitaciones y advertencias
 
-- Entrenado específicamente para tareas de manipulación de LIBERO; no es un modelo de propósito general ni un LLM.
-- El código y los datos de entrenamiento no se han publicado, lo que limita la reproducibilidad del entrenamiento.
-- Los resultados de benchmarks son ejecuciones propias del autor y no entradas oficiales de leaderboard.
-- El resultado en LIBERO-Pro 2.0 (69,5 %) se obtuvo con reglas en tiempo de ejecución no incluidas en los pesos, por lo que no es directamente comparable con el modo `plain`.
-- Las imágenes deben preprocesarse exactamente como en las demostraciones de LIBERO (uint8, rotadas 180 grados); no se documentan otros formatos.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de las tareas de LIBERO.
-- No se especifican requisitos de hardware ni latencias; las estimaciones de VRAM son aproximadas.
-- Licencia Apache 2.0 para pesos y código, con archivos LICENSE y NOTICE; el paper está bajo CC BY 4.0.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero el modelo puede generar planes de acción incorrectos ante escenas fuera de distribución; el deterioro observado en LIBERO-MAX (83,0% sin cambio frente a 68,9% tras el cambio) indica sensibilidad a modificaciones del entorno.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles; el condicionamiento textual se apoya en las 40 instrucciones de LIBERO y en el lector de texto compacto, por lo que el alcance lingüístico es limitado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y conservación de avisos (LICENSE y NOTICE); el paper se distribuye bajo CC BY 4.0.
+- Caveats para producción: el código y los datos de entrenamiento no se han publicado; las imágenes deben ser uint8 (H, W, 3) rotadas 180 grados como en las demostraciones de LIBERO; los resultados de LIBERO-Pro 2.0 no incluyen las reglas en tiempo de ejecución; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/maqia/NCM-R0.1-release
-- Paper (Zenodo): https://doi.org/10.5281/zenodo.25577921
-- Repositorio de código: https://github.com/maqiaai-lab/NCM-R0.1
+- Paper (Zenodo, DOI): https://doi.org/10.5281/zenodo.25577921
+- Código (GitHub): https://github.com/maqiaai-lab/NCM-R0.1
 - Página del modelo: https://maqia.ai/research/ncm-r0-1/
+- LIBERO-MAX: https://liberomax.github.io/
+- LIBERO-Pro 2.0: https://racingemperor.github.io/LIBERO-Pro2.0/

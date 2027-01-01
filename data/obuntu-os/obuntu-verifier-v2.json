@@ -5,7 +5,7 @@
   "author": "obuntu-os",
   "url": "https://huggingface.co/obuntu-os/obuntu-verifier-v2",
   "created_at": "2026-12-25T00:16:27.000Z",
-  "updated_at": "2026-12-25T00:16:30.000Z",
+  "updated_at": "2026-12-31T19:19:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,7 +15,7 @@
   ],
   "tags": [
     "custom",
-    "obuntu",
+    "osmund",
     "computer-use",
     "desktop-agent",
     "verifier",
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "osmund-os/obuntu-verifier-v2",
+  "renamed_at": "2027-01-01T13:57:46.287Z",
   "benchmarks": [],
   "sources": []
 }

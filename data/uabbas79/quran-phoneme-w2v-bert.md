@@ -2,95 +2,101 @@
 
 ## Resumen
 
-`uabbas79/quran-phoneme-w2v-bert` es un modelo de reconocimiento automático del habla especializado en recitación del Corán (lectura Hafs 'an 'Asim) desarrollado por el usuario uabbas79. Se trata de un fine-tuning de `facebook/w2v-bert-2.0` con arquitectura `Wav2Vec2BertForCTC` (606 M de parámetros) que transcribe la recitación a una secuencia de 43 símbolos fonéticos, incluyendo vocales cortas, longitud vocálica y sukun, sin necesidad de conocer previamente la aleya.
+El modelo `uabbas79/quran-phoneme-w2v-bert` es un sistema de reconocimiento de fonemas para recitación coránica (Hafs 'an 'Asim) basado en `Wav2Vec2BertForCTC`, un ajuste fino de `facebook/w2v-bert-2.0` con 606 millones de parámetros. Escucha audio de recitación (entrada de 16 kHz mono) y transcribe los fonemas pronunciados —incluidas vocales cortas, longitud vocálica y sukun— sin necesidad de recibir la aleya como entrada, generando un fotograma de salida cada 40 ms.
 
-Su relevancia radica en que no se limita a transcribir: detecta palabras recitadas de forma distinta a cualquiera de las lecturas legales (errores de tajweed), ya sea proporcionando la aleya o localizándola a partir del propio audio. El proyecto ha evolucionado mediante cabezales auxiliares (mid-layer head, second head, branch head) y comprobaciones opcionales de longitud de madd y ghunna, manteniendo un PER de test del 0,54 % y una tasa de recitaciones correctas marcadas erróneamente del 1,24 % (umbral 0,3).
+El autor mantiene un ritmo de versionado muy activo (v4.10 en enero de 2027) con cabezas auxiliares y comprobaciones opcionales para taywid: verificación de longitud de madd, de ghunna, una rama de segunda opinión para errores de pronunciación, y una puntuación GOP por sustitución. La versión actual alcanza un 0,54 % de tasa de error de fonemas (PER) en el conjunto de prueba y solo marca erróneamente un 1,24 % de recitaciones correctas con umbral de 0,3.
+
+Es relevante porque combina un modelo base robusto multilingüe con un vocabulario de 43 fonemas propietario del dominio islámico, permitiendo detectar errores de recitación en tiempo real o de forma asíncrona, con especial utilidad para aplicaciones educativas y de corrección automática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2BertForCTC (transformer con CTC) |
-| Parametros totales | 605.722.475 (606 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio a 16 kHz mono; un frame de salida cada 40 ms) |
+| Arquitectura | Wav2Vec2BertForCTC (wav2vec2-bert, transformer CTC) |
+| Parametros totales | 605.722.475 (~606 M) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (ventana de audio de 40 ms por fotograma; longitud máxima no especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (recitacion coranica, Hafs 'an 'Asim) |
+| Idiomas soportados | Arabic (ar) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Modelo base | facebook/w2v-bert-2.0 |
+| Tasa de frames | 1 fotograma cada 40 ms |
+| Vocabulario de salida | 43 fonemas (blank = `[PAD]` = 0) |
+| Muestreo de audio | 16 kHz mono |
+| Componentes adicionales | add_h1c/, add_h2p/ (v4.3), mid_head/ (6,3 M), rvc_head/ (6,3 M), reloc_head.json, branch_head/ (315 M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/w2v-bert-2.0` y se ajusta con una cabeza CTC (`Wav2Vec2BertForCTC`) para predecir 43 símbolos fonéticos definidos en el vocabulario de `obadx/muaalem-model-v3_2` (`vocab.json`, con blank = `[PAD]` = 0). La entrada es audio mono a 16 kHz y la salida emite un frame cada 40 ms. Las vocales largas se representan como letra madd repetida (por ejemplo `َاا`).
+El modelo se basa en `Wav2Vec2BertForCTC`, una arquitectura wav2vec2-bert con head de tipo CTC, ajustada a partir de `facebook/w2v-bert-2.0`. La cabeza de salida emite los 43 símbolos fonéticos de `obadx/muaalem-model-v3_2` (definidos en `vocab.json`), donde las vocales largas se representan como letras madd repetidas (por ejemplo `َاا`). El modelo procesa audio a 16 kHz y genera un fotograma de salida cada 40 ms, lo que equivale a una tasa de 25 Hz para la secuencia de fonemas.
 
-El entrenamiento utiliza los datasets `obadx/muaalem-annotated-v3`, `tarteel-ai/tlog` y `fawazahmed0/quran-audio`. Sobre el modelo principal se añaden componentes auxiliares: `add_h1c/` y `add_h2p/` (fine-tunes para flags de vocal y longitud), `mid_head/` (6,3 M parámetros sobre capas intermedias), `rvc_head/` (6,3 M parámetros para distinguir errores reales de habla correcta), `reloc_head.json` (modelo logístico de 10 características para reubicar flags) y `branch_head/` (315 M parámetros, copia ajustada de las capas 13 a 24 del encoder). Las comprobaciones opcionales `--madd` y `--ghunna` no añaden pesos nuevos y se calculan a partir de la propia salida del modelo; desde v4.9.1 el umbral de ghunna depende del tipo de grabación (estudio o teléfono), seleccionado por un router lineal de 21 características espectrales.
+Sobre el modelo principal se han añadido componentes modulares: dos fine-tunes adicionales (`add_h1c/` y `add_h2p/`) para indicadores de vocal y longitud, una cabeza intermedia `mid_head/` (6,3 M) que confirma vocales o longitud vocálica cuando ninguna otra comprobación lo hace, una segunda cabeza `rvc_head/` (6,3 M) que distingue errores reales de errores plantados, un modelo logístico `reloc_head.json` (10 características) que reubica indicadores, y una rama de segunda opinión `branch_head/` (315 M) que reutiliza las capas superiores (13 a 24) del encoder principal. El entrenamiento se realizó sobre datos de los datasets `obadx/muaalem-annotated-v3`, `tarteel-ai/tlog` y `fawazahmed0/quran-audio`; no se detallan el número de tokens ni la composición exacta de los datos, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción fonética de recitación coránica con vocales cortas, longitud vocálica y sukun.
-- Detección de errores de tajweed comparando la recitación con las lecturas legales, con o sin aleya conocida.
-- Localización automática de la aleya a partir del audio recitado (desde v4.3.2).
-- Cabezales auxiliares para confirmar flags de vocal/longitud (`mid_head`), distinguir errores reales (`rvc_head`), reubicar flags (`reloc_head`) y una rama de segunda opinión (`branch_head`).
-- Comprobación opcional de longitud de madd (`--madd`) y de ghunna en noon y meem mushaddad (`--ghunna`).
-- Salida CTC con blank `[PAD]` y vocabulario de 43 fonemas.
-- No dispone de tool calling, capacidades de agente ni multimodalidad más allá del audio de entrada.
+- Reconocimiento de fonemas en recitación coránica con las 43 unidades del vocabulario muaalem.
+- Transcripción de audio sin necesidad de proporcionar la aleya (desde v4.3.2 localiza la aleya por sí mismo).
+- Detección de palabras recitadas de forma distinta a cualquier lectura legal conocida (lecturas Hafs 'an 'Asim).
+- Verificación opcional de longitud de vocales largas (`--madd`) y de ghunna en noon y meem con shadda (`--ghunna`).
+- Puntuación GOP por sustitución (`--subgop`) para evaluar la calidad de pronunciación por palabra.
+- Modo de benchmark con manifiesto (`--manifest`) que utiliza los modelos adicionales para las banderas de vocal y longitud.
+- Uso como modelo CTC compatible con la librería `transformers` y endpoints_compatible.
 
 ## Casos de uso
 
-- Corrección de recitación en aplicaciones de aprendizaje: el modelo transcribe la recitación del usuario y señala las palabras recitadas de forma distinta a las lecturas legales, permitiendo feedback inmediato sobre tajweed.
-- Verificación automática en plataformas de audio coránico: dado un archivo de audio, el modelo localiza la aleya y comprueba si la recitación se ajusta a las lecturas legales antes de publicarla.
-- Evaluación de calidad de grabaciones: la comprobación de madd y ghunna permite auditar si las vocales largas se mantienen 2 tiempos frente a 4 o más, y si la ghunna está presente en noon y meem mushaddad.
-- Herramientas de alineación fonética: la salida CTC con frames cada 40 ms sirve para alinear texto y audio en corpus de recitación.
-- Investigación en reconocimiento fonético del árabe: el modelo y sus cabezales auxiliares ofrecen una base para estudiar errores de pronunciación en un dominio acotado.
-- Sistemas de búsqueda por audio en archivos coránicos: la localización automática de la aleya permite indexar grabaciones sin metadatos de texto.
-- Control de calidad en pipelines de transcripción: el PER de test del 0,54 % y la tasa de falsos flags del 1,24 % lo hacen adecuado como filtro previo en producción con revisión humana.
+- Corrección de recitación en aplicaciones móviles: el modelo transcribe los fonemas del audio del alumno en tiempo real y marca las palabras recitadas de forma incorrecta frente a cualquier lectura legal, lo que permite dar retroalimentación inmediata sin procesar la aleya aparte.
+- Detección de errores de taywid en plataformas de memorización del Corán: las comprobaciones `--madd` y `--ghunna` añaden veredictos sobre longitud de vocales largas y sobre ghunna, útiles para evaluar el cumplimiento de las reglas de taywid en centros de enseñanza.
+- Evaluación automatizada de jueces de recitación: con `--subgop`, el modelo penaliza sustituciones de consonantes confusas, cambios vocálicos o fonemas omitidos, y suele funcionar mejor en aprendices nativos o arabófonos.
+- Generación de corpus fonemáticos anotados: el modelo puede etiquetar audios sin alineación previa, sirviendo para enriquecer datasets de recitación con transcripción fonética detallada.
+- Control de calidad en producción de audio coránico: en flujos de grabación y edición de recitaciones, el modelo verifica automáticamente que cada versículo cumpla la lectura Hafs 'an 'Asim antes de su publicación.
+- Investigación en procesamiento de voz árabe: su vocabulario de 43 fonemas y su arquitectura wav2vec2-bert sirven de base para estudios de reconocimiento fonético en árabe clásico y dialectal.
+- Asistentes de memorización multi-turno: la capacidad de localizar la aleya a partir del audio permite integrar el modelo en sistemas conversacionales que preguntan la aleya, la escuchan y responden con correcciones puntuales.
 
 ## Benchmarks y rendimiento
 
-| Version | Cambio principal | Test PER | Recitaciones marcadas erroneamente (umbral 0,3) |
-|---|---|---|---|
-| v4.9.1 | Umbral de ghunna segun tipo de grabacion | 0,54 % | 1,24 % |
-| v4.9 | Comprobacion opcional de ghunna | 0,54 % | 1,24 % |
-| v4.8 | Comprobacion opcional de madd | 0,54 % | 1,24 % |
-| v4.7 | Rama de segunda opinion (`branch_head`) | 0,54 % | 1,24 % |
-| v4.6 | Reubicacion de flags (`reloc_head`) | 0,54 % | 1,24 % |
-| v4.5 | Segundo cabezal de respaldo (`rvc_head`) | 0,54 % | 1,24 % |
-| v4.4 | Cabezal de capas intermedias (`mid_head`) | 0,54 % | 1,24 % |
+| Metrica | Valor |
+|---|---|
+| Test PER | 0,54 % |
+| Recitaciones marcadas erróneamente (umbral 0,3) | 1,24 % |
+| Tasa de error de fonemas | 0,54 % |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo no es de propósito general. Los datos de la tabla corresponden a métricas internas del autor para la versión v4.10.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 606 M de parametros en fp32 serian aproximadamente 2,4 GB de pesos, y en fp16/bf16 alrededor de 1,2 GB, mas overhead de activaciones.
-- GPU recomendadas: no especificadas en la informacion disponible; el modelo menciona ejecucion en GPU cuando esta disponible para el scoring del segundo cabezal.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas con 4 GB o mas de VRAM, aunque el dato no esta confirmado en la model card.
-- Opciones de despliegue: libreria `transformers` (pipeline `automatic-speech-recognition`), con `inference.py` propio para las comprobaciones de tajweed. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en detalle. Con 606 M de parámetros, la cuantización en fp16 requeriría aproximadamente 1,2 GB de pesos; la cuantización en 8 bits, unos 606 MB; en 4 bits, unos 303 MB. No se detallan tipos de cuantización soportados.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer con al menos 4 GB de VRAM debería poder ejecutar el modelo en fp16.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4070 o superiores, aunque el autor no lo documenta.
+- Opciones de despliegue: al ser un modelo `transformers` con safetensors, es compatible con `transformers`, vLLM (con adaptadores CTC) y pipelines de Hugging Face; no se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. El modelo emite un fotograma cada 40 ms, lo que fija la resolución temporal de la salida; no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| uabbas79/quran-phoneme-w2v-bert | 606 M | no disponible | Transcripcion fonetica y deteccion de errores de tajweed | MIT | Hugging Face |
-| obadx/muaalem-model-v3_2 | no disponible | no disponible | Modelo fonetico de referencia (define el vocabulario de 43 simbolos) | no disponible | Hugging Face |
-| facebook/w2v-bert-2.0 | no disponible en la informacion | no disponible | ASR multilingue general (modelo base) | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Rol |
+|---|---|---|---|---|
+| uabbas79/quran-phoneme-w2v-bert | 606 M | no disponible | MIT | Reconocimiento fonemico coranico con taywid |
+| facebook/w2v-bert-2.0 | no disponible | no disponible | no disponible | Modelo base multilingue wav2vec2-bert |
+| obadx/muaalem-model-v3_2 | no disponible | no disponible | no disponible | Referencia del vocabulario de 43 fonemas |
+| tarteel-ai/tlog (dataset) | no aplica | no aplica | no disponible | Dataset de alineacion y transcripcion |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento de los alternativos en la informacion proporcionada.
+No se dispone de modelos comparables de la misma tarea con datos públicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: solo recitacion coranica en la lectura Hafs 'an 'Asim; no es un ASR general ni soporta otros dialectos o idiomas.
-- El rendimiento de las comprobaciones de ghunna depende del tipo de grabacion (estudio o telefono); el umbral se selecciona automaticamente y puede no ser optimo en condiciones acusticas no previstas.
-- Riesgo de flags erroneos: la tasa de recitaciones correctas marcadas erroneamente es del 1,24 % con umbral 0,3, por lo que en produccion conviene revision humana.
-- Los cabezales auxiliares (`mid_head`, `rvc_head`, `branch_head`, `reloc_head`) anaden complejidad al pipeline y deben activarse o desactivarse segun el caso (`--no_branch`, `--no_reloc`, `--no_rvc`, `--no_mid`).
-- La licencia MIT permite uso comercial, pero no se detallan condiciones adicionales sobre los datasets de entrenamiento.
-- No se proporcionan datos de sesgos, cuantizacion ni latencia, lo que limita la planificacion de despliegue.
+- Solo cubre la lectura Hafs 'an 'Asim; otras lecturas legales del Coran no estan soportadas.
+- El idioma es exclusivamente arabe; el modelo no transcribe audio en otros idiomas.
+- Riesgo de alucinacion y de falsos positivos en idiomas o acentos no representados en el entrenamiento; el autor reporta un 1,24 % de recitaciones correctas marcadas erroneamente con umbral 0,3.
+- La puntuacion `--subgop` es mas fuerte en aprendices nativos o arabofonos y mas debil en habla de no nativos; el autor advierte de esta asimetria.
+- Las comprobaciones `--madd`, `--ghunna` y `--subgop` estan desactivadas por defecto y modifican la salida; hay que activarlas explicitamente.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (obadx/muaalem-annotated-v3, tarteel-ai/tlog, fawazahmed0/quran-audio) que no se detallan en la ficha.
+- No se documentan sesgos especificos, ni restricciones de contexto maximo, ni el comportamiento en audio de baja calidad; la version v4.9.1 introduce un enrutador por tipo de grabacion (estudio, telefono, telefono filtrado) para el umbral de ghunna.
+- En produccion, las versiones cambian con frecuencia (v4.10 en enero de 2027); conviene fijar una version concreta de pesos para reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/uabbas79/quran-phoneme-w2v-bert
+- Hugging Face: https://huggingface.co/uabbas79/quran-phoneme-w2v-bert
 - Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
-- Vocabulario de referencia: https://huggingface.co/obadx/muaalem-model-v3_2
+- Modelo de vocabulario fonetico: https://huggingface.co/obadx/muaalem-model-v3_2
 - Dataset: https://huggingface.co/datasets/obadx/muaalem-annotated-v3
 - Dataset: https://huggingface.co/datasets/tarteel-ai/tlog
 - Dataset: https://huggingface.co/datasets/fawazahmed0/quran-audio

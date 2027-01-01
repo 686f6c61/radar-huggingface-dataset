@@ -5,7 +5,7 @@
   "author": "precisit",
   "url": "https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-2.88bpw",
   "created_at": "2026-12-25T13:19:15.000Z",
-  "updated_at": "2026-12-27T00:19:15.000Z",
+  "updated_at": "2026-12-31T19:55:40.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 261,
+  "downloads_30d": 293,
   "trending_score": 0,
   "parameters": 84246166277,
   "parameters_human": "84.25B",

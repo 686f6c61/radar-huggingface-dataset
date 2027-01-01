@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-Faithful-GGUF es la distribucion en formato GGUF de `abacusai/Llama-3.3-70B-Instruct-Faithful`, un modelo derivado de `meta-llama/Llama-3.3-70B-Instruct` (70.553.706.560 parametros) al que Abacus.AI ha fusionado en sus pesos un DIAL (Dynamic Inference-Time Activation Levels). Un DIAL es un fichero pequeno de niveles de activacion que modifica el comportamiento del modelo sin necesidad de fine-tune, adaptador ni prompt de sistema, orientado en este caso a reducir la tasa de alucinacion manteniendo capacidad de tool calling.
+Smaug-Llama-3.3-70B-Instruct-Faithful-GGUF es la version cuantizada en formato GGUF del modelo abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful, publicado por Abacus.AI. Se trata de una adaptacion de meta-llama/Llama-3.3-70B-Instruct a la que se ha fusionado en los pesos un DIAL (Dynamic Inference-Time Activation Levels), un fichero de niveles de activacion que modifica el comportamiento del modelo sin necesidad de fine-tuning, adaptadores ni system prompt.
 
-El dato destacado que publica el autor es la reduccion de la tasa de alucinacion medida con HHEM sobre el conjunto publico de Vectara: de 2,49 % a 0,50 %. Segun la model card, esas cifras se obtuvieron sobre los pesos bf16 del repositorio principal y con decodificacion greedy, no sobre los ficheros GGUF.
+El objetivo principal del modelo es reducir la tasa de alucinacion: segun la model card, la tasa de alucinacion medida con HHEM sobre el conjunto publico de Vectara pasa del 2,49 % al 0,50 %. El repositorio ofrece cinco niveles de cuantizacion (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0) junto con una importance matrix, pensados para ejecutarse en llama.cpp, Ollama y LM Studio.
 
-Esta publicacion empaqueta el modelo en cuantizaciones para llama.cpp, Ollama y LM Studio (de IQ4_XS a Q8_0, mas la matriz de importancia usada para construirlas). Es relevante para quien quiera desplegar un modelo de 70 B con menor tendencia a fabricar informacion en inferencia local o en servidores propios.
+El modelo tiene 70.553.706.560 parametros en los metadatos del Hub, es de tipo denso, solo texto, y su repo ocupa 263,3 GB repartidos entre los distintos ficheros GGUF. Es relevante ahora porque demuestra un mecanismo de control de comportamiento a nivel de pesos (DIAL) aplicable sobre un modelo de 70B ya existente y distribuible en cuantizaciones de consumo como IQ4_XS (37,90 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla mas en la informacion disponible) |
+| Arquitectura | Transformer (Llama 3.3 70B denso) con DIAL fusionado en los pesos |
 | Parametros totales | 70.553.706.560 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (contexto usado en las mediciones de memoria de la model card) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (los comandos de ejemplo usan `-c 32768` y la tabla de memoria se calcula a 32K) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (mas fichero `imatrix.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | llama3.3 |
-| Formato de pesos | GGUF (construido con llama.cpp b12969 e importance matrix) |
-
-Ficheros publicados:
-
-| Fichero | Cuantizacion | Tamano | Memoria GPU a 32K de contexto |
-|---|---|---|---|
-| `Llama-3.3-70B-Instruct-Faithful-IQ4_XS.gguf` | IQ4_XS | 37,90 GB | 46,8 GiB |
-| `Llama-3.3-70B-Instruct-Faithful-Q4_K_M.gguf` | Q4_K_M | 42,52 GB | 51,0 GiB |
-| `Llama-3.3-70B-Instruct-Faithful-Q5_K_M.gguf` | Q5_K_M | 49,95 GB | 57,8 GiB |
-| `Llama-3.3-70B-Instruct-Faithful-Q6_K.gguf` | Q6_K | 57,89 GB | 65,1 GiB |
-| `Llama-3.3-70B-Instruct-Faithful-Q8_0.gguf` | Q8_0 | 74,98 GB | 80,8 GiB |
-| `imatrix.gguf` | importance matrix | 0,05 GB | - |
-
-Tamano total del repositorio: 263,3 GB.
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que estos GGUF derivan de `meta-llama/Llama-3.3-70B-Instruct`, al que se ha fusionado un DIAL (Dynamic Inference-Time Activation Levels) generado por Abacus.AI. La model card describe el DIAL como un fichero pequeno de niveles de activacion que altera el comportamiento del modelo sin fine-tune, sin adaptador y sin prompt de sistema. En esta variante concreta, ese ajuste de activaciones busca reducir la alucinacion, y el modelo base recibe el nombre de "Faithful" por ese motivo.
+El modelo base es meta-llama/Llama-3.3-70B-Instruct, un transformer denso de 70B de parametros. Sobre el se ha aplicado la tecnica DIAL (Dynamic Inference-Time Activation Levels) de Abacus.AI: un fichero de niveles de activacion que se fusiona en los pesos y cambia el comportamiento del modelo sin fine-tune, sin adapter y sin system prompt. El resultado es el modelo abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful, que despues se ha cuantizado a GGUF.
 
-No se detallan en la informacion proporcionada los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones de arquitectura mas alla de la fusion del DIAL. Si se explicita el proceso de cuantizacion: los ficheros se construyeron con llama.cpp b12969 a partir de los pesos bf16 del repositorio principal, utilizando una importance matrix que se incluye en el propio repositorio como `imatrix.gguf`. Todos los ficheros fueron cargados en `llama-server` y se comprobo que respondian a peticiones de chat y a una llamada a herramienta. No se publica un GGUF del `meta-llama/Llama-3.3-70B-Instruct` sin modificar porque su repositorio esta restringido.
+Los ficheros GGUF se construyeron con llama.cpp b12969 a partir de los pesos bf16 del repositorio principal, utilizando una importance matrix (`imatrix.gguf`, incluida en el repo) para la cuantizacion. La model card indica que el modelo es solo texto y que los numeros de la portada (HHEM 2,49 % → 0,50 %) se midieron sobre los pesos bf16 del repositorio principal, no sobre los ficheros GGUF, y con decodificacion greedy. No se especifican en la informacion disponible datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) ni detalles adicionales de la arquitectura interna del Llama 3.3 70B.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (etiqueta `conversational`).
-- Soporte de tool calling / function calling: el autor indica explicitamente que se probo una llamada a herramienta con cada fichero.
-- Reduccion de alucinacion: el ajuste DIAL busca descorrer el comportamiento del modelo hacia respuestas mas fieles a la informacion disponible (mejora declarada en HHEM de 2,49 % a 0,50 % en los pesos bf16 del modelo principal).
-- Modo texto unicamente: la model card indica que el modelo es "text only", sin capacidad de vision ni proyector.
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- No se especifican capacidades de razonamiento extendido, matematicas, codigo o multilingues en la informacion proporcionada, mas alla de lo que hereda de Llama-3.3-70B-Instruct.
+- Generacion de texto conversacional (pipeline: text-generation, tag: conversational).
+- Modo instruct: el nombre indica `Instruct`, orientado a seguir instrucciones.
+- Reduccion de alucinacion mediante DIAL, segun la metrica HHEM sobre Vectara (2,49 % → 0,50 % en los pesos bf16).
+- Soporte de tool calling: la model card indica que cada fichero GGUF fue probado con "chat and a tool call".
+- Compatible con plantillas de chat Jinja (`--jinja` en llama-server).
+- Solo texto: la model card declara explicitamente que el modelo es text only.
+- Capacidades multilingues: no disponible.
+- No se menciona modo de razonamiento ni etiquetas think en la informacion proporcionada.
 
 ## Casos de uso
 
-- Respuestas RAG con baja tasa de alucinacion: al fusionar un DIAL orientado a fidelidad, el modelo es adecuado para sistemas de preguntas y respuestas sobre documentacion propia donde inventar datos es costoso; se serviria via llama-server u Ollama con contexto de 32K.
-- Atencion al cliente automatizada: conversaciones multi-turno con ventanas de hasta 32.768 tokens y soporte de tool calling para consultar sistemas internos (pedidos, incidencias) con menor riesgo de respuestas fabricadas.
-- Agentes con herramientas en local: la model card confirma que los GGUF responden a llamadas a herramienta, por lo que se puede integrar como motor de agente en entornos sin salida a APIs de terceros (por ejemplo, con Ollama y `--jinja` en llama-server).
-- Resumenes y extraccion de datos de documentos largos: el contexto de 32.768 tokens y el sesgo hacia la fidelidad reducen el riesgo de datos inventados en tareas de extraccion estructurada.
-- Despliegue en servidores con varias GPU: las cuantizaciones Q4_K_M (51,0 GiB a 32K) o Q5_K_M (57,8 GiB a 32K) permiten servir el modelo en un nodo con dos GPU de 48 GB o una de 80 GB y contexto completo.
-- Evaluacion comparativa de fidelidad: util como referencia para medir el efecto de la fusion DIAL frente al modelo original en las mismas condiciones (decodificacion greedy, mismo prompt), aunque conviene saber que las cifras publicadas corresponden al bf16 y no a los GGUF.
-- Pruebas de regresion de cuantizacion: los cinco niveles publicados y la importance matrix permiten comparar el mismo modelo con distintas cuantizaciones en un pipeline interno.
+- Generacion aumentada por recuperacion (RAG) con control de alucinacion: el motivo de ser del modelo es reducir la tasa de alucinacion (HHEM 0,50 % frente a 2,49 % del base), lo que encaja en pipelines de preguntas sobre documentacion donde las respuestas deben ceñirse a las fuentes recuperadas.
+- Asistente interno de texto con contexto largo: los comandos de ejemplo configuran 32.768 tokens de contexto (`-c 32768`), adecuado para conversaciones multi-turno o resumenes sobre documentos extensos en despliegues locales con llama.cpp u Ollama.
+- Agentes con uso de herramientas: la model card confirma soporte de tool calling probado en cada fichero GGUF; se puede usar como ejecutor en flujos de function calling en llama-server.
+- Despliegue en servidor on-premise: la licencia llama3.3 permite uso comercial con las condiciones del propietario; los GGUF de 37,90 GB (IQ4_XS) y 42,52 GB (Q4_K_M) permiten ejecutar un 70B en GPUs de 48 GB o 80 GB sin necesitar bf16 completo.
+- Prototipado en LM Studio y Ollama: la model card indica compatibilidad con esta clase de entornos; `ollama run hf.co/abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful-GGUF:Q4_K_M` permite pruebas rapidas.
+- Servicio de generacion determinista: la decodificacion greedy (`--temp 0`) es la configuracion con la que se reportaron los resultados; util en tareas reproducibles de extraccion o clasificacion de texto.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento publicado en la informacion disponible es la tasa de alucinacion HHEM sobre el conjunto publico de Vectara, medida sobre los pesos bf16 del repositorio principal y con decodificacion greedy:
+| Metrica | Smaug-Llama-3.3-70B-Instruct-Faithful (base) |
+|---|---|
+| Tasa de alucinacion HHEM (Vectara, set publico) | 0,50 % frente a 2,49 % del Llama-3.3-70B-Instruct de partida |
 
-| Metrica | Antes (modelo original) | Despues (Llama-3.3-70B-Instruct-Faithful) |
-|---|---|---|
-| Tasa de alucinacion HHEM (Vectara, set publico) | 2,49 % | 0,50 % |
-
-El autor advierte que estas cifras no se midieron sobre los ficheros GGUF, que pueden comportarse ligeramente distinto por efecto de la cuantizacion. No se publican resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible.
+No se han publicado mas resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card tambien advierte que la metrica HHEM se midio sobre los pesos bf16 del repositorio principal, no sobre los ficheros GGUF, y con decodificacion greedy.
 
 ## Requisitos de hardware
 
-- Memoria GPU a 32.768 tokens de contexto con todas las capas en GPU y sin proyector, segun la model card: IQ4_XS 46,8 GiB; Q4_K_M 51,0 GiB; Q5_K_M 57,8 GiB; Q6_K 65,1 GiB; Q8_0 80,8 GiB.
-- GPU recomendadas: una A100 o H100 de 80 GB puede servir Q8_0 a 32K (80,8 GiB, muy ajustado) y con holgura Q4_K_M y Q5_K_M; dos GPU de 48 GB (por ejemplo A6000 o L40S) cubren Q4_K_M y Q5_K_M con reparto de capas.
-- GPU de consumo: ninguna tarjeta individual de consumo (24 GB) puede alojar los 70 B completos a 32K; la IQ4_XS necesita 46,8 GiB a 32K. En una RTX 4090 de 24 GB solo cabria con contextos mucho menores y descarga parcial a CPU, fuera de las cifras publicadas por el autor.
-- Opciones de despliegue: llama.cpp (`llama-server -hf abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF:Q4_K_M --jinja -c 32768 --temp 0`), Ollama (`ollama run hf.co/abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF:Q4_K_M`) y LM Studio, segun la model card. No se menciona soporte en la informacion para vLLM ni TGI con estos GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Recomendacion del autor: decodificacion greedy (`--temp 0`) para reproducir las cifras de fidelidad.
+Segun la tabla de la model card (un slot, contexto de 32.768 tokens, todas las capas en GPU, sin projector):
+
+- IQ4_XS: fichero 37,90 GB, 46,8 GiB de memoria de GPU.
+- Q4_K_M: fichero 42,52 GB, 51,0 GiB de memoria de GPU.
+- Q5_K_M: fichero 49,95 GB, 57,8 GiB de memoria de GPU.
+- Q6_K: fichero 57,89 GB, 65,1 GiB de memoria de GPU.
+- Q8_0: fichero 74,98 GB, 80,8 GiB de memoria de GPU.
+- `imatrix.gguf`: 0,05 GB, solo para la construccion de la cuantizacion.
+
+GPUs recomendadas segun esas cifras: para IQ4_XS y Q4_K_M, GPU de 48 GB (p. ej. A6000/L40S) o superior; para Q5_K_M y Q6_K, GPU de 64-80 GB; para Q8_0, H100/A100 de 80 GB con margen ajustado (80,8 GiB supera ligeramente los 80 GiB, por lo que hara falta offload parcial o mas memoria). En consumer GPU de 24 GB no cabe ninguna de las cuantizaciones publicadas con todas las capas en GPU; no hay GGUF por debajo de IQ4_XS (37,90 GB) en este repositorio.
+
+Opciones de despliegue indicadas en la model card: llama.cpp (`llama-server`, construido con b12969), Ollama y LM Studio. Endpoints compatibles: tag `endpoints_compatible`. No se reportan latencia ni throughput en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Nota |
 |---|---|---|---|---|---|
-| Llama-3.3-70B-Instruct-Faithful-GGUF (este) | 70,55 B | 32.768 (contexto usado en las mediciones) | Llama-3.3-70B con DIAL fusionado para reducir alucinacion, cuantizado | llama3.3 | Hugging Face, GGUF para llama.cpp/Ollama/LM Studio |
-| `meta-llama/Llama-3.3-70B-Instruct` | 70 B (no se detalla en esta ficha) | no disponible en la informacion | Modelo original de Meta, sin DIAL | llama3.3 | Repositorio restringido segun la model card |
-| `abacusai/Llama-3.3-70B-Instruct-Faithful` | 70,55 B | no disponible en la informacion | Version bf16 con DIAL fusionado, origen de estos GGUF | llama3.3 | Hugging Face |
+| Smaug-Llama-3.3-70B-Instruct-Faithful-GGUF | 70.553.706.560 | 32768 en los ejemplos; maximo no disponible | llama3.3 | GGUF, 5 cuantizaciones | DIAL fusionado, HHEM 0,50 % |
+| abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful (bf16) | 70.553.706.560 | no disponible | llama3.3 | pesos bf16 del repo principal | Mismo modelo sin cuantizar |
+| meta-llama/Llama-3.3-70B-Instruct | 70B (tamano no detallado) | no disponible | llama3.3 | Repo gated en Hugging Face | Base; HHEM 2,49 % segun la model card |
 
-No se han aportado datos de otros modelos comparables (por ejemplo, otras cuantizaciones comunitarias de Llama-3.3-70B) en la informacion disponible.
+No hay en la informacion proporcionada comparaciones con otros modelos de 70B (Qwen, Mistral, etc.), por lo que se limita la comparativa al propio linaje del modelo.
 
 ## Limitaciones y advertencias
 
-- Las cifras de HHEM (2,49 % a 0,50 %) corresponden a los pesos bf16 del repositorio principal, no a los ficheros GGUF; el propio autor advierte que las cuantizaciones pueden comportarse ligeramente distinto.
-- Modelo solo texto: no tiene vision ni proyector.
-- No se especifican los idiomas soportados en la informacion disponible.
-- No se publican sesgos conocidos ni evaluaciones de seguridad en la model card proporcionada.
-- La licencia es `llama3.3` (Llama 3.3 Community License): conviene revisar `LICENSE` y `NOTICE` del repositorio principal antes de uso comercial, junto con las politicas de uso aceptable de Meta.
-- El DIAL modifica el comportamiento del modelo sin fine-tune; no hay informacion sobre posibles efectos secundarios en tareas distintas de la fidelidad (por ejemplo, creatividad o estilo).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
-- El tamano del repositorio (263,3 GB) y las necesidades de memoria (46,8 a 80,8 GiB a 32K) excluyen el despliegue en una unica GPU de consumo.
-- No se publica un GGUF del Llama-3.3-70B-Instruct original en este repositorio por estar restringido su acceso; las comparativas con el original requieren solicitar acceso a Meta.
+- Riesgo de alucinacion reducido pero no eliminado: la tasa reportada de HHEM es 0,50 %, no cero.
+- Los resultados de HHEM se midieron sobre los pesos bf16 y con decodificacion greedy; las cuantizaciones pueden comportarse de forma ligeramente distinta, tal como advierte la propia model card.
+- Solo texto: no procesa imagenes ni audio.
+- Idiomas no disponibles en la informacion proporcionada; el soporte multilingue no se detalla.
+- Licencia llama3.3: hay que revisar `LICENSE` y `NOTICE` del repositorio principal para las restricciones de uso comercial y las atribuciones exigidas.
+- No se publica un GGUF del Llama-3.3-70B-Instruct original en este repositorio porque su repo esta gated; si se necesita la base sin DIAL, hay que obtenerla de su pagina.
+- Tamano del repo: 263,3 GB; la descarga y el almacenamiento en disco requieren planificacion.
+- Los tags de cuantizacion (IQ4_XS) dependen de llama.cpp reciente; versiones antiguas pueden no soportar todos los ficheros.
+- No se dispone de datos de sesgos conocidos en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF
-- Modelo principal (bf16 con DIAL): https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful
-- Modelo original de Meta (repositorio restringido): https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Sitio de Abacus.AI: https://abacus.ai
+- Repo GGUF en Hugging Face: https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF
+- Modelo principal (bf16): https://huggingface.co/abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful
+- Blog de lanzamiento de DIAL: https://blog.abacus.ai/blog/2027/01/01/introducing-dial-dynamic-inference-time-activation-levels
+- Coleccion de modelos DIAL: https://huggingface.co/collections/abacusai/dial-6b353c2f974cf8ff5e4c7860
+- Abacus.AI: https://abacus.ai
+- Modelo base propietario: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct

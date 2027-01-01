@@ -2,69 +2,77 @@
 
 ## Resumen
 
-`ziig/announcements` es un repositorio de Hugging Face que no contiene un modelo entrenado, sino un anuncio textual del autor (ziig) sobre el retraso en la publicacion de una version futura de un proyecto llamado Aetherweave (v1.1). El repositorio esta etiquetado con licencia Apache 2.0 y region US, pero no incluye pesos, configuracion de arquitectura, tokenizador ni pipeline asociado.
+Aetherweave V1.1 es un modelo publicado en Hugging Face bajo el identificador `ziig/announcements` por el usuario ziig. La model card lo presenta como una versión "completa y en su mayoría exitosa", con un caveat explícito: en ocasiones no razona cuando debería, aunque el autor indica que se puede forzar ese comportamiento. No se documenta en la información disponible qué tipo de modelo es, su arquitectura, su tamaño ni su contexto.
 
-El texto del README explica que el autor esta reconstruyendo el proceso de entrenamiento y que, en lugar de entrenar sobre miles de millones de tokens, planea seleccionar ejemplos de alta calidad para mejorar la eficiencia. Tambien menciona intentos de optimizar la inferencia para GPU de gama baja y una fecha estimada de publicacion en torno a Ano Nuevo, sin compromiso firme.
+El repositorio tiene un perfil de actividad muy bajo: 0 descargas y 1 like, creado el 18 de diciembre de 2026 y actualizado el 31 de diciembre de 2026. La única metainformación técnica disponible es la licencia Apache 2.0. La referencia a que "a veces no piensa cuando debería" sugiere la existencia de un modo de razonamiento explícito (probablemente mediante etiquetas think), pero la model card no lo detalla.
 
-Por su naturaleza, este repositorio no es evaluable como modelo de IA: no hay parametros, contexto, benchmarks ni capacidades que analizar. La ficha se completa a continuacion con los datos disponibles y se indica explicitamente "no disponible" en todo lo que no consta.
+Por su relevancia práctica, se trata de un artefacto de publicación temprana o experimental, sin pipeline declarado ni idiomas especificados. Cualquier evaluación de producción requeriría inspeccionar directamente los archivos del repositorio, que no se han incluido en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no contiene pesos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo referenciado (Aetherweave). El README unicamente menciona que el autor esta reformulando el entrenamiento para priorizar la seleccion de ejemplos de alta calidad frente al entrenamiento sobre miles de millones de tokens, y que trabaja en optimizaciones para ejecucion en GPU de gama baja. No se detallan tipo de transformer, regimen MoE, datos de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas concretas.
+No se ha publicado información sobre la arquitectura del modelo en la model card disponible. La referencia del autor a que el modelo "a veces no piensa cuando debería" apunta a la existencia de un mecanismo de razonamiento controlable, probablemente mediante etiquetas think, pero no se especifica el mecanismo, el tipo de transformer ni si emplea técnicas como Mixture of Experts, atención lineal o decodificación especulativa.
+
+Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, filtrado), ni sobre si se aplicaron fases de ajuste como SFT, RLHF o DPO. Todo ello queda como no disponible.
 
 ## Capacidades
 
-No disponible. El repositorio no contiene un modelo desplegable y el README no enumera capacidades (generacion de texto, codigo, tool calling, agentes, multilingue, vision, modo de razonamiento, etc.).
+- Generación de texto: capacidad implícita en un modelo de lenguaje, aunque no documentada explícitamente.
+- Razonamiento controlable: el autor menciona que el modelo puede "pensar" cuando se le fuerza, lo que sugiere un modo de razonamiento activable mediante instrucciones o etiquetas think.
+- Consistencia del razonamiento: el propio autor advierte de que el modelo no siempre activa el modo de razonamiento cuando la tarea lo requiere.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
+- Capacidades especiales (visión, audio, thinking mode documentado): no disponibles salvo la referencia genérica al razonamiento.
 
 ## Casos de uso
 
-- Seguimiento de anuncios de un proyecto open source: el repositorio puede consultarse para conocer el estado y los plazos estimados de Aetherweave v1.1.
-- Comunicacion de hoja de ruta: el autor emplea el repositorio como canal publico para informar de retrasos y cambios de enfoque en el entrenamiento.
-- Referencia para diseno de datasets: la idea de sustituir volumen masivo de tokens por seleccion de ejemplos de alta calidad puede servir de punto de partida para discutir estrategias de curacion de datos.
-- Documentacion de decisiones tecnicas: el texto recoge motivaciones (coste del entrenamiento, limitaciones de hardware) utiles para otros desarrolladores con recursos similares.
-- Planificacion de pruebas de inferencia en hardware modesto: la mencion a optimizaciones para GPU de gama baja puede orientar a quien prepare entornos de evaluacion para la futura version.
-- Trazabilidad de versiones: el repositorio registra fechas de creacion (2026-12-18) y actualizacion (2026-12-21), lo que permite auditar la evolucion del anuncio.
-
-No se identifican casos de uso de inferencia porque no existe modelo publicado en este repositorio.
+- Evaluación experimental de modos de razonamiento: el modelo puede utilizarse para probar cómo se comporta un sistema que activa o desactiva el razonamiento mediante instrucciones explícitas, comparando respuestas con y sin la instrucción de "pensar".
+- Prototipado de asistentes conversacionales: al estar bajo Apache 2.0, puede integrarse en prototipos internos de chatbot sin restricciones de licencia comercial, siempre que se valide su calidad empíricamente.
+- Investigación sobre activación condicional del razonamiento: el caveat del autor lo convierte en un caso de estudio útil para medir la tasa de activación espontánea del modo de razonamiento en distintas tareas.
+- Generación de texto en pipelines de bajo riesgo: tareas de resumen, reformulación o borradores internos donde la ausencia ocasional de razonamiento no compromete el resultado.
+- Base para fine-tuning posterior: la licencia Apache 2.0 permite derivados y ajuste fino, por lo que puede servir como punto de partida para modelos especializados.
+- Benchmarking de robustez: útil para comparar el comportamiento de modelos con razonamiento explícito frente a modelos sin él, midiendo cuándo el modelo "piensa" y cuándo no.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
+- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el README solo indica que el autor intenta optimizar el modelo para su propia GPU de gama baja.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el formato de pesos no está documentado, por lo que no se puede confirmar compatibilidad con ninguna herramienta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo y no se identifican alternativas comparables dentro de la informacion proporcionada.
+No disponible. La información proporcionada no identifica la arquitectura, el tamaño ni la familia del modelo, por lo que no es posible establecer comparaciones con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador, configuracion ni pipeline; no es utilizable para inferencia.
-- El contenido es un anuncio informal con plazos estimados ("maybe, around New Year's") sin compromiso.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limitaciones de contexto porque no existe modelo evaluable.
-- La licencia Apache 2.0 figura en los metadatos, pero al no haber artefactos de modelo su aplicabilidad practica a un uso en produccion es irrelevante.
-- El nombre del repositorio (`announcements`) sugiere que su proposito es comunicativo y no tecnico; no debe tratarse como una model card completa.
-- Cualquier referencia a "Aetherweave" en este repositorio es prospectiva y no verificable con los datos disponibles.
+- El propio autor advierte de que el modelo no siempre activa el razonamiento cuando debería; es necesario forzarlo mediante instrucciones explícitas.
+- La model card no documenta arquitectura, tamaño, contexto ni datos de entrenamiento, lo que impide evaluar riesgos técnicos y de escalado.
+- No hay información sobre sesgos, filtrado de datos ni alineación; el riesgo de alucinación no puede acotarse.
+- El campo de idiomas está vacío: no se puede garantizar calidad multilingüe.
+- El repositorio tiene 0 descargas y 1 like, lo que indica ausencia de validación por parte de la comunidad.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución; no obstante, la falta de documentación técnica traslada al usuario toda la responsabilidad de validación en producción.
+- No se ha publicado pipeline ni formato de pesos, por lo que la integración en herramientas estándar requiere inspección manual del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ziig/announcements
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

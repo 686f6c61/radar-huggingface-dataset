@@ -2,112 +2,110 @@
 
 ## Resumen
 
-Hy4.1-flash-MLX-Mixed-4.71bpw es una cuantizacion de precision mixta en formato MLX del modelo multimodal tencent/Hy4.1-flash, publicada por el usuario precisit el 25 de diciembre de 2026. El modelo base es un MoE-MLA de 219.405.515.525 parametros con 42 capas, 512 expertos enrutados (16 activos mas 1 compartido), atencion dispersa DeepSeek en 12 capas, atencion de ventana deslizante en 30 capas, hyper-connections de 4 flujos, contexto de 1M tokens y cuatro tablas Engram de n-gramas que suman 63,36B de parametros.
+Hy4.1-flash-MLX-Mixed-4.71bpw es una cuantizacion mixta en formato MLX del modelo multimodal tencent/Hy4.1-flash, publicada por el usuario precisit y orientada a equipos Apple Silicon con 128 GB de memoria unificada. El checkpoint original es un modelo MoE-MLA de 219.4B parametros con 42 capas, 512 expertos enrutados (16 activos mas 1 compartido), atencion dispersa DeepSeek y cuatro tablas Engram de n-gramas que suman 63.36B parametros. Esta version reduce el peso en disco a 120.41 GiB (4.714 bits por parametro efectivos) manteniendo la torre de vision `vit.*` sin cuantizar en BF16.
 
-La cuantizacion emplea una asignacion de bits guiada por sensibilidad (SegKGB v2.5) con precision mixta afina y MXFP8, logrando un tamano efectivo de 4,714 bits por parametro y un payload de 120,41 GiB en 25 shards. Ademas, descarga las tablas Engram a SSD NVMe (36,88 GiB) mediante streaming automatico sin consumir RAM de GPU, de modo que el modelo completo cabe en 84,34 GiB de RAM activa de Metal en un Mac con 128 GB. El objetivo es permitir la inferencia local de un checkpoint multimodal de 219B en Apple Silicon, algo inviable con la version BF16 original.
+La propuesta de valor es la asignacion de precision guiada por sensibilidad (SegKGB v2.5) en lugar de una cuantizacion uniforme de 4 bits: el autor reporta 3.04x menos KLD medio a 16K en BF16 y 5.56x menos KL mediana frente a su control uniforme de 4 bits con huella identica. Ademas, las tablas Engram se descargan a SSD por NVMe en streaming automatico (36.88 GiB en disco, 0 GiB en GPU), lo que permite cargar el modelo completo en 84.34 GiB de RAM Metal activa.
 
-La relevancia actual reside en que demuestra que la cuantizacion sensible a capas conserva calidad en modelos MoE con tablas de memoria masivas: frente a un control uniforme de 4 bits con el mismo peso en disco, reduce el KLD medio a 16K en 3,04 veces y aumenta la coincidencia Top-1 con BF16 en 8,5 puntos porcentuales.
+Es relevante ahora porque demuestra que modelos MoE de mas de 200B parametros con contexto de 1M pueden ejecutarse en un solo Mac de 128 GB, combinando precision mixta granular, offload a SSD y una torre de vision intacta, algo que hasta hace poco requeria multiples aceleradores de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE-MLA: 42 capas, 512 expertos enrutados (16 activos + 1 compartido), 12 capas de atencion dispersa DeepSeek y 30 de ventana deslizante, hyper-connections de 4 flujos, 4 tablas Engram de n-gramas |
-| Parametros totales | 219.405.515.525 (219,4B) |
-| Parametros activos | 16 expertos enrutados + 1 compartido por token (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | 1M tokens (verificado hasta 128K en este checkpoint) |
-| Tipos de cuantizacion | Precision mixta: afina y MXFP8 con anchos 8@64, 8@32, 6@64, 5@64, 4@128, 3@128, 4@64, 3@64, mxfp8@32, 3@32 y 4@32; tablas Engram en 4@32 con streaming desde SSD; 4,714 bits por parametro efectivos |
-| Idiomas soportados | Ingles, chino y multilingue (segun la model card del autor) |
-| Licencia | tencent-hy-license (licencia "other", enlazada en LICENSE) |
-| Formato de pesos | Safetensors para MLX, 25 shards, 129.284.185.588 bytes (120,41 GiB) |
+| Arquitectura | MoE-MLA (transformer con atencion dispersa) de 42 capas: 512 expertos enrutados con 16 activos + 1 compartido; 12 capas de DeepSeek Sparse Attention + 30 capas de sliding-window attention; 4-stream hyper-connections; 4 tablas Engram de n-gramas |
+| Parametros totales | 219.4B (219,405,515,525 en el checkpoint completo); 156,044,899,589 cargados en RAM (lenguaje + vision); 63.36B en tablas Engram descargadas a SSD |
+| Parametros activos | 16 expertos enrutados + 1 compartido por token (el numero exacto de parametros activos no esta disponible) |
+| Longitud de contexto | 1M (tag 1m-context); verificado Needle PASS a 128K con pico de 105.84 GiB |
+| Tipos de cuantizacion | Mixta: affine y MXFP8 con grupos 8@64, 8@32, 6@64, 5@64, 4@128, 3@128, 4@64, 3@64, mxfp8@32, 4@32 y 3@32; tablas Engram en 4@32 uniforme; pesos criticos en BF16 (embed_tokens, lm_head, 36 proyecciones compressed_indexer, 41 routers MoE, 84 matrices hyper-connection, normas, buffers Engram, torre de vision completa) |
+| Idiomas soportados | Ingles, chino y multilingue (segun la model card; la lista de idiomas del repo figura como no disponible) |
+| Licencia | tencent-hy-license (licencia personalizada "other"; las condiciones de uso comercial no estan detalladas en la informacion disponible) |
+| Formato de pesos | safetensors (formato MLX), 25 shards; libreria mlx / mlx-vlm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4.1-flash es un transformer MoE de 42 capas con atencion MLA (Multi-head Latent Attention) y un patron hibrido de atencion: 12 capas usan atencion dispersa DeepSeek (con proyecciones compressed_indexer) y 30 capas usan atencion de ventana deslizante. Cada capa MoE enruta cada token a 16 expertos de un total de 512, mas un experto compartido. Las hyper-connections de 4 flujos (matrices hc_pre y hc_post) sustituyen a las conexiones residuales convencionales. Cuatro capas (1, 11, 21 y 31) incorporan tablas Engram de n-gramas con 63,36B de parametros en total, disenadas para residir en memoria externa. El checkpoint incluye ademas una torre de vision `vit.*` en BF16 sin cuantizar, lo que confirma su naturaleza multimodal (texto, imagen y video).
+El modelo base tencent/Hy4.1-flash es un MoE-MLA de 42 capas con 512 expertos enrutados, de los cuales se activan 16 mas un experto compartido por token. Combina 12 capas de DeepSeek Sparse Attention (con proyecciones `compressed_indexer` que se mantienen en BF16) y 30 capas de atencion de ventana deslizante. Ademas incorpora 4-stream hyper-connections (matrices `hc_pre`/`hc_post`, 84 en total) y cuatro tablas Engram de n-gramas, situadas en las capas 1, 11, 21 y 31, con 63.36B parametros en total y una conv1d y buffers de lookup asociados. El contexto nativo alcanza 1M tokens.
 
-La cuantizacion la realiza precisit mediante SegKGB v2.5, una calibracion de segundo orden KL-Fisher en BF16 completo con optimizacion minimax RDO en tres ejes (ingles, codigo y matematicas) y sin umbrales manuales. El reparto de bits sobre los 562 modulos del backbone es heterogeneo: 209 modulos en 8@64, 189 en 8@32, 56 en 6@64, 40 en 5@64, 26 en 4@128 y 19 en 3@128, entre otros. Se mantienen en BF16 embed_tokens y lm_head (708 MiB cada uno), los 36 compressed_indexer, los 41 routers MoE, las 84 matrices de hyper-connections, las normas, los buffers conv1d y lookup de Engram, y toda la torre de vision. La calibracion revelo que el 2,8% del modelo (3,22 GiB, sobre todo mla_attn con el 69,3% del error a 4 bits uniforme, moe_latent_proj con el 12,9% y shared_experts con el 5,3%) concentra el 88,2% del error total. Las tablas Engram se cuantizan de forma uniforme a 4@32 y se descargan automaticamente a SSD NVMe (36,88 GiB, 0 GiB de RAM de GPU) con gather verificado bit a bit (max_abs_diff = 0.0). No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+La cuantizacion de precisit se calibro con KL-Fisher de segundo orden sobre full BF16 (metodo SegKGB v2.5) con RDO minimax en tres ejes (EN, Code y Math), sin minimos manuales. Los datos revelaron una fuerte concentracion de sensibilidad: solo 3.22 GiB (2.8% del modelo) concentran la mayor parte de la sensibilidad. La mezcla resultante en los 562 modulos del backbone es `8@64` (209), `8@32` (189), `6@64` (56), `5@64` (40), `4@128` (26), `3@128` (19), `4@64` (16), `3@64` (3), `mxfp8@32` (2), `3@32` (1) y `4@32` (1). Las tablas Engram se cuantizan de forma uniforme en 4@32 y se transmiten desde NVMe SSD en tiempo de ejecucion con gather verificado bit-exacto (max_abs_diff = 0.0). No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instructiva en ingles, chino y otros idiomas.
-- Razonamiento de multiples pasos con modo de pensamiento (etiquetas think segun las etiquetas del modelo).
-- Generacion y analisis de codigo, con evaluacion en HumanEval+.
-- Razonamiento matematico de nivel avanzado (MATH-500 niveles 4 y 5) y cientifico (GPQA-Diamond).
-- Llamada a herramientas con esquema estricto (tool calling / function calling), 12/12 en las pruebas de esquema citadas.
-- Capacidades de agente y razonamiento multi-paso, apoyadas en tool calling y contexto largo.
-- Entrada multimodal: imagen y video ademas de texto, mediante el pipeline image-text-to-text y la torre de vision BF16.
-- Contexto largo de hasta 1M tokens, con prueba de aguja en pajar superada a 128K en este checkpoint.
-- Streaming de memoria Engram desde SSD NVMe sin ocupar RAM unificada de GPU.
+- Generacion de texto conversacional y modo instructivo.
+- Razonamiento explicito (tag `reasoning`), con evaluaciones de GPQA-Diamond y MATH-500 en la ficha del autor.
+- Generacion de codigo: HumanEval+ reportado en 92.7% (152/164).
+- Capacidades multimodales: entrada de imagen y video (image-text-to-text) mediante la torre de vision BF16 y el fork `mlx-vlm` (PRs 3061 y 3052), con 4/4 sondas de vision verificadas con pesos reales.
+- Tool calling y function calling: 12/12 en el benchmark de esquemas de tool-call.
+- Razonamiento multi-paso y soporte de agentes (tags `tool-calling`, `reasoning`).
+- Contexto largo de hasta 1M tokens, con prueba Needle PASS a 128K en texto.
+- Multilingue con foco en ingles y chino.
+- Memoria Engram de n-gramas con streaming automatico desde SSD.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con historiales de cientos de miles de tokens gracias a su ventana de hasta 1M tokens, manteniendo el contexto completo de la interaccion sin truncar.
-- Generacion de codigo en produccion: su soporte de tool calling con esquema estricto (12/12 en las pruebas del autor) permite integrarlo en pipelines de CI/CD y asistentes de IDE que consultan APIs o ejecutan herramientas.
-- Agentes autonomos de investigacion: el razonamiento multi-paso junto con tool calling y contexto largo permite descomponer tareas, llamar a busquedas o bases de datos y sintetizar resultados en una sola sesion.
-- Analisis de documentos e imagenes: la torre de vision BF16 permite extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en local.
-- Revision de codigo y analisis de repositorios: con 1M tokens de contexto puede ingerir repositorios completos o diffs extensos y emitir informes con razonamiento detallado.
-- Asistencia matematica y cientifica: los resultados en MATH-500 L4-5 (88,3%) y GPQA-Diamond (83,8%) lo hacen adecuado para tutoria avanzada o pre-filtrado de soluciones antes de revision humana.
-- Inferencia local privada en Mac: investigadores y desarrolladores con un Mac de 128 GB pueden ejecutar un modelo de 219B sin enviar datos a la nube, con ciencia de datos o documentos sensibles en local.
-- Procesamiento de video y subtitulado multimodal: el pipeline image-text-to-text admite video, util para resumen de grabaciones o generacion de descripciones en entornos sin GPU dedicada.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso gracias al contexto de 1M tokens, gestionando documentos de producto o contratos largos sin truncar.
+- Generacion de codigo en produccion: el 92.7% en HumanEval+ y el soporte de tool calling permiten integrarlo en revisiones de codigo o pipelines de CI/CD con llamadas a herramientas.
+- Asistente de analisis de documentos largos con imagenes: la torre de vision BF16 sin cuantizar permite razonar sobre capturas, diagramas o paginas escaneadas junto al texto completo del documento.
+- Agentes autonomos con herramientas: el 12/12 en esquemas de tool-call lo hace apto para orquestar APIs y flujos multi-paso en local, sin enviar datos a terceros.
+- Prototipado de investigacion en Mac de 128 GB: evaluar un MoE de 219B con precision mixta y comparar contra la referencia BF16 con el control uniforme 4-bit del mismo autor.
+- Analisis de video e imagen en local: el pipeline image-text-to-text con mlx-vlm permite tareas de descripcion, extraccion de informacion o control de calidad visual sin conexion.
+- Procesamiento offline de lotes de texto en equipos Apple para entornos con requisitos de privacidad, dado que todo el modelo corre en memoria local.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en precisit_eval_v3 con grader strict-v2, comparados con su control uniforme de 4 bits del mismo tamano en disco (120,41 GiB / 84,34 GiB de RAM activa):
+Resultados reportados por el autor en `precisit_eval_v3` (grader `strict-v2`) frente a su control uniforme de 4 bits con huella identica:
 
-| Metrica | Mixed 4.71bpw | Uniforme 4-bit |
+| Benchmark | Mixed 4.71bpw | Control uniforme 4-bit |
 |---|---|---|
-| KLD medio a 16K (BF16 completo) | 0,1476 | 0,4479 |
-| KLD P99 (cola) | 2,56 | 7,30 |
-| KL mediana | 0,0073 | 0,0408 |
-| Coincidencia Top-1 con BF16 | 90,0% | 81,5% |
-| GPQA-Diamond | 83,8% (166/198, 18 cortadas) | no disponible (35 cortadas) |
-| MATH-500 L4-5 | 88,3% (106/120) | no disponible |
-| HumanEval+ | 92,7% (152/164) | no disponible |
+| KLD medio a 16K (BF16) | 0.1476 | 0.4479 |
+| P99 tail KLD | 2.56 | 7.30 |
+| KL mediana | 0.0073 | 0.0408 |
+| Acuerdo Top-1 con BF16 | 90.0% | 81.5% |
+| GPQA-Diamond | 83.8% (166/198) | 18 peor en el corte |
+| MATH-500 L4-5 | 88.3% (106/120) | no disponible |
+| HumanEval+ | 92.7% (152/164) | no disponible |
 | Tool-Call Schema | 12/12 | no disponible |
-| Sondas de vision con pesos reales | 4/4 | no disponible |
+| Sondas de vision | 4/4 | no disponible |
 
-No se han publicado resultados de benchmarks frente a otros modelos de la misma categoria en la informacion disponible.
+Los resultados son mediciones internas del autor y no comparan contra modelos de terceros. No se han publicado resultados de benchmarks oficiales de tencent/Hy4.1-flash en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM (RAM unificada de Metal) estimada: 84,34 GiB al cargar con vision (83,47 GiB solo texto); pico de 85,58 GiB a 1K, 94,84 GiB a 64K (texto) y 105,84 GiB a 128K (texto, aguja superada, requiere elevar el limite de GPU).
-- GPU recomendadas: Apple Silicon con 128 GB de memoria unificada, validado en Apple M5 Max. El autor ofrece variantes para 96 GB (Mixed-4.20bpw, 71,28 GiB cargados) y 64 GB (Mixed-2.88bpw, 52,28 GiB cargados, validado en M5 Pro con limite de GPU a 56 GiB).
-- No cabe en GPU de consumidor NVIDIA ni en consumer GPU fuera de Apple Silicon de gama alta; el soporte de cuantizacion es exclusivamente MLX.
-- Opciones de despliegue: biblioteca mlx con mlx-vlm (PRs Neywa-Labs/mlx-vlm#3061 para multimodal y #3052 para solo texto). No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 120,41 GiB en disco, mas 36,88 GiB de tablas Engram que se transmiten por streaming desde SSD NVMe durante la inferencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria unificada: 84.34 GiB de RAM Metal activa al cargar con vision (83.47 GiB solo texto); pico de 85.58 GiB a 1K, 94.84 GiB a 64K y 105.84 GiB a 128K.
+- Equipo objetivo: Apple M5 Max con 128 GB de RAM (requiere elevar el limite de GPU para 128K). Existen variantes del autor para 96 GB (4.20bpw, 71.28 GiB cargados) y 64 GB (2.88bpw, 52.28 GiB cargados, verificado en M5 Pro con limite GPU de 56 GiB).
+- Disco: 120.41 GiB de payload en 25 shards, de los cuales 36.88 GiB (tablas Engram) se transmiten desde NVMe SSD en tiempo de ejecucion.
+- GPU de datacenter: no disponible; esta version esta optimizada para Metal/MLX y no se evalua en A100, H100 ni RTX 4090.
+- Despliegue: libreria MLX con mlx-vlm (PRs 3061 para multimodal o 3052 para solo texto). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Hy4.1-flash-MLX-Mixed-4.71bpw | 219,4B MoE | 1M (validado a 128K) | tencent-hy-license | MLX safetensors, 120,41 GiB en disco, 84,34 GiB RAM activa |
-| Hy4.1-flash-MLX-Mixed-4.20bpw (mismo autor) | 219,4B MoE | 1M (aguja superada a 64K) | tencent-hy-license | MLX safetensors, 107,35 GiB en disco, 71,28 GiB RAM activa; KLD medio 1,88x menor que 4 bits uniforme |
-| Hy4.1-flash-MLX-Mixed-2.88bpw (mismo autor) | 219,4B MoE | no disponible | tencent-hy-license | MLX safetensors, 73,59 GiB en disco, 52,28 GiB RAM activa; validado en Mac de 64 GB |
-| tencent/Hy4.1-flash (base BF16) | 219,4B MoE | 1M | tencent-hy-license | Safetensors BF16 en Hugging Face; tamano en disco no disponible |
+| Hy4.1-flash-MLX-Mixed-4.71bpw | 219.4B (MoE, 16+1 activos) | 1M | tencent-hy-license | Hugging Face, 412 descargas |
+| Hy4.1-flash-MLX-Mixed-4.20bpw (precisit) | 219.4B | 1M | tencent-hy-license | Hugging Face; 96 GB Mac, 1.88x menor KLD medio que 4-bit uniforme |
+| Hy4.1-flash-MLX-Mixed-2.88bpw (precisit) | 219.4B | 1M | tencent-hy-license | Hugging Face; 64 GB Mac, 52.28 GiB cargados |
+| tencent/Hy4.1-flash (original) | 219.4B | 1M | tencent-hy-license | Hugging Face (revision 0db369642c550cab91645d0c4a6bc1739da2ac0c) |
 
-No hay datos comparativos publicados frente a modelos de otros autores en la informacion disponible.
+La informacion disponible no incluye comparativas con modelos de terceros de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; la model card no documenta evaluaciones de sesgo.
-- Riesgo de alucinacion: presente como en cualquier LLM; la cuantizacion introduce un error medio KLD de 0,1476 frente a BF16 a 16K, que puede degradar levemente casos limite.
-- Limitaciones de contexto e idioma: aunque la ventana es de 1M, este checkpoint solo verifica aguja a 128K de forma publicada; los idiomas cubiertos son principalmente ingles y chino, con cobertura reducida del castellano no verificada.
-- Restricciones de licencia: tencent-hy-license es una licencia "other"; hay que revisar el archivo LICENSE antes de cualquier uso comercial.
-- Dependencias de software: requiere versiones parcheadas de mlx-vlm (PRs #3061/#3052), por lo que puede haber friccion para instalaciones reproducibles en produccion.
-- Hardware: limitado a Apple Silicon; a 128K de contexto hay que elevar manualmente el limite de GPU de Metal y el pico de memoria llega a 105,84 GiB, lo que deja poco margen en equipos de 128 GB.
-- Streaming de Engram: depende de almacenamiento SSD NVMe rapido; un disco lento puede degradar la latencia de forma notable (no hay cifras publicadas).
-- Uso en produccion: la cuantizacion es una aportacion de un tercero (precisit), no oficial de Tencent; el recuento de parametros figura como no verificado por la plataforma y el alcance multimodal requiere el PR de vision.
+- Es una cuantizacion de terceros: no esta respaldada oficialmente por Tencent y los benchmarks son evaluaciones internas del autor.
+- La licencia tencent-hy-license es personalizada; las condiciones de uso comercial no estan detalladas en la informacion disponible y deben revisarse antes de produccion.
+- Requiere un Mac con al menos 64 GB de RAM; para maximizar calidad se necesita un equipo de 128 GB con limite de GPU elevado.
+- A 128K tokens de contexto el pico de memoria alcanza 105.84 GiB, cerca del limite de un Mac de 128 GB; el contexto de 1M no esta verificado en esta configuracion.
+- Dependencia de forks no fusionados de mlx-vlm (PRs 3061 y 3052); la disponibilidad y mantenimiento de esas ramas no esta garantizada.
+- El rendimiento fuera de Apple Silicon no esta soportado ni documentado.
+- Riesgo de alucinacion y sesgos heredados del modelo base: no se han publicado evaluaciones de sesgo en la informacion disponible.
+- Las tablas Engram en SSD introducen dependencia de la velocidad de almacenamiento NVMe en la latencia de inferencia; no se han publicado mediciones de throughput.
+- El soporte multilingue se limita, segun la descripcion, a ingles, chino y "multilingue" generico; el rendimiento en castellano no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-4.71bpw
+- Hugging Face: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-4.71bpw
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Coleccion MLX completa: https://huggingface.co/collections/precisit/hy41-flash-219b-mlx-segkgb
-- Variante para 96 GB: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-4.20bpw
-- Variante para 64 GB: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-2.88bpw
-- Mapa de bits interactivo (TensorLens): https://tensorlens.dev/precisit/Hy4.1-flash-MLX-Mixed-4.71bpw
-- PR multimodal mlx-vlm#3061: https://github.com/Neywa-Labs/mlx-vlm/pull/3061
-- PR solo texto mlx-vlm#3052: https://github.com/Neywa-Labs/mlx-vlm/pull/3052
-- Ficha tecnica PDF: ./assets/hy41-flash-fact-sheet.pdf (relativa al repositorio de Hugging Face)
-- Licencia: archivo LICENSE en el repositorio de Hugging Face
+- Coleccion de cuantizaciones MLX: https://huggingface.co/collections/precisit/hy41-flash-219b-mlx-segkgb
+- Variante 4.20bpw: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-4.20bpw
+- Variante 2.88bpw: https://huggingface.co/precisit/Hy4.1-flash-MLX-Mixed-2.88bpw
+- Mapa interactivo de bits (TensorLens): https://tensorlens.dev/precisit/Hy4.1-flash-MLX-Mixed-4.71bpw
+- PR multimodal de mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm/pull/3061
+- PR solo texto de mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm/pull/3052

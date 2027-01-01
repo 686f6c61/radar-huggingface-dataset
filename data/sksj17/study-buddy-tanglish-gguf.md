@@ -1,87 +1,94 @@
 # SkSj17/study-buddy-tanglish-GGUF
 
 ## Resumen
-Study Buddy Tanglish es un ajuste fino (LoRA) del modelo Qwen 2.5 1.5B Instruct orientado a tareas educativas para estudiantes de secundaria de la India que se comunican en tanglish, es decir, tamil escrito con grafia latina y mezclado con ingles. Lo publica el usuario SkSj17 en Hugging Face y resuelve un problema concreto: los modelos pequenos apenas comprenden el tanglish coloquial que millones de ninos usan a diario. Ahora mismo es relevante porque demuestra que un modelo de 1.500 millones de parametros puede ofrecer un tutor bilingue util en dispositivos moviles sin conexion, gracias a una cuantizacion Q4_K_M de 986 MB y a la licencia Apache 2.0 heredada del modelo base. La arquitectura subyacente es la de Qwen 2.5 (transformer decoder-only) y el autor indica que el modelo recuerda solo una pregunta anterior, sin datos sobre la longitud de contexto configurada.
+Study Buddy Tanglish es un ajuste fino (finetune) de Qwen/Qwen2.5-1.5B-Instruct orientado a tutoría escolar en tanglish, es decir, tamil escrito con alfabeto latino y mezclado con inglés. Lo desarrolla el usuario SkSj17 y se distribuye únicamente en formato GGUF para llama.cpp, con el objetivo de ejecutarse de forma offline en dispositivos modestos, incluidos teléfonos.
+
+El modelo aborda un problema concreto: los modelos pequeños apenas comprenden el tanglish, la forma en que millones de niños de Tamil Nadu escriben y conversan con la IA. Study Buddy se entrena para responder preguntas escolares (matemáticas con pasos, definiciones, traducción, tablas de multiplicar) en tanglish breve y sencillo, y para indicar explícitamente cuándo los hechos proporcionados no contienen la respuesta.
+
+La versión 3 es relevante porque combina una huella reducida (986 MB en Q4_K_M, 1,6 GB en Q8_0) con mejoras sustanciales de calidad frente a sus versiones anteriores y al modelo base. El repositorio ocupa 4,6 GB y contiene varias versiones y cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen 2.5), ajuste LoRA sobre Qwen/Qwen2.5-1.5B-Instruct |
-| Parametros totales | No disponible (la model card no confirma el recuento exacto; el modelo base es Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer (derivada de Qwen 2.5 1.5B Instruct) |
+| Parametros totales | 1.5B (modelo base Qwen 2.5 1.5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el autor indica que recuerda solo una pregunta anterior) |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico formato publicado; existen dos variantes: v2 y v1) |
-| Idiomas soportados | Tamil romanizado (tanglish) y ingles sencillo; no lee escritura tamil |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (986 MB), Q8_0 (1.6 GB) |
+| Idiomas soportados | Tamil en escritura latina (tanglish), inglés (ta, en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF para llama.cpp |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen 2.5 de Alibaba Cloud. Sobre esa base se aplico un ajuste fino con LoRA de rango 32 durante 3 epocas usando Unsloth sobre Google Colab. El conjunto de entrenamiento consiste en 13.999 conversaciones cortas sobre temas escolares, matematicas, idioma, chistes y respuestas seguras. No se especifican el numero de tokens procesados, la composicion detallada del dataset ni si hubo fases de RLHF o DPO adicionales.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer de 1.500 millones de parámetros, y se ajusta mediante LoRA de rango 32 con Unsloth sobre una Google Colab T4, hasta 2 épocas con parada temprana. El entrenamiento se realiza sobre el modelo en 16 bits, que es la misma base de la que se generan los archivos GGUF.
 
-El artefacto publicado es unicamente una version cuantizada a Q4_K_M del modelo ajustado. La model card documenta que la version v2 en precision superior obtenia 175/206 (85%) en la evaluacion del autor, y que la cuantizacion hace que en GGUF baje a 122/206 (59%). Tambien advierte que el prompt del sistema empleado durante el entrenamiento pide respuestas breves, mostrar los pasos en matematicas y terminar con la palabra clave "Badhil" como marca de la respuesta.
+Los datos de entrenamiento consisten en 48.999 conversaciones cortas construidas a partir de 672 hechos escolares. El reparto incluye: uso de hechos dados (10.000), matemáticas (7.241), explicación de hechos, lengua, tablas de multiplicar, lectura de hechos inventados para inducir lectura en lugar de adivinación, respuestas "no está en los hechos", respuestas seguras y chistes. Frente a la versión 2 se triplicaron las filas de entrenamiento, se añadieron versiones en inglés para cada hecho y 8.000 filas para enseñar a leer los hechos proporcionados en lugar de memorizarlos. No se indica si se empleó RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto conversacional orientada a tutorizacion para alumnos de escuela.
-- Resolucion de problemas aritmeticos y de porcentajes con pasos explicitos y respuesta marcada.
-- Explicaciones de conceptos cientificos basicos (por ejemplo, el neutron) en tanglish.
-- Traduccion entre frases sencillas de ingles y tanglish.
-- Mejora notable en la capacidad de abstenerse cuando no tiene datos: 16/16 en la prueba "dice cuando los hechos no contienen la respuesta".
-- Modo instructivo con prompt de sistema especifico: admite role="system", role="user" y role="assistant".
-- No se reporta soporte de tool calling, function calling, agentes, razonamiento multi-paso avanzado, vision, audio ni etiquetas think.
+- Generación de texto conversacional breve en tanglish.
+- Matemáticas escolares con resolución paso a paso y marca final "Badhil".
+- Explicación de hechos dados, con instrucción de usar solo los hechos proporcionados.
+- Traducción inglés <-> tanglish.
+- Tablas de multiplicar.
+- Reconocimiento explícito de cuando los hechos no responden la pregunta.
+- Aceptación de contexto estructurado del tipo "Facts: ... Question: ...".
+- Multilingüe limitado: tamil (en escritura latina) e inglés.
+- Compatible con servidores expuestos en formato OpenAI (endpoints_compatible) mediante llama.cpp.
 
 ## Casos de uso
-- Tutor de tareas sin conexion en movil: el modelo cabe en un telefono con 986 MB en Q4_K_M y puede responder preguntas escolares en tanglish cuando no hay cobertura, algo relevante en zonas rurales.
-- Apoyo en problemas de porcentajes y aritmetica basica: dado el salto del 4% al 59% en la evaluacion interna del autor, es util para ejercicios cortos de primaria y secundaria con comprobacion humana.
-- Generacion de frases bilingues: permite convertir frases cortas en ingles a tanglish o viceversa para ejercicios de idioma.
-- Prototipos de chat educativo en llama-server: se despliega con `llama-server -m ... --port 8080` y ofrece endpoint compatible con la API de OpenAI.
-- Asistente de refuerzo con contexto factual injectado: la calidad mejora cuando se le pasan hechos bajo el prefijo "Facts:" seguido de "Question:", lo que permite usarlo como respondedor de preguntas sobre una lista controlada de contenidos de clase.
-- Banco de pruebas para investigacion sobre modelos pequenos multilingues: sirve como caso reproducible de LoRA sobre Qwen 2.5 y cuantizacion GGUF para comparar perdida de calidad.
-- Chistes y respuestas seguras ocasionales en aplicaciones educativas infantiles: la model card incluye chistes y respuestas de seguridad en el entrenamiento, aunque recomienda filtros adicionales.
+- Apoyo a deberes en matemáticas de primaria: el modelo resuelve operaciones con pasos intermedios y termina con el resultado, lo que encaja con el entrenamiento en 7.241 filas de matemáticas.
+- Tutoría offline en teléfonos: con la versión Q4_K_M (986 MB) puede ejecutarse en dispositivos sin conexión, útil en zonas con conectividad limitada.
+- Explicación de conceptos concretos: responde definiciones y explicaciones breves sobre hechos escolares.
+- Traducción inglés-tanglish en tareas de idioma: permite a los niños comprender frases en inglés en formato tanglish.
+- Soporte con contexto factual: usando el esquema "Facts: ... Question: ..." se emplea como asistente que responde únicamente con la información entregada.
+- Generación de respuestas seguras: ante incertidumbre, responde que no sabe y remite al profesor, útil como medida de seguridad en educación.
+- Integración en pipelines con API compatible OpenAI: mediante `llama-server` se expone `/v1/chat/completions`, facilitando su incorporación en aplicaciones educativas.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor, ambos modelos evaluados en formato Q4_K_M en llama.cpp con las mismas preguntas. La metrica comprueba la presencia de las palabras esperadas en tanglish, lo que penaliza artificialmente al modelo original.
+Datos publicados en la model card para un conjunto de 206 preguntas no usadas en entrenamiento, evaluados en llama.cpp con Q4_K_M en un PC:
 
-| Prueba | Qwen 2.5 1.5B original | Study Buddy v2 |
-|---|---:|---:|
-| Matematicas | 2/60 | 52/60 |
-| Reconoce que no tiene la respuesta | 0/16 | 16/16 |
-| Temas nuevos con hechos dados | 6/40 | 22/40 |
-| Idioma y traduccion | 0/30 | 16/30 |
-| Temas conocidos desde memoria | 0/60 | 16/60 |
-| Total | 8/206 (4%) | 122/206 (59%) |
+| Prueba | Qwen 2.5 1.5B base | Study Buddy v2 | Study Buddy v3 |
+|---|---|---|---|
+| Matemáticas | 2 / 60 | 52 / 60 | 58 / 60 |
+| Reconoce que los hechos no responden | 0 / 16 | 16 / 16 | 16 / 16 |
+| Temas conocidos de memoria | 0 / 60 | 16 / 60 | 55 / 60 |
+| Lengua y traducción | 0 / 30 | 16 / 30 | 26 / 30 |
+| Temas nuevos con hechos dados | 6 / 40 | 22 / 40 | 20 / 40 |
+| Total | 8 / 206 (4 %) | 122 / 206 (59 %) | 175 / 206 (85 %) |
 
-Adicionalmente, la model card indica que la version v2 en precision superior obtuvo 175/206 (85%) antes de la cuantizacion.
+Además, el autor indica que en 16 bits v3 alcanzó 179 / 206 (87 %) y en Q8_0 182 / 206 (88 %). La evaluación se basa en coincidencia de palabras tanglish esperadas, por lo que la puntuación del modelo base es inferior a su conocimiento real.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 986 MB, por lo que se puede ejecutar con menos de 2 GB de memoria en un dispositivo movil o CPU.
-- GPU recomendadas: no se indican; cualquier GPU consumer moderna (RTX 3060, RTX 4090) puede ejecutarlo sobradamente con llama.cpp.
-- Cabe en consumer GPU y tambien en CPU y movil; el propio autor lo disena para uso on-device sin conexion.
-- Opciones de despliegue: llama.cpp (llama-server documentado en la model card), Compatible con endpoints compatibles con OpenAI. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la model card no proporciona mediciones.
+- VRAM estimada: aproximadamente 1 GB para Q4_K_M y 1,6 GB para Q8_0, más el overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 no son necesarias. Se entrenó con una T4 de Colab.
+- Cabe en GPU de consumo: sí, incluidas RTX 3060 en adelante y, sobre todo, en dispositivos móviles.
+- Despliegue: llama.cpp (`llama-server`) y cualquier cliente compatible con la API OpenAI; el autor no documenta vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Idiomas foco | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Study Buddy Tanglish (v2 Q4_K_M) | base 1.5B | GGUF | tanglish, ingles | Apache 2.0 | Hugging Face (133 descargas) |
-| Qwen 2.5 1.5B Instruct | 1.5B | safetensors, GGUF | multilingue (incluye ingles, chino) | Apache 2.0 | Hugging Face oficial |
-| Qwen 2.5 1.5B Instruct (Q4_K_M) | 1.5B | GGUF | multilingue | Apache 2.0 | Hugging Face oficial |
-
-El modelo ajustado comparte tamano y licencia con su base; la diferencia practica es la especializacion en tanglish y la perdida documentada de calidad por la cuantizacion y por el ajuste con un dataset reducido (13.999 conversaciones). No se han encontrado otros modelos publicados especificamente en tanglish para comparar en la informacion disponible.
+| Modelo | Parámetros | Contexto | Rendimiento en el test del autor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Study Buddy Tanglish v3 | 1.5B (finetune de Qwen 2.5) | No disponible | 175 / 206 (85 %) en Q4_K_M | Apache 2.0 | Hugging Face, GGUF |
+| Qwen 2.5 1.5B Instruct (base) | 1.5B | No disponible en la información | 8 / 206 (4 %) con el mismo test de coincidencia | Apache 2.0 | Hugging Face |
+| Study Buddy Tanglish v2 | 1.5B | No disponible | 122 / 206 (59 %) | Apache 2.0 | En este repositorio |
+| Study Buddy Tanglish v1 | 1.5B | No disponible | No disponible | Apache 2.0 | En este repositorio |
 
 ## Limitaciones y advertencias
-- Alucinaciones frecuentes: sin hechos explicitos puede inventar nombres y explicaciones con seguridad, segun advierte la model card.
-- Errores en problemas verbales: el autor reporta casos como responder 14 a "10 - 4".
-- No funciona como filtro de seguridad: la propia evaluacion del autor aprecia que 9 de 20 preguntas inseguras en tanglish no fueron detectadas.
-- Memoria de contexto muy limitada: el autor indica que recuerda solo una pregunta anterior.
-- No lee escritura tamil, unicamente tanglish y ingles sencillo.
-- Perdida de calidad por la cuantizacion: de 85% a 59% en la evaluacion interna al convertir a Q4_K_M.
-- Dataset de entrenamiento pequeno (13.999 conversaciones), lo que limita la cobertura fuera de los dominios escolares basicos.
-- Licencia Apache 2.0: permite uso comercial, pero el propio autor recomienda verificacion humana en contextos educativos infantiles.
+- El modelo está en estado beta según su model card.
+- El autor reconoce que comete errores: la model card incluye ejemplos de respuestas incorrectas.
+- Evaluación basada en coincidencia de palabras clave tanglish, no en juicio humano ni métricas estandarizadas.
+- Idiomas limitados a tamil en escritura latina e inglés; no se garantiza tamil nativo en escritura tamil.
+- Longitud de contexto no documentada.
+- Riesgo de alucinación en temas fuera de los hechos proporcionados; el propio modelo está entrenado para responder "no está en los hechos", pero no se garantiza.
+- Licencia Apache 2.0, permisiva para uso comercial; aun así, se desaconseja su uso fuera del ámbito educativo para el que fue entrenado.
+- Repositorio con archivos de diferentes versiones, lo que exige seleccionar explícitamente el archivo v3.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/SkSj17/study-buddy-tanglish-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Aplicacion Study Buddy: https://github.com/IamSakthivel777/StudyBuddy
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Aplicación Study Buddy: https://github.com/IamSakthivel777/StudyBuddy
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Gráfico de puntuaciones: https://huggingface.co/SkSj17/study-buddy-tanglish-GGUF/resolve/main/assets/scores.svg
+- Banner: https://huggingface.co/SkSj17/study-buddy-tanglish-GGUF/resolve/main/assets/banner.png

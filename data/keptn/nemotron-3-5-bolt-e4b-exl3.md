@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt E4B en formato KTQ-v1 para Radiance es una cuantizacion de tercera generacion del modelo multimodal `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, publicada por el usuario `keptn` (KTQuant) el 22 de noviembre de 2026. El paquete convierte los pesos BF16 originales en contenedores híbridos `cub` + `mad` propietarios del runtime Radiance, reduciendo el peso en disco de 14,81 GiB (BF16) a 9,60 GiB (`m700`) o 9,07 GiB (`m600`) manteniendo torres multimodales completas en BF16 (vision, video y audio), embeddings de tokens sin perdida y un drafter DFlash de 5 capas empaquetado por NVIDIA.
+Nemotron 3.5 Bolt E4B es un modelo multimodal de NVIDIA (familia Nemotron 3.5, variante Bolt E4B) que procesa entradas de texto, imagen, vídeo y audio, con salida de texto. Este repositorio concreto, `keptn/nemotron-3.5-bolt-e4b-exl3`, no contiene los pesos originales en BF16, sino una cuantización mixta denominada KTQ-v1 (Knapsack Trellis Quant) preparada por el usuario keptn para el runtime Radiance 2.14.0 o superior y el plugin `radiance-ktq` r0.7.18 o superior.
 
-El modelo base es un transformer multimodal con arquitectura hibrida y un cabezal de razonamiento de tipo "Bolt E4B", orientado a inferencia en GPU de consumo y estaciones de trabajo RDNA4 como la Radeon AI PRO R9700. La cuantizacion no cambia las capacidades del modelo: conserva el contexto largo, el soporte de tool calling, la decodificacion especulativa con 7 tokens anticipados (4,23x de aceleracion en decodificacion) y la cola de embeddings por capa residente en host (`ktq_hpack i8 g=256`, 0 GiB de VRAM para PLE).
+La cuantización reduce el modelo base de 14,52 GiB en BF16 a contenedores de 9,29 GiB (tier `m630`) y 9,60 GiB (tier `m700`), manteniendo intactas las torres de visión, vídeo y audio en BF16, los embeddings de tokens sin pérdida y el borrador especulativo DFlash de cinco capas. El objetivo es ejecutar el modelo completo en una única GPU de 16 a 32 GiB con aceleración ROCm sobre AMD RDNA 4 (por ejemplo, Radeon AI PRO R9700), sin sacrificar fidelidad de distribución: el tier `m630` alcanza un KLD medio de 0,004562 sobre `eval160_v2` con un 97,89 % de Top-1 frente a la referencia BF16.
 
-Es relevante ahora porque demuestra que la cuantizacion de precision mixta con verificacion KLD exhaustiva sobre un vocabulario de 262.144 tokens puede ofrecer un error medio de 0,0023 sin tocar las torres de vision ni audio, algo critico para desplegar modelos multimodales en hardware AMD sin depender de stacks CUDA.
+Es relevante ahora porque demuestra que es posible servir un modelo multimodal de NVIDIA con torres de visión y audio completas, más decodificación especulativa, en hardware de consumo profesional AMD, con métricas de fidelidad verificadas sobre dos corpus independientes y ganancias de prefill del 26-30 % en el tier recomendado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal hibrido con drafter DFlash de 5 capas para decodificacion especulativa; nombres internos `gemma4` y `nemotron` en los tags del repo |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (texto, visión, vídeo, audio) con torres BF16 dedicadas y borrador especulativo DFlash de 5 capas; cuantización KTQ-v1 híbrida `cub` + `mad` |
+| Parametros totales | no disponible (el nombre E4B sugiere aproximadamente 4B activos; el dato exacto no figura en la información proporcionada) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens configurados en el ejemplo de despliegue del autor; verificado con una aguja no repetitiva de 19.400 tokens |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant) con contenedores `cub` + `mad`/`hout`, activaciones puras en FP16, KV cache `i8`, embeddings de token en BF16 y PLE en `ktq_hpack i8 g=256`; dos niveles publicados: `m700` (9,60 GiB) y `m600` (9,07 GiB) |
+| Longitud de contexto | no disponible como cifra oficial; se han verificado pruebas con 82K tokens (needle) y se publican métricas de prefill hasta 64K |
+| Tipos de cuantizacion | KTQ-v1 con pasos fraccionarios de 1/8 bpp: `mad` a8g128 (INT8, K3.0-K6.0) y `cub` FP16 (K5.0-K8.0); embeddings de tokens en BF16 sin pérdida; embeddings por capa `ktq_hpack i8 g=256` residentes en host |
 | Idiomas soportados | no disponible |
-| Licencia | `nvidia-open-model-license` (marcada como `other` en el front-matter) |
-| Formato de pesos | Contenedor propietario `.rad` (Radiance); el modelo base referencia existe en BF16 |
+| Licencia | NVIDIA Open Model License (`nvidia-open-model-license`) |
+| Formato de pesos | Contenedores `.rad` de Radiance (KTQ-v1), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer multimodal de NVIDIA que procesa entradas `image-text-to-text` e incluye torres separadas de vision, video y audio, ademas de una cabeza de lenguaje con vocabulario completo de 262.144 tokens. Sobre la arquitectura base, la cuantizacion KTQ-v1 sustituye las proyecciones densas del decodificador por bloques `cub` cuantizados en FP16 mientras mantiene `mad`/`hout` para la cabeza de salida y `hpack i8` con grupo de 256 para los embeddings por capa (PLE), lo que permite mantenerlos en memoria host sin penalizar la VRAM.
+El modelo base es un transformer multimodal con torres separadas de visión, vídeo y audio que se conservan íntegramente en BF16 en la cuantización. La cuantización KTQ-v1 emplea una asignación de precisión por matriz resuelta mediante programación dinámica lagrangiana sobre la envolvente convexa, con pasos continuos de 1/8 y curvas de distorsión medidas por matriz para `mad` (K3.0 a K6.0, refit=1) y `cub` (K5.0 a K8.0, refit=0). El tier `m630` asigna `mad <= K6.0` (`a8g128`, apto para WMMA de RDNA 4) al 100 % de las proyecciones FFN y `cub` FP16 sin pérdida (K6.5 a K8.0) a todas las proyecciones de atención y a la cabeza LM; el tier `m700` usa `cub` FP16 puro.
 
-El repo incluye tambien el drafter DFlash de NVIDIA empaquetado con `num-speculative-tokens: 7`, lo que permite decodificacion especulativa sin un modelo aparte. El autor reporta verificacion con KLD exacta sobre vocabulario completo frente al contenedor BF16 de referencia en dos conjuntos: `eval160_v2` (160 documentos, 267.823 posiciones anotadas, PPL BF16 de 29,61) y `wikitext-2-raw-v1` (488 documentos, 292.281 posiciones, PPL BF16 de 161,51). En las pruebas en vivo (`m600`, `r0.7.14`, KV `i8`, 32K de contexto) reporta 463,9 tok/s en decodificacion con `spec=7`, frente a 109,7 tok/s sin especulacion, con paridad exacta de tokens, tool calls estructurados, una prueba de aguja de 19,4K tokens sin repeticiones y OCR de vision y audio en BF16.
-
-No se dispone de informacion sobre la composicion del dataset de entrenamiento original, los tokens consumidos, ni los procesos de alineacion (RLHF/DPO) aplicados por NVIDIA antes de la cuantizacion. Los datos de entrenamiento se limitan a la verificacion de calidad descrita, que es cuantizacion, no entrenamiento.
+La calibración se realizó con 1.516.611 tokens de texto con plantilla nativa sin solapamiento con los conjuntos de evaluación, combinados con 96 pasadas de imagen PNG en BF16 y 64 pasadas de audio WAV a 16 kHz en BF16, obteniendo 169/169 Hessians exactos con WMMA en BF16. Una auditoría de curtosis comprobó que las 42 proyecciones `ffn_down` superaban el umbral sin capas atípicas (mediana `amp128` de 46,07, máximo `rms_max/med` de 142,33), lo que habilitó la asignación INT8 completa en FFN para `m630`. Se incluye además el borrador especulativo DFlash de cinco capas empaquetado por NVIDIA. No se dispone de información sobre el proceso de entrenamiento del modelo base (tokens, composición del dataset, RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto con contexto largo: hasta 65.536 tokens configurados y prueba superada con aguja de 19.400 tokens.
-- Comprension de imagenes (image-text-to-text) con torres de vision BF16 preservadas; OCR verificado en pruebas en vivo.
-- Comprension de video y audio: torres audio y video en BF16 segun los tags y la descripcion del autor.
-- Razonamiento multi-paso implicito en el modelo base, aunque sin benchmark publico de matematicas o logica en esta ficha.
-- Tool calling estructurado: verificado con llamadas a herramientas estructuradas en pruebas en vivo.
-- Decodificacion especulativa integrada: drafter DFlash de 5 capas con 7 tokens especulados, sin necesidad de cargar un modelo borrador separado.
-- KV cache `i8` y embeddings por capa en host (`0 GiB` de VRAM para PLE), util en GPUs de 16 GB.
+- Generación de texto multimodal: entradas de texto, imagen, vídeo y audio (`image-text-to-text`).
+- OCR sobre imágenes PNG verificado en BF16 (prueba incluida en las puertas de completitud del runtime).
+- Procesamiento de audio: sonda verificada con WAV a 16 kHz.
+- Modo de razonamiento ("Thinking ON/OFF"), verificado en ambas configuraciones.
+- Llamada estructurada a herramientas (structured tool call) verificada.
+- Recuperación de aguja en 82K tokens de contexto, verificada.
+- Decodificación especulativa integrada mediante el borrador DFlash de NVIDIA, con paridad comprobada.
+- Capacidad multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de atencion al cliente multimodo: el modelo acepta texto e imagen por la capa `image-text-to-text` y gestiona conversaciones de varias vueltas con hasta 65.536 tokens de contexto, adecuado para soportes tecnicos que reciben capturas de pantalla o fotos de hardware.
-- Procesado de documentos escaneados con OCR y audio: con las torres BF16 de vision y audio intactas, se puede pasar una imagen mas una transcripcion en la misma peticion y pedir extraccion estructurada con tool calling.
-- Automatizacion de agentes en GPU de consumo: el drafter DFlash permite 463,9 tok/s en Radeon R9700 con 32K de contexto, suficiente para bucles de agente con varias llamadas por minuto en estaciones de trabajo con una sola GPU.
-- Despliegue en servidores con hardware AMD RDNA4: al usar el runtime Radiance y contenedores `.rad` con `radiance-ktq`, no se depende de CUDA ni de kernels NVIDIA, cubriendo un nicho que normalmente limita a este tipo de modelos a CUDA.
-- Transcripcion y analisis de reuniones: la torre de audio en BF16 permite pasar flujo de audio y obtener resumenes o structured outputs sin un pipeline ASR externo, manteniendo un solo modelo en 9-9,6 GiB.
-- Asistente de programacion local con tool calling: las pruebas en vivo reportan llamadas a herramientas estructuradas correctas, por lo que se puede usar en plugins tipo IDE con ejecucion de comandos o consultas a APIs controladas.
-- Analisis de video corto o clips: la torre de video permite preguntas sobre contenido visual sin recodificar a frames manualmente.
+- Atención al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos del producto junto con texto y responder en modo razonamiento; las pruebas de 82K tokens en needle y el modo Thinking lo hacen adecuado para hilos largos con historial extenso.
+- Automatización de documentación con OCR: extracción de texto de imágenes PNG en NaN pasadas BF16 sin degradación de la torre de visión, útil para digitalizar facturas o tickets en una única GPU de 16-32 GiB.
+- Análisis de audio para soporte y transcripción asistida: la torre de audio se mantiene en BF16, por lo que la transcripción y el resumen sobre WAV de 16 kHz no sufren la cuantización aplicada al LLM.
+- Asistentes agénticos con llamada a herramientas: el soporte de tool calling estructurado y el modo Thinking permiten orquestar cadenas de acciones en producción sobre un modelo de alrededor de 9,3 GiB.
+- RAG de contexto largo en servidor único: con prefill de 6.372 tok/s a 64K y 9.822 tok/s a 16K en el tier `m630` sobre una R9700, es viable indexar y consultar corpus extensos en una sola tarjeta.
+- Evaluación comparativa de cuantizaciones: los dos tiers `m630` y `m700` con KLD, PPL y Top-1 medidos sobre `eval160_v2` y `wikitext-2` sirven como banco de pruebas reproducible de cuantización mixta para investigación.
+- Despliegue en estaciones de trabajo AMD: el soporte ROCm y RDNA 4 abre el uso de modelos multimodales NVIDIA en equipos con GPU AMD sin CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado en la informacion disponible benchmarks academicos estandar (MMLU, HumanEval, GSM8K) del modelo base ni del paquete cuantizado. El autor publica una verificacion de fidelidad frente al BF16 de referencia usando KLD exacta sobre el vocabulario completo (262.144 tokens), que mide cuanto se aparta la distribucion cuantizada de la original. Se reproduce a continuacion.
+Métricas de fidelidad de la cuantización frente a la referencia BF16 (14,52 GiB, `top-512 + tail`, softmax exacta), medidas en una AMD Radeon AI PRO R9700 (gfx1201, TP1, KV en bf16, `spec=0`):
 
-Conjunto `eval160_v2` (160 documentos, 267.823 posiciones anotadas, PPL BF16 de referencia 29,61):
+| Conjunto | Tier | Tamano | KLD medio | Delta vs BF16 | Top-1 | Delta Top-1 | PPL |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `eval160_v2` (160 docs, 267.823 posiciones, Ref PPL 29,6099) | `m700` | 9,60 GiB | 0,002359 | +0,002359 | 98,51 % | -1,49 pp | 29,6290 |
+| `eval160_v2` | `m630` | 9,29 GiB | 0,004562 | +0,004562 | 97,89 % | -2,11 pp | 29,6299 |
+| `wikitext-2-raw-v1` (488 docs, 292.281 posiciones, Ref PPL 161,5293) | `m700` | 9,60 GiB | 0,002957 | +0,002957 | 98,03 % | -1,97 pp | 161,3772 |
+| `wikitext-2-raw-v1` | `m630` | 9,29 GiB | 0,006096 | +0,006096 | 97,10 % | -2,90 pp | 161,9071 |
 
-| Modelo / nivel | Tamano | KLD medio | Mediana | p99 | p99.9 | Maximo | Top-1 | PPL |
+Rendimiento en vivo (1x R9700, Radiance 2.14.0 + r0.7.18, KV i8, DFlash activado, caché de prefijo en frío):
+
+| Tier | Tamano | FFN a8g128 | Prefill 2K | Prefill 8K | Prefill 16K | Prefill 32K | Prefill 64K | Decode c=1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 de referencia | 14,81 GiB | 0,000000 | 0,000000 | 0,0000 | 0,0000 | 0,000 | 100,00% | 29,61 |
-| `m700.rad` | 9,60 GiB | 0,002332 | 0,000186 | 0,0251 | 0,1615 | 6,735 | 98,50% | 29,64 |
-| `m600.rad` | 9,07 GiB | 0,004653 | 0,000384 | 0,0507 | 0,2961 | 26,106 | 97,90% | 29,55 |
+| `m630` | 9,29 GiB | 100 % | 11.232 tok/s | 10.827 tok/s | 9.822 tok/s | 8.440 tok/s | 6.372 tok/s | 79,5 tok/s |
+| `m700` | 9,60 GiB | 0 % | 8.659 tok/s | 8.349 tok/s | 7.794 tok/s | 6.874 tok/s | 5.507 tok/s | 76,8 tok/s |
 
-Conjunto `wikitext-2-raw-v1` (488 documentos, 292.281 posiciones, PPL BF16 de 161,51):
-
-| Modelo / nivel | Tamano | KLD medio | Mediana | p99 | p99.9 | Maximo | Top-1 | PPL |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 de referencia | 14,81 GiB | 0,000000 | 0,000000 | 0,0000 | 0,0000 | 0,000 | 100,00% | 161,51 |
-| `m700.rad` | 9,60 GiB | 0,003072 | 0,000648 | 0,0306 | 0,1834 | 14,328 | 98,01% | 161,31 |
-| `m600.rad` | 9,07 GiB | 0,006092 | 0,001351 | 0,0633 | 0,3243 | 10,746 | 97,10% | 160,01 |
-
-El autor no publica comparaciones con otros modelos cuantizados, solo contra su propia referencia BF16. Los valores de PPL por debajo de la referencia en algunas filas no implican mejor calidad: reflejan una distribucion desplazada con la misma tendencia (el KLD positivo lo confirma).
+Ganancia de prefill de `m630` frente a `m700`: +29,7 % a 2K, +26,0 % a 16K y +15,7 % a 64K. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores evalúan fidelidad de la cuantización, no calidad de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 9,1 GiB para `m600.rad` y 9,6 GiB para `m700.rad` solo en pesos; con KV cache `i8` a 32K-65K de contexto, la huella total cae en el rango de 12-16 GiB segun el numero de secuencias concurrentes (`max-num-seqs: 8` en el ejemplo del autor).
-- GPU objetivo: el autor valida en 1x AMD Radeon AI PRO R9700 (`gfx1201`, RDNA4, TP1, 16-32 GB). El runtime Radiance apunta a GPUs AMD RDNA4; no se indica soporte para NVIDIA en esta ficha.
-- GPU de consumo: el `m600` cabe teoricamente en tarjetas AMD de 16 GB, pero la disponibilidad y rendimiento en GPUs consumer AMD no estan documentados. Para NVIDIA o Apple, el formato `.rad` no es usable y habria que convertir a GGUF u otra ruta.
-- Despliegue: `radiance-ktq` (r0.7.14+) junto con `stilldeadcode/radiance:2.13.0`, con la variable `RADIANCE_KTQ_PREFILL=f16` en el entorno para mantener precision FP16 en el prefill de `cub`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 463,9 tok/s en decodificacion con `spec=7` y 109,7 tok/s sin especulacion, medidos en una R9700 con `m600`, KV `i8` y 32K de contexto. Latencia de prefill no documentada de forma explicita.
-- Requisitos de disco: 9,07-9,60 GiB por archivo `.rad`; el repo total ocupa 37,0 GiB porque incluye todas las variantes y utilidades.
+- VRAM: los contenedores pesan 9,29 GiB (`m630`) y 9,60 GiB (`m700`); con KV en i8 y margen de activaciones, el rango objetivo declarado es de 16 a 32 GiB en una sola GPU. Los embeddings por capa `ktq_hpack i8 g=256` se alojan en host con 0 GiB de VRAM adicional.
+- GPU recomendada en la documentación: 1x AMD Radeon AI PRO R9700 (gfx1201, RDNA 4). No se publican cifras para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo o profesional con 16 GiB o más según el autor (por ejemplo, dentro de la familia RDNA 4 objetivo); no se detallan otros modelos concretos soportados.
+- Opciones de despliegue: exclusivamente el runtime Radiance 2.14.0 o superior (imagen `stilldeadcode/radiance:2.14.0`) con el plugin `ktquant/radiance-ktq` r0.7.18 o superior. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, dado que el formato `.rad` es propietario de Radiance.
+- Latencia y throughput: ver la tabla de la sección anterior; en la R9700 se alcanzan 11.232 tok/s de prefill a 2K y 79,5 tok/s de decode con DFlash en `m630`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nemotron 3.5 Bolt E4B KTQ-v1 `m600`/`m700` (este modelo) | no disponible | 65.536 | KTQ-v1 (9,07-9,60 GiB) | NVIDIA Open Model License | Hugging Face, runtime Radiance en AMD RDNA4 |
-| NVIDIA Nemotron 3.5 Bolt E4B BF16 (base) | no disponible | no disponible | BF16 (14,81 GiB) | NVIDIA Open Model License | Hugging Face (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) |
-| Alternativas cuantizadas GGUF de modelos E4B similares | no disponible | no disponible | no disponible | depende del modelo | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. La única comparación disponible es interna entre los dos tiers cuantizados del mismo modelo base:
 
-No se dispone de otras alternativas documentadas en la informacion proporcionada. Los datos del modelo base son los unicos con los que se puede comparar directamente, porque el autor usa el BF16 de NVIDIA como referencia de KLD y tamano.
+| Modelo | Tamano | Prefill 16K | KLD `eval160` | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| `keras` tier `m630` | 9,29 GiB | 9.822 tok/s | 0,004562 | NVIDIA Open Model License | Repo Hugging Face del cuantizador |
+| tier `m700` | 9,60 GiB | 7.794 tok/s | 0,002359 | NVIDIA Open Model License | Repo Hugging Face del cuantizador |
+| Referencia BF16 (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) | 14,52 GiB | no disponible | 0 (referencia) | NVIDIA Open Model License | Hugging Face oficial de NVIDIA |
 
 ## Limitaciones y advertencias
 
-- Licencia `nvidia-open-model-license`: es una licencia de NVIDIA, no una licencia OSI y con restricciones de uso comercial y de redistribucion. Debe revisarse antes de un despliegue en produccion; el prefijo `other` en el front-matter indica que no es una licencia comun.
-- Formato propietario `.rad`: los pesos solo son utilizables con Radiance y `radiance-ktq`, y practicamente solo con GPUs AMD RDNA4. Nada garantiza su uso en CUDA, Apple o CPU.
-- No hay informacion de sesgos, idiomas soportados, datos de entrenamiento ni evaluaciones academicas del modelo base. Aplican, por tanto, las limitaciones del modelo original, que el autor de la cuantizacion no documenta.
-- Riesgo de alucinacion: no se ha medido en el paquete cuantizado. La cuantizacion `m600` agrava la cola de errores (KLD maximo 26,106 en `eval160_v2`), por lo que en tareas de alta precision conviene `m700`.
-- Verificacion limitada a perplejidad y KLD: los benchmarks publicados son de fidelidad de cuantizacion, no de razonamiento, codigo, matematicas ni OCR cuantificado.
-- Las capacidades multimodales (vision, video, audio) se conservan en BF16, pero las pruebas publicadas solo mencionan OCR de vision y audio, sin metricas cuantitativas para video.
-- El drafter DFlash consume 7 tokens de especulacion por paso; si el hardware no soporta el mismo regimen, hay que ajustar `num-speculative-tokens` y perder parte del 4,23x reportado.
-- Se recomienda leer `SHA256SUMS` antes de descargar y verificar integridad del archivo `.rad`.
+- El repositorio forma parte del proyecto `keptn/nemotron-3.5-bolt-e4b-exl3` y no es la distribución oficial de NVIDIA; el autor de la cuantización es un tercero (keptn) y su licencia aplicable es la NVIDIA Open Model License heredada del modelo base.
+- Solo funciona con el runtime Radiance y el plugin `radiance-ktq`; no hay conversión a GGUF ni a safetensors documentada, lo que limita la portabilidad.
+- Las cifras de rendimiento están medidas en una única configuración (1x R9700, TP1, KV i8, DFlash activado); no se garantizan en otro hardware ni con KV en BF16.
+- Los benchmarks publicados miden fidelidad de cuantización (KLD, PPL, Top-1 sobre dos corpus), no calidad en tareas agénticas o de razonamiento; no hay MMLU, HumanEval ni GSM8K.
+- El tier `m630` introduce un KLD medio 1,9 veces mayor que `m700` en `eval160` y un p99 de 0,0516 frente a 0,0252; en producción sensible a la precisión conviene usar `m700`.
+- La máxima desviación de un solo token en `eval160` es de 5,159 (`m700`) y 12,820 (`m630`), señal de colas de error localizadas que pueden afectar a tareas muy dependientes de tokens concretos.
+- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada; deben consultarse en la model card oficial del modelo base de NVIDIA.
+- Idiomas soportados no declarados; no se puede asumir cobertura multilingüe sin verificación.
+- El tamaño del repo (47,0 GiB) supera con creces el tamaño de los contenedores (9,29-9,60 GiB), probablemente por versiones auxiliares o historial; conviene descargar únicamente los ficheros deseados con descarga selectiva.
+- Requiere directorio de trabajo compatible con `ktquant/radiance-ktq` r0.7.18 o superior; versiones anteriores no cargan los contenedores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-exl3
-- Modelo base (BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-services/nvidia-open-model-license/
-- Runtime Radiance: https://git.stilldeadco.de/radiance/radiance-ro
-- Plugin/extensions KTQ para Radiance: https://git.stilldeadco.de/ktquant/radiance-ktq
-- Contacto del autor (KTQuant): mail@ktquant.org
+- Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-exl3
+- Modelo base oficial: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-services/nvidia-open-model-license/
+- Radiance: https://git.stilldeadco.de/radiance/radiance-ro
+- Plugin `radiance-ktq`: https://git.stilldeadco.de/ktquant/radiance-ktq
+- Releases del plugin: https://git.stilldeadco.de/ktquant/radiance-ktq/releases
+- Créditos y reconocimientos: https://git.stilldeadco.de/ktquant/radiance-ktq#credits-and-acknowledgments
+- Contacto del cuantizador: mail@ktquant.org

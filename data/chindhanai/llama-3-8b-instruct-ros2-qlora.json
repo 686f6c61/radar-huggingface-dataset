@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Chindhanai/Llama-3-8B-Instruct-ROS2-QLoRA",
+  "slug": "chindhanai-llama-3-8b-instruct-ros2-qlora",
+  "author": "Chindhanai",
+  "url": "https://huggingface.co/Chindhanai/Llama-3-8B-Instruct-ROS2-QLoRA",
+  "created_at": "2027-01-01T15:23:13.000Z",
+  "updated_at": "2027-01-01T15:28:24.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "ros2",
+    "robotics",
+    "llama-3",
+    "text-generation",
+    "en",
+    "base_model:NousResearch/Meta-Llama-3-8B-Instruct",
+    "base_model:adapter:NousResearch/Meta-Llama-3-8B-Instruct",
+    "license:llama3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 167832240,
+  "storage_human": "168 MB",
+  "context_length": null,
+  "base_model": "NousResearch/Meta-Llama-3-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

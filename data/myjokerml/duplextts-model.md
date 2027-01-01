@@ -2,94 +2,97 @@
 
 ## Resumen
 
-DuplexTTS-model es un conjunto de overlays de adaptacion para el modelo base `nvidia/personaplex-7b-v1`, desarrollado por el usuario MYJOKERML en el marco del proyecto DuplexTTS (DuplexTTS: A Scalable Framework for Full-Duplex Conversational Speech Synthesis and Evaluation). Su proposito es habilitar la generacion autonoma nativa de dialogos hablados en modo full-duplex, donde un unico modelo PersonaPlex de 7.000 millones de parametros genera simultaneamente a ambos interlocutores (Speaker A y Speaker B) con estados causales independientes y un flujo de retroalimentacion acustica compartido.
+DuplexTTS-model es un conjunto de superposiciones de parametros (overlays) sobre el modelo PersonaPlex 7B de NVIDIA, publicado por MYJOKERML como parte del marco DuplexTTS para sintesis de voz conversacional en duplex completo. A diferencia de un TTS clasico de un solo hablante, un unico PersonaPlex 7B genera simultaneamente los turnos de los hablantes A y B con estados causales separados y una mezcla acustica Mimi compartida a 12,5 Hz, definida como `0.5 * (x_A + x_B)`. El resultado es un modelo audio-to-audio que produce dialogos hablados nativos en lugar de concatenar turnos sintetizados por separado.
 
-El repositorio no contiene los pesos base de NVIDIA, sino dos overlays de inferencia: `policy_overlay.pt` (etapa 1, adaptacion del backbone temporal/texto mediante GRPO a nivel de dialogo) y `acoustic_overlay.pt` (etapa 2, destilacion de profundidad acustica con backbone congelado). Juntos reproducen las condiciones de produccion usadas para generar 58.985 dialogos en ingles (983,1 horas) del dataset `MYJOKERML/DuplexTTS`.
+El repositorio no contiene pesos base de NVIDIA ni un cargador autonomo de `AutoModel`: publica unicamente dos overlays en `bfloat16` (`policy_overlay.pt` de 12,74 GiB y `acoustic_overlay.pt` de 2,60 GiB, 15,34 GiB en total) que deben cargarse junto a `nvidia/personaplex-7b-v1`, obtenido por separado bajo la licencia de NVIDIA. La relevancia inmediata es que estos overlays se emplearon para sintetizar 60.000 dialogos en ingles (1.000,0 horas generadas, 58.985 dialogos y 983,1 horas retenidas tras el filtrado) del dataset `MYJOKERML/DuplexTTS`, y que su evaluacion en 20 escenarios de desarrollo muestra mejoras en coherencia, respuesta y timing respecto al modelo base.
 
-Es relevante ahora porque propone un enfoque de sintesis conversacional full-duplex sin turnos explicitos, con evaluacion cuantitativa publicada en OpenReview y un pipeline reproducible, aunque su licencia restringe el uso a investigacion no comercial y el modelo solo soporta ingles.
+El modelo es de investigacion y uso no comercial, con idioma soportado exclusivamente en ingles. Su tamano efectivo en inferencia requiere cargar PersonaPlex 7B en `bfloat16` (unos 15,3 GiB de pesos, mas Mimi y la cache KV dual), lo que situa el requisito minimo en una GPU CUDA de 24 GB o mas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PersonaPlex 7B (backbone transformer temporal/texto + modulos acusticos Depth/depformer, con codificador Mimi a 12,5 Hz) |
-| Parametros totales | ~7.000 millones (modelo base PersonaPlex 7B); tamano de repo 16,5 GB (overlays: ~12,74 GiB policy + ~2,60 GiB acoustic) |
+| Arquitectura | Derivada de PersonaPlex 7B (pila transformer con modulo acustico `depformer` y codec Mimi a 12,5 Hz); overlay sobre pesos base de NVIDIA |
+| Parametros totales | 7B en el modelo base; el repo publica overlays (195 tensores en `policy_overlay.pt`, 264 en `acoustic_overlay.pt`) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (dialogos autonomos de 60 segundos) |
-| Tipos de cuantizacion | no disponible (overlays en `bfloat16`; tensores 1D de norma en `float32`) |
-| Idiomas soportados | ingles (en) |
-| Licencia | duplextts-model-research-only (licencia de investigacion no comercial; cumple aviso de NVIDIA PersonaPlex upstream) |
-| Formato de pesos | PyTorch (`.pt`); el modelo base usa `safetensors` |
+| Longitud de contexto | no disponible (los dialogos de entrenamiento en Stage 1 son de 60 segundos) |
+| Tipos de cuantizacion | no disponible; el release se distribuye en `bfloat16` |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | `duplextts-model-research-only` (uso no comercial, solo investigacion academica), sujeta a la NVIDIA Open Model License del modelo base |
+| Formato de pesos | `.pt` (PyTorch, `bfloat16`); el base `nvidia/personaplex-7b-v1` se distribuye en `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/personaplex-7b-v1` (revision `fdaf4090a61cb315c138a1faee287ffd6c716309`) y aplica una adaptacion en dos etapas. En la etapa 1 (`policy_overlay.pt`), se actualiza el backbone temporal y de texto de PersonaPlex (`transformer`, `out_norm`, `text_emb`, `text_linear`; 195 tensores) mediante GRPO con recorte sobre tokens de texto, aplicado a dialogos autonomos completos de 60 segundos con recompensas semanticas de seis dimensiones y regularizacion KL de referencia (`step=64`). El overlay se empaqueta en `bfloat16` solo para inferencia, sin estados de optimizador ni RNG.
+El modelo hereda la arquitectura de PersonaPlex 7B: una pila transformer con un modulo acustico (`depformer`) que opera sobre tokens del codec Mimi a 12,5 Hz y una representacion temporal/textual separada. Sobre esa base, DuplexTTS aplica dos superposiciones de parametros en dos etapas. La Stage 1 (`policy_overlay.pt`) cubre el backbone temporal y textual (`transformer`, `out_norm`, `text_emb`, `text_linear`, 195 tensores) y se entrena con 64 actualizaciones de GRPO recortado sobre tokens de texto, con dialogos de 60 segundos, recompensas de dialogo de seis dimensiones y regularizacion KL frente a referencia y ancla. La Stage 2 (`acoustic_overlay.pt`) cubre la profundidad acustica (`depformer`, `depformer_in`, `depformer_emb`, `depformer_text_emb`, `linears`, 264 tensores) y se entrena con 768 actualizaciones de destilacion de conocimiento (`knowledge distillation`) hacia la posterior intacta de PersonaPlex, con el backbone de Stage 1 congelado; la KL de desarrollo baja de 0,0678 a 0,0390.
 
-En la etapa 2 (`acoustic_overlay.pt`), con el backbone de la etapa 1 congelado, se destilan los modulos acusticos Depth (`depformer`, `depformer_in`, `depformer_emb`, `depformer_text_emb`, `linears`; 264 tensores) frente a la posterior acustica del PersonaPlex original (`step=768`, KL de desarrollo de 0,0678 a 0,0390). El overlay acustico queda vinculado criptograficamente al de politica, de modo que `duplex_omni.generation.personaplex_backend` carga ambos sin modificar codigo. La generacion usa un reloj de tramas Mimi a 12,5 Hz con retroalimentacion acustica compartida calculada como `0,5 * (x_A + x_B)`.
+Los checkpoints brutos de entrenamiento sumaban 30,7 GiB con estados de optimizador, estados RNG y parametros en FP32; la release elimina esos estados y guarda ambos overlays en `bfloat16` (15,34 GiB totales), que es el dtype de inferencia. `acoustic_overlay.pt` incluye un campo `policy_sha256` que lo vincula al `policy_overlay.pt` publicado, y `personaplex_backend.py` lo verifica al cargar. El flujo de inferencia exige el codebase de DuplexTTS, el runtime fijado de PersonaPlex, los bancos de voces y la configuracion `backend.example.json` con las rutas y checksums SHA-256 esperados.
 
 ## Capacidades
 
-- Sintesis de dialogo hablado full-duplex nativo: un modelo genera a ambos interlocutores con estados causales independientes.
-- Generacion autonoma de dialogos completos de 60 segundos sin cambios de turno explicitos.
-- Flujo de retroalimentacion acustica compartido a 12,5 Hz (codificacion Mimi), con salida de audio sincronizado a 24 kHz en doble pista `FLOAT32`.
-- Conversacion multi-turno con progresion de dialogo y adherencia de rol evaluables (recompensas semanticas de seis dimensiones).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidad especial: pipeline de ordenes precompilado con verificacion de hashes (preflight) y configuracion de backend lista para usar.
+- Sintesis de voz conversacional en duplex completo: genera los turnos de dos hablantes (A y B) en paralelo dentro de un unico modelo, con estados causales independientes.
+- Generacion nativa de dialogo hablado (Route 1) sin turnos grabados por separado ni concatenacion posterior.
+- Mezcla acustica Mimi compartida a 12,5 Hz (`0.5 * (x_A + x_B)`), que produce una unica pista de audio con ambos interlocutores.
+- Control de coherencia, capacidad de respuesta y timing conversacional mediante la recompensa de seis dimensiones de Stage 1.
+- Ajuste fino de la profundidad acustica por destilacion hacia la posterior original, orientado a conservar la calidad acustica tras el GRPO.
+- Capacidades de agente, tool calling, function calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles en esta release.
+- Modos especiales (thinking mode, vision, audio de entrada distinto del conversacional): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de datos sinteticos de dialogo conversacional: el pipeline de ordenes y el backend R79 permiten sintetizar dialogos en ingles con verificacion criptografica de assets, util para construir datasets de entrenamiento a escala similar a las 983,1 horas del dataset DuplexTTS.
-- Investigacion en interaccion full-duplex: evaluar modelos de escucha y habla simultaneas en escenarios de desarrollo compartidos (20 escenarios en la Tabla 1 del paper) con metricas de coherencia, turn-taking y adherencia de rol.
-- Benchmarking acustico y de calidad de voz: comparar SCOREQ y naturalidad frente al PersonaPlex original en las mismas condiciones de inferencia.
-- Prototipado de agentes conversacionales por voz en entornos de laboratorio: integrar el backend en el codebase DuplexTTS para demostraciones academicas y demos de audio.
-- Ablaciones de adaptacion (politica frente a destilacion): reutilizar los dos overlays por separado para estudiar el efecto de GRPO en backbone y de la destilacion acustica, ya documentado en la tabla de etapas.
-- Reproducibilidad de experimentos: los archivos `checksums.json`, `backend-r79.example.json` y el toml de contrato permiten reproducir exactamente la generacion de produccion en infraestructura de investigacion con GPU.
+- Generacion de datos para entrenamiento de modelos conversacionales de voz: el modelo produce dialogos EN completos en los que ambos hablantes emergen de un mismo checkpoint, lo que permite escalar corpus de voz sin grabar dos pistas independientes y sin problemas de desalineacion de turnos; de hecho se uso para sintetizar 60.000 dialogos y 1.000 horas.
+- Investigacion en sintesis de voz full-duplex: permite reproducir y comparar variantes de entrenamiento (GRPO sobre backbone frente a GRPO mas destilacion acustica) bajo el mismo runtime y las mismas voces, y medir coherencia, respuesta y timing en escenarios compartidos.
+- Evaluacion de metricas de dialogo y calidad acustica: los 20 escenarios de desarrollo y las dimensiones SCOREQ, Scene, Role, Coherence, Progress, Response y Timing se emplean como protocolo de referencia para comparar modelos de sintesis conversacional.
+- Aumento de datos para ASR y sistemas de turnos: al retener 58.985 dialogos y 983,1 horas tras el filtrado, el modelo permite construir corpus con solapamientos y cambios de turno realistas que no aparecen en TTS de un solo hablante.
+- Prototipado de agentes conversacionales simulados: el modelo puede generar trazas de dialogo hablado con roles y escenas, utiles para probar en fase temprana detectores de fin de turno y politicas de interrupcion.
+- Estudio de destilacion acustica y regularizacion KL: los dos overlays publicados permiten analizar por separado el efecto del GRPO textual sobre la coherencia y el coste que impone en la calidad acustica, y como la destilacion de Stage 2 recupera parte de ella.
 
 ## Benchmarks y rendimiento
 
-Resultados de la Tabla 1 del paper (20 escenarios de desarrollo compartidos):
+Evaluacion del autor en 20 escenarios de desarrollo compartidos (Paper, Table 1). Las dimensiones de dialogo usan escalas de 1 a 5; SCOREQ promedia medianas por pista (valores mas bajos son mejores).
 
-| Etapa del modelo | SCOREQ (↑) | Role Adherence | Dialogue Progression | Turn-Taking | Naturalness | Coherence | Overall |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| PersonaPlex-7B sin adaptar | 3,749 | 2,40 | 1,90 | 3,00 | 2,65 | 3,15 | 2,65 |
-| + Etapa 1: GRPO de backbone (policy_overlay.pt) | 3,571 | 3,30 | 2,40 | 3,90 | 3,00 | 4,10 | 3,60 |
-| + Etapa 2: KD acustica (policy + acoustic, R79) | 3,765 | 3,05 | 2,20 | 3,45 | 3,00 | 3,70 | 3,10 |
+| Modelo | SCOREQ | Scene | Role | Coherence | Progress | Response | Timing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original (`nvidia/personaplex-7b-v1`) | 3,831 | 3,40 | 2,45 | 3,20 | 3,05 | 3,35 | 2,40 |
+| + Stage 1 backbone GRPO (`policy_overlay.pt`) | 3,571 | 3,30 | 2,40 | 3,90 | 3,00 | 4,10 | 3,60 |
+| + Stage 2 acoustic KD (`policy` + `acoustic`) | 3,765 | 3,05 | 2,20 | 3,45 | 3,00 | 3,70 | 3,10 |
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible; las metricas corresponden a evaluacion semantica y acustica de dialogo.
+Segun la model card, Stage 1 mejora Coherence, Response y Timing y reduce SCOREQ de 3,831 a 3,571; Stage 2 recupera SCOREQ hasta 3,765 y mantiene las tres ganancias de dialogo sobre el modelo original. La adherencia a escena y rol no mejora. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de texto en la informacion disponible, dado que el modelo es audio-to-audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los overlays suman ~15,34 GiB en `bfloat16`, por lo que el modelo cargado con pesos base de PersonaPlex 7B supera los 14 GiB en `bfloat16` y previsiblemente los 16-24 GiB de VRAM.
-- GPUs recomendadas: no disponibles; la generacion se ejecuta descrita como "synchronized 24 kHz FLOAT32 dual-track dialogues on GPU" en el codebase DuplexTTS.
-- Encaje en GPU de consumo: no disponible como dato confirmado; por el tamano (~7B y repo de 16,5 GB) es probable que no encaje en tarjetas de 8-12 GiB sin cuantizacion adicional.
-- Opciones de despliegue: runtime fijado de PersonaPlex dentro del codebase DuplexTTS (`duplex_omni.generation.personaplex_backend`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: PersonaPlex 7B en `bfloat16` ocupa unos 15,3 GiB de pesos, mas Mimi y la cache KV de doble hablante; la model card indica una GPU CUDA de 24 GB o mas.
+- GPU recomendadas: cualquier GPU CUDA con 24 GB o mas (RTX 4090, RTX A6000, L40S, A100, H100). Con 24 GB solo cabe en `bfloat16` estricto; no se documentan otras precisiones.
+- Cabe en consumer GPU: si, en GPU de 24 GB como la RTX 4090, siempre que el runtime y Mimi quepan en el margen restante de esos 24 GB.
+- Opciones de despliegue: el codebase de DuplexTTS con el backend de PersonaPlex y el runtime fijado (`build_orders.py` -> `preflight_orders.py` -> `run_orders.py` con `backend.example.json`). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, y el repositorio no incluye cargador `AutoModel`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DuplexTTS-model (R79 sobre PersonaPlex-7B) | ~7B (overlays sobre base PersonaPlex 7B) | no disponible | Overall 3,10; SCOREQ 3,765 (Tabla 1) | duplextts-model-research-only (no comercial) | Overlays en HF + base NVIDIA aparte |
-| nvidia/personaplex-7b-v1 (sin adaptar) | 7B | no disponible | Overall 2,65; SCOREQ 3,749 | NVIDIA Open Model License (via NVIDIA) | En HF por NVIDIA |
-| Alternativas de sintesis full-duplex: no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Rendimiento de dialogo |
+| --- | --- | --- | --- | --- | --- |
+| DuplexTTS-model (overlay sobre PersonaPlex 7B) | 7B base | no disponible | Full-duplex, dos hablantes en un solo modelo, Mimi 12,5 Hz | duplextts-model-research-only (no comercial) | SCOREQ 3,765; Coherence 3,45; Response 3,70; Timing 3,10 |
+| `nvidia/personaplex-7b-v1` (base) | 7B | no disponible | Full-duplex de NVIDIA | NVIDIA Open Model License | SCOREQ 3,831; Coherence 3,20; Response 3,35; Timing 2,40 |
+| Otros modelos TTS de un solo hablante | no disponible | no disponible | Turnos sintetizados por separado y concatenados | no disponible | no comparable en las dimensiones empleadas |
+
+No se dispone de comparativas frente a otros frameworks full-duplex en la informacion proporcionada; la unica comparacion publicada es frente al propio modelo base de NVIDIA.
 
 ## Limitaciones y advertencias
 
-- Solo soporte de ingles; la model card no documenta otros idiomas.
-- Licencia `duplextts-model-research-only` de investigacion no comercial: no apta para uso comercial y sujeta al aviso de cumplimiento de NVIDIA PersonaPlex upstream.
-- No incluye los pesos base: requiere descargar `nvidia/personaplex-7b-v1` aceptando su licencia y preparar el runtime fijado; la generacion depende del codebase DuplexTTS (en preparacion) y de hashes exactos.
-- Riesgo de alucinacion y sesgos: no documentados en la model card; al ser dialogos generados autonomamente en ingles, la calidad depende de los escenarios del plan de ordenes.
-- La tabla muestra que la etapa 1 mejora coherencia y rigor de rol pero degrada SCOREQ (3,749 a 3,571); la etapa 2 restaura SCOREQ a 3,765 a costa de reduzir algunos indicadores semanticos (Overall 3,60 a 3,10).
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha, publicado el mismo dia (2026-12-29); no hay evidencia publica de uso en produccion.
-- Requiere GPU con VRAM considerable y precision `bfloat16`; no se documentan rutas de cuantizacion.
+- Sesgos conocidos: no disponible. La model card no documenta analisis de sesgos y la generacion esta restringida a espacios de voces del banco de voces proporcionado.
+- Riesgo de alucinacion y deriva conversacional: el propio autor reconoce que la adherencia a escena y rol no mejora (Scene 3,05 y Role 2,20 en Stage 2, por debajo del base), de modo que el contenido de los turnos puede desviarse del escenario pedido.
+- Contexto e idioma: solo ingles; los dialogos de Stage 1 se entrenan a 60 segundos, y no se especifica longitud de contexto maxima para inferencia.
+- Licencia: `duplextts-model-research-only`, solo para investigacion academica no comercial, y sujeta a la NVIDIA Open Model License del base. Cualquier uso comercial exige revisar ambos terminos.
+- Dependencia de la base: el repositorio no es ejecutable por si mismo; requiere descargar `nvidia/personaplex-7b-v1` (repositorio con acceso controlado y aceptacion de licencia de NVIDIA) en la revision `fdaf4090a61cb315c138a1faee287ffd6c716309`, mas el codebase de DuplexTTS (el repositorio de codigo figura como "to be published") y el runtime fijado de PersonaPlex.
+- Integridad de los archivos: `acoustic_overlay.pt` esta ligado al `policy_overlay.pt` publicado mediante `policy_sha256`; sustituir o regenerar uno de los dos rompe la carga.
+- Uso indebido: el autor declara explicitamente que el audio generado es voz sintetica para investigacion y entrenamiento, no para suplantacion de voz ni uso engañoso. No hay exito documentado de descargas (0 descargas, 1 like) ni test externo independiente a la fecha de la ficha.
+- Estado de publicacion: el modelo se publico el 29 de diciembre de 2026 y el paper se menciona como referencia en OpenReview con autores "TBD", por lo que la disponibilidad de codigo y evaluacion independiente puede cambiar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MYJOKERML/DuplexTTS-model
+- Modelo en Hugging Face: https://huggingface.co/MYJOKERML/DuplexTTS-model
 - Modelo base: https://huggingface.co/nvidia/personaplex-7b-v1
 - Dataset: https://huggingface.co/datasets/MYJOKERML/DuplexTTS
 - Paper (OpenReview): https://openreview.net/forum?id=I2GBplEVHX
 - Demo de audio: https://duplextts.github.io
-- Repositorio de codigo (pendiente de publicacion): https://github.com/MM-Speech/DuplexTTS
+- Codigo (pendiente de publicacion): https://github.com/MM-Speech/DuplexTTS

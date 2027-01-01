@@ -5,13 +5,18 @@
   "author": "orthogonal-gguf",
   "url": "https://huggingface.co/orthogonal-gguf/gguf-ungag",
   "created_at": "2026-12-31T18:31:02.000Z",
-  "updated_at": "2026-12-31T18:31:02.000Z",
+  "updated_at": "2027-01-01T00:25:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "gguf",
   "languages": [],
   "tags": [
+    "gguf",
+    "llama.cpp",
+    "representation-engineering",
+    "orthogonal-projection",
+    "alignment",
     "license:mit",
     "region:us"
   ],
@@ -24,7 +29,9 @@
   "storage_human": null,
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

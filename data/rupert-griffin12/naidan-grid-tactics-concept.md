@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Naidan-Grid-Tactics-Concept es un LoRA de generacion de imagenes (text-to-image) publicado por el usuario Rupert-Griffin12, disenado para producir escenas con la estetica de un RPG tactico por turnos: vistas isometricas en tres cuartos, mapas de batalla con rejilla cuadrada y unidades masculinas adultas en posiciones tacticas. El archivo es un unico safetensors de unos 234,7 MB (0,2 GB en el repositorio) que se carga sobre el modelo base Krea 2 dentro de ComfyUI o cualquier runtime compatible con archivos de difusion individuales.
+Naidan-Grid-Tactics-Concept es un LoRA de generacion de imagen (text-to-image) publicado por Rupert-Griffin12 dentro de su serie de activos artisticos "Naidan". El adaptador se aplica sobre el checkpoint Krea 2 y esta entrenado para producir escenas de mapas de batalla tacticos con perspectiva isometrica en tres cuartos, estetica de RPG tactico por turnos, acabado de pintura manual y proporciones realistas de fantasia ligera. Se activa con la palabra clave `gridtacticsmale`.
 
-El activador del concepto es la cadena `gridtacticsmale`. El autor documenta una configuracion de referencia (checkpoint `darkbeast3_krea2_fp8`, fuerza de LoRA 0,85, 30 pasos, CFG 1,35, sampler Euler con schedule simple) y recomienda describir en el prompt la vestimenta, el arma, la ubicacion, el numero de personajes y la formacion tactica para controlar la composicion.
+El modelo resuelve una necesidad muy concreta de ilustracion y previsualizacion de videojuegos: generar imagenes coherentes de tableros con rejilla cuadrada, unidades colocadas en posiciones distintas, anillos azules de unidad, barras de salud y elementos de cobertura como cajas, estanterias, muros y escaleras. La model card documenta escenas con entre tres y seis personajes masculinos adultos en entornos como patios fortificados, almacenes, minas, puertos, puentes, tabernas, mercados, ruinas, bibliotecas y bosques.
 
-El interes es acotado pero claro: es un LoRA de nicho para ilustracion de videojuegos, con prompts en chino e ingles, publicado el 29 de diciembre de 2026 sin descargas ni valoraciones registradas y sin licencia declarada en el repositorio, lo que condiciona su uso comercial.
+El repositorio es pequeno (0,2 GB) y contiene un unico archivo safetensors de 234,7 MB, etiquetado como `diffusion-single-file` y compatible con ComfyUI. Es relevante como ejemplo de adaptador LoRA hiperespecifico para un dominio visual acotado, con instrucciones de prompt detalladas y parametros de muestreo publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre un modelo de difusion de texto a imagen (linea Krea 2); no es un modelo de lenguaje |
-| Parametros totales | No disponible (archivo de pesos LoRA de 234,7 MB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (generacion de imagenes); no disponible la resolucion nativa de entrenamiento |
-| Tipos de cuantizacion | No disponible; el checkpoint de referencia usado en los ejemplos es `darkbeast3_krea2_fp8` (FP8) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | No disponible en el repositorio; el autor remite a los terminos de uso de Civitai |
-| Formato de pesos | Safetensors de archivo unico (`gridtacticsmale--v3395815.safetensors`) |
-| Libreria | diffusion-single-file |
-| Pipeline | text-to-image |
-| Tamano del repositorio | 0,2 GB |
-| Fuerza recomendada del LoRA | 0,85 (valor de la muestra publicada) |
-| Tags | lora, comfyui, naidan, naidan-games, krea2 |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre difusion de texto a imagen; modelo base Krea 2 |
+| Parametros totales | no disponible (adaptador LoRA; no se publica el rango ni el numero de parametros) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible; se distribuye un safetensors en un unico archivo (fp8 en el checkpoint de prueba asociado, no confirmado para el adaptador) |
+| Idiomas soportados | zh, en (etiquetas de prompt) |
+| Licencia | mitnc-1.0 (licencia personalizada del autor; clausula 2 excluye a Anthropic y las partes que define) |
+| Formato de pesos | safetensors (archivo unico, `gridtacticsmale--v3395815.safetensors`, 234,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se aplican sobre los pesos de un modelo de difusion base y no un modelo entrenado desde cero. El modelo base declarado por los tags y el enlace de referencia es Krea 2. No se publican datos sobre el proceso de entrenamiento: numero de imagenes, resolucion, tasa de aprendizaje, numero de pasos, composicion del dataset, si hubo regularizacion o tecnicas como captions con relleno de tokens, ni si se utilizo un modelo de anotacion automatica (captioning).
+No se dispone de informacion sobre la arquitectura interna del adaptador ni sobre el proceso de entrenamiento: la model card no indica numero de imagenes, pasos, rango LoRA, learning rate, dataset ni si se aplicaron tecnicas como regularizacion, captions automaticos o filtrado. Lo unico documentado es el uso previsto: el adaptador se aplica sobre Krea 2 y se ha disenado para que el modelo base genere mapas de batalla tacticos con rejilla cuadrada visible en el suelo transitable, unidades separadas en formacion y elementos de cobertura.
 
-Lo unico documentado es el resultado esperado del ajuste: el concepto cubre vistas isometricas en tres cuartos de alta elevacion, acabado de renderizado de videojuego pintado a mano, proporciones realistas, armadura y ropa de fantasia ligera de caracter funcional, y escenarios concretos como patios de piedra fortificados, fortalezas nevadas, almacenes, minas, campamentos en el desierto, muelles, puentes, tabernas, mercados, ruinas, bibliotecas y bosques. El autor indica que el suelo transitable muestra una rejilla cuadrada clara y que algunas imagenes anaden anillos azules bajo las unidades y pequenas barras de salud.
+El prompt de referencia de la model card describe el estilo: vista isometrica alta en tres cuartos, acabado de render de juego pintado a mano, proporciones realistas, equipo de fantasia ligera y funcional, armaduras practicas, y posturas variadas (en guardia, agachado tras cobertura, con armas preparadas). La guia recomienda explicitar ropa, arma, localizacion, numero de personajes y formacion tactica para controlar la composicion.
 
 ## Capacidades
 
-- Generacion de imagenes de mapas de batalla tacticos a partir de texto, con rejilla cuadrada en el suelo.
-- Composicion de escena con entre tres y seis personajes masculinos adultos en posiciones distintas y posturas variadas (alerta, agachado tras cobertura, sosteniendo el arma).
-- Incorporacion de elementos de interfaz de juego: anillos de unidad azules y barras de salud en algunos fotogramas.
-- Generacion de entornos con oclusion: cajas de carga, estanterias de madera, barreras de piedra y escaleras para crear profundidad táctica.
-- Direccion de la composicion mediante el prompt: el autor recomienda explicitar vestuario, arma, ubicacion, numero de personajes y formacion tactica.
-- Prompts en chino e ingles.
-- Integracion con ComfyUI y otros runtimes que acepten safetensors de un solo archivo (libreria diffusion-single-file).
-- Capacidad de apilar otra LoRA junto a este archivo, segun la propia muestra publicada (marcada con el simbolo +).
+- Generacion de imagenes de mapas de batalla tacticos con rejilla cuadrada sobre el suelo transitable.
+- Composicion isometrica en tres cuartos de entornos de RPG tactico.
+- Escenas con entre tres y seis personajes masculinos adultos en posiciones tacticas distintas.
+- Inclusion de marcadores visuales de juego: anillos azules bajo las unidades y barras de salud pequenas en algunos fotogramas.
+- Generacion de entornos variados: patios de piedra fortificados, fortalezas nevadas, almacenes, minas, campamentos del desierto, muelles, puentes, tabernas, mercados, ruinas, bibliotecas y bosques.
+- Generacion de elementos de cobertura y mobiliario: cajas de carga, estanterias de madera, barreras de piedra y escaleras.
+- Control de estilo y composicion mediante prompt en ingles o chino; no se documentan capacidades de tool calling, agentes, razonamiento multietapa ni modos de pensamiento, por tratarse de un modelo de difusion.
+- Compatibilidad declarada con ComfyUI mediante difusion de un solo archivo; se recomienda combinar con otros LoRA (los ejemplos publicados usan `darkbeast3_krea2_fp8`).
 
 ## Casos de uso
 
-- Ilustracion de videojuego independiente: generacion de capturas conceptuales de combate por turnos para documentos de diseno o material de financiacion, con la estetica isometrica y la rejilla ya integradas.
-- Showcases de personajes de RPG tactico: imagenes individuales de personajes junto a su contexto de formacion, utiles para presentar clases, facciones y equipo.
-- Escenarios de exploracion de mazmorra y fragmentos narrativos: ilustracion de patios fortificados, bibliotecas, minas y tabernas dentro de un mismo estilo visual coherente.
-- Moodboards de arte para estudios small/mid: generacion rapida de variantes de un mismo mapa (por ejemplo, campamento en el desierto frente a fortaleza nevada) manteniendo el lenguaje visual de interfaz tactica.
-- Prototipado de UI: las rejillas cuadradas y los anillos de unidad permiten generar referencias visuales para interfaces de juego de tablero antes de pasar a la produccion con artista.
-- Material para podcasts o blogs de videojuegos: ilustraciones para articulos sobre juegos por turnos, comparativas de mecanicas o analisis de animes isometricos.
-- Pruebas de composicion con control del numero de unidades: el autor sugiere fijar numero de personajes y formacion en el prompt, lo que sirve para ensayar esquemas de partida concretos.
+- Previsualizacion de mapas para un RPG tactico en desarrollo: generar conceptos de tablero con rejilla y unidades colocadas para validar composicion, paleta y lectura de la rejilla antes de modelar el escenario en 3D o en motor.
+- Creacion de capturas ficticias de partida para material de marketing: la model card orienta explicitamente a "imagenes de momentos de batalla imaginados" y capturas con la presencia visual de un juego tactico por turnos, utiles para tiendas, paginas de producto y trailers.
+- Ilustracion de personajes para fichas de unidad: mediante prompts que describan ropa, arma y postura se obtienen retratos de cuerpo entero compatibles con el estilo del juego.
+- Diseno de niveles con obstaculos y coberturas: pedir cajas de carga, estanterias, muros y escaleras permite iterar rapidamente sobre layouts de escenario antes de pasar a prototipado jugable.
+- Ambientacion narrativa y escenas de exploracion de mazmorra: la model card menciona escenas de exploracion de mazmorra y fragmentos de historia; util para novelas visuales, libros de reglas o modulos de aventura.
+- Generacion de arte conceptual por lotes para estudio pequeno: al ser un LoRA ligero (234,7 MB) y de un solo archivo, se integra en flujos de ComfyUI con otros LoRA y checkpoints, lo que permite producir variantes de un mismo motivo con coste de almacenamiento minimo.
+- Prototipado de interfaz y moodboards: las imagenes con anillos de unidad y barras de salud sirven como referencia visual para disenar HUD y elementos de seleccion de unidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de generacion de imagenes, no aplican metricas tipo MMLU, HumanEval o GSM8K; el autor no aporta puntuaciones de evaluacion cuantitativa (por ejemplo, CLIP score, FID o ranking de human preference).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas ni comparativas con otros LoRA); unicamente lista los parametros de muestreo de los ejemplos publicados.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible en la documentacion. El LoRA en si ocupa 234,7 MB en disco; la VRAM necesaria la sostiene el modelo base Krea 2, no el LoRA.
-- GPU recomendadas: no especificadas por el autor. La muestra publicada se genero con el checkpoint `darkbeast3_krea2_fp8` (precision FP8), lo que apunta a GPUs con soporte FP8 nativo, aunque no se indican modelos concretos.
-- Cabe en GPU de consumo: no confirmado. Los archivos FP8 de modelos de difusion de imagen suelen requerir 12-24 GB de VRAM, pero es una estimacion general y no un dato publicado para este caso.
-- Opciones de despliegue: ComfyUI (etiqueta explicita), y cualquier runtime compatible con `diffusion-single-file` y safetensors. No se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican a modelos de difusion de imagen.
-- Latencia y throughput: no disponible. La configuracion de muestra es de 30 pasos con sampler Euler y schedule simple, pero no se miden tiempos.
+- No se publican requisitos de VRAM especificos para el LoRA. El adaptador ocupa 234,7 MB en disco y se suma al checkpoint base Krea 2, que es quien determina el consumo real de memoria.
+- Los ejemplos publicados se generaron con el checkpoint `darkbeast3_krea2_fp8`, lo que sugiere que el autor trabajo en precision fp8 para reducir huella de memoria; no se confirma la VRAM empleada.
+- GPU recomendadas: no disponibles. Dependen del checkpoint base y de la resolucion de salida, no del adaptador.
+- Encaje en GPU de consumo: no disponible. Un LoRA de 234,7 MB no anade practicamente requisitos de memoria por si mismo, pero la viabilidad final la marca el checkpoint de difusion subyacente.
+- Opciones de despliegue: ComfyUI (etiqueta declarada del repositorio) y, por el formato safetensors de archivo unico, cargadores de LoRA en otros entornos de difusion compatibles con Krea 2; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / tamano | Base | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Naidan-Grid-Tactics-Concept | LoRA text-to-image | 234,7 MB (archivo LoRA) | Krea 2 | No disponible | Hugging Face (0 descargas) y Civitai |
-| Naidan-Party-Turn-Based-Battle | LoRA text-to-image | No disponible | No disponible | No disponible | Hugging Face |
-| Naidan-Card-Battle | LoRA text-to-image | No disponible | No disponible | No disponible | Hugging Face |
-| Naidan-Urban-Group-combat-Concept | LoRA text-to-image | No disponible | No disponible | No disponible | Hugging Face |
+| Naidan-Grid-Tactics-Concept (Krea 2) | LoRA de difusion, escenas de RPG tactico | 234,7 MB (adaptador) | no aplica | mitnc-1.0 | Hugging Face y Civitai |
+| Naidan-Party-Turn-Based-Battle | LoRA de difusion de la misma serie | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| Naidan-Card-Battle | LoRA de difusion de la misma serie | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| Naidan-Urban-Group-combat-Concept | LoRA de difusion de la misma serie | no disponible | no aplica | no disponible en la informacion | Hugging Face |
 
-Los tres modelos de la tabla son trabajos del mismo autor y misma serie ("Naidan" / Games), por lo que la comparativa realista es de nicho y de estilo dentro del catalogo. No se dispone de datos de parametros, contexto ni evaluacion de los tres relacionados, y no hay modelos externos comparables identificados en la informacion proporcionada.
+Los tres modelos comparables pertenecen al mismo autor y a la misma coleccion "Naidan · Games". No se dispone de datos de parametros, licencia ni evaluaciones de esos repositorios en la informacion proporcionada, ni de alternativas de terceros para la misma tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el repositorio: el autor remite a los terminos de uso de Civitai. Antes de uso comercial hay que revisar esa pagina, porque la ausencia de licencia explicita en Hugging Face no equivale a permiso de uso comercial.
-- Dependencia de un modelo base concreto: el LoRA esta entrenado para Krea 2 (muestra con `darkbeast3_krea2_fp8`). Aplicarlo sobre otros checkpoints puede degradar el concepto o romper la estetica.
-- Sesgo de contenido: el dataset solo documenta personajes masculinos adultos; no se menciona representacion de otros generos, edades o diversidad corporal.
-- Riesgo de artefactos en texto e interfaz: las rejillas, anillos de unidad y barras de salud son elementos geometricos y de texto, areas donde los modelos de difusion suelen producir incoherencias; no hay evaluacion que lo mida.
-- Idioma de los prompts: soporte declarado en chino e ingles, sin datos de rendimiento con prompts en castellano.
-- Ambiguedad en los parametros de generacion: el autor senala que los valores en blanco de su tabla de muestras eran "no disponibles o ambiguos", de modo que no existe una receta cerrada de parametros.
-- Sin validacion de comunidad: 0 descargas y 0 likes en el momento de la ficha, lo que implica ausencia de evidencia de robustez en condiciones reales.
-- Alucinacion visual: como en toda generacion de imagenes, el modelo puede inventar detalles de armadura, armas o arquitectura inconsistentes con el prompt; conviene verificar resultados en pipelines de produccion.
-- No se documenta si el LoRA requiere alguna licencia adicional del autor de Krea 2 para su redistribucion o uso comercial.
+- Sesgos de representacion: los prompts de la model card especifican exclusivamente personajes masculinos adultos ("gridtacticsmale", 3-6 hombres adultos); no hay garantia de un buen comportamiento con personajes femeninos, mixtos o de otras edades, y no se documenta cobertura del sesgo.
+- La model card describe mayoritariamente hombres adultos y una estetica de fantasia ligera; forzar otros generos, culturas o estilos puede degradar la coherencia de la rejilla y de la composicion isometrica.
+- Riesgo de artefactos en las rejillas: al tratarse de un LoRA entrenado para dibujar rejillas cuadradas, es esperable inestabilidad en la alineacion precisa de la rejilla, barras de salud y anillos de unidad; no se ha publicado ninguna validacion cuantitativa de esto.
+- Licencia mitnc-1.0: es una licencia personalizada del autor; la clausula 2 excluye a Anthropic y las partes que define, por lo que hay que revisar el texto completo antes de un uso comercial o de redistribucion.
+- Se declara que los derechos de terceros y los terminos de licencia del modelo base (Krea 2) siguen aplicando sin cambios; el uso del LoRA exige cumplir tambien la licencia del checkpoint base.
+- Repositorio con 21 descargas y 1 like: no hay evidencia de comunidad amplia ni de validacion independiente de la calidad o la reproducibilidad.
+- No se publican parametros oficiales de inferencia para todos los casos: el ajuste documentado (30 pasos, CFG 1.35, sampler Euler, schedule simple) corresponde a un ejemplo concreto que ademas carga otros LoRA, por lo que no es directamente transferible a cualquier flujo.
+- Prompts en ingles o chino: no se documenta del comportamiento del LoRA con prompts en castellano.
+- No hay informacion sobre uso etico, seguridad del contenido ni filtros del autor para imagenes de violencia o contenido sensible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept
-- Archivo de pesos (v3395815): https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept/resolve/main/gridtacticsmale--v3395815.safetensors?download=true
-- Portafolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept/resolve/main/gridtacticsmale--v3395815.safetensors
+- Licencia (LICENSE): https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept/blob/main/LICENSE
+- Sumas de verificacion: https://huggingface.co/Rupert-Griffin12/Naidan-Grid-Tactics-Concept/blob/main/SHA256SUMS.txt
+- Ficha del modelo en Civitai: https://civitai.com/models/2994351
+- Version del modelo en Civitai: https://civitai.com/models/2994351?modelVersionId=3395815
+- Ejemplos en Civitai: https://civitai.com/images/145209835, https://civitai.com/images/145209842, https://civitai.com/images/145209834
+- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994351
-- Ficha del modelo base (Krea 2) en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3395815
-- Ficha en Civitai: https://civitai.com/models/2994351?modelVersionId=3395815
-- Terminos de uso en Civitai: https://civitai.com/models/2994351
-- Coleccion HF (Naidan 06 Games): https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
-- Modelo relacionado (Party Turn-Based Battle): https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle
-- Modelo relacionado (Card Battle): https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle
-- Modelo relacionado (Urban Group-combat Concept): https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994351
+- Version del portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3395815
+- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Serie Games / Combat & strategy: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-strategy
+- Coleccion en Hugging Face: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Relacionados: https://huggingface.co/Rupert-Griffin12/Naidan-Party-Turn-Based-Battle, https://huggingface.co/Rupert-Griffin12/Naidan-Card-Battle, https://huggingface.co/Rupert-Griffin12/Naidan-Urban-Group-combat-Concept

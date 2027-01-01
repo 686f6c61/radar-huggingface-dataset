@@ -1,87 +1,101 @@
 # happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF
 
 ## Resumen
+OpenSkydive-9B v0.2 Q4_K GGUF es una cuantización comunitaria del checkpoint OpenSkydive-9B-preview de Approximate Labs, publicada por el usuario happyalex12. Se trata de un modelo multimodal de tipo image-text-to-text orientado a computer use: actúa como política visual de escritorio que, a partir de una captura de pantalla y una instrucción, predice secuencias cortas de acciones de ratón y teclado mediante un protocolo propio de "motor".
 
-OpenSkydive-9B-v0.2-Q4_K-GGUF es una conversión comunitaria a formato GGUF cuantizado en Q4_K del modelo Approximate Labs OpenSkydive-9B-preview, un modelo multimodal de tipo image-text-to-text especializado en "motor policy" para control de escritorio: predice secuencias cortas de acciones de ratón y teclado a partir de una captura de pantalla y un prompt. El repositorio lo publica el usuario happyalex12 y no incluye entrenamiento adicional: solo cambia el formato y la precisión de los pesos respecto al checkpoint BF16 original.
+El modelo base es un transformer denso de 8.953.803.264 parámetros (aproximadamente 9B) con arquitectura Qwen3.5 híbrida, que combina bloques GatedDeltaNet con bloques Full GQA. Esta conversión elimina el cabezal MTP del modelo original y separa el decodificador BF16 y el proyector de visión en dos ficheros GGUF, cuantizados con Q4_K_S uniforme.
 
-La arquitectura subyacente es un decoder denso de tipo transformer identificado en los tags como qwen3_5, con 32 capas de decoder y 8.953.803.264 parámetros según los metadatos del Hub (por tanto, sin parámetros activos al no ser MoE). Se exporta el decoder BF16 sin la cabeza MTP especulativa y, por separado, un proyector de visión BF16/F32 que permite entrada de imagen en llama.cpp.
-
-Su relevancia es acotada pero concreta: ofrece una vía reproducible para ejecutar un modelo de computer-use de 9B en hardware modesto con llama.cpp, siempre que se respete el protocolo de acciones del proyecto upstream y se valide en un entorno aislado. El uso está pensado para investigación y evaluación supervisada, no para despliegue autónomo en producción.
+Su relevancia práctica radica en que permite ejecutar el modelo en hardware Intel (Arc iGPU con Vulkan y NPU con OpenVINO) sobre Windows, con utilidades, runners y mediciones publicadas por el autor de la conversión. El propio autor advierte de que no se han validado tasas de acierto generales, por lo que su uso en producción debe plantearse en entornos aislados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso (tag qwen3_5), 32 capas de decoder, multimodal con proyector de visión |
-| Parametros totales | 8.953.803.264 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_S uniforme (202 matrices Q4_K, 177 tensores F32, metadatos de bloque); proyector de visión BF16/F32 |
-| Idiomas soportados | No disponible |
-| Licencia | research-preview-upstream-lumine2-ccby4-mit (licencia "other" derivada de términos de research preview, texto Apache 2.0 de Lumine2 y atribuciones CC BY 4.0 / MIT) |
-| Formato de pesos | GGUF (OpenSkydive-9B-v0.2-Q4_K.gguf + mmproj-OpenSkydive-9B-v0.2-BF16.gguf) |
+| Arquitectura | Transformer denso, Qwen3.5 híbrido (24 bloques GatedDeltaNet + 8 bloques Full GQA; 32 capas de decodificador) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_S uniforme (202 matrices Q4_K, 177 tensores F32); proyector de visión BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | other (research-preview-upstream-lumine2-ccby4-mit) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El decodificador es un transformer denso de 32 capas que mezcla dos tipos de bloque: 24 capas GatedDeltaNet (atención con estado recurrente) y 8 capas Full GQA (atención completa con Query-Key-Value agrupado). A la salida de cada bloque se añaden 32 FFN SwiGLU y un LM Head, lo que da un total de 8.953.803.264 parámetros. El componente multimodal incluye un codificador ViT de 27 bloques con SDPA y un módulo de fusión espacial que genera los tokens visuales a partir de las imágenes.
 
-El modelo base es un transformer decoder denso con 32 capas, exportado desde el checkpoint BF16 en formato llama.cpp b13801. La conversión elimina la cabeza MTP (multi-token prediction) especulativa del checkpoint original y mantiene separado el proyector de visión en BF16/F32, lo que permite procesar imagen junto con texto mediante el projector multimodal de llama.cpp. Las tablas de embedding y de salida se copiaron byte a byte desde el BF16 antes de la cuantización, y se aplicó `llama-quantize` con `--pure`, `--max-buffer-size 192` y nivel Q4_K_S.
-
-No se ha realizado entrenamiento adicional en esta conversión. Los datos de entrenamiento del modelo original (número de tokens, composición del dataset, técnicas de ajuste como RLHF o DPO) no están disponibles en la información proporcionada. La model card sí indica que el upstream se deriva de LumineResearch/Lumine2 e incluye un manifiesto de atribución de datos con fuentes NVIDIA ProCUA-SFT (CC BY 4.0) y fuentes MIT. El modelo está formulado como una "motor policy": predice secuencias cortas de acciones de ratón y teclado (movimiento relativo y seis grupos de teclas según el protocolo del proyecto) en lugar de texto libre.
+Esta conversión no ha implicado entrenamiento adicional. El autor exportó el decodificador BF16 sin MTP y el proyector de visión BF16 por separado, copió literalmente las tablas de embedding y salida del modelo BF16 antes de cuantizar, y aplicó `llama-quantize` con `--pure --max-buffer-size 192` y Q4_K_S. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base.
 
 ## Capacidades
-
-- Generación de acciones discretas de escritorio (ratón y teclado) a partir de una captura de pantalla y un prompt de usuario, siguiendo el motor protocol del proyecto OpenSkydive.
-- Comprensión de imágenes de escritorio (pipeline image-text-to-text) mediante el proyector de visión BF16 incluido.
-- Predicción de acciones de un solo paso con bajo coste de salida, pensada para bucles de control donde cada paso se revisa antes de ejecutarse.
-- Soporte de conversación multi-turno, siempre que se aporte la imagen y el prompt del motor upstream y se abra la respuesta con la etiqueta `|action_start|`.
-- No se documentan capacidades de tool calling, function calling, agentes autónomos, razonamiento multi-paso, matemáticas, generación de código general ni audio en la información disponible.
-- Multilingüe: no disponible.
+- Comprensión de imagen (capturas de pantalla de escritorio) combinada con instrucciones en texto.
+- Predicción de acciones de control de escritorio: movimiento relativo del puntero y seis grupos de teclas, mediante el protocolo del proyecto OpenSkydive.
+- Respuesta a señales de imagen-texto con salida formateada con el literal `<|action_start|>` al comienzo de la respuesta del asistente.
+- Soporte de decodificación multimodal en llama.cpp mediante el proyector `mmproj-*.gguf`.
+- Ejecución en varios backends: CPU, Vulkan (Intel Arc iGPU), OpenVINO GPU para el ViT y NPU Intel de forma standalone.
+- Modo "instant" opcional con poda del vocabulario del LM Head a 220 tokens válidos de acción (padded a 256), reducción de 1.127,6x en el tamaño del LM Head (545,1 MB a 0,562 MB).
+- Generación de texto conversacional (pipeline `conversational` en metadatos), aunque la función principal del checkpoint es la política de motor visual.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
-
-- Investigación en computer-use con modelos de 9B: el modelo actúa como política de motores de escritorio sobre capturas, permitiendo estudiar el comportamiento de agentes visuales en un entorno aislado y supervisado sin depender de APIs externas.
-- Evaluación comparativa de conversiones cuantizadas: al ser una conversión Q4_K reproducible, sirve para medir la degradación de acciones de ratón frente al BF16 (el propio autor reporta una diferencia de un píxel horizontal en una prueba de terminal).
-- Prototipado de automatización de escritorio en entornos de laboratorio: con el protocolo de movimiento relativo y seis grupos de teclas se pueden construir tareas acotadas (mover el puntero a un botón, escribir texto corto) y revisar cada predicción antes de aplicarla.
-- Integración en pipelines de benchmark offline con llama.cpp: el modelo puede generar acciones de forma codiciosa paso a paso para comparar protocolos de control sin necesidad de GPU dedicada.
-- Estudio de seguridad en agentes visuales: las predicciones pueden registrarse y auditarse en un sandbox para analizar fallos de política (por ejemplo, esperas indebidas o desplazamientos espurios) antes de pasar a modelos mayores.
-- Base de trabajo para desarrolladores que necesiten un componente de percepción-acción local y sin dependencias de servidor, siempre limitado a tareas personales o de investigación y con validación manual.
+- Automatización de escritorio en entornos aislados: el modelo recibe capturas de pantalla y produce acciones concretas de ratón y teclado, adecuado para prototipos de agentes de UI siempre que las predicciones se revisen antes de ejecutarse.
+- Piloto de agentes computer use sobre Windows 11 con Intel Arc iGPU: el pipeline OpenVINO GPU ViT + Vulkan LLM alcanza 9,3–10,7 s por paso en caché, suficiente para demos y validaciones iterativas.
+- Evaluación académica de políticas visuales de motor: el protocolo upstream define movimiento relativo y seis grupos de teclas, lo que permite construir benchmarks reproducibles de tareas cortas.
+- Prototipos en hardware Intel NPU sin GPU discreta: el runner 100% NPU con OpenVINO 2026.5.1 permite ejecutar inferencia íntegra en NPU.0 (aunque a 0,125 tok/s, no apto para tiempo real).
+- Ajuste fino QLoRA en Windows con UI coreana: el repositorio incluye un pipeline de fine-tuning que facilita adaptar la política a nuevos entornos o idiomas sin reentrenar desde cero.
+- Investigación sobre cuantización agresiva de modelos de computer use: la conversión Q4_K_S con tablas copiadas byte a byte y validación 15/15 y 12/12 de coincidencia de tokens con CPU sirve como referencia metodológica para cuantizar modelos multimodales de 9B.
+- Integración en herramientas de inspección de UI: pasando por `--action-vocab` se reduce el LM Head a 0,562 MB, lo que hace viable empaquetar el modelo en utilidades pequeñas de escritorio.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni similares) en la información disponible. El autor publica en su lugar mediciones de backend en Intel Core Ultra 7 155H (16 GB RAM, Intel Arc iGPU + AI Boost NPU 3720) a resolución máxima por defecto (image_max_tokens=880, 1216x704 -> 836 tokens visuales):
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta dos comprobaciones cualitativas de un paso de predicción en CPU: en dos frames de demo del upstream se obtuvieron acciones de motor válidas, con una diferencia de un píxel horizontal en el desplazamiento del puntero respecto al BF16 en la prueba de terminal, y ambos modelos quedaron inmóviles en la prueba de espera. El autor advierte explícitamente que estos dos ejemplos no establecen precisión general ni rendimiento en tiempo real.
+| Runner / backend | Latencia en caché (close / hold) | ViT Encode | Decode | Coincidencia Q4_K vs CPU |
+|---|---:|---:|---:|---|
+| OpenVINO GPU ViT + Vulkan LLM | 9,3–10,7 s | 2,50 s (mín. 2,29 s) | 12,3–12,8 tok/s | 15/15, 12/12 (100%) |
+| Vulkan iGPU sesión persistente | 16,2–21,5 s | 8,57–11,30 s | 10,1–13,0 tok/s | 15/15, 12/12 (100%) |
+| Intel NPU standalone (NPU.0) | 154,0–177,7 s | 12,0–12,1 s | 0,125 tok/s | 15/15, 12/12 (100%) |
+| CPU llama.cpp (8 hilos, single-shot) | 187,2–204,0 s | — | 0,19–2,75 tok/s | baseline |
+
+Además, en una prueba puntual en CPU, la predicción greedy de un paso sobre dos frame de demostración upstream produjo acciones válidas: la posición del puntero difería del BF16 en un píxel horizontal (11 -278 0 frente a 10 -278 0); en la prueba `hold` ambos modelos permanecieron quietos (0 0 0). El propio autor señala que estos dos ejemplos no permiten inferir precisión general ni rendimiento en tiempo real.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el LM por sí solo ocupa 5,05 GB y, junto con el codificador de visión y el proyector, 5,97 GB decimales en disco; el requisito de memoria en ejecución depende del backend y de la longitud de contexto y no está cuantificado en la información disponible.
-- GPU recomendadas: no disponibles. Se menciona ejecución en CPU válida para predicciones de un solo paso; el paquete incluye pesos GGUF estándar y no garantiza soporte NPU.
-- GPU de consumo: no hay datos de compatibilidad con modelos concretos (RTX 4090, etc.); por tamaño de archivo es plausible en GPUs de consumo con suficiente VRAM, pero no está confirmado.
-- Opciones de despliegue: llama.cpp (versión b13801 o posterior) con el proyector multimodal `mmproj-OpenSkydive-9B-v0.2-BF16.gguf`; el repositorio está marcado como compatible con endpoints y usa la librería HF.
-- Latencia y throughput: no disponibles. El autor no mide rendimiento en tiempo real y recomienda no asumirlo para control de escritorio interactivo.
+- VRAM/RAM: el decodificador en Q4_K ocupa 5,05 GB y, junto con el codificador de visión y el proyector, aproximadamente 5,97 GB en disco. El modelo cabe en 16 GB de RAM/VRAM siempre que se gestione la longitud de contexto.
+- GPU recomendadas: Intel Arc Xe-LPG (iGPU Arc de Core Ultra 7 155H) mediante Vulkan o OpenVINO GPU para el ViT; el modelo cabe también en GPUs consumer con al menos ~8–12 GB de VRAM (RTX 4090, A100/H100 no son requisito).
+- Intel NPU: ejecución íntegra en NPU.0 con OpenVINO 2026.5.1 (48 gráficos estáticos, EXECUTION_DEVICES == ['NPU.0']), con latencias de 154–178 s por paso.
+- CPU: llama.cpp con 8 hilos, 187–204 s por paso single-shot; adecuado solo para pruebas.
+- Opciones de despliegue: llama.cpp b13801 (obligatorio para la conversión), llama-mtmd-cli con proyector `mmproj-*.gguf`, runners propios `evaluate_gpu_session.exe`, `standalone/` (NPU) y `tools/bench_ov_gpu_vision.py`.
+- Consideración de Windows: en Windows 11 con Arc Xe-LPG (`0x7D55`), el valor por defecto `max_nodes_per_submit=100` puede provocar TDR de 2 s durante la codificación de 27 bloques ViT; se recomienda fijar `GGML_VK_MAX_NODES_PER_SUBMIT=12`.
+- Ajuste Opcional: `tools/build_action_vocab.py` reduce el LM Head de 545,1 MB a 0,562 MB (1.127,6x) para bajar consumo en modo instant.
+- Throughput y latencia: como referencia, 9,3–10,7 s por paso con OpenVINO GPU ViT + Vulkan LLM y 12,3–12,8 tok/s de decodificación; el backend NPU queda en 0,125 tok/s, no apto para tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| OpenSkydive-9B-v0.2-Q4_K-GGUF | 8,95B | No disponible | GGUF (Q4_K + proyector BF16) | research-preview-upstream-lumine2-ccby4-mit | Conversión comunitaria del preview de Approximate Labs |
-| approximatelabs/OpenSkydive-9B-preview | 8,95B | No disponible | BF16 (safetensors, presumible) | research preview | Modelo original con cabeza MTP |
-| LumineResearch/Lumine2 | No disponible | No disponible | No disponible | Apache 2.0 (según atribución) | Modelo upstream del que deriva OpenSkydive |
-
-No hay comparativas cuantitativas de rendimiento ni otros modelos de computer-use documentados en la información disponible. La comparación se limita a los tres modelos de la cadena de derivación.
+| Modelo | Parámetros | Contexto | Rendimiento (en la info) | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| OpenSkydive-9B v0.2 Q4_K (este) | ~8,95B | no disponible | 9,3–10,7 s/paso en Intel Core Ultra 7 155H | research-preview-upstream-lumine2-ccby4-mit | GGUF en HF |
+| approximatelabs/OpenSkydive-9B-preview (BF16) | ~8,95B | no disponible | diferencia de 1 píxel respecto al Q4_K en dos frames | la misma | checkpoint BF16 en HF |
+| Otros modelos computer use 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El checkpoint original es un "research preview": la licencia es "other", con términos de research preview upstream, texto Apache 2.0 de Lumine2 y atribuciones CC BY 4.0 (NVIDIA ProCUA-SFT) y MIT; es necesario revisar los términos para uso comercial y de producción.
-- El modelo no viene acompañado de agente de escritorio, router ni cabeza MTP especulativa; el usuario debe implementar el bucle de control y el manejo de acciones.
-- Está orientado a predicciones de un solo paso; no se garantiza precisión general ni rendimiento en tiempo real. Los dos tests en CPU no son representativos.
-- Riesgo de alucinación de acciones: el modelo predice movimientos discretos, por lo que puede generar desplazamientos o pulsaciones erróneas; se recomienda entorno aislado, supervisión humana y revisión antes de aplicar acciones.
-- No hay datos publicados sobre sesgos, idiomas soportados, longitud de contexto ni robustez ante capturas fuera de distribución.
-- El soporte NPU no está garantizado y la memoria en ejecución depende del backend y del contexto.
-- La conversión es uniforme Q4_K_S; se recomienda validar contra el BF16 en cualquier caso de uso (se observó una desviación de un píxel horizontal en la prueba de terminal).
+- El autor advierte expresamente de que el checkpoint es una política visual de motor y que debe probarse en entornos supervisados y aislados, revisando las predicciones antes de aplicar acciones.
+- No se han publicado métricas de precisión de tareas generales; las pruebas de validación se limitan a dos frames y a coincidencia de tokens con el resultado en CPU.
+- Riesgo de alucinación de acciones no relacionado con los datos disponibles; en cualquier caso, el modelo predice acciones de escritorio, por lo que las salidas deben pasar por una capa de validación y sandboxing.
+- La licencia `other` remite a `research-preview-upstream-lumine2-ccby4-mit`: mezcla condiciones de investigación con componentes CC-BY 4.0 y MIT del proyecto upstream, por lo que el uso comercial requiere revisar la licencia original del modelo base antes de desplegar.
+- Los idiomas soportados no están declarados; la UI del pipeline de fine-tuning es coreana, pero no hay garantía de cobertura multilingüe del modelo.
+- Requiere un prompt de sistema upstream específico y el protocolo de motor (definido en `openskydive/protocol.py`); no incluye agentes de escritorio, routers ni cabezal MTP en esta conversión.
+- En Windows con Arc Xe-LPG hay que aplicar la variable `GGML_VK_MAX_NODES_PER_SUBMIT=12` para evitar TDR durante la codificación ViT.
+- El backend 100% NPU, aunque funcional, ofrece 0,125 tok/s, insuficiente para tiempo real.
+- No se especifican la longitud de contexto, la composición del dataset de entrenamiento ni los datos de alineación del modelo base en la información disponible.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF
+- Repositorio de la model card: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF
 - Modelo base: https://huggingface.co/approximatelabs/OpenSkydive-9B-preview
-- Modelo original de referencia (Lumine2): https://huggingface.co/LumineResearch/Lumine2
-- Repositorio de código OpenSkydive (protocolo y prompt de motor): https://github.com/approximatelabs/OpenSkydive
-- Release de llama.cpp recomendada (b13801): https://github.com/ggml-org/llama.cpp/releases/tag/b13801
-- Licencia CC BY 4.0 citada para el dataset NVIDIA ProCUA-SFT: https://creativecommons.org/licenses/by/4.0/
+- Modelo base (revisión concreta referenciada): https://huggingface.co/approximatelabs/OpenSkydive-9B-preview/blob/b2e17e2f6a38ff170c890735a62c8dfd49213a22/README.md
+- Prompt de motor upstream: https://github.com/approximatelabs/OpenSkydive/blob/2f2d22dba34b67c223f39684430e4adb90030dfb/openskydive/system_prompt.txt
+- Protocolo de motor: https://github.com/approximatelabs/OpenSkydive/blob/2f2d22dba34b67c223f39684430e4adb90030dfb/openskydive/protocol.py
+- Release de llama.cpp b13801 utilizado: https://github.com/ggml-org/llama.cpp/releases/tag/b13801
+- Issue de llama.cpp sobre TDR Vulkan con Arc: https://github.com/ggml-org/llama.cpp/issues/36322
+- Runner 100% NPU: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/standalone/README.md
+- Script de poda del LM Head: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/tools/build_action_vocab.py
+- Bench ViT en OpenVINO GPU: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/tools/bench_ov_gpu_vision.py
+- Runner Vulkan: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/tools/evaluate_gpu_session.cpp
+- Benchmark Vulkan: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/tools/bench_vulkan_session.py
+- Evaluador CPU: https://huggingface.co/happyalex12/OpenSkydive-9B-v0.2-Q4_K-GGUF/blob/main/evaluate.cpp

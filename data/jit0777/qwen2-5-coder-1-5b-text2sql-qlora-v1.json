@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "Jit0777/qwen2.5-coder-1.5b-text2sql-qlora-v1",
+  "slug": "jit0777-qwen2-5-coder-1-5b-text2sql-qlora-v1",
+  "author": "Jit0777",
+  "url": "https://huggingface.co/Jit0777/qwen2.5-coder-1.5b-text2sql-qlora-v1",
+  "created_at": "2027-01-01T15:11:43.000Z",
+  "updated_at": "2027-01-01T15:12:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-to-sql",
+    "sqlite",
+    "qlora",
+    "lora",
+    "qwen2.5-coder",
+    "sql",
+    "structured-output",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:gretelai/synthetic_text_to_sql",
+    "base_model:Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333008,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Execution Accuracy (EX %, n=155 executable gold queries)",
+      "value": 72.26
+    },
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Non-Empty Execution Accuracy (EX %, n=134)",
+      "value": 73.88
+    },
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Valid SQL Syntax (%)",
+      "value": 100
+    },
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Read-Only Safe (%)",
+      "value": 100
+    },
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Executable in SQLite (%)",
+      "value": 90.97
+    },
+    {
+      "task": "Text-to-SQL (Read-Only SQLite)",
+      "dataset": "gretelai/synthetic_text_to_sql (held-out test subset, n=200)",
+      "metric": "Normalized Exact Match (%)",
+      "value": 28.5
+    }
+  ],
+  "sources": []
+}

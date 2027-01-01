@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Naidan-Visitor-Check-Male es un LoRA de texto a imagen publicado por Rupert-Griffin12 dentro de su colección artística Naidan (奶蛋的个人艺术集). El adaptador se distribuye como archivo unico de difusion en formato safetensors (234,7 MB) y esta pensado para cargarse sobre el checkpoint Krea 2, por lo que no es un modelo autonomo sino un complemento de este.
+Naidan-Visitor-Check-Male es un LoRA de generación de imagen texto-a-imagen distribuido como archivo único (`diffusion-single-file`) para su uso en ComfyUI, orientado al ecosistema del modelo base Krea 2. Lo publica el usuario Rupert-Griffin12 dentro de su serie de recursos "Naidan", centrados en conceptos narrativos de videojuegos, y reproduce un motivo muy concreto: fichas de inspección de visitantes con retratos fotorrealistas de hombres adultos y anotaciones de tipo comparativo (anatomía normal frente a detalles observados).
 
-El LoRA genera retratos fotorrealistas de hombres adultos junto a una hoja de inspeccion visual que contrapone la anatomia normal del sujeto con detalles anomalos observados: lineas tenues en el cuello, escamas en la muneca, tentaculos, ojos en la palma o branquias. La escena se controla con tres estados de inspeccion (`CLEAR`, `RECHECK`, `SUSPECT`) y con tres estilos de plantilla (papel envejecido, terminal CRT verde o rejilla blanca), lo que lo hace util para narrativa de terror o videojuegos con estetica de archivo.
+El LoRA está entrenado con la etiqueta de activación `visitorcheckmale` y permite controlar el estado de la inspección mediante las palabras `CLEAR`, `RECHECK` y `SUSPECT`, además de elegir tres presentaciones visuales (expediente en papel envejecido, terminal CRT verde o rejilla blanca de inspección). El conjunto de ejemplos abarca desde sujetos completamente normales hasta mutaciones ficticias evidentes (ojos en la palma, orejas con aletas, branquias cervicales, antebrazos emplumados o tentáculos).
 
-Es relevante como ejemplo de LoRA muy especializado y de concepto cerrado: el autor documenta prompts, ajustes de muestra nuevos que aun no se han probado sobre el modelo entrenado y una coleccion de guias por tematica. No obstante, el repositorio tiene cero descargas y cero likes en el momento de esta ficha, y no declara licencia.
+Es relevante para desarrolladores y artistas que necesiten generar ilustraciones consistentes de expedientes, fichas de personaje o material de terror corporal leve sin recurrir a un fine-tuning completo del modelo base. El repositorio ocupa 0,2 GB, tiene 15 descargas y 1 like en el momento de la consulta, y la licencia declarada es `mitnc-1.0`, con soporte declarado para chino e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de texto a imagen; libreria `diffusion-single-file` |
-| Parametros totales | No disponible (archivo de 234,7 MB; el numero de parametros del adaptador no se publica) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible; el archivo se distribuye en safetensors sin cuantizar. El checkpoint base usado en los ejemplos es `darkbeast3_krea2_fp8` |
-| Idiomas soportados | Zh, en (prompts y rotulacion en imagen; el autor recomienda texto en ingles dentro de la imagen) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (single file, 234,7 MB) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen; modelo base Krea 2 (checkpoint de ejemplo `darkbeast3_krea2_fp8`) |
+| Parametros totales | No disponible (adaptador LoRA en archivo unico de 234,7 MB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el archivo distribuido es `.safetensors` de precision nativa del adaptador, usado con checkpoint en fp8 en los ejemplos |
+| Idiomas soportados | zh, en (etiquetas del LoRA y texto en imagen en ingles) |
+| Licencia | mitnc-1.0 (categoria `other` en Hugging Face) |
+| Formato de pesos | safetensors (archivo unico `visitorcheckmale--v3389826.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA aplicado a un modelo de difusion de texto a imagen de la familia Krea 2, empaquetado como archivo safetensors unico para usarse en ComfyUI. El repositorio no detalla el rango, el numero de modulos adaptados ni el regimen de entrenamiento (tasa de aprendizaje, pasos, resolución o composicion del dataset). Tampoco se indica el numero de imagenes ni si hubo captions generadas automaticamente.
+El artefacto es un LoRA de difusion, no un modelo de lenguaje: se integra en el flujo de muestreo del modelo base Krea 2 para modular las capas de atencion y proyeccion del denoiser. El archivo se distribuye en un formato `diffusion-single-file` directamente cargable en ComfyUI, con un tamaño de 234,7 MB y suma de comprobacion publicada en `SHA256SUMS.txt`. No se especifica en la ficha el rango del adaptador, las capas inyectadas ni el hiperparametro alpha del LoRA.
 
-El material del dataset, segun la model card, cubre tres grados de anomalia (normal, dudoso y claramente mutante) y varias tipologias de detalle: lineas en el cuello, escamas, zarcillos tras las orejas, ojos en la palma, orejas con forma de aleta, estructuras branquiales, antebrazos emplumados y tentaculos. La direccion mas reciente de los personajes corresponde a hombres adultos blancos o asiaticos, de 18 a 24 anos, atleticos y con rostros y peinados variados; se conservan personajes anteriores de encuadre torso. Los prompts de la ficha son borradores redactados antes del entrenamiento y NO se han contrastado con el adaptador final, segun la propia model card.
+No hay informacion sobre el dataset de entrenamiento: ni numero de imagenes, ni composicion, ni si existio filtrado o anotacion de las imagenes usadas. La ficha del autor si documenta la direccion conceptual del conjunto: retratos fotorrealistas de hombres adultos jovenes (18-24 anos, caucasicos o asiaticos, complexiones atleticas) con una segunda vista de detalle anatomico y conclusiones de inspeccion. Los parametros de inferencia registrados en los ejemplos son: checkpoint `darkbeast3_krea2_fp8`, fuerza del LoRA 0,85, 28 pasos, CFG 1,35 y sampler Euler con schedule `simple`; los ejemplos marcados con mas incluyen otros LoRA cargados simultaneamente.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de hombres adultos, de cuerpo entero y tambien en encuadres de torso, con direccion de estilo fotografico.
-- Composicion de hojas de inspeccion con dos columnas de comparacion (normal frente a observado) y rotulacion breve en ingles.
-- Control del resultado mediante tres palabras clave de estado: `CLEAR` (anatomia normal), `RECHECK` (una sola incertidumbre sutil) y `SUSPECT` (anomalia evidente).
-- Tres estilos de plantilla: `aged-paper inspection sheet`, `green CRT inspection grid` y `clean white inspection grid`.
-- Representacion de anomalias corporales ficccionales de distinta intensidad y localizacion.
-- Palabra de activacion: `visitorcheckmale`.
-- Capacidades de idioma: etiquetas en zh y en; el autor recomienda mantener los rotulos en imagen cortos y en ingles.
-- No hay soporte de tool calling, razonamiento ni agentes: es un adaptador de generacion de imagen.
+- Generacion texto-a-imagen de retratos fotorrealistas de hombres adultos con fichas de comparacion anatomica en la misma composicion.
+- Control del estado de la ficha mediante palabras clave: `CLEAR` (anatomia normal), `RECHECK` (una anomalia sutil) y `SUSPECT` (anomalia evidente).
+- Seleccion de tres estilos de presentacion: expediente en papel envejecido, terminal CRT verde y rejilla blanca de inspeccion.
+- Generacion de anomalias ficticias localizadas: lineas tenues en el cuello, escamas en la muneca, tentaculos tras la oreja, ojos en la palma, orejas con aletas, estructura branquial, antebrazos emplumados y tentaculos flexibles.
+- Incorporacion de rotulacion en ingles dentro de la imagen (etiquetas breves y minimalistas).
+- Composicion en dos columnas (normal frente a observado) y variantes de encuadre: cuerpo entero de pies a cabeza y retratos de torso.
+- No dispone de capacidades de texto, codigo, razonamiento, tool calling ni agentes; es exclusivamente un adaptador de generacion de imagen.
+- Compatible con apilado de LoRA adicionales, segun indican los ejemplos marcados con mas.
 
 ## Casos de uso
 
-- Concept art para videojuegos de terror o de investigacion: el adaptador permite generar fichas de visitantes con su conclusion automatica (`CLEAR`, `RECHECK`, `SUSPECT`) para un bestiario o un registro de incidencias dentro de una interfaz diegetica.
-- Ilustracion de expedientes narrativos: la plantilla de papel envejecido sirve para documentar casos en novelas interactivas, juegos de rol digitales o ARG, donde el texto breve en ingles y la tabla normal/observado aportan verosimilitud documental.
-- Prototipado de interfaz retroterror: la variante de terminal CRT verde encaja en pantallas de sistemas de vigilancia o consola de seguridad dentro de una escena 3D.
-- Maquetas para merch o impresion: la rejilla blanca limpia da salidas faciles de componer en carteles, tarjetas de personaje o fichas coleccionables.
-- Generacion de variaciones controladas para direccion de arte: manteniendo la misma composicion, se puede pasar de una anomalia sutil en la muneca (`RECHECK`) a un antebrazo con tentaculos (`SUSPECT`) cambiando unicamente el prompt, lo que acelera la exploracion de grados de perturbacion.
-- Recreacion de un personaje en un proceso iterativo: la palabra de activacion y los prompts con indicacion explicita de las partes normales ("ordinary eyes and neck") permiten acotar donde debe aparecer la anomalia y evitar su difusion al resto del cuerpo.
-- Experimentacion en ComfyUI: el archivo unico se carga como LoRA sobre Krea 2 y se prueba con los ajustes documentados (28 pasos, CFG 1,35, muestreador Euler y planificador simple).
+- Generacion de material de juego indie: el LoRA permite crear fichas de personaje coherentes para un juego de Deduccion o terror, manteniendo el formato de expediente y la conclusion `CLEAR`/`RECHECK`/`SUSPECT` conforme a la mecanica de juego.
+- Prototipado de interfaces diegeticas: se pueden producir fondos de pantallas de terminal CRT verde con el sujeto y los datos de comparacion integrados, listos para usarse como textura en un motor grafico.
+- Ilustracion de documentos para narrativa interactiva: ficciones de expedientes, casos sin resolver o archivos de inteligencia usan la variante de papel envejecido para dar verosimilitud a la ficha.
+- Concept art de terror corporal contenido: dadas las escalas de anomalias del LoRA, sirve para explorar variantes graduales (de una sola escama a una mutacion inequivoca) sin salir del mismo estilo fotografico.
+- Creacion de material para talleres o jugadores de rol de mesa: las fichas imprimibles de visitantes permiten generar PNJ con pista visual incluida y un estado de inspeccion independiente por personaje.
+- Generacion de variaciones controladas para catalogueado: al fijar el estado (`CLEAR`, `RECHECK`, `SUSPECT`) y el formato de ficha, se pueden barajar numerosos sujetos manteniendo una plantilla visual uniforme, util para pruebas A/B de estilo o de composicion.
+- Uso como base para experimentos de composicion con multiples LoRA: los ejemplos del autor combinan el adaptador con otros, lo que lo convierte en un componente mas de una cadena de estilo en ComfyUI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos cuantitativos de calidad de imagen, adherencia al prompt, FID, CLIP score ni evaluaciones humanas en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de generacion de imagen, no aplican metricas de modelos de lenguaje (MMLU, HumanEval, GSM8K); la ficha no aporta FID, CLIP score ni evaluaciones de preferencia humana.
 
 ## Requisitos de hardware
 
-- El archivo del adaptador ocupa 234,7 MB, por lo que su VRAM adicional al cargarlo como LoRA es reducida frente a un checkpoint de difusion completo.
-- Los requisitos dominantes son los del modelo base Krea 2; en los ejemplos publicados se usa el checkpoint `darkbeast3_krea2_fp8`, es decir, una version de destino ya cuantizada a fp8.
-- No se proporcionan datos de VRAM total recomendada ni de GPU concretas (A100, H100, RTX 4090 u otras) en la informacion disponible.
-- Opciones de despliegue conocidas: ComfyUI (etiqueta declarada) con la libreria `diffusion-single-file`. No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion en este formato.
-- No se dispone de mediciones de latencia ni de throughput por paso o por imagen.
+- VRAM estimada para inferencia: dominada por el checkpoint base, no por el adaptador. Con Krea 2 en fp8, se requiere una GPU con al menos 8-12 GB de VRAM para resoluciones de 1024 px; no se dispone de cifras oficiales en la ficha.
+- GPU recomendadas: el autor no especifica hardware; por el uso de un checkpoint en fp8, cabe razonablemente en NVIDIA RTX 30/40 con sufiente VRAM (por ejemplo RTX 4090), y requiere GPUs de datacenter (A100, H100) solo si se busca paralelizar lotes.
+- Caben en GPU de consumo: si, siempre que el checkpoint base en fp8 quepa en la VRAM disponible; el LoRA en si ocupa 234,7 MB adicionales.
+- Opciones de despliegue: ComfyUI (etiqueta explicita `comfyui` del repositorio), y en general cualquier frontend o libreria que admita LoRA sobre el modelo base (por ejemplo diffusers o Automatic1111/Forge si soporta la arquitectura Krea 2). No se documentan opciones con vLLM, llama.cpp ni Ollama, que no aplican a difusion.
+- Latencia y throughput estimados: no disponible. Los ejemplos registran 28 pasos con Euler y CFG 1,35, que es una configuracion de muestreo habitual; no hay tiempos medidos.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la busqueda realizada. El autor enlaza guias de otros LoRAs de su coleccion Krea 2 (doble cooperativo cartoon, puzle a pantalla partida y suspense de camara fija), pero sin datos tecnicos que permitan una comparacion cuantitativa.
+| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Naidan-Visitor-Check-Male | LoRA de difusion | 234,7 MB (adaptador) | No aplica | Sin benchmarks | mitnc-1.0 | HF (15 descargas, 1 like) |
+| LoRA de personajes de Krea 2 en Civitai | LoRA de difusion | No disponible | No aplica | No disponible | No disponible | Civitai |
+| Checkpoint Krea 2 (`darkbeast3_krea2_fp8`) | Modelo base de difusion | No disponible en la informacion | No aplica | No disponible | No disponible | Civitai / HF |
+| Fine-tuning completo de un modelo de difusion | Modelo completo | Multiples GB | No aplica | No disponible | Dependiente | Diversa |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Naidan-Visitor-Check-Male (Krea 2) | No disponible (archivo de 234,7 MB) | No aplica | No disponible | No disponible | Hugging Face y Civitai |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de comparativas de rendimiento objetivas para este LoRA frente a alternativas de la misma categoria; la comparativa anterior es meramente de tipo, semantica de licencia y modelo base.
 
 ## Limitaciones y advertencias
 
-- Riesgo de sesgo: el dataset se centra explicitamente en hombres adultos blancos o asiaticos de 18 a 24 anos y cuerpo atletico, por lo que la diversidad de edad, etnia y complexion queda limitada por diseno.
-- El contenido combina promocion de cuerpos adultos con mutaciones corporales disturbantes; es un material sensible para segun que publicos y contextos, conviene marcar la violencia estetica/body horror al distribuirlo.
-- No hay licencia declarada, lo que impide saber si el uso comercial esta permitido; el autor remite a los terminos de uso de Civitai, cuya aplicacion al archivo de Hugging Face no esta confirmada.
-- Riesgo de alucinacion textual: el LoRA intenta rotular encabezados y conclusiones dentro de la imagen y, como todo modelo de difusion, puede producir erratas, pseudo-texto o conclusiones contradictorias con la escena mostrada.
-- Dependencia del modelo base: el LoRA esta entrenado y documentado contra Krea 2 (y muestras sobre `darkbeast3_krea2_fp8`); su comportamiento sobre checkpoints distintos no esta evaluado.
-- Los prompts de ejemplo de la model card se redactaron antes del entrenamiento y no se han validado contra el adaptador final.
-- El archivo tiene cero descargas y cero likes en el momento de la ficha, sin verificacion independiente de la calidad.
-- No se documenta el regimen de entrenamiento, la composicion real del dataset ni la posible existencia de datos sinteticos, lo que dificulta reproducir o auditar el artefacto.
-- Advertencia de despliegue: es un LoRA de un solo archivo y no funciona sin un checkpoint base de difusion compatible; cargarlo sin esa base produce resultados degenerados.
+- Sesgos conocidos: la direccion de personaje de la ficha se restringe a hombres adultos jovenes (18-24) caucasicos o asiaticos, atleticos y con ropa cotidiana; el genero, la edad, la etnia y las complexiones quedan muy sesgados por el entrenamiento.
+- Riesgo de alucinacion: como cualquier difusion, el texto incrustado en la imagen puede salir deformado o ilegible; el autor recomienda rotulacion breve en ingles para mitigarlo.
+- Limite de idioma de la rotulacion: las etiquetas dentro de la imagen estan pensadas en ingles aunque la ficha declare zh y en como idiomas; el texto chino dentro de la imagen no esta garantizado.
+- Dependencia del modelo base: el LoRA solo funciona con Krea 2 u otro modelo compatible; el checkpoint recomendado en los ejemplos (`darkbeast3_krea2_fp8`) no viene incluido en el repositorio.
+- Restricciones de licencia: la licencia es `mitnc-1.0` (categoria `other`), no una licencia estandar como MIT o Apache; antes de un uso comercial hay que leer el texto enlazado en `LICENSE`, y el autor no resume los terminos en la ficha.
+- Prompt de activacion: es obligatorio incluir `visitorcheckmale` para que la estilistica se recoja; sin el, el adaptador puede aportar poco o nada.
+- Aviso de tolerancia: los ejemplos de mutaciones ("palm eyes", "gill-like neck", "tentacles") deben tratarse como ficcion creativa; no estan pensados para representaciones reales de personas ni para su uso en contextos donde puedan confundirse con material medico o identificativo.
+- Madurez: el repositorio se creo el 29 de diciembre de 2026 y se actualizo el 31 de diciembre de 2026, con 15 descargas y 1 like; el ecosistema y la comunidad de pruebas son minimos, por lo que no hay validacion independiente.
+- Los parametros de los ejemplos (fuerza 0,85, 28 pasos, CFG 1,35, Euler simple) solo son un punto de partida documentado; variar la fuerza del LoRA puede alterar el realismo o la legibilidad de las fichas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male
-- Archivo de pesos (safetensors, 234,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male/resolve/main/visitorcheckmale--v3389826.safetensors?download=true
-- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Repositorio Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male
+- Archivo de pesos: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male/resolve/main/visitorcheckmale--v3389826.safetensors?download=true
+- Licencia: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-Visitor-Check-Male/blob/main/SHA256SUMS.txt
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Ficha de Krea 2 en el portfolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3389826
-- Civitai (modelo y terminos de uso): https://civitai.com/models/2989539
-- Version en Civitai: https://civitai.com/models/2989539?modelVersionId=3389826
-- Coleccion Krea2-MOSS-LoRA-Collection: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection
-- Guia relacionada, doble cooperativo cartoon: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2994348.md
-- Guia relacionada, puzle a pantalla partida: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/2999875.md
-- Guia relacionada, suspense de camara fija: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/guides/3005883.md
-- Galeria de juegos: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/games.md
-- Galeria de cooperativos, puzles y suspense: https://huggingface.co/Rupert-Griffin12/Krea2-MOSS-LoRA-Collection/blob/main/series/games-coop.md
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2989539
+- Version Krea 2: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3389826
+- Portafolio (juegos): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Portafolio (cooperativo, puzles y suspense): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-coop
+- Modelo en Civitai: https://civitai.com/models/2989539?modelVersionId=3389826
+- Ejemplos en Civitai: https://civitai.com/images/144946643 , https://civitai.com/images/144946639 , https://civitai.com/images/144946642 , https://civitai.com/images/144946645
+- Ejemplos en el portafolio: https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/144946643.jpg , https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/144946639.jpg , https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/144946642.jpg , https://rupert-griffin12-naidan-portfolio.static.hf.space/examples/144946645.jpg
+- No se han encontrado papers, blogs tecnicos ni repositorios de codigo adicionales en la informacion proporcionada.

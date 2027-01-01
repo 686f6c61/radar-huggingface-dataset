@@ -2,97 +2,116 @@
 
 ## Resumen
 
-ComfyUI-MAGI2-SM120 es un paquete de nodos personalizados para ComfyUI, desarrollado por sandpies, que permite ejecutar localmente el modelo multimodal MAGI-2 (texto a vídeo y audio) de Sand AI en una única GPU consumer RTX 5090 de 32 GB (arquitectura SM120) bajo Windows 11 nativo. El paquete se publica como repositorio de código con pesos referenciados y no como un modelo en sí: el modelo subyacente es un sistema MoE de 482B parámetros con un codificador de texto Qwen3.5-27B y varias variantes de VAE (VAE principal, TurboVAE y Ear VAE para audio).
+MAGI-2 Tied Experts es un paquete de empaquetado y cuantización del modelo de generación de vídeo con audio MAGI-2 (sand-ai/MAGI-2), publicado por el usuario sandpies bajo el formato de nodo personalizado para ComfyUI. El objetivo es hacer viable la inferencia de un modelo MoE de aproximadamente 482.000 millones de pesos en una única GPU de consumo de la serie RTX 30, 40 o 50, leyendo la mayor parte de los pesos desde un SSD NVMe en cada paso de denoising en lugar de mantenerlos en VRAM.
 
-La relevancia de la ficha reside en que resuelve un cuello de botella práctico: la inferencia de un modelo de vídeo+audio de 482B en una GPU de 32 GB y un equipo de 64 GB de RAM. Para ello emplea cuantización FP8 ("non_exp_fp8"), streaming por niveles desde SSD (con opción de repartir los pesos entre dos discos NVMe físicos) y LoRA aplicadas en tiempo de ejecución en FP32 sin fusionar. Ofrece además un muestreo en dos etapas (8 pasos de borrador a 768×432 con ampliación mediante píxeles reales y 4 pasos de refinado a 720p) que reduce el tiempo de generación a unos 9,8 minutos por clip de 720p a 25 fps con audio estéreo.
+La innovación principal es el formato "Tied Experts", propio del autor, que reduce a 133 GB la lectura por paso (frente a los 261 GB de la versión anterior en NVFP4), con una variante "mini experts" que baja a 94 GB por paso. El paquete cubre texto a vídeo, referencias multimodales (hasta 50 imágenes, 10 vídeos y 10 sonidos), borradores rápidos y películas de hasta 30 segundos a 1280x720 y 25 fps en una RTX 5090.
+
+Es relevante ahora porque demuestra que un modelo de casi medio billón de parámetros puede ejecutarse en hardware de consumo mediante offload agresivo a SSD, y porque el repositorio ocupa 689,9 GB, lo que refleja la escala real del despliegue. La licencia es la magi-model-community-license, restringida a uso no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (MoE según la model card; el modelo base subyacente es MAGI-2 de Sand AI) |
-| Parametros totales | 482B (modelo de vídeo principal) |
+| Arquitectura | MoE (mixture of experts) con empaquetado Tied Experts; arquitectura de vídeo y audio de MAGI-2 |
+| Parametros totales | aproximadamente 482.000 millones de pesos |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (denominado `non_exp_fp8`) complementado con superficies `bf16` y LoRA aplicadas en FP32 en runtime |
+| Tipos de cuantizacion | Tied Experts en variantes small (133 GB por paso), mini (94 GB por paso) y big; NVFP4 (261 GB por paso, solo RTX 50) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors fraccionado en 37 shards (`model-00001 … model-00037`), más pack FP8 y multiplicador `sparse` no documentado |
-| Codificador de texto | Qwen3.5-27B |
-| VAE | VAE principal (Wan2.2_VAE), TurboVAE y Ear VAE (audio) |
-| Requisitos | Windows 11, RTX 5090 (32 GB), 64 GB de RAM, 1–2 SSD NVMe (~385 GB libres en 1 SSD; ~270 GB + ~120 GB en 2 SSD), ComfyUI, Python 3.12, PyTorch 2.13 (CUDA 13.2) |
-| Resolución / salida | 720p a 25 fps con audio estéreo (`768×432` en borrador; ampliación a 720p) |
-| Pasos de muestreo | Dos etapas: 8 pasos borrador + 4 pasos refinado (alternativa: 16 pasos en una sola pasada) |
-| Tiempo de generación | ~9,8 minutos por clip de 720p (proyección 5–6 min con almacenamiento rápido) |
-| VRAM pico | ~17,4 / 23,1 GiB a 720p |
-| RAM libre mínima | ~12,9 GiB dentro del límite de 64 GB |
+| Licencia | magi-model-community-license (uso no comercial) |
+| Formato de pesos | formato propio Tied Experts empaquetado para ComfyUI; NVFP4; repositorio de 689,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta los detalles de entrenamiento del modelo base MAGI-2 (dataset, número de tokens, etapas de RLHF o DPO), ni la arquitectura interna del bloque de difusión. Sí se confirma que el paquete orquesta un modelo MoE de 482B parámetros con un codificador de texto Qwen3.5-27B y tres VAE diferenciadas: la VAE principal, una TurboVAE para la ampliación de resolución y una Ear VAE dedicada al audio.
+El modelo base MAGI-2 emplea una arquitectura de mezcla de expertos (MoE) con generación conjunta de vídeo y audio, y un total de aproximadamente 482.000 millones de pesos. El paquete de sandpies no reentrena el modelo: reconstruye las variantes small, big y mini a partir de los pesos originales y las empaqueta en el formato Tied Experts para su lectura secuencial desde disco.
 
-La innovación técnica del paquete es la gestión de memoria. La cuantización FP8 (`non_exp_fp8`) reduce el peso del modelo lo suficiente para caber en 32 GB, mientras que el streaming "part-level ring" carga capas progresivamente desde SSD y libera la RAM antes de que el siguiente componente la consuma. El codificador de texto y el modelo de vídeo nunca conviven en RAM simultáneamente. La ampliación de borrador a 720p se hace redimensionando píxeles reales (`TurboVAE → bicubic → Wan2.2_VAE`) en lugar de redimensionar el latente, lo que evita artefactos de ghosting. Las LoRA se aplican como `Wx + scale · B(Ax)` en FP32 antes de la suma para que los deltas DMD2 (usados en una LoRA turbo en desarrollo) no se anulen en `bf16` o `fp8`.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se detalla la innovación interna de atención del modelo base. La contribución técnica del paquete es el formato de empaquetado y la orquestación de lectura por pasos: segmentación de la película en rodajas cuando no cabe en VRAM, modo `more_skips` que calcula 10 de 16 pasos para acelerar la inferencia sin turbo LoRA, codificador de texto en tres tamaños (56, 31 o 18 GB), y una utilidad Enhance que expande una idea breve en un caption completo usando un modelo de lenguaje local.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo a 720p y 25 fps, con audio estéreo incorporado y VAE de audio dedicada.
-- Generación condicionada por referencias multimodales: hasta 50 imágenes, 10 vídeos y 10 audios como `ref_1`, `ref_2`, etc., con roles seleccionables y reordenación arrastrando.
-- Reutilización de la codificación: si el prompt y las referencias no cambian, el codificador de 27B se omite; también se puede cargar una condición cacheada.
-- Aplicación de LoRA en tiempo de ejecución sin fusionar, por lo que funciona sobre pesos FP8.
-- No aplica razonamiento explícito ni tool calling: es un modelo generativo de medios, no un LLM conversacional.
-- No se documentan capacidades multilingües del prompt; el ejemplo y la interfaz están en inglés.
+- Generación de vídeo con audio sincronizado a partir de texto (pipeline text-to-video).
+- Condicionamiento por referencias multimodales: hasta 50 imágenes, 10 vídeos y 10 sonidos.
+- Generación de borradores en varias versiones pequeñas con sonido para elegir la preferida antes de renderizar la versión final.
+- Películas de hasta 30 segundos en una sola pasada, incluso a 1280x720 y 25 fps.
+- Control de pasos de denoising: 16 pasos completos, 6 pasos con turbo LoRA o `more_skips` con 10 de 16 pasos computados.
+- Ejecución con offload a SSD, con segmentación automática en rodajas cuando la película no cabe en VRAM.
+- Expansión de prompts mediante la función Enhance con un modelo de lenguaje local.
+- Integración con ComfyUI mediante nodos personalizados, sin dependencias pip adicionales.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos con audio: el paquete produce vídeos de 720p a 25 fps con audio estéreo en un solo flujo, suficiente para prototipado de anuncios en redes sociales sin pasar por un pipeline de post-producción de audio.
-- Storyboard animado con referencias visuales: el nodo `Omni Prompt + References` acepta hasta 50 imágenes, 10 vídeos y 10 audios como referencias etiquetadas; permite fijar personajes y estilo mediante `ref_1..ref_n` y generar escenas coherentes con ellos.
-- Prototipado Rápido en estudio local: con 64 GB de RAM y una única RTX 5090 se pueden iterar ideas sin alquilar GPUs en la nube; la etapa de borrador a 768×432 con 8 pasos permite evaluar composición antes del refinado a 720p.
-- Integración en ComfyUI con otros nodos: el paquete expone nodos (`Magi2SM120Loader`, `Magi2SM120EncodeCond`, `Magi2SM120Sampler`) que consumen imágenes de otros nodos, facilitando cadenas que combinan upscalers, segmentación o interpolación.
-- Generación de audio contextual: la Ear VAE permite generar la pista de audio junto al vídeo, útil para vídeos cortos sin música y efectos; la etapa de audio se completa en los 8 pasos de borrador.
-- Investigación sobre difusión vídeo-audio en consumer hardware: el paquete permite medir empíricamente el impacto de FP8, streaming por disco y ampliación por píxeles reales con límites de memoria (**17,4 / 23,1 GiB** VRAM y ~12,9 GiB de RAM libre), lo que facilita reproducir experimentos de compresión en una sola máquina.
+- Prototipado creativo en estudios pequeños: generar clips de 5 segundos con sonido en una RTX 5090 a 13,4 s por paso en 896x512, suficiente para iterar sobre guiones en un flujo de ComfyUI.
+- Generación de borradores antes del render final: producir varias versiones small con audio, seleccionar la mejor y completar solo esa, reduciendo el coste de cómputo en exploración de ideas.
+- Producción de piezas publicitarias cortas de hasta 30 segundos en 1280x720 a 25 fps: el paquete divide la película en rodajas y la procesa en una sola pasada con 64 GB de RAM y una RTX 5090.
+- Condicionamiento por referencias visuales y sonoras: generar vídeos que respeten hasta 50 imágenes, 10 vídeos y 10 sonidos de referencia, útil en continuidad de personajes o estilos de marca.
+- Investigación sobre inferencia de modelos de gran escala en hardware de consumo: el offload desde SSD de 133 GB o 94 GB por paso sirve como banco de pruebas para estudiar el cuello de botella de ancho de banda de almacenamiento.
+- Demostraciones y contenido educativo: generar vídeos con audio en local sin servicios en la nube, para talleres o cursos sobre generación de vídeo con difusión y MoE.
+- Automatización de vídeo con audio en entornos sin acceso a API externa, siempre que el uso sea no comercial según la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son tiempos de inferencia medidos por el autor en una RTX 5090 a 450 W con un SSD Gen5 rápido para clips de 5 segundos con sonido:
 
-Sí se refieren métricas de ejecución del propio paquete: ~9,8 minutos por clip de 720p (proyección de 5–6 min con almacenamiento rápido), 29 % más lento en un solo SSD que en dos, y ~5 dB menos de audio en modo dos etapas frente a la referencia de 16 pasos.
+| Variante | 896x512, 12,5 fps | 1280x720, 12,5 fps | 1280x720, 25 fps |
+|---|---|---|---|
+| Small (133 GB por paso) | 13,4 s por paso | 18,2 s por paso | 34,5 s por paso |
+| Versión anterior NVFP4 (261 GB) | 26,4 s por paso | no medido | 39,5 s por paso |
+| NVFP4 en esta versión | no disponible | no disponible | 33,8 s por paso |
+
+Tiempo total de todos los pasos sin carga ni decodificación, con small:
+
+| Resolución | 16 pasos | 6 pasos con turbo LoRA |
+|---|---|---|
+| 896x512, 12,5 fps | 4 min 7 s | 1 min 55 s |
+| 1280x720, 25 fps | 5 min 1 s con `more_skips` | 4 min 51 s |
+
+Películas largas en una RTX 5090 con 64 GB de RAM:
+
+| Película | Variante | Pasos | Por paso | Total |
+|---|---|---|---|---|
+| 30 s, 1280x720, 25 fps | small | 6 con turbo LoRA | 413 s | 43 min 25 s |
+| 30 s, 896x512, 12,5 fps | small | 16, 10 computados | 53 s | 9 min 15 s |
+| 15 s, 896x512, 25 fps | mini | 16, 10 computados | 58 s | 9 min 41 s |
+
+El modo en rodajas de una película de 10 s en 896x512 consumió 11 GB en la tarjeta y 24 s por paso frente a 16 s sin rodajas, con números idénticos en un paso.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~17,4 / 23,1 GiB en 720p con `non_exp_fp8` y streaming por niveles; no funciona en GPUs de 24 GB según la model card, que exige explícitamente una RTX 5090 de 32 GB.
-- GPU recomendadas: RTX 5090 (32 GB, SM120) es la configuración probada; no se documenta soporte en A100, H100 ni otras arquitecturas. La cuantización FP8 está orientada a SM120.
-- GPU consumer: solo la RTX 5090 con 32 GB entra por VRAM; ninguna variante anterior de RTX está documentada.
-- RAM del sistema: 64 GB mínimos; RAM libre mínima ~12,9 GiB durante la ejecución.
-- Almacenamiento: ~385 GB en un SSD NVMe, o ~270 GB + ~120 GB en dos SSD físicos distintos; los SSD a Windows 11 no aplican.
-- Sistema: Windows 11 nativo; no se ha probado Linux ni macOS. Se recomienda ComfyUI reciente, Python 3.12, PyTorch 2.13 con CUDA 13.2.
-- Despliegue: ComfyUI con nodos personalizados. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI, por ser un modelo de vídeo.
-- Dependencias: FlashInfer 0.7.8 instalado en una ruta corta (por el límite de 260 caracteres de Windows).
-- Latencia: ~9,8 minutos para un clip de 720p; con `full_steps=6` se gana definición a costa de más tiempo. El modo 16 pasos es más lento pero da mayor nitidez de partida.
+- VRAM mínima: 12 GB en tarjetas RTX 30, 40 o 50. Con 12 GB caben hasta 1280x720 a 12,5 fps con margen muy ajustado; con 16 GB, hasta 1280x720 a 25 fps con margen ajustado; con 24 GB o más, hasta 1280x720 a 25 fps.
+- GPU recomendadas: RTX 5090 como referencia de pruebas completas; RTX 40 y 30 verificadas con pasos individuales en NVIDIA L4 y A40, respectivamente. NVFP4 requiere RTX 50.
+- Almacenamiento: SSD NVMe rápido con unos 218 GB libres. El repositorio completo ocupa 689,9 GB.
+- Memoria RAM: 64 GB recomendados; 32 GB suficientes con la variante small.
+- Entorno: Windows 11 o Linux (probado con Python 3.12 y PyTorch 2.13 en Windows, Python 3.11 y PyTorch 2.16 en Ubuntu 22.04); Windows 10 sin probar. ComfyUI reciente y Git.
+- Despliegue: extensión de ComfyUI (repositorio ComfyUI-MAGI2-Tied-Experts) con scripts `setup_magi2.bat` y `setup_magi2.sh`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 13,4 s por paso en 896x512 a 12,5 fps con small en RTX 5090; 34,5 s por paso en 1280x720 a 25 fps. El primer paso tarda más que el resto y la carga y decodificación se suman al total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Generacion | Licencia | Hardware | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ComfyUI-MAGI2-SM120 | 482B MoE (modelo base) | no disponible | vídeo 720p + audio estéreo | no disponible | RTX 5090 32 GB, 64 GB RAM | Repositorio GitHub + Hugging Face |
-| Alternativas de vídeo-audio comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de modelos comparables de generación de vídeo con audio con los que contrastar parámetros, contexto, rendimiento o licencia. La única comparación interna es con la versión previa del propio paquete en NVFP4: 26,4 s por paso frente a 13,4 s en 896x512 a 12,5 fps con small.
 
-No se dispone de datos de modelos comparables en la información proporcionada; la ruta de cuantización FP8+streaming para 482B apunta a un nicho no cubierto por los paquetes ComfyUI habituales.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MAGI-2 Tied Experts (este paquete) | ~482.000 millones | no disponible | magi-model-community-license (no comercial) | Hugging Face, ComfyUI |
+| Versión previa NVFP4 del paquete | ~482.000 millones | no disponible | magi-model-community-license | no disponible como release separada |
+| Alternativas de vídeo con audio | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requisitos de hardware muy concretos: RTX 5090 32 GB, Windows 11 y 64 GB de RAM. No hay soporte documentado para otras GPU ni sistemas operativos.
-- Licencia no indicada ni en la ficha de Hugging Face ni en la model card: verificar la licencia de MAGI-2 (Sand AI) antes de uso comercial; el paquete de nodos tampoco declara licencia propia.
-- La cuantización FP8 (`non_exp_fp8`) reduce fidelidad respecto a `bf16`; el modo de 16 pasos es la referencia de calidad y el de dos etapas sacrifica detalle fino.
-- El audio en modo dos etapas sale ~5 dB más bajo que en el modo de 16 pasos; la LoRA turbo que el autor probó en 720p no fue satisfactoria y se retiró del flujo por defecto.
-- Dependencia de SSD NVMe: si la unidad es lenta, los 9,8 minutos pasan a ser cuello de botella; también obliga a mantener una ruta corta para FlashInfer.
-- El modelo no es un LLM: no hay tool calling, agentes, ni razonamiento multi-paso documentado; el prompt se orienta a descripción de escena y referencias.
-- La model card no documenta sesgos, alucinación visual ni idiomas soportados. Los sesgos heredados del modelo base MAGI-2 no están evaluados.
-- Solo hay un flujo de trabajo listo ("two_stage_720p") y un ejemplo de setup manual; puede haber incompatibilidades con versiones futuras de ComfyUI.
-- La instalación requiere descargar cientos de GB y ejecutar scripts `.bat` en Windows; no hay ruta automatizada para Linux.
+- Licencia magi-model-community-license: uso exclusivamente no comercial. Cualquier despliegue comercial requiere autorización expresa.
+- Alucinación y artefactos visuales: el autor documenta que el turbo LoRA degradó la calidad de una película de 30 s en 1280x720, con una persona duplicada momentáneamente; ese tamaño no se ha probado sin turbo.
+- Dependencia crítica del ancho de banda del SSD: cuanto más lento el almacenamiento, mayor la penalización; las variantes small y mini solo ayudan si el SSD es rápido.
+- Las pruebas en RTX 30 y 40 se limitaron a pasos individuales en máquinas Linux alquiladas, no a películas completas en Windows.
+- Los límites de VRAM de 12, 16 y 24 GB se obtuvieron limitando una RTX 5090, no con tarjetas reales de esa capacidad.
+- Las películas largas no se han ejecutado en tarjetas más pequeñas.
+- El modo en rodajas requiere RAM adicional (unos 30 GB para la película de 30 s en 720p) y aumenta la latencia por paso (24 s frente a 16 s en la prueba de 10 s).
+- No se documentan sesgos, idiomas soportados ni limitaciones de contexto; no hay datos de benchmarks públicos que permitan evaluar calidad objetiva.
+- Requiere ComfyUI reciente y versiones concretas de Python y PyTorch; Windows 10 no está probado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sandpies/ComfyUI-MAGI2-SM120
-- Repositorio del paquete: https://github.com/sandpies/ComfyUI-MAGI2-SM120
-- Código de Sand AI MAGI-2: https://github.com/SandAI-org/MAGI-2
+- Modelo base: https://huggingface.co/sand-ai/MAGI-2
+- Repositorio del paquete: https://github.com/sandpies/ComfyUI-MAGI2-Tied-Experts
+- Incidencias: https://github.com/sandpies/ComfyUI-MAGI2-Tied-Experts/issues
 - Git para Windows: https://git-scm.com

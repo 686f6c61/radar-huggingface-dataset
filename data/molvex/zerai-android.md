@@ -2,114 +2,117 @@
 
 ## Resumen
 
-ZerAI Android es una aplicación de inferencia de modelos de lenguaje en local para dispositivos Android, distribuida por el autor Molvex a través de un repositorio de Hugging Face que contiene exclusivamente el APK cerrado (versión 0.11.1, unos 76,91 MiB, solo arm64-v8a). No es un modelo de pesos abiertos ni un proyecto de código abierto: el repositorio actúa como canal de descarga del binario y de su documentación legal, y los modelos deben importarse después en la propia aplicación (GGUF, MNN o LiteRT-LM).
+ZerAI Android es una aplicación Android de inferencia local de modelos de lenguaje y multimodal, desarrollada por Molvex, que se distribuye como APK cerrado (versión 0.11.9, 92.245.475 bytes) a través de este repositorio de Hugging Face. No es un modelo de lenguaje en sí: el repositorio contiene el binario de la app, su licencia EULA propietaria (zerai-proprietary-eula), los avisos de licencias de terceros y los scripts de verificación, pero no pesos del modelo. El usuario importa o descarga sus propios modelos GGUF, MNN o LiteRT-LM desde un mercado integrado basado en Hugging Face.
 
-El componente diferencial es su motor de inferencia propio, BigMoeOnEdge, que combina backends basados en llama.cpp con rutas Vulkan y una vía experimental para la NPU Hexagon de Qualcomm. El autor reporta cifras de rendimiento en un dispositivo con Dimensity 9400 Plus y 12 GB de RAM: aproximadamente 6 tokens/s ejecutando un modelo Qwen4 35B A3B (MoE con unos 3B activos) y hasta unos 60 tokens/s con aceleración por borrador LFM3 + DFlash2. La propuesta es privacidad por diseño: inferencia offline, sin cuenta obligatoria y sin salida de datos a la red.
+La propuesta diferencial es la inferencia completamente offline en el dispositivo: el motor propietario BigMoeOnEdge, construido sobre llama.cpp/ggml, MNN y LiteRT-LM, permite ejecutar modelos MoE grandes en móviles arm64-v8a con Android 10 o superior, con soporte opcional de Vulkan y una ruta experimental para la NPU Hexagon de Qualcomm. Según el autor, un MediaTek Dimensity 9400 Plus con 12 GB de memoria RAM alcanza unos 6 tok/s con Qwen4 35B A3B y hasta 60 tok/s con aceleración por borrador (LFM3 + DFlash2).
 
-Su relevancia ahora es acotada pero concreta: ocupa el nicho de ejecución de modelos MoE grandes y multimodalidad local en móvil, con una capa de agente y terminal Linux (PRoot + Alpine) que no es frecuente en aplicaciones de este tipo. Conviene leerlo, eso sí, como una distribución de software con licencia propietaria y no como un modelo evaluable.
+El interés actual radica en que concentra en una sola app capacidades que normalmente requieren varios proyectos: chat multilingüe (chino e inglés), modo agente con llamadas a herramientas y terminal Linux local sin root, generación de imagen, vídeo y música, reconocimiento y síntesis de voz offline, y una capa de privacidad con procesamiento local por defecto. Su licencia, sin embargo, impide el uso comercial, la modificación y la redistribución, lo que lo sitúa fuera del ecosistema open source pese a estar alojado en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Aplicación Android con motor de inferencia local BigMoeOnEdge; no se especifica la arquitectura de los modelos que ejecuta |
-| Parametros totales | No aplica: el repositorio no distribuye pesos de modelo |
-| Parametros activos | No aplica (no es un modelo MoE propio; ejecuta MoE de terceros, p. ej. Qwen4 35B A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la app acepta archivos GGUF; no se detallan formatos de cuantización concretos) |
-| Idiomas soportados | Inglés y chino según metadatos del repositorio; la interfaz de la model card está en chino |
-| Licencia | Propietaria: zerai-proprietary-eula (uso no comercial), con componentes de terceros bajo Apache-2.0, MIT, GPL-2.0-or-later y LGPL-3.0-or-later |
-| Formato de pesos | No aplica: se distribuye un APK; los modelos se cargan en runtime como GGUF, MNN o LiteRT-LM |
-| Versión | 0.11.1 (versionCode 1101) |
-| Tamaño del paquete | 80.648.667 bytes (≈76,91 MiB) |
-| Paquete y firma | `com.molvex.zerlos.ai`, arm64-v8a, Android 10+ (minSdk 29, targetSdk 34), firma v3 |
-| SHA-256 del APK | `35d991b8ab12dfaf6a9071aa846cc3b7ea253add250a0ee575acd9ae9ddb7685` |
-| SHA-256 del certificado | `a97b263b0e6a995260d8053e5178167ae2ae571e55d0f29375da068e4b259f71` |
-| Tamaño del repositorio | 0,1 GB |
+| Arquitectura | no disponible (no es un modelo; app Android con motor BigMoeOnEdge y backends llama.cpp/ggml, MNN y LiteRT-LM) |
+| Parámetros totales | no disponible (el APK no incluye pesos; los modelos se descargan o importan por el usuario) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible de forma explícita; compatible con ficheros GGUF cuantizados según el runtime (llama.cpp) |
+| Idiomas soportados | zh, en |
+| Licencia | zerai-proprietary-eula (licencia propietaria de ZerAI; uso no comercial) |
+| Formato de pesos | no aplica al repositorio; la app carga GGUF, MNN y LiteRT-LM |
+
+Datos adicionales del artefacto:
+
+| Parámetro | Valor |
+|---|---|
+| Versión | 0.11.9 (versionCode 1109) |
+| Paquete | com.molvex.zerlos.ai |
+| Arquitectura | solo arm64-v8a |
+| Requisitos | Android 10 o superior (minSdk 29), targetSdk 34 |
+| Tamaño del APK | 92.245.475 bytes (87,97 MiB) |
+| SHA-256 del APK | e300a42aeb8386a8e7424b35db2334e50af088e39b00e13c37b3faab164a1d4e |
+| Firma | APK Signature Scheme v3; SHA-256 del certificado a97b263b0e6a995260d8053e5178167ae2ae571e55d0f29375da068e4b259f71 |
 
 ## Arquitectura y entrenamiento
 
-No se publican datos de entrenamiento, número de tokens, composición del dataset ni procesos de ajuste (RLHF, DPO u otros): el repositorio no contiene un modelo entrenado por el autor. Lo que sí se documenta es la capa de ejecución: BigMoeOnEdge, un motor de inferencia para dispositivo con soporte de GGUF (backend tipo llama.cpp/ggml), MNN y LiteRT-LM, más rutas de aceleración Vulkan y una ruta experimental sobre Hexagon NPU. La decodificación especulativa se apoya en un modelo borrador (LFM3 + DFlash2) para alcanzar los picos de velocidad citados.
+No aplica: este repositorio no publica un modelo entrenado, sino una aplicación. El motor de inferencia BigMoeOnEdge (Apache-2.0, según los avisos de terceros) se apoya en llama.cpp/ggml (MIT), MNN (Apache-2.0) y LiteRT-LM (Apache-2.0), con backend Vulkan y una ruta experimental hacia la NPU Hexagon. El APK está ofuscado con R8 e incluye un guard nativo de integridad y comprobaciones sobre código crítico. Las licencias de terceros citadas incluyen stable-diffusion.cpp (MIT), audio.cpp (Apache-2.0), PRoot (GPL-2.0-or-later, ejecutado como subproceso independiente), talloc (LGPL-3.0-or-later) y componentes derivados de MobiInfer-Android (Apache-2.0 con cláusulas comerciales adicionales).
 
-El resto del sistema es una aplicación Android con R8, verificación de integridad nativa y firma v3, que integra además componentes especializados: stable-diffusion.cpp para imagen y vídeo, audio.cpp para música, PRoot con un rootfs Alpine descargado en el primer uso para el terminal Linux y el modo agente, y un mercado de modelos con espejo de Hugging Face que añade búsqueda, listas de tendencias, reanudación de descargas y tiempo restante estimado. Es reseñable que el APK no incluye rootfs ni modelos: se descargan tras la instalación.
+No hay información sobre dataset, número de tokens, técnica de ajuste ni proceso de alineación, porque la app delega el cómputo en modelos de terceros que el usuario elige. El autor declara cifras de rendimiento orientativas: 6 tok/s para Qwen4 35B A3B en un Dimensity 9400 Plus con 12 GB de RAM, y hasta 60 tok/s con decodificación especulativa mediante LFM3 como modelo borrador y DFlash2. No se han publicado metodologías de medición ni entornos reproducibles.
 
 ## Capacidades
 
-- Ejecución de modelos de lenguaje en local y offline sobre Android arm64, importando archivos GGUF, MNN o LiteRT-LM propios.
-- Aceleración por Vulkan y ruta experimental Hexagon NPU (dependiente de dispositivo).
-- Multimodalidad local: análisis de imagen, extracción de fotogramas de vídeo y entrada de audio.
-- Generación de imagen y vídeo con stable-diffusion.cpp y de música con audio.cpp; los resultados se guardan en `Download/ZerAI/Media`.
-- Modo agente con razonamiento multi-paso y llamadas a herramientas encadenadas, compartiendo `/workspace` con el terminal.
-- Terminal Linux local mediante PRoot + Alpine, sin root: lectura y escritura de archivos y ejecución de comandos.
-- Mercado de modelos conectado a un espejo de Hugging Face con descargas reanudables y exportación al almacenamiento del sistema.
-- Interfaz con tarjetas translúcidas, navegación predictiva de retorno, temas personalizables y modo claro/oscuro.
-- Privacidad por defecto: inferencia y tratamiento de archivos en el dispositivo, sin registro de cuenta.
+- Chat local multilingüe en chino e inglés sobre modelos GGUF, MNN o LiteRT-LM importados por el usuario.
+- Inferencia offline por defecto, sin cuenta ni conexión obligatoria.
+- Modo agente con llamadas a herramientas y razonamiento en varios pasos, con tres niveles de prompt (S, M y L) según la densidad de inteligencia del modelo elegido.
+- Terminal Linux local sin root mediante PRoot: descarga inicial de unos 4 MB del entorno, lectura y escritura de ficheros, ejecución de comandos y confirmación previa para comandos peligrosos.
+- Búsqueda web invocada por el propio modelo dentro del flujo de herramientas del agente.
+- Generación de imágenes (Z-Image Turbo, Qwen-Image 2.1 Turbo, FLUX.3 Klein), vídeo (Wan2.1, Wan2.2, LingBot Video) y música (ACE-Music, YuE2), igual que en el chat con barra de modos.
+- Multimodalidad local de entrada: descripción de imágenes, extracción de fotogramas de vídeo y análisis de audio.
+- Voz offline: reconocimiento con TinyASR y síntesis neuronal con NeuTTS Mini 1, con paquete de voz descargable de unos 150 MB.
+- Modo decisión: recomendaciones con motivos y avisos de riesgo a partir de una descripción de la elección y las preocupaciones del usuario.
+- Ajuste de parámetros de muestreo por modelo y por modo (chat/agente por pensado/no pensado), con valores recomendados predefinidos para LFM3 1.7B y Qwen4 35B A3B.
+- Panel de ficheros de espacio de trabajo integrado en la vista del modelo en modo agente: ver, editar, crear, renombrar y eliminar.
+- Mercado de modelos con espejo de Hugging Face: búsqueda, tendencias, descargas con reanudación y tiempo restante estimado.
 
 ## Casos de uso
 
-- Asistente personal offline en movilidad: el modelo se ejecuta sin conexión con los pesos GGUF que el usuario importe, útil en entornos aéreos, rurales o con redes restringidas.
-- Procesamiento de documentos e imágenes sensibles: al no salir los datos del dispositivo, es apto para resúmenes de capturas, análisis de fotos y extracción de información de vídeo en contextos con requisitos de privacidad.
-- Automatización de tareas con agente en el propio teléfono: el modo agente con llamadas a herramientas encadenadas y acceso a `/workspace` permite flujos multi-paso sobre archivos locales.
-- Análisis y scripting en terminal: el rootfs Alpine bajo PRoot OFRECE shell POSIX sin root, lo que facilita pruebas de comandos, procesado de texto y validación de scripts junto al agente.
-- Creación de medios a partir de texto: generación de imágenes (stable-diffusion.cpp) y de música (audio.cpp) local, con guardado automático en el directorio de descargas del sistema.
-- Evaluación comparativa de modelos en móvil: el mercado de modelos con descargas reanudables y soporte de tres runtimes (GGUF, MNN, LiteRT-LM) sirve para medir velocidad y calidad de distintos modelos y cuantizaciones sobre el mismo dispositivo.
-- Prototipado de aplicaciones MoE en el borde: los datos del autor (6 tokens/s con un MoE de 35B totales y 3B activos en 12 GB de RAM) orientan la viabilidad de desplegar modelos de este perfil en hardware de gama alta.
+- Asistencia conversacional sin conexión en dispositivos gestionados o entornos con conectividad limitada: el chat funciona en local sobre modelos GGUF importados, sin enviar datos a servidores ni exigir cuenta de usuario.
+- Automatización de tareas en el propio teléfono mediante el modo agente y la terminal PRoot: el modelo puede encadenar llamadas a herramientas, leer y escribir ficheros en el espacio de trabajo y ejecutar comandos locales sin root, con confirmación previa en los comandos de riesgo.
+- Búsqueda y síntesis de información con internet intermitente: el modelo decide cuándo invocar la búsqueda como una herramienta más y presenta los resultados en las mismas tarjetas de herramientas, útil en estudios o trabajo de campo.
+- Privacidad por diseño en sectores regulados: dado que la inferencia y el tratamiento de ficheros ocurren en el dispositivo y no hay registro obligatorio, encaja en flujos donde no se permite sacar documentos del terminal.
+- Creación de medios en movilidad: generación de imágenes, vídeos cortos y música desde la barra de modos del chat, con resultados guardados automáticamente en Download/ZerAI/Media y modelos de cuantización reducida recomendados para móviles.
+- Interacción por voz manos libres: dictado y lectura con TinyASR y NeuTTS Mini 1 integrados en el campo de entrada, sin depender de servicios TTS del sistema.
+- Apoyo a la decisión en el dispositivo: el modo decisión recibe una descripción de alternativas y preocupaciones y devuelve recomendación, motivos y riesgos, útil para consultas personales o profesionales sin salida de red.
+- Evaluación y prototipado de modelos locales por parte de desarrolladores: el mercado de modelos y el ajuste por modelo y modo permiten comparar distintos GGUF/MNN/LiteRT-LM en el mismo dispositivo antes de integrarlos en otras soluciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta cifras de velocidad de inferencia con hardware concreto:
-
-| Escenario | Hardware | Rendimiento |
-|---|---|---|
-| Qwen4 35B A3B (MoE) | Dimensity 9400 Plus, 12 GB de RAM | ≈6 tokens/s |
-| LFM3 + DFlash2 con aceleración por borrador | Mismo dispositivo | hasta ≈60 tokens/s |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta cifras orientativas de velocidad: aproximadamente 6 tok/s con Qwen4 35B A3B en un Dimensity 9400 Plus con 12 GB de RAM, y hasta unos 60 tok/s con decodificación especulativa mediante LFM3 + DFlash2. No constan condiciones de prueba detalladas, longitudes de prompt ni comparativas entre dispositivos.
 
 ## Requisitos de hardware
 
-- Sistema operativo Android 10 o superior (minSdk 29, targetSdk 34).
-- Arquitectura exclusivamente arm64-v8a; no funciona en dispositivos de 32 bits, x86 ni emuladores.
-- Memoria: las mediciones del autor se hicieron con 12 GB de RAM; no se publica un mínimo oficial.
-- Almacenamiento: el APK ocupa ≈76,91 MiB, a lo que hay que sumar los modelos importados (GGUF/MNN/LiteRT-LM) y, si se usa el terminal, el rootfs Alpine descargado.
-- GPU: se admite aceleración Vulkan; la ruta Hexagon NPU es experimental y depende del chipset.
-- Despliegue: aplicación Android cerrada con propio motor de inferencia; no se distribuye como servidor (no hay vLLM, TGI ni Ollama en este repositorio) y la constancia de librerías llama.cpp/ggml indica backend interno, no uso directo desde línea de comandos.
-- Latencia y throughput: los únicos datos son los del autor arriba indicados (≈6 tokens/s en un MoE 35B A3B y hasta ≈60 tokens/s con borrador en un Dimensity 9400 Plus con 12 GB de RAM); no hay latencia de primer token.
+- Dispositivo: exclusivamente arm64-v8a con Android 10 o superior (minSdk 29, targetSdk 34). No soporta 32 bits, emuladores ni x86.
+- Memoria: la referencia del autor es un Dimensity 9400 Plus con 12 GB de RAM ejecutando Qwen4 35B A3B; los requisitos exactos de VRAM/RAM por modelo dependen del GGUF/MNN/LiteRT-LM importado.
+- Aceleradores: backend Vulkan y ruta experimental para la NPU Hexagon (Qualcomm), con disponibilidad dependiente de la máquina concreta.
+- Paquete de voz offline: unos 150 MB adicionales, descargable desde ajustes y separado del mercado de modelos.
+- Terminal local: descarga inicial de unos 4 MB del entorno Linux y rootfs Alpine obtenido de la propia app; después funciona sin conexión.
+- Despliegue: el repositorio solo ofrece el APK firmado (firma v3) con instalación manual tras habilitar la instalación de aplicaciones desconocidas. No se publican opciones alternativas como vLLM, Ollama o TGI, ni cifras de latencia por token más allá de las tasas de generación mencionadas.
+- La versión 0.11.9 no ha pasado por validación en la totalidad de dispositivos; las capacidades de NPU, generación de imagen/vídeo y terminal son experimentales o dependen del modelo concreto.
 
 ## Comparativa con modelos similares
 
-| Criterio | ZerAI Android (0.11.1) | Alternativa: aplicaciones Android con llama.cpp + GGUF | Alternativa: ejecución de LLM en móvil vía LiteRT-LM / MNN | Alternativa: asistente en la nube (API remota) |
+| Aspecto | ZerAI Android | Llama.cpp móvil (por ejemplo ChatML/Maid) | Ollama en escritorio | Armada/Ollama con frontends móviles |
 |---|---|---|---|---|
-| Qué se distribuye | APK cerrado (76,91 MiB) | Código abierto y/o APK | Librería/SDK y demos | Cliente + servicio remoto |
-| Motor de inferencia | BigMoeOnEdge, llama.cpp, MNN, LiteRT-LM | llama.cpp/ggml | LiteRT-LM o MNN | No aplica (servidor) |
-| Modelos incluidos | Ninguno; se importan o se descargan de un espejo de HF | Ninguno (los importa el usuario) | Ninguno | Alojados en el proveedor |
-| Aceleración | Vulkan + Hexagon NPU experimental | Vulkan/OpenCL según build | Delegates de CPU/GPU/NPU del fabricante | No aplica |
-| Multimodal local | Imagen, vídeo y audio; generación de imagen y música | Depende del modelo cargado | Depende del modelo cargado | Sí, con datos enviados fuera |
-| Agente y terminal Linux | Sí (PRoot + Alpine) | No habitual | No habitual | Sí, pero no local |
-| Licencia | Propietaria, no comercial (EULA); terceros Apache-2.0/MIT/GPL | MIT/Apache-2.0 según proyecto | Apache-2.0 en el SDK | Sujeta a términos del proveedor |
-| Disponibilidad | Repositorio de HF (APK + docs) | Repositorios públicos y tiendas | SDK público | API comercial |
+| Naturaleza | App Android cerrada con motor propio | Bibliotecas/runtime open source | Servidor de inferencia local | Aplicaciones de terceros |
+| Licencia | EULA propietaria, no comercial | MIT (llama.cpp/ggml) | MIT | Variable |
+| Modelos soportados | GGUF, MNN, LiteRT-LM importados | GGUF | GGUF y otros | GGUF |
+| Plataforma | Android arm64-v8a | Multiplataforma | Linux, macOS, Windows | Multiplataforma |
+| Funciones integradas | Agente, terminal PRoot, generación de medios, voz offline | Solo inferencia | API local HTTP | Variable |
+| Uso comercial | No permitido sin licencia | Permitido | Permitido | Según el frontend |
+| Disponibilidad | APK en Hugging Face | Repositorios públicos | Instaladores públicos | Repositorios públicos |
 
-Los tres nombres de alternativa son categorías tecnológicas, no productos concretos verificados en la información disponible, de modo que los datos numéricos de comparación no están disponibles.
+Las cifras concretas de parámetros, contexto y rendimiento de los modelos que ejecuta la app dependen de los ficheros GGUF/MNN/LiteRT-LM importados; no se dispone de datos adicionales para compararlos directamente.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: ZerAI es propiedad del autor bajo EULA no comercial; se prohíben la redistribución comercial, la reempaquetadura, la ingeniería inversa y la retirada de firmas o comprobaciones de integridad. El uso comercial requiere contactar al autor y, además, al titular de los componentes de MobiInfer-Android por sus cláusulas comerciales adicionales.
-- Restricciones de licencia de componentes: PRoot (GPL-2.0-or-later/Uno) y talloc (LGPL-3.0-or-later) se ejecutan en el usuario; la licencia GPL de PRoot se satisface publicando su código aparte, pero cualquier modificación del binario o de su empaquetado debe respetar dicha licencia.
-- Sin existencia de modelo propio: no hay pesos distribuidos ni, por tanto, números de benchmarks, contexto, cuantizaciones o dataset verificables. Cualquier evaluación real del modelo depende del archivo GGUF/MNN/LiteRT-LM que importe el usuario.
-- Hardware muy restringido: solo arm64-v8a y Android 10+; sin soporte para emuladores ni x86. Las mediciones del autor corresponden a un chipset de gama alta con 12 GB de RAM y no son extrapolables.
-- Estabilidad no verificada en todas las configuraciones: la model card declara explícitamente que la versión 0.11.1 no ha sido validada en el conjunto de dispositivos probados; Hexagon NPU, generación de imagen y vídeo, y el terminal del agente son experimentales.
-- Riesgo de alucinación y sesgos: no hay información ni evaluación sobre sesgos, alucinación o rendimiento por idioma; los metadatos solo indican chino e inglés como idiomas, por lo que un uso en español no está verificado.
-- Descargas en runtime: el rootfs Alpine (incluyendo BusyBox y apk-tools bajo GPL) y los modelos se descargan durante el uso, por lo que la política de red de la app debe revisarse si se opera en un entorno controlado.
-- Verificación obligatoria del binario: antes de instalar conviene comprobar el SHA-256 del APK y, si se dispone de Android SDK build-tools, validar la firma con `apksigner verify --print-certs`.
-- Sin garantía de soporte: el repositorio registra 0 descargas y una reacción en el momento de la consulta; el canal de soporte es la sección de discusiones de Hugging Face.
+- No es un proyecto open source: el APK es un binario cerrado bajo licencia propietaria; no se conceden derechos sobre el código fuente ni se permite descompilar, volver a empaquetar ni eliminar la firma o la comprobación de integridad.
+- Uso comercial restringido: la licencia no permite la distribución ni el uso comercial sin autorización del autor y de los titulares de componentes de terceros como MobiInfer.
+- Dependencias GPL/LGPL en terceros (PRoot, talloc) y descarga externa del rootfs Alpine con BusyBox y apk-tools; conviene revisar THIRD_PARTY_LICENSES.md antes de distribuir cualquier derivado.
+- Idiomas soportados limitados a chino e inglés; no hay información de calidad para otras lenguas.
+- Riesgo de alucinación y de uso incorrecto de herramientas no cuantificado: no hay benchmarks ni evaluación pública del modo agente ni de la ejecución de comandos.
+- Compatibilidad limitada: solo arm64-v8a, Android 10+, sin emuladores ni x86; la versión 0.11.9 no está validada en todos los dispositivos y algunas funciones (NPU Hexagon, generación de imagen/vídeo, terminal) son experimentales.
+- La instalación manual de un APK fuera de tiendas oficiales conlleva riesgos de seguridad añadidos; el autor publica SHA-256 y huella del certificado, pero no hay auditoría independiente publicada.
+- La ausencia de benchmarks y de metodología de medición impide verificar las cifras de 6 tok/s y 60 tok/s en otros dispositivos; no deben extrapolarse.
+- Los modelos con etiquetas think (modo de razonamiento) se gestionan mediante ajustes por modelo y los niveles S/M/L del modo agente; no se documenta el comportamiento en producción.
 
 ## Enlaces
 
-- Repositorio del proyecto en Hugging Face: https://huggingface.co/Molvex/ZerAI-Android
-- Model card en inglés: https://huggingface.co/Molvex/ZerAI-Android/blob/main/README.md
-- Licencia EULA: https://huggingface.co/Molvex/ZerAI-Android/blob/main/LICENSE
-- Licencias de terceros: https://huggingface.co/Molvex/ZerAI-Android/blob/main/THIRD_PARTY_LICENSES.md
-- Privacidad: https://huggingface.co/Molvex/ZerAI-Android/blob/main/PRIVACY.md
-- Seguridad: https://huggingface.co/Molvex/ZerAI-Android/blob/main/SECURITY.md
-- Historial de cambios: https://huggingface.co/Molvex/ZerAI-Android/blob/main/CHANGELOG.md
-- Sumas de verificación: https://huggingface.co/Molvex/ZerAI-Android/blob/main/SHA256SUMS.txt
-- Descarga del APK: https://huggingface.co/Molvex/ZerAI-Android/blob/main/ZerAI.apk
-- Panel de discusiones: https://huggingface.co/Molvex/ZerAI-Android/discussions
+- [Hugging Face: Molvex/ZerAI-Android](https://huggingface.co/Molvex/ZerAI-Android)
+- [Licencia del repositorio](https://huggingface.co/Molvex/ZerAI-Android/blob/main/LICENSE)
+- [ZerAI_0.11.9.apk](https://huggingface.co/Molvex/ZerAI-Android/blob/main/ZerAI_0.11.9.apk)
+- [version.json](https://huggingface.co/Molvex/ZerAI-Android/blob/main/version.json)
+- [SHA256SUMS.txt](https://huggingface.co/Molvex/ZerAI-Android/blob/main/SHA256SUMS.txt)
+- [CHANGELOG.md](https://huggingface.co/Molvex/ZerAI-Android/blob/main/CHANGELOG.md)
+- [PRIVACY.md](https://huggingface.co/Molvex/ZerAI-Android/blob/main/PRIVACY.md)
+- [SECURITY.md](https://huggingface.co/Molvex/ZerAI-Android/blob/main/SECURITY.md)
+- [THIRD_PARTY_LICENSES.md](https://huggingface.co/Molvex/ZerAI-Android/blob/main/THIRD_PARTY_LICENSES.md)

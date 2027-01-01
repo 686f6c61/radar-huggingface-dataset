@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Cleave Tokenizer v1.0.0 es un tokenizador BPE multilingue desarrollado por uthree, distribuido en el repositorio de Hugging Face `uthree/cleave-tokenizer`. No es un modelo de lenguaje: el propio autor indica explicitamente que no incluye pesos de LLM, sino unicamente el tokenizador entrenado sobre 12 idiomas (japones, ingles, aleman, chino, coreano, frances, espanol, ruso, turco, arabe, hindi y vietnamita) junto con codigo, matematicas y materiales didacticos. Su diseno busca capturar fronteras de morfologia, palabras compuestas y frases en esos idiomas, con la particularidad de que la inferencia no requiere diccionario ni codigo propio.
+Cleave Tokenizer v2.0.0 es un conjunto de tokenizadores BPE multilingües publicados por el usuario uthree en Hugging Face. No es un modelo de lenguaje con pesos: es únicamente el componente de tokenización, diseñado para cubrir 12 idiomas (japonés, inglés, alemán, chino, coreano, francés, español, ruso, turco, árabe, hindi y vietnamita) además de código fuente. Se distribuye en cuatro tamaños de vocabulario independientes: 16k, 32k, 64k y 128k, cada uno con su propio conjunto de IDs y fichero `tokenizer.json` compatible con la librería `transformers` y con Hugging Face Tokenizers.
 
-El tokenizador se ofrece en cuatro tamanos de vocabulario independientes (16K, 32K, 64K y 128K IDs) dentro de subcarpetas del mismo repositorio, lo que permite adaptar el coste de embeddings y de salida de la capa lm_head al presupuesto de un LLM. La version de 64K se documenta como la evaluada junto con Corvus LLM. La licencia declarada es Apache 2.0, aunque el propio autor matiza que dicha licencia cubre unicamente los derechos de los contribuidores de Cleave y que existen cuestiones no resueltas sobre datos de terceros.
+La versión 2.0.0 introduce cambios sustanciales respecto a la 1.0.0: elimina por completo las frases de varias palabras del vocabulario, sustituye el pre-tokenizador por una expresión regular de 61 caracteres con 4 ramas, adopta un oráculo basado en Sudachi A (unidades cortas) para fijar fronteras morfológicas naturales en japonés y añade filtros para evitar la fragmentación excesiva de palabras desnudas en los diez idiomas separados por espacios y en código. También separa explícitamente signos como `;\n`, `,\n`, `.\n` y la secuencia `>>`, de modo que los cierres de genéricos y los finales de línea se tokenizan carácter a carácter.
 
-La relevancia actual radica en que la tokenizacion es una decision de diseno critica y poco revisada para modelos multilingues: un BPE que trate correctamente japones, aleman o turco reduce el numero de tokens por caracter, mejora la eficiencia de contexto y afecta directamente a la calidad de los idiomas no ingleses.
+El tokenizador se entrenó exclusivamente con materiales de uso comercial permitido: Wikipedia, seis repositorios de código open source, UniMorph y SudachiDict small. La licencia es Apache 2.0 y la model card indica que no se incluyen textos de entrenamiento ni diccionarios en el repositorio. Su relevancia actual es la de ofrecer una alternativa de tokenización multilingüe limpia, sin dependencias de código propio en inferencia y con tamaños de vocabulario configurables para ajustar el coste de embeddings en modelos de distintos presupuestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE (Byte Pair Encoding) sobre transformers |
-| Parametros totales | No aplica (no es un modelo de lenguaje; no incluye pesos) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (depende del modelo que lo use) |
+| Arquitectura | Tokenizador BPE con pre-tokenización por expresión regular de 61 caracteres y 4 ramas (no es un modelo neuronal) |
+| Parametros totales | No aplica: no contiene pesos de modelo |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica: el tokenizador no tiene ventana de contexto |
 | Tipos de cuantizacion | No aplica |
-| Idiomas soportados | ja, en, de, zh, ko, fr, es, ru, tr, ar, hi, vi (12 idiomas) |
-| Licencia | Apache 2.0 (solo cubre derechos de los contribuidores de Cleave; ver SOURCES.md) |
-| Formato de pesos | No aplica; se distribuye `tokenizer.json` compatible con Hugging Face Tokenizers |
-
-Variantes de vocabulario disponibles:
-
-| Subcarpeta | Total de IDs | IDs reservados (ambos extremos) | Ambito evaluado |
-|---|---:|---|---|
-| multilingual/16k | 16,384 | 16,256 a 16,383 | Tokenizer |
-| multilingual/32k | 32,768 | 32,640 a 32,767 | Tokenizer |
-| multilingual/64k | 65,536 | 65,408 a 65,535 | Tokenizer y Corvus LLM |
-| multilingual/128k | 131,072 | 130,944 a 131,071 | Tokenizer |
-
-Detalles de IDs: el ID 0 es EOS, los IDs 1 a 256 estan reservados para los bytes base, y cada tamano de vocabulario utiliza su propio conjunto independiente de tokens e IDs.
+| Idiomas soportados | 12: japonés (ja), inglés (en), alemán (de), chino (zh), coreano (ko), francés (fr), español (es), ruso (ru), turco (tr), árabe (ar), hindi (hi), vietnamita (vi); además, código fuente |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica; se distribuye `tokenizer.json` (compatible con Hugging Face Tokenizers) y ficheros auxiliares de configuración |
+| Tamaños de vocabulario | 16.384, 32.768, 65.536 y 131.072 IDs |
+| IDs reservados | Últimos 128 IDs de cada vocabulario (por ejemplo, 65.408–65.535 en el de 64k) |
+| IDs especiales | ID 0 = EOS; IDs 1–256 reservados para bytes |
+| Librería | `transformers` (clase `AutoTokenizer`) |
+| Revisión | `v2.0.0` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un tokenizador BPE (Byte Pair Encoding) con vocabulario byte-level: los IDs 1 a 256 corresponden a bytes, lo que garantiza cobertura completa de cualquier texto UTF-8 sin tokens de reemplazo. Segun la model card, el entrenamiento del vocabulario tuvo en cuenta fronteras de formas verbales, palabras compuestas y frases en los 12 idiomas declarados, y se incorporaron datos de codigo, matematicas y materiales didacticos ademas de texto natural multilingue. La inferencia es autocontenida: no se necesita diccionario externo ni codigo adicional.
+El componente es un tokenizador BPE puro sin componentes neuronales. La segmentación previa se realiza con una expresión regular de 61 caracteres que consta de 4 ramas alternativas, lo que sustituye al esquema anterior basado en frases multi-palabra y reduce el coste computacional de la pre-tokenización. Para el japonés se emplea un oráculo derivado de Sudachi A en unidades cortas, con el objetivo de alinear las fronteras de los tokens con límites morfológicos naturales y evitar que partículas y auxiliares queden fusionados de forma excesiva. En los diez idiomas separados por espacios y en código se aplican filtros de protección de palabras desnudas y de detección de malas divisiones para evitar que palabras comunes al inicio de frase se fragmenten en piezas demasiado pequeñas.
 
-Un rasgo de diseno relevante es que no se aplica normalizacion al texto original, de modo que la codificacion y decodificacion son reversibles respecto a la entrada (`decode(encode(x)) == x` en el ejemplo de la model card). El EOS no se anade automaticamente y la cadena `<|endoftext|>` en el cuerpo del texto se convierte en un ID especial, por lo que debe escaparse si aparece de forma literal. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion exacta del corpus, el proceso de seleccion de pares ni si se emplearon algoritmos de BPE acelerados.
+Los datos de entrenamiento proceden de Wikipedia (con licencia que permite uso comercial), seis repositorios de código open source, UniMorph y SudachiDict small. El repositorio no incluye los textos originales ni los diccionarios: la model card remite a `SOURCES.md` para las condiciones de uso de cada fuente. No se documenta en la información disponible si se aplicó algún tipo de ajuste posterior, y al tratarse de un tokenizador no existe RLHF ni DPO. Tampoco se publican cifras de tamaño del corpus en tokens.
 
 ## Capacidades
 
-- Tokenizacion y detokenizacion reversible de texto en 12 idiomas: japones, ingles, aleman, chino, coreano, frances, espanol, ruso, turco, arabe, hindi y vietnamita.
-- Vocabulario byte-level completo: cualquier secuencia UTF-8 es codificable sin tokens de reemplazo.
-- Cuatro tamanos de vocabulario seleccionables (16K, 32K, 64K, 128K) con vocabularios e IDs independientes.
-- Compatibilidad directa con `transformers.AutoTokenizer` y con Hugging Face Tokenizers via `tokenizer.json`.
-- Disenado para segmentar en fronteras morfologicas y de palabras compuestas, relevante en idiomas aglutinantes y de composicion como japones, coreano, aleman y turco.
-- Cobertura de codigo, matematicas y material didactico en el vocabulario entrenado.
-- Indice `index.json` con SHA-256 de cada fichero y una secuencia de IDs para verificacion de integridad.
-- No incluye capacidades de generacion, razonamiento, vision, audio, tool calling ni agentes: es exclusivamente un tokenizador.
+- Segmentación BPE multilingüe para 12 idiomas y código fuente.
+- Tokenización sin normalización del texto original: la cadena devuelta por `decode` coincide con la entrada, según el ejemplo de la model card.
+- Cuatro vocabularios independientes (16k, 32k, 64k y 128k) que permiten ajustar el número de embeddings de un modelo de lenguaje.
+- EOS fijado en el ID 0; los IDs 1–256 quedan reservados para bytes.
+- Compatibilidad directa con `AutoTokenizer.from_pretrained` mediante el parámetro `subfolder` (por defecto carga el de 64k) y con la librería Hugging Face Tokenizers a través de `tokenizer.json`.
+- Separación explícita de secuencias como `;\n`, `,\n`, `.\n` y `>>`, orientada a código.
+- Oráculo morfológico japonés basado en Sudachi A.
+- No incluye capacidades de generación, razonamiento, visión, tool calling ni agentes: es exclusivamente un tokenizador.
+- No se documentan capacidades específicas de thinking mode ni etiquetas think.
 
 ## Casos de uso
 
-- Integracion en un LLM propio multilingue: elegir la variante de 32K o 64K reduce el tamano de la matriz de embeddings y de la capa de salida en comparacion con vocabularios de 128K o 256K, con el compromiso de un mayor numero de tokens por texto en escrituras no latinas.
-- Ajuste fino de modelos multilingues existentes: si un modelo base usa un vocabulario con baja eficiencia en japones o arabe, se puede evaluar politicas de extension del tokenizador y medir tokens por caracter en un corpus propio antes de decidir reentrenar embeddings.
-- Analisis de eficiencia de contexto: calculando tokens por palabra en espanol, aleman y japones frente a tokenizadores de referencia, se puede estimar cuantos documentos completos caben en una ventana concreta y el coste de cada peticion.
-- Pipelines de preprocesado y deduplicacion de corpus: usar el tokenizador para normalizar, contar tokens o construir indices de recuperacion con conteos fiables, sin dependencias de diccionario externo en produccion.
-- Traduccion automatica y procesamiento de documentos tecnicos: la inclusion de codigo y matematicas en el entrenamiento favorece la segmentacion de fragmentos como bloques de codigo, formulas y tablas dentro de un documento multilingue.
-- Investigacion sobre tokenizacion y sesgos: la disponibilidad de cuatro tamanos independientes permite estudiar de forma controlada el impacto del tamano de vocabulario en la calidad percibida por idioma, sin cambiar el resto del pipeline.
-- Verificacion de integridad en distribucion de modelos: el `index.json` con SHA-256 y la secuencia de IDs de referencia permite comprobar en CI que el artefacto descargado no ha sido alterado.
+- Definir el vocabulario de un modelo de lenguaje multilingüe propio: el desarrollador puede elegir entre 16k y 128k según el presupuesto de parámetros de embeddings y el idioma objetivo, y reentrenar solo la capa de embeddings si cambia de subcarpeta.
+- Cálculo previo del coste de tokens en pipelines de facturación de APIs: al disponer de vocabularios deterministas y de un `tokenizer.json` ligero, se puede ejecutar la tokenización en un servicio independiente sin cargar el modelo completo.
+- Procesamiento de código fuente en herramientas de análisis estático: la separación de `>>` y de los finales de línea evita que los cierres de genéricos y las marcas de fin de instrucción se fusionen con identificadores.
+- Búsqueda y recuperación documental multilingüe: usar el tokenizador para contar tokens y alimentar modelos de embeddings o de re-ranking que requieran una ventana de contexto medida de forma precisa en los 12 idiomas cubiertos.
+- Segmentación de texto japonés para tareas de etiquetado morfológico cuando no se dispone de Sudachi en producción: el vocabulario incorpora el oráculo Sudachi A, por lo que las fronteras de token reflejan unidades cortas.
+- Evaluación de inflación de tokens por idioma: medir la ratio de tokens por carácter en hindi, árabe, vietnamita y japonés frente a inglés para decidir qué modelo base usar en aplicaciones multilingües.
+- Auditoría de corpus: contar y filtrar tokens en conjuntos de datos de entrenamiento con un vocabulario de 32k o 64k antes de preparar el pre-entrenamiento.
+- Construcción de pipelines de tokenización reproducibles: los IDs reservados permiten excluir las 128 posiciones finales de la muestra durante la generación, y `index.json` proporciona hashes SHA-256 y secuencias de IDs de verificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluia cifras de compresion (tokens por palabra o por caracter) por idioma, ni comparativas frente a otros tokenizadores.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una mejora de la velocidad de codificación respecto a la v1.0.0 derivada de la eliminación de frases multi-palabra y de la expresión regular de 4 ramas, pero no aporta cifras concretas de latencia, throughput ni ratios de compresión por idioma.
 
 ## Requisitos de hardware
 
-- VRAM para el tokenizador: despreciable en inferencia en CPU. El coste real de memoria del modelo que lo utilice proviene de la matriz de embeddings y de la capa de salida: para un modelo de 1B de parametros con vocabulario de 128K y dimension oculta de 2048, solo el embedding y el lm_head suponen alrededor de 2 x 131,072 x 2,048 parametros (unos 0.54B parametros), sensiblemente mayor que con un vocabulario de 32K. No hay cifras oficiales publicadas.
-- GPU recomendadas: no aplica al tokenizador en si. Para el LLM que lo integre, la eleccion depende del modelo; en contexto de desarrollo de un LLM multilingue de escala pequena, una RTX 4090 (24 GB) resulta suficiente para modelos de 1B a 8B en cuantizacion de 4 bits.
-- Encaje en GPU de consumo: si, el tokenizador se ejecuta en CPU y en GPU indistintamente sin requisitos propios.
-- Opciones de despliegue: `transformers.AutoTokenizer`, Hugging Face Tokenizers (cargando `tokenizer.json`), vLLM y TGI cuando se use como tokenizador de un modelo servido, y llama.cpp/Ollama si el fichero se convierte a su formato compatible.
-- Latencia y throughput: no publicados. La inferencia es autocontenida y no usa diccionario ni codigo adicional, lo que en principio favorece una latencia baja, pero no hay mediciones disponibles.
-- Nota de memoria: los IDs del vocabulario de 128K requieren almacenamiento en enteros de 32 bits, segun la propia model card.
+- VRAM para inferencia: no aplica; el tokenizador no usa GPU de forma obligatoria. El fichero `tokenizer.json` de 128k ocupa del orden de varios megabytes, aunque no se publica el tamaño exacto.
+- GPU recomendadas: no aplica. La tokenización se ejecuta en CPU con Hugging Face Tokenizers o con la implementación en Rust de la librería.
+- Cabe en cualquier máquina, incluidos entornos sin GPU y contenedores de bajo consumo.
+- Opciones de despliegue: carga mediante `AutoTokenizer.from_pretrained("uthree/cleave-tokenizer", subfolder="multilingual/32k", revision="v2.0.0")`, o carga directa de `tokenizer.json` con Hugging Face Tokenizers en cualquier lenguaje con binding disponible.
+- Latencia y throughput: no disponible. La model card afirma una mejora significativa de la velocidad de codificación frente a v1.0.0, sin valores numéricos.
+- Advertencia de almacenamiento: los IDs de la variante 128k requieren enteros de 32 bits para guardarse; el uso de `int16` corrompería el rango.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabularios | Idiomas | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Cleave Tokenizer v1.0.0 (uthree) | 16K, 32K, 64K, 128K | 12 | tokenizer.json | Apache 2.0 (derechos de contribuidores) | Byte-level, sin normalizacion, sin EOS automatico |
-| Tokenizadores de Llama 3 / 3.1 | 128K | Multilingue amplio | tokenizer.json | Licencia Llama Community | Estandar de facto en modelos abiertos de 8B a 70B |
-| Tokenizador de Mistral 7B / Mixtral | 32K | Principalmente europeos | tokenizer.json | Apache 2.0 | Byte-level SentencePiece/BPE |
-| Tokenizador de Qwen2.5 | 128K+ | Multilingue, fuerte en chino | tokenizer.json | Apache 2.0 en la mayoria de tamanos | Amplia cobertura asiatica |
+| Aspecto | Cleave Tokenizer v2.0.0 | Tokenizador tipo SentencePiece multilingüe | Tokenizador de un LLM multilingüe cerrado |
+|---|---|---|---|
+| Tipo | BPE con pre-tokenización por regex | BPE o unigram con SentencePiece | BPE interno, no aislado |
+| Tamaños de vocabulario | 16k, 32k, 64k, 128k | Variable, normalmente uno o dos fijos | Fijado por el modelo |
+| Idiomas | 12 explícitos más código | Depende del entrenamiento | Depende del modelo |
+| Licencia | Apache 2.0 | Apache 2.0 habitualmente | Propietaria o restrictiva |
+| Uso independiente | Sí, `tokenizer.json` aislado | Sí, `model.model` | No suele distribuirse aislado |
+| Oráculo morfológico japonés | Sudachi A | No documentado | No documentado |
+| Datos de entrenamiento publicados | Wikipedia, 6 repos de código, UniMorph, SudachiDict small | Raramente publicados | No publicados |
+| Rendimiento medido | No disponible | No disponible | No disponible |
 
-No se han publicado cifras comparativas de eficiencia de tokenizacion en la informacion disponible, por lo que la comparativa se limita a caracteristicas estructurales y de licencia.
+No se ha localizado en la información proporcionada ningún tokenizador comparable publicado con cifras verificables; la comparativa anterior es de categorías, no de resultados numéricos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no contiene pesos y no puede usarse como sustituto de un LLM. Las busquedas de usuario que esperen un modelo generativo encontraran solo un tokenizador.
-- La licencia Apache 2.0 cubre unicamente los derechos de los contribuidores de Cleave. El autor reconoce explicitamente que el estado del acuerdo de descarga masiva desde Software Heritage y el alcance de la seccion 4.6 de ODbL sobre datos intermedios derivados de diccionarios no estan confirmados. Antes de un uso comercial conviene revisar `SOURCES.md` y obtener asesoramiento legal.
-- Es posible que el vocabulario tenga influencia de diccionarios de terceros, lo que podria afectar a la distribucion y a la consideracion de obra derivada; el autor no lo ha resuelto.
-- No se aplica normalizacion del texto original, lo que puede producir diferencias inesperadas frente a tokenizadores que si normalizan (por ejemplo, en la equivalencia de caracteres compuestos o anchuras de formas).
-- El EOS no se anade automaticamente y la secuencia literal `<|endoftext|>` en el cuerpo se convierte en ID especial: hay que escaparla en el preprocesado para evitar colisiones en el texto de entrada.
-- Los IDs reservados al final de cada vocabulario (128 IDs en todos los tamanos) deben excluirse del muestreo durante la generacion; ignorar esta regla puede producir tokens invalidos en la salida.
-- Los cuatro tamanos tienen vocabularios e IDs independientes: cambiar de tamano exige re-codificar el corpus y reentrenar los embeddings, no es una simple sustitucion de fichero.
-- No hay informacion sobre sesgos, cobertura de idiomas minoritarios dentro de los 12 declarados ni sobre el comportamiento con texto mixto o codigo muy especializado.
-- Advertencia de adopcion: el repositorio registra 0 descargas y 0 likes en el momento de la consulta y no se ha publicado ningun benchmark; en un entorno de produccion conviene validar la calidad de tokenizacion con corpus propios antes de adoptarlo.
+- Al ser un tokenizador, no genera texto ni razona; cualquier expectativa de capacidades de modelo de lenguaje es incorrecta.
+- Los cuatro vocabularios son independientes: no se deben mezclar IDs entre 16k, 32k, 64k y 128k. Al cambiar de tamaño hay que re-codificar todo el corpus.
+- El ID 0 es EOS y los IDs 1–256 están reservados para bytes. La model card advierte de que no se añade EOS automáticamente y de que la cadena literal `<|endoftext|>` en el texto produce un ID especial, por lo que puede ser necesario escaparla.
+- Durante la generación deben excluirse de los logits los 128 últimos IDs reservados de cada vocabulario.
+- No se realiza normalización de la entrada: el texto se conserva tal cual, lo que puede generar vocabularios sensibles a diferencias de normalización Unicode si el pipeline no la aplica antes.
+- Sensibilidad a mayúsculas, espacios y signos de puntuación no documentada; el comportamiento exacto en idiomas sin separación por espacios (ja, zh) fuera del caso japonés no se detalla.
+- Los textos y diccionarios de terceros no se redistribuyen en el repositorio; el cumplimiento de sus condiciones requiere revisar `SOURCES.md`. La licencia Apache 2.0 se aplica solo a la parte de la que el autor declara ser titular.
+- No hay evidencias de sesgo evaluadas ni de riesgos de alucinación, dado que no es un modelo generativo.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, creado el 26 de diciembre de 2026 y actualizado el 1 de enero de 2027; no hay historial público de uso en producción.
+- No se dispone de resultados de benchmarks ni de pruebas de compresión por idioma, lo que impide verificar la calidad frente a alternativas consolidadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/uthree/cleave-tokenizer
-- Subcarpeta 16K: https://huggingface.co/uthree/cleave-tokenizer/tree/v1.0.0/multilingual/16k
-- Subcarpeta 32K: https://huggingface.co/uthree/cleave-tokenizer/tree/v1.0.0/multilingual/32k
-- Subcarpeta 64K: https://huggingface.co/uthree/cleave-tokenizer/tree/v1.0.0/multilingual/64k
-- Subcarpeta 128K: https://huggingface.co/uthree/cleave-tokenizer/tree/v1.0.0/multilingual/128k
-- Indice de ficheros con SHA-256: https://huggingface.co/uthree/cleave-tokenizer/blob/v1.0.0/index.json
-- Avisos de terceros: https://huggingface.co/uthree/cleave-tokenizer/blob/v1.0.0/SOURCES.md
-- Licencia: https://huggingface.co/uthree/cleave-tokenizer/blob/v1.0.0/LICENSE
+- Carpeta del vocabulario 16k (v2.0.0): https://huggingface.co/uthree/cleave-tokenizer/tree/v2.0.0/multilingual/16k
+- Carpeta del vocabulario 32k (v2.0.0): https://huggingface.co/uthree/cleave-tokenizer/tree/v2.0.0/multilingual/32k
+- Carpeta del vocabulario 64k (v2.0.0): https://huggingface.co/uthree/cleave-tokenizer/tree/v2.0.0/multilingual/64k
+- Carpeta del vocabulario 128k (v2.0.0): https://huggingface.co/uthree/cleave-tokenizer/tree/v2.0.0/multilingual/128k
+- Documentación de fuentes y condiciones de terceros (SOURCES.md): relativa al repositorio, no se dispone de URL directa
+- Índice con SHA-256 y secuencias de IDs de verificación (index.json): relativo al repositorio, no se dispone de URL directa
+- Resultado de búsqueda web consultado: https://upload.wikimedia.org/wikipedia/commons/8/8f/Palmer_Journal-_May-Jun_1853_%28IA_mayjun1853images%29.pdf (no guarda relación con el tokenizador; el resultado de búsqueda no devolvió documentación técnica relevante)

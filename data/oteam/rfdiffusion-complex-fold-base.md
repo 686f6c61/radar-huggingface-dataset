@@ -1,105 +1,86 @@
 # oteam/rfdiffusion-complex-fold-base
 
 ## Resumen
+`oteam/rfdiffusion-complex-fold-base` es una implementación no oficial de RFdiffusion (versión *fold-conditioned*, complejos) publicada por el equipo OFoldX. Resuelve la generación de *backbones* proteicos condicionada por pliegue (*fold conditioning*) y por especificaciones de colocación para el diseño de complejos proteína-proteína y *binders*. Ahora mismo es relevante porque permite ejecutar en Python, mediante la librería `ofoldx`, un modelo de difusión SE(3)-equivariante originalmente publicado en *Nature* (Watson et al., 2023) sin depender del repositorio oficial en PyTorch de RosettaCommons.
 
-RFdiffusion (variante complex-fold-base) es un modelo de difusión sobre estructuras proteicas que genera esqueletos (backbones) de proteínas condicionados por especificaciones de contig, motivos estructurales opcionales y una condición de plegamiento. Esta ficha corresponde a la implementación no oficial distribuida por el equipo OFoldX dentro del repositorio `oteam/rfdiffusion-complex-fold-base`, derivada del trabajo original de Watson et al. publicado en Nature en 2023.
-
-El modelo revierte un proceso de difusión sobre marcos de residuos proteicos (frames) utilizando un denoiser con arquitectura tipo RoseTTAFold y actualizaciones estructurales SE(3)-equivariantes. El muestreador combina difusión gaussiana sobre traslaciones de C-alfa con difusión de rotaciones IGSO(3), y admite condicionamiento mediante características de secuencia, MSA, pares, plantillas y timestep.
-
-Con 60.895.089 parámetros totales (según los pesos safetensors) y un tamaño de repositorio de 0,2 GB, es un modelo compacto orientado a diseño computacional de proteínas, no a generación de texto. Su relevancia radica en que permite diseñar complejos proteicos con plegamiento especificado, una tarea central en biología sintética, diseño de binders y desarrollo de terapias basadas en proteínas.
+El modelo es un denoiser tipo RoseTTAFold con 32 bloques principales, 4 bloques extra y 4 de refinamiento, con 59,893 M de parámetros (~60,9 M según metadatos del Hub), tamaño de MSA 256, *pair* 128 y 50 pasos de difusión en inferencia. El repositorio ocupa 0,5 GB y los pesos están en `safetensors`. Es un modelo de biología estructural: genera coordenadas de esqueleto (residuos `UNK`), no secuencias, por lo que requiere un modelo posterior como ProteinMPNN para asignar aminoácidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión sobre frames de residuos con denoiser tipo RoseTTAFold y actualizaciones SE(3)-equivariantes |
-| Parametros totales | 60.895.089 (aproximadamente 59,893 M según la model card) |
+| Arquitectura | Modelo de difusión SE(3)-equivariante sobre marcos de residuo con denoiser estilo RoseTTAFold (32 bloques principales, 4 extra, 4 de refinamiento) |
+| Parametros totales | 59,893 M (especificación del autor); 60.895.089 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (condicionado por tamaño de MSA de 256 y pares de 128) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de estructura proteica, no lingüístico) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje); entrenado con estructuras de hasta 384 residuos; MSA de 256 y pares de 128 |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones para este checkpoint) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
-| Bloques principales | 32 |
-| Bloques extra | 4 |
-| Bloques de refinamiento | 4 |
-| Pasos de difusión | 50 |
-| Tamaño de MSA | 256 |
-| Tamaño de pares | 128 |
-| Librería | ofoldx |
-| Pipeline | other |
+| Formato de pesos | safetensors (librería `ofoldx`) |
 
 ## Arquitectura y entrenamiento
+RFdiffusion invierte un proceso de difusión sobre marcos de residuo proteicos. El *sampler* combina difusión gaussiana sobre traslaciones de Cα con difusión de rotaciones en IGSO(3), usando actualizaciones estructurales SE(3)-equivariantes. Las condiciones de entrada incluyen secuencia, MSA, pares, plantilla y *timestep*. La arquitectura corresponde a la variante *fold-conditioned*: 32 bloques principales + 4 extra + 4 de refinamiento, MSA de 256 y *pair* de 128; con el modelo pequeño sintético de la API del autor se reportan 0,849 GFLOPs y 0,421 GMACs por *forward*.
 
-La arquitectura es un modelo de difusión generativo que opera sobre marcos de residuos proteicos. El denoiser sigue el diseño de RoseTTAFold, con 32 bloques principales, 4 bloques extra y 4 bloques de refinamiento. Las actualizaciones estructurales son SE(3)-equivariantes, lo que garantiza que las predicciones respeten las simetrías de rotación y traslación del espacio tridimensional. El muestreador acopla difusión gaussiana sobre traslaciones de C-alfa con difusión de rotaciones IGSO(3), y utiliza 50 pasos de difusión. El condicionamiento se realiza mediante características de secuencia, MSA (tamaño 256), pares (tamaño 128), plantillas y timestep.
-
-El entrenamiento parte de un ajuste fino sobre RoseTTAFold, utilizando estructuras proteicas del PDB, incluyendo monómeros y complejos proteicos. El modelo aprende a recuperar esqueletos proteicos a partir de coordenadas ruidosas con condicionamiento estructural opcional, empleando self-conditioning a lo largo de los pasos de difusión. La variante complex-fold-base está específicamente orientada al diseño de complejos condicionado por plegamiento. No se dispone de información sobre el número exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO, que no aplican a este tipo de modelo.
+El modelo se inicializa desde pesos de predicción de estructura RoseTTAFold y se ajusta para diseño condicional de esqueleto. El entrenamiento del modelo base usa monómeros del PDB (hasta 384 residuos; 20 % incondicional y 80 % *motif scaffolding* contiguo). Las variantes ajustadas añaden motivos de sitio activo enzimático, complejos proteicos con condicionamiento por *hotspots* y condicionamiento por estructura secundaria DSSP y adyacencia de bloques. El proceso de *forward noising* añade ruido gaussiano a coordenadas Cα y movimiento browniano en SO(3) durante T = 200 pasos de entrenamiento, con *self-conditioning* estructural en el 50 % de los ejemplos. La descripción de la función objetivo queda truncada en la model card disponible.
 
 ## Capacidades
-
-- Generación de esqueletos proteicos (backbones) a partir de especificaciones de contig.
-- Scaffolding de motivos estructurales: permite fijar regiones con estructura conocida y generar el resto.
-- Diseño de complejos proteicos condicionado por plegamiento (variante fold-conditioned).
-- Difusión sobre traslaciones de C-alfa y rotaciones IGSO(3) con 50 pasos.
-- Condicionamiento mediante secuencia, MSA, pares, plantillas y timestep.
-- Generación de residuos con identidad desconocida (`UNK`), que requieren un modelo posterior de diseño de secuencia como ProteinMPNN.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
-- No dispone de capacidades multilingües ni de visión, audio o texto.
+- Generación *de novo* de *backbones* proteicos condicionada por pliegue (*fold conditioning*) y por especificaciones de colocación (*placements*).
+- Diseño de complejos proteína-proteína y de *binders* con condicionamiento por *hotspots*.
+- Difusión condicional sobre marcos de residuo con simetría SE(3) e IGSO(3).
+- Condicionamiento multimodal de entrada: secuencia, MSA, pares, plantilla y pasos de difusión.
+- Generación de coordenadas de esqueleto con residuos `UNK`; requiere un modelo de diseño de secuencia (por ejemplo ProteinMPNN) para asignar aminoácidos.
+- Diseño estructural condicionado por estructura secundaria DSSP y adyacencia de bloques (variante compleja con *fold*).
+- No es un modelo de lenguaje: no hace *tool calling*, agentes, multimodalidad texto/imagen, ni generación textual.
 
 ## Casos de uso
-
-- Diseño de novo de esqueletos proteicos: el modelo genera backbones de longitud especificada (por ejemplo, 100 residuos) mediante una especificación de contig, adecuado para explorar el espacio conformacional de proteínas artificiales.
-- Scaffolding de motivos funcionales: fijando un sitio activo o un epítopo conocido, el modelo genera el resto del esqueleto que lo soporta, útil en ingeniería de enzimas y diseño de vacunas.
-- Diseño de binders condicionado por plegamiento: la variante complex-fold-base permite generar complejos proteicos donde la topología del compañero de unión está especificada, aplicable al diseño de anticuerpos o péptidos de unión.
-- Diseño de complejos proteína-proteína: útil para estudiar interfaces de interacción y proponer variantes estabilizantes en investigación básica.
-- Generación de candidatos para cribado computacional: los backbones generados se pasan a ProteinMPNN para asignar secuencias y posteriormente a herramientas de plegamiento como AlphaFold para validación.
-- Prototipado en biología sintética: generación rápida de esqueletos candidatos para circuitos genéticos o proteínas de fusión, reduciendo el número de diseños experimentales a sintetizar.
+- Diseño de *binders* contra una diana concreta: se especifica la colocación del *binder* sobre el epítopo y el modelo genera *backbones* compatibles; después se asigna secuencia con ProteinMPNN y se valida con AlphaFold-Multimer.
+- Diseño de complejos proteína-proteína: condicionando por *hotspots* de interfaz se generan esqueletos de las cadenas del complejo con orientación y distancia compatibles.
+- *Scaffolding* de motivos condicionado por pliegue: dado un pliegue objetivo (estructura secundaria DSSP y adyacencia de bloques), se generan *backbones* que lo realizan, útil para ingeniería de enzimas.
+- Generación *de novo* de proteínas con topología específica: útil en pipelines de descubrimiento de proteínas artificiales con una topología determinada.
+- Prototipado de bibliotecas de candidatos para diseño de proteínas: combinando el modelo con ProteinMPNN y un filtro de predicción de estructura para generar y cribar bibliotecas en un *loop* automatizado.
+- Diseño de motivos de sitio activo en enzimas: aunque la variante específica es `active-site`, la versión *fold/complex* sirve para contextualizar el motivo en un pliegue y un complejo.
+- Generación de esqueletos para *docking*/modelado didáctico: como fuente de estructuras plausibles para entornos docentes o de evaluación de pipelines.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta solo métricas de coste del modelo (parámetros y FLOPs/MACs), no métricas de calidad de diseño (por ejemplo *designability*, RMSD o TASA).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 60,9 M de parámetros y pesos en safetensors de 0,2 GB, la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para el modelo en precisión completa; se recomienda una RTX 3060 o superior para mayor comodidad.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: la librería `ofoldx` (pip install ofoldx) con su pipeline `design`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 59,9 M de parámetros (≈240 MB en fp32, ≈120 MB en fp16), el peso en memoria es muy reducido; la VRAM real depende de la longitud de la proteína generada, del tamaño del MSA/pares y del *batch*, no documentados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de modelo, cualquier GPU con ≥4 GB debería poder ejecutarlo en fp16/fp32, pero no se ha publicado una recomendación oficial.
+- Cabe en GPU de consumo: por el tamaño del modelo (≈60 M de parámetros) es probable que sí en tarjetas de consumo, aunque el coste dominante será el tamaño del MSA y la longitud del *backbone*; no hay mediciones publicadas.
+- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`), que provee el *pipeline* de diseño y el modelo `ofoldx.models.rfdiffusion`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / longitud | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| oteam/rfdiffusion-complex-fold-base | 60,9 M | no aplica | Difusión de backbones condicionada por plegamiento | AGPL-3.0 | Hugging Face (OFoldX) |
-| oteam/rfdiffusion-complex-base | aproximadamente 59,9 M | no aplica | Diseño de complejos y binders | AGPL-3.0 | Hugging Face (OFoldX) |
-| oteam/rfdiffusion-base | aproximadamente 59,9 M | no aplica | Generación de novo y scaffolding de motivos | AGPL-3.0 | Hugging Face (OFoldX) |
-| RosettaCommons/RFdiffusion (original) | no disponible | no aplica | Difusión de backbones (implementación oficial) | no disponible en la informacion | GitHub |
+| oteam/rfdiffusion-complex-fold-base | 59,9 M | Hasta 384 residuos en entrenamiento | AGPL-3.0 | Hugging Face, librería `ofoldx` | Variante *fold-conditioned* de complejos, implementación no oficial |
+| RosettaCommons/RFdiffusion (oficial) | no disponible | no disponible | no disponible en la información | GitHub oficial | Repositorio original en PyTorch |
+| oteam/rfdiffusion-complex-base | 59,892 M (usado en base/complex) | Igual familia | AGPL-3.0 | Hugging Face | Complejos y *binders* sin *fold conditioning* |
+| oteam/rfdiffusion-complex-beta | no disponible | Igual familia | AGPL-3.0 | Hugging Face | *Binders* con mayor diversidad topológica y ricos en lámina beta |
 
 ## Limitaciones y advertencias
-
-- Implementación no oficial: la model card indica explícitamente que el equipo original de RFdiffusion no escribió esta ficha ni necesariamente validó esta implementación; los artefactos pertenecen al proyecto OFoldX.
-- Los residuos generados tienen identidad desconocida (`UNK`); es obligatorio usar un modelo de diseño de secuencia como ProteinMPNN para obtener secuencias utilizables.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Riesgo de esqueletos no plegables o inestables: los backbones generados requieren validación con predictores de estructura y, en última instancia, caracterización experimental.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y su uso en servicios en red; es necesario revisar su compatibilidad con el uso comercial previsto.
-- Dependencia de la librería `ofoldx` y de su ecosistema para la inferencia.
-- No se dispone de información sobre sesgos, datos de entrenamiento exactos ni evaluación de rendimiento en benchmarks.
-- El condicionamiento por plegamiento puede no generalizar a topologías poco representadas en el PDB.
+- Es una implementación **no oficial**; la model card ha sido escrita por el equipo OFoldX y no por los autores originales de RFdiffusion.
+- Genera esqueletos con residuos `UNK`: no produce secuencias; requiere ProteinMPNN u otro modelo de diseño de secuencia y una validación estructural posterior.
+- Riesgo de esqueletos no plegables (*undesignable*): no hay métricas publicadas en la model card que cuantifiquen la tasa de éxito.
+- Longitud de entrenamiento limitada a 384 residuos; generaciones por encima pueden ser menos fiables.
+- Entrenado sobre estructuras del PDB: posibles sesgos hacia familias proteicas sobrerrepresentadas en la base de datos.
+- Licencia AGPL-3.0: implica obligaciones de copyleft en servicios en red; revisar antes de uso comercial o en productos propietarios.
+- No hay cuantizaciones documentadas ni soporte en *runtimes* de inferencia estándar (vLLM, Ollama), lo que restringe el despliegue a entornos Python con `ofoldx`.
+- No se documentan idiomas ni capacidades lingüísticas porque el modelo no es de texto.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/oteam/rfdiffusion-complex-fold-base
-- Repositorio OFoldX: https://github.com/OTeam-AI4S/OFoldX
-- Código del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/rfdiffusion
-- Documentación de OFoldX: https://ofoldx.valtech.ai/
-- Paper original: https://doi.org/10.1038/s41586-023-06415-8
-- Repositorio oficial de RFdiffusion: https://github.com/RosettaCommons/RFdiffusion
-- Variante base: https://huggingface.co/oteam/rfdiffusion-base
-- Variante base epoch8: https://huggingface.co/oteam/rfdiffusion-base-epoch8
-- Variante complex-base: https://huggingface.co/oteam/rfdiffusion-complex-base
-- Variante complex-beta: https://huggingface.co/oteam/rfdiffusion-complex-beta
-- Variante inpaint-seq: https://huggingface.co/oteam/rfdiffusion-inpaint-seq
-- Variante inpaint-seq-fold: https://huggingface.co/oteam/rfdiffusion-inpaint-seq-fold
-- Variante active-site: https://huggingface.co/oteam/rfdiffusion-active-site
-- PDB: https://www.rcsb.org/
+- Código OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/rfdiffusion
+- Repositorio oficial RFdiffusion: https://github.com/RosettaCommons/RFdiffusion
+- Paper (Nature): https://doi.org/10.1038/s41586-023-06415-8
+- Librería / proyecto OFoldX: https://ofoldx.valtech.ai/
+- Variantes relacionadas:
+  - https://huggingface.co/oteam/rfdiffusion-base
+  - https://huggingface.co/oteam/rfdiffusion-base-epoch8
+  - https://huggingface.co/oteam/rfdiffusion-complex-base
+  - https://huggingface.co/oteam/rfdiffusion-complex-beta
+  - https://huggingface.co/oteam/rfdiffusion-inpaint-seq
+  - https://huggingface.co/oteam/rfdiffusion-inpaint-seq-fold
+  - https://huggingface.co/oteam/rfdiffusion-active-site

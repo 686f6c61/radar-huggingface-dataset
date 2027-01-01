@@ -2,119 +2,120 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-AMQ5.1-PD1 es una cuantizacion de Qwen3.6-35B-A3B, un modelo de lenguaje de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, preparada para inferencia en Apple Silicon mediante MLX y Metal. La publica el usuario sepsy070716 en Hugging Face y no se trata de un modelo entrenado desde cero, sino de una redistribucion cuantizada de los pesos de Qwen3.6-35B-A3B con licencia Apache 2.0.
+Qwen3.6-35B-A3B-AMQ5.1-PD1 es una cuantización de tipo Mixture of Experts (MoE) del modelo Qwen3.6-35B-A3B, publicada por el usuario sepsy070716 en Hugging Face y orientada a inferencia en Apple Silicon mediante MLX. El paquete aplica una combinación de ZipfSplitSwitchMLP (160 expertos "hot" en 4 bits g64 y 96 expertos "cold" en 2 bits g64) y Ridge-GPTQ, junto con un módulo de decodificación especulativa denominado AMQ-PD 1.0 con rollback O(1) sobre GatedDeltaNet y un drafter DFlash2. El repositorio ocupa 18,4 GB y se distribuye en seis shards safetensors, incluyendo un ViT de 27 capas para visión.
 
-El paquete combina dos tecnicas de compresion: `ZipfSplitSwitchMLP`, que reparte las capas MoE en 160 expertos "hot" en 4 bits y 96 expertos "cold" en 2 bits (ambos con grupo de 64), y Ridge-GPTQ. El resultado ocupa 17,722 GB en 5 shards frente a los 19,53 GB de la cuantizacion stock de 4 bits, una reduccion de 1,81 GB. Se anade AMQ-PD 1.0, un mecanismo de decodificacion especulativa con rollback O(1) sobre GatedDeltaNet y un drafter `DFlash2`.
+La relevancia de esta ficha está en que muestra una ruta de compresión agresiva para modelos MoE multimodal en hardware de consumo: frente a la versión stock de Qwen3.6 en 4 bits (19,53 GB), esta cuantización reduce el peso a 17,72 GB (-1,17 GB) y, según los benchmarks publicados por el autor en un M4 con 32 GB de memoria unificada, mejora el prefill de 5K en un 26,4 %, reduce el pico de RAM MLX en 1,69 GiB y sube GSM8K de 56/100 a 66/100. El modelo mantiene capacidades de visión (ViT de 27 capas con 495 tensores y paridad BF16 con cos_sim >= 0,9973) y tool routing, por lo que se posiciona como una alternativa eficiente para despliegues locales de VLMs sobre Apple Silicon.
 
-Su relevancia es acotada: es una publicacion reciente (29 de diciembre de 2026), con 0 descargas y 0 likes, cuyo interes principal es la demo de compresion agresiva asistida por perfil Zipf de expertos para ejecutar modelos MoE de ~35B en equipos Apple con memoria unificada limitada, como un M4 de 32 GB.
+La licencia declarada es Apache 2.0 y el pipeline es image-text-to-text. La información sobre idiomas soportados no está disponible en la model card; sí aparecen evidencias de uso en coreano en los benchmarks del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas GatedDeltaNet (tag `qwen3_5_moe`); cuantizacion MX con perfil Zipf de expertos y Ridge-GPTQ |
-| Parametros totales | 35B (35.000 millones, segun el nombre del modelo) |
-| Parametros activos | 3B (3.000 millones, segun el nombre del modelo) |
-| Longitud de contexto | no disponible (la model card menciona pruebas de prefill con 5K tokens, sin declarar el maximo) |
-| Tipos de cuantizacion | Mixta: expertos hot en 4 bits (g64), expertos cold en 2 bits (g64); nombre de la cuantizacion AMQ 5.1 |
-| Idiomas soportados | no disponible (se mencionan pruebas en coreano e ingles; no hay lista oficial de idiomas) |
+| Arquitectura | Transformer MoE multimodal (GatedDeltaNet + MLP con switch por expertos) con vision encoder ViT de 27 capas; cuantizacion ZipfSplitSwitchMLP + Ridge-GPTQ; runtime MLX para Apple Silicon |
+| Parametros totales | 35B (segun el nombre del modelo Qwen3.6-35B-A3B); recuento de parametros no verificado en la informacion disponible |
+| Parametros activos | 3B (segun el nombre del modelo, no verificado) |
+| Longitud de contexto | No disponible (los benchmarks mencionan prefill de 5K y tareas de 5K, pero no se especifica la ventana maxima) |
+| Tipos de cuantizacion | ZipfSplitSwitchMLP con expertos hot en 4 bits g64 (n_hot=160) y cold en 2 bits g64 (n_cold=96); Ridge-GPTQ; ViT con 8-bit g64 Clipped-LSQ y tensores BF16 |
+| Idiomas soportados | No disponibles en la model card; los benchmarks reportan pruebas en coreano e ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (5 shards, 17,722 GB) en formato MLX; requiere el runtime propio incluido en el repo |
+| Formato de pesos | safetensors (6 shards: 5 de LLM + model-vision.safetensors); libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla el entrenamiento de la base Qwen3.6-35B-A3B: no se indican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Lo relevante de esta ficha es el proceso de cuantizacion posterior. Sobre el modelo base MoE, la cuantizacion AMQ 5.1 aplica un reparto Zipf de expertos por capa MoE: 160 expertos se conservan en 4 bits con grupo de 64 (`n_hot=160`), y los 96 restantes caen a 2 bits con grupo de 64 (`n_cold=96`), asumiendo que un subconjunto pequeno de expertos concentra la mayor parte de la activacion. Encima se aplica Ridge-GPTQ para ajustar los pesos cuantizados.
+Se trata de un VLM MoE con backbone de tipo Qwen3.6 (etiquetas qwen3_5_moe y qwen3.6) al que se le ha aplicado una cuantizacion selectiva por expertos: los 160 expertos mas activos (hot) se mantienen en 4 bits con grupo de 64, mientras que los 96 menos activos (cold) se comprimen a 2 bits g64. El ajuste de los pesos se realiza con Ridge-GPTQ. Adicionalmente, el paquete usa ungated delta net / GatedDeltaNet con un mecanismo de rollback O(1) sin replay, que el autor denomina AMQ-PD 1.0, y se acompaña de un drafter especulativo DFlash2 (y DFlash8 en algun benchmark) para acelerar decodificacion.
 
-El repo incluye el runtime completo (`runtime/amq5/`: `quant_ops.py`, `kernels_zipf.py`, `zipf_moe.py`, `qwen36_calib.py`, `build_qwen36_amq51.py`, `qwen36_loader.py`) y el mecanismo AMQ-PD 1.0, que anade decodificacion especulativa con rollback O(1) sobre GatedDeltaNet y un drafter DFlash2. Existe tambien una variante con MTP + PLD (`AMQ-PD 2.0`) en el repo hermano `sepsy070716/Qwen3.6-35B-A3B-AMQ6-PD2`, con pesos MTP de 4 bits en `mtp/mtp_qwen36_4bit.safetensors`.
+La parte visual es un ViT Qwen3-VL de 27 capas con M-RoPE intercalado, 81 lineales de bloque (qkv, proj, fc1) en 8 bits g64 Clipped-LSQ y 252 tensores (patch_embed, pos_embed, merger, linear_fc2, norms, biases) en BF16, todo en un unico model-vision.safetensors de 495 tensores. El autor declara paridad BF16 con cos_sim >= 0,9973 y logits de texto bit-exactos entre with_vision=True y with_vision=False, lo que indica que la rama visual no degrada la generacion text-only.
+
+No se dispone de informacion sobre el dataset de entrenamiento original de Qwen3.6-35B-A3B (numero de tokens, composicion, RLHF/DPO). Los datos publicados corresponden unicamente a la cuantizacion y a los benchmarks de calibracion.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento matematico: el autor reporta 66/100 en GSM8K greedy (n=100) y 60,33% ± 0,58% en tres semillas.
-- Generacion de codigo: aparece una prueba `coding_lru_py` en los benchmarks de decodificacion especulativa y una tarea `5k_code_gen`.
-- Instrucciones estructuradas: prueba `json_schema` con salida JSON sobre esquema.
-- Enrutamiento de herramientas: el autor reporta 30/30 en routing de texto y 29/30 (96,7%) en routing de voz.
-- Multilingue: pruebas en coreano e ingles; no hay declaracion oficial de idiomas.
-- Decodificacion especulativa con drafter DFlash2 y opciones MTP/PLD (variante PD 2.0).
-- Guarda CJK (`cjk_guard.py`) para filtrar caracteres no deseados en generaciones en coreano.
-- Capacidad de tool calling explicita: no declarada como funcion nativa del modelo; el routing de herramientas se evalua como comportamiento, no como soporte de API.
+- Generacion de texto y razonamiento multi-turno en modo conversacional.
+- Razonamiento matematico (benchmark GSM8K n=100: 66/100 greedy y 60,33 % +- 0,58 % en 3 semillas).
+- Tool routing / function calling (30/30 en routing de texto y 29/30 en routing de voz en el Stage 3 del autor).
+- Capacidades de vision: preguntas sobre imagenes (OCR de facturas 4/4, bar_chart 8/8, gradient_edges 2/2, korean_chart_qa 4/4) con TTFT ~1,0-1,2 s y ~42-43 tok/s en decodificacion M=1.
+- Capacidades multilingues: los benchmarks demuestran uso en coreano e ingles; otros idiomas no estan documentados.
+- Decodificacion especulativa con DFlash2 y DFlash8 (tasa de aceptacion 67-79 % segun tarea) y MTP opcional en AMQ-PD 2.0.
+- Modo cjk-guard para evitar fugas de caracteres CJK en respuestas en otros idiomas.
+- No se mencionan capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac Apple Silicon con 32 GB de memoria unificada: el modelo cabe con 17,7 GB de pesos y, segun las mediciones del autor, consume 16,82-18,58 GiB de pico en MLX frente a 18,51-20,26 GiB de la version stock de 4 bits.
-- Generacion de JSON estructurado: la prueba `json_schema` alcanza 84,28-86,12 tok/s, lo que lo hace utilisable para extraccion de campos y salidas validables en local.
-- Asistencia de programacion en local: la tarea `coding_lru_py` se ejecuta a 79,56 tok/s y el repo incluye un ejemplo de generacion de codigo con ventana de 5K tokens (`5k_code_gen`, 31,32-37,56 tok/s).
-- Razonamiento matematico de usuario intermedio en local: 66/100 en GSM8K greedy con `max=256` tokens, lo que lo situa como sustituto de una cuantizacion stock si se prioriza velocidad y memoria.
-- Enrutamiento de peticiones a herramientas en asistentes de voz: 29/30 en la prueba de routing de voz con prefills de 5K tokens, aprovechable para un clasificador de intenciones sobre transcripciones.
-- Asistente conversacional multilingue en coreano con guarda CJK: 24/24 en la prueba de calidad con `--cjk-guard` activado, sin bucles detectados.
-- Evaluacion de tecnicas de cuantizacion: el repo incluye scripts de calibracion (`qwen36_calib.py`, `build_qwen36_amq51.py`) y benchmarks JSON, lo que permite reproducir el perfil Zipf en otros modelos MoE.
+- Atencion al cliente multimodal en local: el modelo procesa imagenes (facturas, capturas, graficos) junto con texto y mantiene conversaciones multi-turno; los benchmarks muestran 4/4 aciertos en OCR de facturas y bar_chart 8/8 con TTFT ~1 s, lo que lo hace adecuado para desklets de soporte en Apple Silicon.
+- Generacion de codigo asistida con tool calling: el routing de herramientas (texto 100 %, voz 96,7 %) y la decodificacion especulativa con DFlash8 (79,6 tok/s en coding_lru_py) permiten integrarlo en asistentes de IDE o pipelines de CI/CD que invocan funciones externas.
+- Analisis de documentos financieros o informes con tablas: el modelo resuelve charts e imagenes con precision alta y mantiene el texto en el idioma solicitado gracias al cjk-guard, util en banca o seguros con requisitos de privacidad local.
+- Investigacion academica sobre cuantizacion MoE: el repositorio incluye el codigo completo de calibracion (qwen36_calib.py, kernels_zipf.py, zipf_moe.py) y los JSONs de benchmarks verificados, lo que lo convierte en una referencia reproducible para estudiar ZipfSplitSwitchMLP y Ridge-GPTQ.
+- Prototipado de agentes con memoria: la combinacion de prefill 244,9 tok/s a 5K y pico de RAM 18,58 GiB permite mantener contexto largo en una maquina de 32 GB, adecuado para asistentes que cargan conversaciones extensas.
+- Evaluacion de decodificacion especulativa: los dos modos AMQ-PD 1.0 y 2.0 con benchmark de speedup (hasta 1,92x en 5k_korean_letter) sirven para estudios de throughput en LLMs locales.
+- Despliegue en equipos de desarrollo con Apple Silicon M4 de 32 GB: el paquete cabe en memoria unificada con pico 17,81 GiB, por lo que permite uso diario sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card y comparan frente a la cuantizacion stock de Qwen3.6 en 4 bits. Las mediciones se hicieron en un M4 con 32 GB de memoria unificada.
+Datos publicados por el autor en Apple Silicon M4 con 32 GB de memoria unificada.
 
 | Metrica | Stock Qwen3.6 4-bit (19,53 GB) | Qwen3.6 AMQ 5.1 (17,722 GB) |
 |---|---:|---:|
-| Etapa 1, coreano (crudo / con guarda CJK) | 24/24 | 23/24 / 24/24 (cjk=0, loop=0) |
-| Etapa 2, prefill 5K (media de 3 ejecuciones) | 193,8 tok/s | 244,9 tok/s (+26,4%) |
-| Etapa 2, pico de RAM MLX en 5K | 20,264 GiB | 18,582 GiB (-1,68 GiB) |
-| Etapa 2, coreano carta / explicacion (M=1) | 15,84 / 16,93 tok/s | 18,17 / 18,71 tok/s |
-| Etapa 2, estabilidad a 5K | 18/18 (100%) | 18/18 (100%) |
-| Etapa 3, routing de herramientas (texto / voz) | no disponible | 30/30 (100%) / 29/30 (96,7%) |
-| Etapa 4, GSM8K n=100 (greedy, max=256) | 56/100 (eos=48, 1409,8 s) | 66/100 (+10,0 pp, eos=60, 1078,6 s) |
-| Etapa 4, GSM8K n=100 (tres semillas) | no disponible | 60,33% ± 0,58% (61/60/60, cjk=0) |
-| Etapa 4, pico de RAM MLX | 18,507 GiB | 16,820 GiB (-1,69 GiB) |
+| Stage 1 coreano (bruto / con `--cjk-guard`) | 24/24 | 23/24 / 24/24 (cjk=0, loop=0) |
+| Stage 2 prefill 5K (media 3 ejecuciones) | 193,8 tok/s | 244,9 tok/s (+26,4 %) |
+| Stage 2 pico MLX RAM 5K | 20,264 GiB | 18,582 GiB (-1,68 GiB) |
+| Stage 2 5K coreano carta / explicar (M=1) | 15,84 / 16,93 tok/s | 18,17 / 18,71 tok/s |
+| Stage 2 5K estabilidad | 18/18 (100 %) | 18/18 (100 %) |
+| Stage 3 tool routing (texto / voz) | no disponible | 30/30 (100 %) / 29/30 (96,7 %) |
+| Stage 4 GSM8K n=100 greedy, max=256 | 56/100 (eos=48, 1409,8 s) | 66/100 (+10,0 pp, eos=60, 1078,6 s) |
+| Stage 4 GSM8K 3 semillas | no disponible | 60,33 % +- 0,58 % (61/60/60, cjk=0) |
+| Stage 4 pico MLX RAM | 18,507 GiB | 16,820 GiB (-1,69 GiB) |
 
-Decodificacion especulativa con el mismo limite de RAM (`peak=19,02 GiB`):
-
-| Tarea | AMQ-PD 1.0 | AMQ-PD 2.0 (MTP+PLD) | Drafter activo |
+| Tarea (speculative, pico 19,02 GiB) | AMQ-PD 1.0 | AMQ-PD 2.0 (con MTP+PLD) | Drafter activo |
 |---|---:|---:|---|
-| `json_schema` | 84,28 tok/s | 86,12 tok/s | DFlash8 78,6% (m=True) |
-| `coding_lru_py` | 79,56 tok/s | 79,15 tok/s | DFlash8 67,2% (m=True) |
-| `korean_tech` | 32,61 tok/s | 47,59 tok/s (1,46x) | MTP 81,6% |
-| `5k_korean_letter` | 15,09 tok/s | 28,93 tok/s (1,92x) | MTP 52,8% |
-| `5k_korean_explain` | 18,59 tok/s | 24,85 tok/s (1,34x) | MTP 70,3% |
-| `5k_code_gen` | 31,32 tok/s | 37,56 tok/s (1,20x) | PLD 71,4% |
+| json_schema | 84,28 tok/s | 86,12 tok/s | DFlash8 78,6 % |
+| coding_lru_py | 79,56 tok/s | 79,15 tok/s | DFlash8 67,2 % |
+| korean_tech | 32,61 tok/s | 47,59 tok/s (1,46x) | MTP 81,6 % |
+| 5k_korean_letter | 15,09 tok/s | 28,93 tok/s (1,92x) | MTP 52,8 % |
+| 5k_korean_explain | 18,59 tok/s | 24,85 tok/s (1,34x) | MTP 70,3 % |
+| 5k_code_gen | 31,32 tok/s | 37,56 tok/s (1,20x) | PLD 71,4 % |
 
-No hay resultados de MMLU, HumanEval, MMLU-Pro ni otros benchmarks generales en la informacion disponible.
+| Tarea de QA sobre imagen (196 img tok) | Aciertos | TTFT | Decode (M=1) | Fugas CJK |
+|---|---:|---:|---:|---:|
+| ocr_invoice | 4/4 | 1,18 s | 42,77 tok/s | 0 |
+| bar_chart | 8/8 | 1,01 s | 43,41 tok/s | 0 |
+| color_grid (cap 180 tok) | 1/3 (4x4 correcto) | 1,13 s | 42,80 tok/s | 0 |
+| gradient_edges | 2/2 | 1,04 s | 42,59 tok/s | 0 |
+| korean_chart_qa | 4/4 | 1,06 s | 42,24 tok/s | 0 |
 
 ## Requisitos de hardware
 
-- VRAM/VRAM equivalente: 17,722 GB de pesos en 5 shards; picos medidos de 16,820 GiB (GSM8K) a 19,02 GiB (decodificacion especulativa con drafter).
-- Plataforma objetivo: Apple Silicon con MLX y Metal; las mediciones son en un Apple M4 con 32 GB de memoria unificada. No se publica soporte CUDA.
-- GPU NVIDIA: no disponible; no se declara compatibilidad con CUDA, por lo que no tiene sentido recomendar A100, H100 ni RTX 4090 con el runtime suministrado.
-- Conexion de consumo: si cabe en un Mac con 32 GB de memoria unificada; requiere margen libre para KV cache y para el drafter especulativo (prefill 5K escalo hasta ~18,6 GiB de pico).
-- Despliegue: MLX con el loader propio (`runtime/amq5/qwen36_loader.py`, funcion `load_qwen36_amq51`). No hay integracion declarada con vLLM, llama.cpp, Ollama ni TGI (los pesos no son GGUF).
-- Rendimiento aproximado: prefill 5K a 244,9 tok/s; decodificacion entre 15 y 84 tok/s segun tarea y drafter; picos de 16,8-19,0 GiB.
-- Incertidumbre: los miles de millones de parametros activos (3B) y el contexto maximo real del modelo base no estan verificados en la model card.
+- VRAM / memoria unificada: el paquete pesa 17,72 GB y el repo 18,4 GB. Los benchmarks reportan pico MLX de 16,82-18,58 GiB segun tarea y 17,81 GiB con vision activa (active=16,51 GiB sin vision, 17,10 GiB con vision).
+- Plataforma recomendada: Apple Silicon con Metal; los datos verificados corresponden a un M4 con 32 GB de memoria unificada.
+- GPU CUDA: el stack es MLX, por lo que no se soporta inferencia en GPU NVIDIA en este repo; no se mencionan requisitos para A100, H100 ni RTX 4090.
+- Consumer GPU: no aplica directamente por depender de MLX; en Mac con 32 GB cabe holgadamente y en un Mac de 24 GB puede quedar muy justo.
+- Opciones de despliegue: cargador propio del repo (`runtime.amq5.qwen36_loader.load_qwen36_amq51` y `load_qwen36_amq51_vlm`), funcion `generate_qwen36_vlm_greedy` para vision, y los modulos de decodificacion especulativa (`runtime/amq_pd/`, `runtime/amq3/`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: prefill 5K 244,9 tok/s; decodificacion M=1 18,17-18,71 tok/s en contexto 5K y ~42-43 tok/s en QA de imagen con 196 tokens; decodificacion especulativa hasta 86,12 tok/s en json_schema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-AMQ5.1-PD1 | 35B totales / 3B activos | no disponible | GSM8K n=100 greedy 66/100; prefill 5K 244,9 tok/s; 17,72 GB | apache-2.0 | Hugging Face, solo MLX, 5 shards + runtime |
-| Qwen3.6-35B-A3B stock en 4 bits (mismo base) | 35B totales / 3B activos | no disponible | GSM8K n=100 greedy 56/100; prefill 5K 193,8 tok/s; 19,53 GB | apache-2.0 (heredada) | Referencia en la propia model card |
-| Qwen3.6-35B-A3B-AMQ6-PD2 (mismo autor) | 35B totales / 3B activos | no disponible | Incluye pesos MTP de 4 bits para AMQ-PD 2.0; sin tabla propia en la informacion disponible | apache-2.0 | Hugging Face, sera publicado por el mismo autor |
-| Otros modelos de parametros y tarea comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa fiable se limita al propio modelo base en cuantizacion stock: la AMQ 5.1 reduce 1,81 GB de pesos, sube el prefill un 26,4% y suma 10 puntos en GSM8K, a cambio de una reduccion de calidad en el test crudo en coreano (23/24 frente a 24/24) que se corrige con la guarda CJK. No hay datos comparativos frente a modelos MoE de otros proveedores.
+| Qwen3.6-35B-A3B-AMQ5.1-PD1 (esta ficha) | 35B MoE (3B activos, segun nombre) | no disponible | GSM8K 66/100; prefill 5K 244,9 tok/s; vision VLM | Apache 2.0 | MLX / Apple Silicon |
+| Qwen3.6 4-bit stock (referencia del autor) | 35B MoE | no disponible | GSM8K 56/100; prefill 5K 193,8 tok/s | Apache 2.0 | MLX |
+| Qwen3-VL (familia) | variable | no disponible en la informacion | no disponible en la informacion | Apache 2.0 | MLX / CUDA |
+| Qwen3.6-35B-A3B-AMQ6-PD2 (variante del mismo autor) | 35B MoE | no disponible | no disponible en la informacion | Apache 2.0 | MLX |
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes: sin validacion independiente de los resultados publicados.
-- Todos los benchmarks los firma el autor del modelo y las tareas son mayoritariamente propias, en coreano y a ventanas de 5K tokens; no hay evaluacion externa ni resultados de benchmarks generales.
-- Solo Apple Silicon: requiere MLX y el runtime propietario del repo (`runtime/amq5/`); no hay conversion a GGUF ni soporte declarado para CUDA o ROCm.
-- Cuantizacion mixta muy agresiva (expertos en 2 bits): degradacion probable en dominios fuera de la calibracion; el propio autor detecta una ligera perdida en el test de coreano crudo.
-- El tag `zipf` implica que la ventaja depende del supuesto de que unos pocos expertos concentran la activacion; en tareas que activan expertos "cold" el impacto de los 2 bits puede ser mayor.
-- Riesgo de alucinacion y de bucles: el autor reporta un contador de loops y un valor `eos` bajo en GSM8K (60/100 con limite de 256 tokens), lo que indica terminaciones incompletas en un porcentaje apreciable de ejecuciones.
-- La guarda CJK es una mitigacion post-hoc, no de entrenamiento; su activacion cambia el tokenizador de salida y hay que configurarla.
-- Idiomas oficiales no declarados: solo hay datos empíricos en coreano e ingles; el comportamiento en castellano no esta evaluado.
-- Contexto maximo no documentado; no asumas el contexto nominal de Qwen3.6 sin consultar la ficha del modelo base.
-- Licencia Apache 2.0, uso comercial permitido con los deberes habituales de atribucion y aviso de cambios; el repo no documenta el origen exacto de los pesos base ni las diferencias frente a la version oficial de Qwen.
-- Los pesos y scripts se distribuyen sin firma ni verificacion de integridad publicada; ejecutar `qwen36_loader.py` implica ejecutar codigo de terceros.
+- Recuento de parametros no verificado: los 35B y 3B activos provienen del nombre del modelo; la propia repo card advierte que el conteo de parametros no esta verificado y no deben inferirse tamanos de pesos ni VRAM a partir de el.
+- Contexto maximo no documentado: los benchmarks usan hasta 5K tokens; no se especifica la ventana real del modelo.
+- Idiomas no documentados oficialmente: la model card no enumera idiomas soportados; los benchmarks evidencian coreano e ingles y el autor incluye un cjk-guard para evitar fugas de caracteres CJK en otros idiomas, lo que sugiere riesgo residual de mezcla de idiomas.
+- Riesgo de alucinacion: no hay datos publicados de evaluaciones de factualidad; como VLM, puede alucinar texto en imagenes o malinterpretar graficos (por ejemplo, color_grid solo 1/3 con cap de 180 tokens).
+- Rendimiento de cuantizacion: la cuantizacion AMQ 5.1 no supera el stock en Stage 1 coreano sin cjk-guard (23/24 frente a 24/24), lo que indica ligeras regresiones en tareas especificas y sensibilidad al guard.
+- Restricciones de licencia: Apache 2.0 declarada por el autor de la cuantizacion; debe verificarse la licencia del Qwen3.6-35B-A3B base, no incluida en la informacion proporcionada.
+- Dependencia de hardware y runtime propietario: el paquete solo funciona con MLX en Apple Silicon; no hay soporte CUDA ni conversiones GGUF publicadas en la informacion disponible.
+- Codigo de runtime sin empaquetar: los scripts (`runtime/amq5/...`) se cargan por ruta local, sin versionado ni documentacion de API publica; requiere integrar el codigo del repo manualmente.
+- El benchmark de vision usa 196 tokens de imagen y caps especificos; el comportamiento con imagenes de mayor resolucion no esta documentado.
+- La variante AMQ-PD 2.0 (MTP+PLD) reporta mejores tasas en tareas coreanas y de codigo largo, pero AMQ-PD 1.0 (esta ficha) obtiene ligeras ventajas en json_schema y coding_lru_py; la eleccion depende del caso de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sepsy070716/Qwen3.6-35B-A3B-AMQ5.1-PD1
-- Repositorio hermano con pesos MTP (AMQ6-PD2): https://huggingface.co/sepsy070716/Qwen3.6-35B-A3B-AMQ6-PD2 (referenciado en la model card)
-- Paper, blog, demo o repositorio adicional: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/sepsy070716/Qwen3.6-35B-A3B-AMQ5.1-PD1
+- Variante relacionada (drafter MTP 4-bit): https://huggingface.co/sepsy070716/Qwen3.6-35B-A3B-AMQ6-PD2
+- No se han incluido en la informacion proporcionada mas enlaces (paper, blog, demo o repositorio externo).

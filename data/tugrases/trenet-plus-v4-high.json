@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Tugrases/trenet-plus-v4-high",
+  "slug": "tugrases-trenet-plus-v4-high",
+  "author": "Tugrases",
+  "url": "https://huggingface.co/Tugrases/trenet-plus-v4-high",
+  "created_at": "2027-01-01T13:12:23.000Z",
+  "updated_at": "2027-01-01T13:20:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "safetensors",
+    "turkish",
+    "small-language-model",
+    "from-scratch",
+    "experimental",
+    "text-generation",
+    "tr",
+    "base_model:Tugrases/trenet-plus-v4-high-base",
+    "base_model:finetune:Tugrases/trenet-plus-v4-high-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 115520582,
+  "parameters_human": "115.5M",
+  "storage_bytes": 231064544,
+  "storage_human": "231 MB",
+  "context_length": null,
+  "base_model": "Tugrases/trenet-plus-v4-high-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

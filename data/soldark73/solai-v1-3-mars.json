@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Soldark73/SolAI-V1.3-Mars",
+  "slug": "soldark73-solai-v1-3-mars",
+  "author": "Soldark73",
+  "url": "https://huggingface.co/Soldark73/SolAI-V1.3-Mars",
+  "created_at": "2027-01-01T15:06:32.000Z",
+  "updated_at": "2027-01-01T15:13:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "conversational",
+    "text-generation",
+    "ru",
+    "base_model:Soldark73/SolAI-V1-Saturn",
+    "base_model:quantized:Soldark73/SolAI-V1-Saturn",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 201364224,
+  "parameters_human": "201.4M",
+  "storage_bytes": 218824480,
+  "storage_human": "219 MB",
+  "context_length": 4096,
+  "base_model": "Soldark73/SolAI-V1-Saturn",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

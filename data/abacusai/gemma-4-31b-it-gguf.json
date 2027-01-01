@@ -44,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Abacus AI",
+      "url": "https://abacusai.com/",
+      "snippet": "Abacus AI is a specialist consultancy based in London providing Knowledge Graph development for AI applications If you are …"
+    }
+  ]
 }

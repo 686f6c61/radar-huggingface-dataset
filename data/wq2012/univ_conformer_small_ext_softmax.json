@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": 2029892,
   "parameters_human": "2.0M",
@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Li Binbin - Tsinghua University",
-      "url": "https://www.sigs.tsinghua.edu.cn/lbb_en/main.htm",
-      "snippet": "Dr. Binbin Li is currently an Associate Professor at the Institute for Ocean Engineering of Tsinghua University, the oversea high …"
-    },
-    {
-      "title": "‪Binbin Li, 李彬彬‬ - ‪Google Scholar‬",
-      "url": "https://scholar.google.com/citations?user=99Ni0ncAAAAJ&hl=en",
-      "snippet": "Binbin Li, 李彬彬 Associate Professor in Offshore Oil & Gas, and Renewable Energy, Tsinghua University Verified email at …"
-    }
-  ]
+  "sources": []
 }

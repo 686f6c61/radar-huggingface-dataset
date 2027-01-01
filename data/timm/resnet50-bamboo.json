@@ -5,7 +5,7 @@
   "author": "timm",
   "url": "https://huggingface.co/timm/resnet50.bamboo",
   "created_at": "2026-10-19T19:25:35.000Z",
-  "updated_at": "2026-10-19T19:25:41.000Z",
+  "updated_at": "2027-01-01T04:53:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-feature-extraction",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 86,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 23561152,
   "parameters_human": "23.6M",

@@ -2,113 +2,114 @@
 
 ## Resumen
 
-Sieve-ModernBERT-v2 es un modelo de clasificación de tokens (token classification) desarrollado por el usuario vaibhav-vibe, especializado en detectar a nivel de palabra fragmentos de texto generados por LLM con relleno genérico, conocido como "AI slop", dentro de corpus destinados al preentrenamiento de modelos. A diferencia de los filtros a nivel de documento, que descartan textos completos ante la presencia de un solo párrafo artificial, este modelo etiqueta cada token como `CLEAN` o `AI_SLOP` para que los pipelines puedan enmascarar únicamente los tramos problemáticos y conservar aproximadamente el 97 % de la prosa humana limpia.
+Sieve-ModernBERT-v2 es un modelo de clasificación de tokens (token classification) desarrollado por vaibhav-vibe que detecta a nivel de palabra relleno generado por IA ("AI slop") en corpus de preentrenamiento de LLM. En lugar de descartar artículos web completos cuando un párrafo contiene texto genérico de IA, el modelo puntúa cada palabra como `CLEAN` o `AI_SLOP`, permitiendo a los pipelines de preentrenamiento eliminar solo las palabras marcadas y conservar aproximadamente el 97 % de la escritura humana circundante.
 
-El modelo se construye como un ajuste fino de `answerdotai/ModernBERT-base`, una arquitectura transformer encoder con atención de contexto largo, y cuenta con 149.606.402 parámetros según los metadatos del Hub. Su relevancia actual radica en la creciente necesidad de curar corpus de preentrenamiento frente a la contaminación por texto sintético de baja información, un problema que afecta a la calidad de los modelos entrenados sobre datos web a gran escala. La licencia MIT y el formato safetensors facilitan su integración en infraestructuras de filtrado existentes.
+El modelo está construido sobre `answerdotai/ModernBERT-base` (arquitectura encoder transformer moderna, 149,6 millones de parámetros) y se distribuye bajo licencia MIT. Su relevancia actual radica en el cuello de botella creciente de calidad de datos: la web está saturada de texto sintético y los filtros a nivel de documento tienen un coste masivo de texto humano válido (la comparativa del autor muestra un 40,73 % de texto bueno desperdiciado frente al 0,003 % de Sieve).
+
+El modelo soporta únicamente inglés, incluye pesos en safetensors y ONNX (con una versión cuantizada que corre en el navegador), y dispone de una configuración de calibración con temperatura T = 1,0004 integrada en los pesos y un umbral recomendado de 0,60.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base, fine-tuned) |
+| Arquitectura | ModernBERT (encoder transformer, base_model: answerdotai/ModernBERT-base) |
 | Parametros totales | 149.606.402 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; se asume compatibilidad con cuantizacion estándar de transformers, pero no se documenta) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | ONNX cuantizado (onnx/model_quantized.onnx); no se detallan otros esquemas |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tarea | Token classification (etiquetas CLEAN / AI_SLOP) |
-| Umbral recomendado | 0.60 |
-| Temperatura de calibracion | 1.0004 (incluida en los pesos) |
-| Tamaño del repositorio | 0.6 GB |
-| Descargas | 12 |
-| Likes | 1 |
-| Fecha de creacion | 2026-12-28 |
-| Ultima actualizacion | 2026-12-29 |
+| Formato de pesos | safetensors y ONNX |
+| Tarea | Token classification (word-level): 0 = CLEAN, 1 = AI_SLOP |
+| Umbral recomendado | 0.60 (guardado en sieve_calibration.json) |
+| Calibracion | Temperatura T = 1.0004 integrada en model.safetensors |
+| Metrica principal | F1, precision, recall a nivel de token |
+| Tamano del repositorio | 0.8 GB |
+| Datasets de entrenamiento | HuggingFaceFW/fineweb-edu, PleIAs/common_corpus |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un transformer encoder optimizado para contexto largo. Sobre esa base se ha realizado un ajuste fino para token classification con dos clases: `0 = CLEAN` y `1 = AI_SLOP`. La temperatura de calibración (T = 1.0004) está incorporada directamente en `model.safetensors`, de modo que las probabilidades de salida pueden usarse sin post-procesado adicional, con un umbral recomendado de 0.60 recogido en `sieve_calibration.json`.
+Sieve-ModernBERT-v2 es un ajuste fino de `ModernBERT-base` para clasificación de tokens a nivel de palabra. La cabeza de clasificación predice dos etiquetas (`CLEAN` y `AI_SLOP`) por token, y la temperatura de calibración se incorpora directamente en los pesos para que las probabilidades sean utilizables sin post-procesado.
 
-El entrenamiento combina artículos humanos anteriores a 2023 de `FineWeb-Edu` y `Common Corpus` con tramos sintéticos generados por múltiples proveedores de LLM, junto con controles negativos de escritura IA factual y concisa etiquetados como `label = 0`. Esta composición busca que el detector distinga relleno genérico de texto sintético de alta calidad, evitando falsos positivos sobre contenido IA denso en información. Con 2,23 millones de tokens de test reservados, el modelo reporta un F1 de tokens del 99,88 %.
+El entrenamiento combina artículos humanos anteriores a 2023 de `FineWeb-Edu` y `Common Corpus` con fragmentos sintéticos generados por múltiples proveedores, además de controles negativos de escritura de IA factual y concisa etiquetados como `label = 0`. Esa estrategia de negativos explica que el modelo no penalice prosa de IA seca y factual: la evaluación propia del autor reporta un 100,00 % de retención en `clean_synthetic` y un 0 % de falsos positivos en resúmenes académicos de `liamdugan/raid` de Llama, Mistral y MPT, así como en humanos de WikiText-2. No se mencionan datos sobre número total de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Detección a nivel de token (palabra) de fragmentos de "AI slop" frente a texto limpio.
-- Etiquetado granular que permite enmascarar solo los tramos artificiales sin descartar el documento completo.
-- Calibración de probabilidades integrada en los pesos (T = 1.0004) con umbral operativo de 0.60.
-- Generalización a texto generado por distintos proveedores: OpenAI (gpt-4o-mini), DeepSeek (deepseek-chat) y Anthropic (claude-haiku-4-5), con recalls superiores al 99,5 %.
-- Capacidad de preservar escritura IA factual y concisa (100 % de retención en el conjunto `clean_synthetic`).
-- Tasa de falsos positivos del 0,000 % sobre texto humano no visto (WikiText-2).
-- Procesamiento de texto en inglés a escala de corpus (103.465 tokens por segundo en A40 con BF16).
-- No dispone de capacidades generativas, de razonamiento, tool calling, visión ni audio: es un clasificador puro.
+- Clasificación de tokens a nivel de palabra con dos etiquetas (`CLEAN` y `AI_SLOP`) y puntuación de confianza por token.
+- Detección de relleno generado por IA insertado en artículos humanos más largos (el caso de uso central).
+- Filtrado selectivo de palabras: permite preservar el texto humano circundante (~97 %) en lugar de descartar el documento completo.
+- Compatibilidad con `transformers` mediante `pipeline("token-classification")` con `aggregation_strategy="simple"`.
+- Inferencia en navegador mediante el modelo ONNX cuantizado incluido en el repositorio.
+- Retención de escritura de IA factual y concisa (controles negativos `label = 0`).
+- Evaluada frente a salida de varios modelos (gpt-4o-mini, deepseek-chat, claude-haiku-4-5).
+- No soporta tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- **Curacion de corpus de preentrenamiento**: enmascarar tramos de AI slop en documentos web largos antes de entrenar un LLM, conservando el resto del texto humano. El modelo está diseñado específicamente para este escenario y reporta un 0,003 % de texto limpio desperdiciado frente al 40,73 % de un filtro a nivel de documento.
-- **Pipeline de filtrado en produccion a gran escala**: integrar el modelo con `transformers.pipeline("token-classification")` en flujos de procesamiento de miles de millones de tokens, dado su throughput de 103.465 tokens por segundo en A40 BF16.
-- **Auditoria de datasets existentes**: puntuar corpus ya publicados para cuantificar la proporción de texto sintético de baja información y decidir si requieren re-filtrado.
-- **Enriquecimiento de metadatos de calidad**: generar etiquetas a nivel de span que acompañen a cada documento en un almacen de datos, permitiendo filtrar dinámicamente según el umbral de confianza en cada experimento de entrenamiento.
-- **Validacion de sinteticos de alta calidad**: verificar que datos generados por LLM destinados a entrenamiento no contienen relleno genérico; el modelo retiene el 100 % de escritura IA factual y concisa en el conjunto de evaluación.
-- **Investigacion sobre contaminacion de datos**: comparar la prevalencia de AI slop entre distintas fuentes web o entre distintos proveedores de LLM generadores (OpenAI, DeepSeek, Anthropic), usando las métricas de recall por proveedor publicadas.
-- **Construccion de benchmarks de calidad de datos**: servir como detector de referencia en estudios académicos o industriales sobre calidad de corpus, con métricas de precisión, recall y F1 a nivel de token reproducibles.
+- Limpieza de corpus de preentrenamiento: puntuar cada token de artículos web con el modelo y eliminar únicamente las palabras marcadas como `AI_SLOP`, conservando el 97 % del texto humano circundante; evita el coste de filtros a nivel de documento, que descartan un 40,73 % de texto bueno según el autor.
+- Construcción de datasets de calidad para fine-tuning: aplicar el detector sobre snapshots de `FineWeb-Edu` o `Common Corpus` antes de mezclar y priorizar datos; es adecuado porque el modelo fue entrenado con esos mismos dominios.
+- Auditoría de texto sospechoso en pipelines de datos: usar la puntuación por token como señal de trazabilidad para revisar manualmente los segmentos más marcados.
+- Mezcla de datos sintéticos y humanos: distinguir qué porciones de un documento mixto son humanas y cuáles son generadas, para mantener mezclas controladas en el dataset de entrenamiento.
+- Monitorización de pipelines generativos: integrar el detector como paso de validación en pipelines que generan texto y comprobar si la salida cae en patrones catalogados como relleno.
+- Demo interactiva y prototipado: usar el `onnx/model_quantized.onnx` en el navegador para probar el detector sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a 2,23 millones de tokens de test reservados.
+Resultados publicados por el autor sobre 2,23 millones de tokens reservados:
 
-| Detector | Precision (token) | Recall (token) | F1 (token) | Texto limpio desperdiciado | Throughput (A40 BF16) |
+| Detector | Precision (token) | Recall (token) | F1 (token) | Texto bueno desperdiciado | Velocidad (A40 BF16) |
 |---|---|---|---|---|---|
-| Sieve-ModernBERT-v2 (word-level) | 99,93 % | 99,83 % | 99,88 % | 0,003 % | 103.465 tok/s |
-| ModernBERT Document Filter emparejado | 8,81 % | 100,00 % | 16,20 % | 40,73 % | 103.879 tok/s |
-| Baseline regex / palabras clave cliché | 79,98 % | 6,96 % | 12,80 % | 0,07 % | 373.214 tok/s |
+| Sieve-ModernBERT-v2 (word level) | 99,93 % | 99,83 % | 99,88 % | 0,003 % | 103.465 tok/s |
+| Filtro de documento ModernBERT emparejado | 8,81 % | 100,00 % | 16,20 % | 40,73 % | 103.879 tok/s |
+| Lista de palabras clave (regex) | 79,98 % | 6,96 % | 12,80 % | 0,07 % | 373.214 tok/s |
 
-Recall y calibración por proveedor:
+Evaluaciones adicionales contra salida de distintos LLM y texto humano no visto:
 
 | Rebanada de evaluacion | Resultado |
 |---|---|
-| Recall sobre slop de OpenAI (gpt-4o-mini) | 99,84 % |
-| Recall sobre slop de DeepSeek (deepseek-chat) | 99,79 % |
-| Recall sobre slop de Anthropic (claude-haiku-4-5) | 99,57 % |
-| Escritura IA factual y concisa preservada (`clean_synthetic`) | 100,00 % |
-| Tasa de falsos positivos sobre texto humano no visto (WikiText-2) | 0,000 % |
+| OpenAI (gpt-4o-mini) slop detectado | 99,84 % |
+| DeepSeek (deepseek-chat) slop detectado | 99,79 % |
+| Claude (claude-haiku-4-5) slop detectado | 99,57 % |
+| Escritura de IA factual y concisa mantenida (clean_synthetic) | 100,00 % |
+| Falsos positivos en humanos no vistos de WikiText-2 | 0,000 % |
+| Falsos positivos en resúmenes académicos humanos de RAID | 0,000 % |
 
 ## Requisitos de hardware
 
-- Inferencia en BF16: el modelo tiene 149,6 millones de parámetros, lo que supone aproximadamente 0,3 GB de pesos en BF16 y alrededor de 0,6 GB en el repositorio completo.
-- Cabe holgadamente en cualquier GPU de consumo reciente (RTX 3060, RTX 4070, RTX 4090) y en incluso CPUs modernas para trabajos puntuales, aunque no se publican cifras de latencia en CPU.
-- Throughput publicado: 103.465 tokens por segundo en una A40 con BF16.
-- Opciones de despliegue: `transformers` (pipeline `token-classification`), con soporte estándar para batching. No se documentan exportaciones a GGUF, vLLM, TGI ni Ollama en la información disponible.
-- Longitud de contexto: no disponible, aunque al derivar de ModernBERT-base se espera soporte de secuencias largas no especificado en la ficha.
-- VRAM estimada: no disponible de forma explícita; la magnitud de los parámetros permite inferir que un entorno con 2-4 GB de VRAM es suficiente para lotes reducidos en BF16.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo tiene 149,6 millones de parámetros, por lo que el peso en FP32 ocupa aproximadamente 0,6 GB y en BF16 unos 0,3 GB, además de la memoria de activaciones (esta estimación no procede de la model card).
+- GPU recomendadas: el autor mide velocidad en una A40 con BF16 (103.465 tok/s); no se publican mediciones en otras GPU.
+- Cabe en GPU de consumo: la información disponible no lo confirma explícitamente; el tamaño de pesos y la existencia de una variante ONNX cuantizada que corre en navegador sugieren que sí, pero no hay benchmark en tarjetas concretas.
+- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, ONNX (variante cuantizada `onnx/model_quantized.onnx`), ejecución en navegador mediante Hugging Face Spaces.
+- Latencia y throughput: 103.465 tokens por segundo en A40 BF16 (dato del autor). Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | F1 (token) | Texto limpio desperdiciado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sieve-ModernBERT-v2 | 149,6 M | Token classification, detección de AI slop | 99,88 % | 0,003 % | MIT | Hugging Face |
-| ModernBERT Document Filter emparejado | No disponible (deriva de ModernBERT-base, 149 M) | Filtrado a nivel de documento | 16,20 % | 40,73 % | No disponible | Comparativa interna del autor |
-| Baseline regex / palabras clave cliché | No aplica | Reglas heurísticas | 12,80 % | 0,07 % | No disponible | Comparativa interna del autor |
+| Modelo | Parametros | Contexto | Rendimiento evaluado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sieve-ModernBERT-v2 | 149,6 M | No disponible | F1 de token 99,88 %; 0,003 % de texto bueno desperdiciado | MIT | Hugging Face + ONNX + demo en navegador |
+| Filtro de documento ModernBERT emparejado (mismo base) | No especificado | No disponible | F1 16,20 %; 40,73 % de texto bueno desperdiciado | No especificado | Comparativa interna del autor |
+| Lista de palabras clave (regex) | No aplica | No aplica | F1 12,80 %; 0,07 % de texto bueno desperdiciado | No aplica | Referencia del autor |
 
-No se han encontrado en la información proporcionada otros detectores públicos de AI slop a nivel de token para comparar directamente. Las dos alternativas incluidas son las referencias internas del propio autor en su informe de evaluación.
+No hay disponibles en la información proporcionada otros detectores externos de texto generado por IA comparables a nivel de palabra.
 
 ## Limitaciones y advertencias
 
-- Diseñado específicamente para curación de corpus de preentrenamiento; no debe usarse como detector académico de plagio ni para evaluar redacciones de estudiantes.
-- Entrenado únicamente con prosa en inglés; el rendimiento en otros idiomas, en código o en fragmentos muy cortos de una sola frase no ha sido evaluado.
-- El rendimiento puede degradarse sobre textos con estructuras poco comunes o dominios muy especializados no representados en `FineWeb-Edu` y `Common Corpus`.
-- La clase `AI_SLOP` identifica relleno genérico y sobre-pulido, no todo texto generado por IA; contenido IA factual y denso se etiqueta como `CLEAN` por diseño.
-- La calibración de probabilidades incorporada en los pesos asume el umbral recomendado de 0.60; otros umbrales pueden alterar el equilibrio precisión-recall.
-- Licencia MIT sin restricciones de uso comercial conocidas, pero el autor no documenta garantías de robustez adversarial ni auditorías de sesgo.
-- Solo se registran 12 descargas y 1 like en el Hub, por lo que la validación por parte de la comunidad es todavía muy limitada.
-- No se publica información sobre cuantizaciones, exportaciones a motores de inferencia alternativos ni longitud máxima de contexto efectiva en la ficha del modelo.
+- Diseñado para limpieza de corpus de preentrenamiento; no es un detector de ensayos estudiantiles ni de plagio (declarado explícitamente por el autor).
+- Deliberadamente no marca como `AI_SLOP` prosa de IA seca y factual: el autor reporta 0 % de detección en resúmenes académicos de Llama, Mistral y MPT; no sirve como detector genérico de texto generado.
+- Solo entrenado en prosa inglesa; el texto en otros idiomas y el código fuente no han sido evaluados.
+- No hay datos publicados sobre sesgos demográficos o culturales del modelo.
+- Riesgo de alucinación: no aplica de forma directa porque el modelo no genera texto, pero sí existe riesgo de falsos positivos en estilos humanos poco representados.
+- La longitud máxima de contexto no está documentada en la información disponible, lo que complica dimensionar los fragmentos de entrada.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (`FineWeb-Edu` y `Common Corpus`) si se redistribuyen datos derivados.
+- Las métricas provienen de la evaluación propia del autor y no de un benchmark independiente.
+- El rendimiento de la versión cuantizada ONNX en navegador no está cuantificado frente a la versión BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vaibhav-vibe/sieve-modernbert-v2
-- Repositorio de código y cuaderno reproducible: https://github.com/vaifai/Sieve
-- Experimentos y checkpoints de 60M y 125M: https://huggingface.co/vaibhav-vibe/sieve-v2-experiments
+- Hugging Face: https://huggingface.co/vaibhav-vibe/sieve-modernbert-v2
+- Demo en navegador: https://vaibhav-vibe-sieve.static.hf.space
+- Código y notebook: https://github.com/vaifai/Sieve
+- Checkpoints de preentrenamiento (60M y 125M): https://huggingface.co/vaibhav-vibe/sieve-v2-experiments
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset Common Corpus: https://huggingface.co/datasets/PleIAs/common_corpus

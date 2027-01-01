@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Microduck forward roll es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot bípedo MicroDuck de Pollen Robotics. Desarrollada por el usuario lpettingill, la política ejecuta una voltereta hacia delante completa: el robot repliega la cabeza, rueda sobre ella y vuelve a quedar de pie en aproximadamente un segundo. Se distribuye como un único archivo `policy.onnx` con el normalizador de observaciones integrado.
+Microduck Forward Roll es una política de control entrenada mediante aprendizaje por refuerzo para el robot bípedo de código abierto MicroDuck de Pollen Robotics. El modelo ejecuta una maniobra acrobática concreta: el robot repliega la cabeza, rueda por encima de ella y vuelve a quedar de pie en aproximadamente un segundo. Lo desarrolla el usuario de Hugging Face lpettingill y se distribuye en formato ONNX bajo licencia Apache 2.0.
 
-El modelo es relevante porque demuestra que una política entrenada íntegramente en simulación con el recetario `Mjlab-Roulade-Flat-MicroDuck` de Pollen Robotics transfiere a hardware real: según el autor, se han completado al menos cuatro volteretas sobre un MicroDuck físico con recuperación rápida de la postura erguida. La política espera 65 observaciones, emite 15 acciones y se ejecuta a 50 Hz.
+La relevancia del modelo radica en que demuestra una política de locomoción acrobática entrenada íntegramente en simulación con la receta Mjlab-Roulade-Flat-MicroDuck, sin ajuste posterior en hardware real. En 512 intentos simulados, el modelo completa el giro y termina de pie en el 100 % de los casos, con una mediana de 1,08 segundos y un jerkiness de 2,25 grados. El repositorio ocupa 0,0 GB y el modelo cuenta con 43 descargas y 1 like en el momento de la consulta.
 
-No es un modelo de lenguaje: es una política de robótica de muy pequeño tamaño (el repositorio ocupa 0,0 GB) con etiquetas `microduck-policy`, `robotics`, `reinforcement-learning`, `mjlab` y `onnx`.
+El autor advierte explícitamente de que no se ejecute en un MicroDuck físico: el motor de cabeceo de su propia unidad mostró signos de daño en los engranajes tras 12 giros, y Pollen Robotics retiró su propio giro de las políticas oficiales el 21 de diciembre sin explicar el motivo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo para control robótico (red neuronal exportada a ONNX); arquitectura interna no disponible |
-| Parametros totales | No disponible (repositorio de 0,0 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana de observaciones de 65 dimensiones a 50 Hz |
-| Tipos de cuantizacion | No disponible (formato ONNX listo para ejecución) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Política de redes neuronales para control robótico (entrenada con Mjlab-Roulade-Flat-MicroDuck); topología interna no detallada |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica: control reactivo a 50 Hz; observación de 65 entradas, acción de 15 salidas |
+| Tipos de cuantizacion | no disponible (pesos en ONNX, el normalizador va embebido en policy.onnx) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`policy.onnx`, con normalizador integrado) |
+| Formato de pesos | ONNX (policy.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red (capas, activaciones, tamaño de cada capa). Se sabe que la política consume 65 observaciones sin normalizar (el normalizador está embebido en `policy.onnx`) y produce 15 acciones a 50 Hz, ejecutándose durante 2 segundos sin comandos externos.
+El modelo es una política de control entrenada con aprendizaje por refuerzo siguiendo la receta Mjlab-Roulade-Flat-MicroDuck de Pollen Robotics, sin modificaciones y desde cero. El entrenamiento se realizó con 4.096 patos simulados durante 4.000 rondas en una GPU de nube alquilada; el diseño del reward es atribuido a Pollen Robotics. La política recibe 65 observaciones y emite 15 acciones a 50 Hz durante 2 segundos, sin necesidad de comandos adicionales.
 
-El entrenamiento emplea el recetario `Mjlab-Roulade-Flat-MicroDuck` de Pollen Robotics sin modificaciones, entrenado desde cero con 4.096 patos simulados durante 4.000 rondas en una GPU en la nube. El diseño de la recompensa es de Pollen Robotics. Puntos destacados del proceso: el aprendizaje se disparó de forma abrupta (0 % de volteretas completadas en la ronda 250 frente a un 98 % en la ronda 500); las 3.500 rondas restantes apenas mejoraron la tasa de éxito pero sí la suavidad del movimiento. La versión publicada es la ronda 3750, elegida sobre la 3999 por ser ligeramente más suave y menos brusca. Los tres descensos abruptos en las curvas de entrenamiento corresponden a reinicios de la máquina de entrenamiento que reanudó desde el último guardado.
+El proceso mostró un salto brusco en el rendimiento: en la ronda 250 ningún giro terminaba de pie y en la ronda 500 lo hacía el 98 %. Las 3.500 rondas restantes apenas mejoraron la tasa de éxito, pero redujeron el jerkiness. El modelo publicado corresponde a la ronda 3750: tanto la 3750 como la 3999 lograban completar todos los giros, pero la 3750 resultó ligeramente más suave y menos agresiva. Los tres descensos abruptos de las curvas de entrenamiento corresponden a reinicios de la máquina de entrenamiento, no a olvido del modelo. Las pruebas se iniciaron siempre desde posición de pie, con peso, fricción y ruido de sensores aleatorizados; no se probaron empujones, pendientes ni alfombras en simulación.
 
 ## Capacidades
 
-- Ejecución de una voltereta hacia delante completa: repliegue de cabeza, rodadura y recuperación de la postura erguida en torno a 1 segundo.
-- Control de 15 actuaciones a partir de 65 observaciones a 50 Hz.
-- Robustez a la aleatorización de dominio: peso, fricción y ruido de sensores aleatorizados en cada intento simulado.
-- Inferencia en tiempo real sobre el hardware MicroDuck mediante el comando `robotctl robot do forward-roll`.
-- No dispone de generación de texto, visión, tool calling, razonamiento multilingüe ni capacidad de agente: no es un modelo de lenguaje.
+- Ejecución de un giro completo hacia delante (forward roll) con repliegue de la cabeza y recuperación de la posición de pie en una mediana de 1,08 segundos.
+- Control a 50 Hz con 65 observaciones de entrada y 15 acciones de salida.
+- Inferencia mediante ONNX con normalizador embebido: acepta observaciones en crudo.
+- Integración con la herramienta robotctl del robot MicroDuck (`robotctl policy add forward-roll lpettingill/microduck-forward-roll` y `robotctl robot do forward-roll`).
+- Entrenamiento con la librería microduck_rl de Pollen Robotics (Apache 2.0).
+- No dispone de generación de texto, razonamiento simbólico, tool calling ni capacidades multilingües: es una política de control especializada en una única habilidad.
 
 ## Casos de uso
 
-- Demostración de aprendizaje por refuerzo en robótica: sirve como caso de estudio reproducible de la metodología Mjlab de Pollen Robotics, con los resultados completos disponibles en el directorio `results/` del repositorio.
-- Validación de transferencia simulación-real: la política ha logrado al menos cuatro volteretas sobre un MicroDuck físico, por lo que es útil como referencia de hasta dónde llega la brecha sim-a-real en un robot bípedo pequeño.
-- Investigación en control de locuciones acrobáticas: puede usarse como política base o punto de partida para estudiar estabilidad, suavidad y consumo de par durante movimientos no periódicos.
-- Benchmarking de metodologías de robustez: las pruebas con 512 intentos aleatorizados permiten comparar técnicas de aleatorización de dominio frente a políticas de referencia como la de Pollen Robotics.
-- Educación y divulgación: el vídeo de simulación y el de hardware real, junto con las curvas de entrenamiento, facilitan explicar cómo evoluciona una política de RL desde el fallo total hasta el éxito sostenido.
-- Automatización de pruebas en banco de ensayos: la política puede ejecutarse a 50 Hz sin comandos externos durante 2 segundos, integrándose en scripts de validación de hardware de MicroDuck con `robotctl`.
+- Demostración de locomoción acrobática en un robot bípedo: útil para verificar que una política entrenada solo en simulación generaliza a hardware real, con la salvedad de que en el propio MicroDuck tiene riesgos mecánicos.
+- Investigación en sim-to-real: permite estudiar por qué los giros fallan cuando se añaden alfombras u otras superficies no vistas en simulación (en pruebas reales, dos de cuatro giros sobre alfombra quedaron atascados en la cabeza hasta agotar los 2 segundos).
+- Evaluación de robustez de políticas RL: los 512 intentos simulados con peso, fricción y ruido de sensores aleatorizados sirven como caso de estudio de métricas de retorno y control (jerkiness, aceleración máxima, tasa de recuperación).
+- Desarrollo de plataformas de entrenamiento en Mjlab: la receta y los resultados intermedios en la carpeta `results/` permiten reproducir el pipeline de 4.096 entornos y 4.000 rondas.
+- Educación y divulgación en robótica: la maniobra visible y de corta duración (2 segundos) es ilustrativa, siempre que se ejecute en simulación.
+- Estudio de seguridad mecánica: documenta el coste de estas maniobras (dos motores de la cabeza empujaron habitualmente al 80 % de su máximo durante un segundo completo en 24 intentos simulados; se observaron sobrecalentamiento del cuello, apagado de un motor y engranajes con signos de daño).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor comparan, con 512 intentos simulados por política y condiciones aleatorizadas (peso, fricción y ruido de sensores), la política publicada frente a la de Pollen Robotics:
-
-| Métrica (512 intentos) | Esta política | Roll de Pollen |
+| Prueba de 512 intentos simulados | Forward Roll (este modelo) | Política oficial de Pollen |
 |---|---|---|
-| Volteretas que acaban de pie | 100 % | 97,9 % |
-| Tiempo mediano hasta estar de pie | 1,08 s | 1,22 s |
-| Brusquedad (menor es mejor) | 2,25° | 3,13° |
-| Sacudida máxima mediana | 4,27 g | 4,41 g |
-| Se levanta, se hunde y se vuelve a levantar | 0,2 % | 11,2 % |
+| Completa el giro y termina de pie | 100 % | 97,9 % |
+| De pie tras el giro (mediana) | 1,08 s | 1,22 s |
+| Jerkiness (menor es más suave) | 2,25° | 3,13° |
+| Sacudida máxima (mediana) | 4,27 g | 4,41 g |
+| Se levanta, se hunde y vuelve a levantarse | 0,2 % | 11,2 % |
 
-Condiciones de la prueba: todos los intentos parten de pie; no se probaron empujones, pendientes ni alfombras en simulación. No se han publicado resultados en benchmarks estándar de modelos de lenguaje (MMLU, HumanEval, GSM8K) porque no aplican.
+Todas las pruebas partieron de posición de pie con peso, fricción y ruido de sensores aleatorizados. En hardware real no hay benchmarking sistemático publicado: en las pruebas del 29 de diciembre, dos de cuatro giros sobre alfombra quedaron atascados; los otros dos y los anteriores observados terminaron de pie.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,0 GB) y la naturaleza de la política (65 entradas, 15 salidas), la inferencia es extremadamente ligera y cabe en cualquier dispositivo capaz de ejecutar ONNX.
-- GPU recomendadas: no disponible; no se requiere GPU para inferencia, aunque el entrenamiento se realizó en una GPU en la nube alquilada.
-- Cabe en GPU consumer: sí, con toda probabilidad, dado el tamaño mínimo del modelo; también en CPU.
-- Opciones de despliegue: ejecución directa en el robot MicroDuck mediante la herramienta `robotctl` (`robotctl policy add forward-roll lpettingill/microduck-forward-roll`); en otros entornos se puede cargar `policy.onnx` con cualquier runtime ONNX (onnxruntime, etc.).
-- Latencia y throughput: no disponibles; la política se ejecuta a 50 Hz durante 2 segundos por invocación.
+- Ejecución en el MicroDuck físico: los 15 comandos de motor a 50 Hz y los 65 inputs de esta política no detallan el hardware interno; el modelo se administra mediante `robotctl` (no requiere GPU dedicada en el robot, datos de consumo no disponibles).
+- Inferencia simulada: no disponible VRAM estimada (no se publica el tamaño de los pesos ni el número de parámetros).
+- GPU recomendadas para entrenamiento: el autor usó una GPU de nube alquilada no especificada durante 4.000 rondas con 4.096 patos simulados.
+- Opciones de despliegue: ONNX Runtime (policy.onnx con normalizador embebido, sincronía de lecturas a 50 Hz), y la herramienta robotctl del MicroDuck.
+- Latencia y throughput: la política ejecuta una acción cada 20 ms (50 Hz) durante 2 segundos por episodio.
 
 ## Comparativa con modelos similares
 
-No hay disponible un conjunto de políticas comparables con especificaciones técnicas detalladas (parámetros, arquitectura). La única referencia cuantitativa es el «roll de Pollen» incluido en la model card:
-
-| Aspecto | Esta política | Roll de Pollen |
-|---|---|---|
-| Origen | Entrenada desde cero por lpettingill con el recetario de Pollen | Referencia de Pollen Robotics |
-| Tasa de éxito (512 intentos) | 100 % | 97,9 % |
-| Tiempo mediano hasta estar de pie | 1,08 s | 1,22 s |
-| Brusquedad | 2,25° | 3,13° |
-| Se levanta, se hunde y se vuelve a levantar | 0,2 % | 11,2 % |
-| Licencia | Apache 2.0 | No disponible |
+| Modelo | Tipo | Dato comparado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Forward Roll | Política de giro de MicroDuck | 100 % de éxito en 512 intentos, 1,08 s, jerkiness 2,25° | Apache 2.0 | ONNX en Hugging Face |
+| Política de giro oficial de Pollen | Giro entrenado por Pollen | 97,9 % de éxito en 512 intentos, 1,22 s, jerkiness 3,13° | no disponible | Retirada el 21 de diciembre de las políticas oficiales |
+| Deep bow de lpettingill (microduck-deep-bow-failure) | Política de reverencia | Documentada por el autor como fallo (nombre del repo) | Apache 2.0 | Hugging Face |
+| One foot de lpettingill (microduck-one-foot-failure) | Política de apoyo a un pie | Documentada por el autor; el motor del cuello se apagó | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La validación física es escasa: al menos cuatro volteretas sobre un único robot y un puñado de intentos; el autor lo califica explícitamente de «prometedor más que probado».
-- En simulación no se probaron empujones, pendientes ni superficies como alfombras; la robustez fuera de las condiciones de entrenamiento (suelo plano, fricción aleatorizada) es desconocida.
-- Riesgo físico para el hardware: cada voltereta carga todo el peso del pato sobre la cabeza; el autor recomienda despejar medio metro alrededor, usar suelo blando y comprobar que los cables de las patas están firmemente sujetos. Advierte de un conector de tobillo flojo y de que retrasa nuevas pruebas.
-- El modelo no es un LLM: no tiene idiomas, contexto textual, tool calling ni capacidades de razonamiento simbólico; cualquier comparación con modelos de lenguaje carece de sentido.
-- No se ha publicado información sobre sesgos, límites de generalización a otros robots o tareas distintas de la voltereta hacia delante.
-- La licencia Apache 2.0 permite uso comercial, pero el código de entrenamiento subyacente (`microduck_rl`) es de Pollen Robotics, también Apache 2.0; el autor atribuye el diseño de la recompensa a Pollen Robotics.
-- La política se ejecuta durante 2 segundos a 50 Hz sin comandos; no existe interfaz de parada intermedia documentada más allá de la del propio sistema `robotctl`.
+- El autor pide explícitamente no ejecutarlo en un pato real por ahora: el motor head_pitch de su unidad empezó a crujir el 30 de diciembre tras 12 giros, 17 reverencias y otras acrobacias; sospecha daño en los engranajes.
+- Pollen Robotics retiró su propio giro de las políticas oficiales el 21 de diciembre sin dar motivo, lo que es una señal de riesgo.
+- Las pruebas reales son escasas y contradictorias: sobre alfombra, 2 de 4 giros quedaron atascados con la cabeza en el suelo hasta agotar los 2 segundos; la política de normalización del robot lo recuperó después.
+- Se usan superficies, inclinaciones, empujones y obstáculos que no se incluyeron en simulación (sin alfombra, sin pendientes, sin empujones).
+- Riesgo de sobrecalentamiento del cuello: en 24 intentos simulados, dos motores de la cabeza operaron al 80 % de su máximo durante un segundo completo; el cuello del robot real se sobrecalentó la misma mañana tras cuatro giros y una reverencia profunda.
+- Riesgo de desconexión de cables: hay que comprobar los conectores de las patas; el autor reportó un enchufe de tobillo flojo.
+- Antes de probar: despejar medio metro alrededor, usar suelo blando.
+- El modelo es de un único propósito y no admite lenguaje natural ni otras tareas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lpettingill/microduck-forward-roll
-- Vídeo de simulación: https://huggingface.co/lpettingill/microduck-forward-roll/resolve/main/replay.mp4
-- Vídeo en hardware real: https://huggingface.co/lpettingill/microduck-forward-roll/resolve/main/media/real-roll.mp4
-- Resultados de entrenamiento: https://huggingface.co/lpettingill/microduck-forward-roll/tree/main/results
-- Código de entrenamiento de Pollen Robotics (Apache 2.0): https://github.com/pollen-robotics/microduck_rl
+- Vídeo de la maniobra en simulación: https://huggingface.co/lpettingill/microduck-forward-roll/resolve/main/replay.mp4
+- Vídeo del giro real: https://huggingface.co/lpettingill/microduck-forward-roll/resolve/main/media/real-roll.mp4
+- Vídeo del giro atascado: https://huggingface.co/lpettingill/microduck-forward-roll/resolve/main/media/roll-stuck.mp4
+- Resultados en `results/` del repositorio: https://huggingface.co/lpettingill/microduck-forward-roll/tree/main/results
+- Código de entrenamiento (microduck_rl, Apache 2.0): https://github.com/pollen-robotics/microduck_rl
+- Pull request de Pollen donde se retira el giro oficial: https://github.com/pollen-robotics/microduck/pull/746
+- Política de reverencia profunda relacionada: https://huggingface.co/lpettingill/microduck-deep-bow-failure
+- Política de un pie relacionada: https://huggingface.co/lpettingill/microduck-one-foot-failure

@@ -5,13 +5,14 @@
   "author": "mulligan",
   "url": "https://huggingface.co/mulligan/sim-square-broad-r00-sobol-first100-divl",
   "created_at": "2026-09-28T20:11:40.000Z",
-  "updated_at": "2026-10-07T21:20:37.000Z",
+  "updated_at": "2026-12-25T20:40:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2610.05882",
     "robotics",
     "mulligan",
     "sim-square-broad",
@@ -39,5 +40,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Qu’est-ce qu’un Mulligan au golf ? Définition, origines et règles",
+      "url": "https://swingtalks.com/fr/quest-ce-quun-mulligan-au-golf/",
+      "snippet": "Jan 23, 2024 · Faire un mulligan au golf est une pratique courante qui permet aux joueurs de reprendre un coup sans encourir de …"
+    },
+    {
+      "title": "Mulligan Concept - Manual Therapy",
+      "url": "https://bmulligan.com/",
+      "snippet": "First developed by Brian Mulligan ONZM, F.N.Z.S.P. (Hon), Dip. M.T., in Wellington, New Zealand, this simple yet effective manual …"
+    },
+    {
+      "title": "Concept Mulligan en thérapie manuelle - Acces Formation",
+      "url": "https://www.accesformation.fr/post/conceptmulligan",
+      "snippet": "May 29, 2026 · Le concept Mulligan se concentre sur l'amélioration de l'amplitude articulaire, la réduction de la douleur, et …"
+    },
+    {
+      "title": "MulliganTV.fr",
+      "url": "https://www.mulligantv.fr/fr",
+      "snippet": "La reférence pour tous les tournois Lorcana en France et dans le monde, Site de la Mulligan French League"
+    },
+    {
+      "title": "L'approche Concept Mulligan | Mulligan Concept of Manual Therapy",
+      "url": "https://www.mulliganconcept.net/fr/concepto-mulligan",
+      "snippet": "Le Concept Mulligan de mobilisation avec mouvement est une approche de traitement de thérapie manuelle unique qui combine la …"
+    }
+  ]
 }

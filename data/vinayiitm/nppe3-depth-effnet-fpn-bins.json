@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "vinayiitm/nppe3-depth-effnet-fpn-bins",
+  "slug": "vinayiitm-nppe3-depth-effnet-fpn-bins",
+  "author": "vinayiitm",
+  "url": "https://huggingface.co/vinayiitm/nppe3-depth-effnet-fpn-bins",
+  "created_at": "2027-01-01T19:58:16.000Z",
+  "updated_at": "2027-01-01T19:59:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29794992,
+  "parameters_human": "29.8M",
+  "storage_bytes": 119271432,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

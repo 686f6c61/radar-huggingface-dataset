@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`ansango/firefox-translations` es un espejo byte a byte de los modelos oficiales de Firefox Translations (Bergamot / Marian NMT) publicados por Mozilla en su registro de producción. El repositorio empaqueta 104 pares de idiomas con dirección hacia y desde el inglés, orientados a traducción neuronal automática (NMT) ejecutada en cliente mediante WebAssembly, sin conexión a red. El autor del espejo es `ansango`, y el modelo está pensado para alimentar clientes de navegador y WebView como `@ansango/translate`.
+`ansango/firefox-translations` es un repositorio de artefactos de inferencia en el dispositivo que empaqueta los modelos de traduccion automatica de Firefox Translations (proyecto Bergamot de Mozilla), el motor de traduccion Bergamot y las builds de ONNX Runtime Web (WASM y WebGPU) que los ejecutan en el navegador o en un WebView. Junto a ellos incluye Harper 3.2.0, un corrector ortografico y gramatical del ingles compilado a WebAssembly.
 
-La relevancia de este espejo radica en que ofrece los pesos sin comprimir y verificados con SHA-256 contra el registro de Mozilla, lo que permite usar y auditar los modelos fuera del flujo de distribución habitual de Firefox. Todos los pares son inglés-como-pivote: un archivo `base-memory` de 30,1 MB o uno `tiny` de 16,3 MB por dirección. El repositorio completo ocupa 3,1 GB, lo que concuerda con la suma de 104 pares de ese tamaño.
+El repositorio no contiene un modelo unico entrenado por el autor: es un espejo de terceros mantenido por `ansango` para que los paquetes de `@ansango/kit` descarguen bajo demanda los ficheros necesarios y funcionen sin conexion. La relevancia de este repositorio radica en que permite traduccion neuronal completamente local en el navegador, sin llamadas a servidores externos y sin dependencias de API.
 
-La arquitectura subyacente es Marian NMT, un transformer encoder-decoder de traducción, con licencia MPL-2.0. El espejo no publica parámetros, longitud de contexto ni datos de entrenamiento en su model card; está orientado a inferencia determinista y ligera, no a generación general.
+El peso total del repositorio es de 3,2 GB, repartidos entre varios pares de idiomas, el motor Bergamot y los binarios de ONNX Runtime. No hay parametros de un modelo generativo: se trata de modelos de traduccion dedicados (seq2seq encoder-decoder) de tamano no especificado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian NMT (transformer encoder-decoder); variantes `base-memory` y `tiny` de Bergamot |
-| Parametros totales | No disponible (no se publican cifras de parametros en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen sin comprimir (16,3 MB `tiny`, 30,1 MB `base-memory`) |
-| Idiomas soportados | 104 pares de idiomas hacia y desde el inglés (p. ej. `es-en`, `en-es`, `de-en`, `fr-en`, `uk-en`, `ar-en`, `hi-en`, etc.) |
-| Licencia | MPL-2.0 |
-| Formato de pesos | No disponible explícitamente; se indica uso con WebAssembly (wasm) en cliente y verificación SHA-256 |
+| Arquitectura | Red neuronal de traduccion secuencia a secuencia (Bergamot / Firefox Translations), ejecutada con ONNX Runtime Web |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los modelos se distribuyen en el formato original del proyecto Mozilla) |
+| Idiomas soportados | multiples pares de idiomas de Firefox Translations (listado exacto no disponible) |
+| Licencia | per-folder: MPL-2.0 para `firefox-translations`; MIT para `onnx-runtime/1.31.1`; Apache-2.0 para `harper/3.2.0` |
+| Formato de pesos | ficheros de modelo del proyecto Mozilla ejecutados via ONNX Runtime Web (WASM y WebGPU); Harper en WebAssembly |
 
 ## Arquitectura y entrenamiento
 
-Cada par de idiomas corresponde a un modelo Marian NMT de Mozilla/Firefox Translations, pensado para ejecutarse en el navegador vía WebAssembly. Existen dos variantes: `tiny` (16,3 MB) y `base-memory` (30,1 MB), que se asignan por par de idiomas según la model card. Todos los pares traducen en un solo salto hacia o desde el inglés, de modo que una traducción entre dos idiomas no ingleses requiere encadenar dos modelos a través del inglés.
+Los modelos de traduccion proceden de `mozilla/translations` y corresponden a la pila Bergamot de Firefox Translations. Son modelos de traduccion neuronal seq2seq que se ejecutan en el cliente mediante ONNX Runtime Web, con backends WASM y WebGPU para aprovechar el hardware del dispositivo. El repositorio incluye un fichero de modelo por par de idiomas, junto al motor Bergamot que orquesta la inferencia.
 
-La model card no detalla composición del dataset, número de tokens, técnicas de entrenamiento (RLHF/DPO no mencionados) ni innovaciones de decodificación. Los pesos proceden del registro de producción de Mozilla y se replican sin modificar, verificados con SHA-256, de modo que el comportamiento es idéntico al de los modelos oficiales de Firefox Translations.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas propias del autor: el README de la model card indica que cada fichero es una copia sin modificar de su origen, salvo `harper_glue.mjs`, que se extrae del paquete `harper.js` para exponer unicamente `initSync` y `Linter` sobre el binario WebAssembly, que si permanece sin cambios.
 
 ## Capacidades
 
-- Traducción automática neuronal entre el inglés y 52 idiomas de destino en ambos sentidos (104 pares en total).
-- Ejecución offline y local en cliente mediante WebAssembly, sin llamadas a servicios externos.
-- Variantes de tamaño reducido (`tiny` de 16,3 MB y `base-memory` de 30,1 MB) aptas para dispositivos con recursos limitados.
-- Integración con clientes de navegador y WebView como `@ansango/translate`.
-- No ofrece generación de texto abierta, razonamiento, código, matemáticas, visión, tool calling ni agentes: su única tarea declarada es `translation`.
-- Capacidades multilingües limitadas a la lista de pares publicada; no hay soporte multidireccional directo entre idiomas no ingleses.
-- No disponibles en la model card: modo think, función de pensamiento, capacidades multimodales, visión, audio.
+- Traduccion automatica neuronal por pares de idiomas, ejecutada en el dispositivo (navegador o WebView), sin conexion.
+- Ejecucion mediante ONNX Runtime Web con backends WASM y WebGPU.
+- Correccion ortografica y gramatical en ingles gracias a Harper 3.2.0 (WebAssembly).
+- Empaquetado pensado para descarga bajo demanda: los paquetes de `@ansango/kit` obtienen los ficheros y los conservan en el dispositivo.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
 
 ## Casos de uso
 
-- Traducción de páginas web en el navegador sin conexión: se puede usar `en-es`/`es-en` (30,1 MB) o variantes `tiny` para traducir contenido en el propio cliente mediante WebAssembly, evitando enviar texto a un servidor.
-- Aplicaciones WebView en móviles o televisores: los modelos `tiny` (16,3 MB) permiten traducciones ligeras en memoria reducida sin red, ideales para interfaces de dispositivos embebidos.
-- Localización en campo y entornos aislados: pares como `de-en`, `fr-en` o `ar-en` permiten کمک al personal sobre el terreno sin conexión a internet.
-- Herramientas de privacidad para documentos: procesado local de texto en aplicaciones de escritorio y extensiones que no pueden subir datos a la nube.
-- Procesamiento por lotes de corpus multilingües: se pueden encadenar modelos a través del inglés (por ejemplo `es-en` + `en-de`) en pipelines de traducción offline.
-- Motores de traducción en aplicaciones de mensajería o chat: integración con `@ansango/translate` para traducciones de mensajes en tiempo real sin salida de datos del dispositivo.
-- Traducción de contenidos de accesibilidad en web: subtítulos o texto alternativo traducidos en cliente con modelos pequeños y verificados.
+- Traduccion de paginas web dentro de una extension o aplicacion web: el motor Bergamot con ONNX Runtime Web traduce contenido en el cliente, sin enviar el texto a terceros, lo que encaja con requisitos de privacidad.
+- Aplicaciones PWA con funcionamiento sin conexion: los modelos se descargan una vez y se persisten en el dispositivo, permitiendo traducir sin red.
+- Traduccion en WebViews de aplicaciones moviles o de escritorio: el paquete usa el WebView del sistema como entorno de ejecucion.
+- Revision ortografica y gramatical en editores web: Harper en WebAssembly revisa texto en ingles localmente sin servidor.
+- Uso en entornos con restricciones de datos (sanidad, legal, administracion): al no salir el texto del cliente, se evita el envio a APIs externas.
+- Prototipado y evaluacion de traduccion local en el navegador: los artefactos permiten medir latencia y consumo con WASM frente a WebGPU en distintos dispositivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los modelos ocupan entre 16,3 MB (`tiny`) y 30,1 MB (`base-memory`) de pesos; la memoria necesaria en ejecución depende del runtime wasm y del buffer de contexto, no disponible.
-- GPU recomendadas: no aplica; el diseño está orientado a ejecución en CPU/WebAssembly en cliente.
-- ¿Cabe en GPU de consumo?: sí, con enorme margen; en CPU también cabe sin dificultad, pero no se han publicado cifras de latencia.
-- Opciones de despliegue: cliente de navegador o WebView con runtime wasm (por ejemplo `@ansango/translate`); no se documenta vLLM, llama.cpp, Ollama ni TGI, que no son el objetivo de estos modelos.
-- Latencia y throughput: no disponibles en la model card.
-- El repositorio completo ocupa 3,1 GB en disco, por lo que su uso masivo en un solo dispositivo requiere espacio suficiente o descargar pares individuales.
+- VRAM estimada: no disponible; al ejecutarse en navegador, consume memoria del dispositivo y no requiere GPU dedicada para el backend WASM.
+- GPU recomendadas: no se han publicado recomendaciones. El backend WebGPU puede aprovechar GPU integradas o dedicadas compatibles con la API WebGPU del navegador.
+- Compatibilidad en GPU de consumo: no hay datos publicados; el uso de WASM permite ejecucion en CPU, y WebGPU depende del navegador y del dispositivo.
+- Opciones de despliegue: ONNX Runtime Web (WASM y WebGPU) en navegador o WebView; Harper como modulo JavaScript + WebAssembly. No se documentan vLLM, llama.cpp, Ollama ni TGI, puesto que no es un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: la model card no incluye comparativas con otros sistemas de traducción y no se dispone de datos de rendimiento para contrastar.
+| Aspecto | ansango/firefox-translations | Firefox Translations (mozilla/translations) | Otros motores de traduccion en navegador (p. ej. Transformers.js) |
+|---|---|---|---|
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | no disponible | no disponible | no disponible |
+| Licencia | por carpeta (MPL-2.0 / MIT / Apache-2.0) | MPL-2.0 | MIT (biblioteca), licencia variable segun modelo |
+| Disponibilidad | repo en Hugging Face | repositorio GitHub de Mozilla | npm / Hugging Face |
+
+No hay datos de benchmarks que permitan comparar rendimiento entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- La licencia MPL-2.0 permite uso comercial, pero obliga a conservar y distribuir la misma licencia de los archivos modificados; conviene revisar las obligaciones de la licencia en uso comercial.
-- Es un espejo de terceros; la procedencia oficial es el registro de Mozilla, y la responsabilidad de actualizar los pesos recae en el autor del espejo.
-- La traducción es solo hacia y desde el inglés: los pares entre dos idiomas no ingleses requieren doble salto, con posible acumulación de errores.
-- No es un modelo conversacional ni generativo abierto; no admite prompts libres ni instrucciones.
-- No se publican datos de sesgos, tasas de alucinación ni calidad por dominio, por lo que en producción conviene evaluar cada par por separado.
-- La calidad en idiomas de pocos recursos puede ser inferior; la lista de idiomas no incluye contexto ni dominios soportados.
-- El comportamiento exacto puede variar según el runtime WebAssembly y la cuantización; la model card no detalla el formato en disco ni el preprocesado.
+- El repositorio no contiene un modelo unico: son artefactos de terceros espejados, por lo que las condiciones de uso dependen de cada carpeta.
+- La licencia es por carpeta (MPL-2.0 para los modelos de traduccion, MIT para ONNX Runtime, Apache-2.0 para Harper); es necesario revisar cada una antes de redistribuir.
+- Los modelos de traduccion cubren pares de idiomas concretos de Firefox Translations; la lista exacta y los idiomas disponibles no se detallan en la informacion proporcionada.
+- Harper solo revisa ingles; no ofrece correccion en castellano.
+- Riesgo de alucinacion y errores de traduccion: no se documentan evaluaciones de calidad ni tasas de error.
+- El backend WebGPU depende de la compatibilidad del navegador y del dispositivo; en entornos sin WebGPU se recurre a WASM, con rendimiento no documentado.
+- El consumo de memoria y el tamano de descarga (3,2 GB en el total del repo) pueden ser elevados en moviles y dispositivos con almacenamiento limitado.
+- No se documenta seguridad ni auditoria de los binarios WASM de terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ansango/firefox-translations
-- Repositorio oficial de Mozilla Firefox Translations: https://github.com/mozilla/translations
-- Registro oficial de modelos de Mozilla: https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json
-- Licencia MPL-2.0: https://www.mozilla.org/en-US/MPL/2.0/
-- Cliente mencionado por el autor: https://www.npmjs.com/package/@ansango/translate
+- Repositorio en Hugging Face: https://huggingface.co/ansango/firefox-translations
+- Licencia del repositorio de kits: https://huggingface.co/ansango/kit/blob/main/README.md
+- Proyecto Bergamot / Firefox Translations (Mozilla): https://github.com/mozilla/translations
+- ONNX Runtime (microsoft/onnxruntime): https://github.com/microsoft/onnxruntime
+- Harper (Automattic/harper): https://github.com/Automattic/harper
+- Paquetes `@ansango/kit`: https://github.com/ansango/kit

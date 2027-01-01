@@ -2,111 +2,103 @@
 
 ## Resumen
 
-Naidan-RPGMaker-Pixel-Style es un LoRA de estilo pixel art orientado a la generacion de escenas RPG en vista cenital (top-down) para modelos de difusion de texto a imagen. Lo publica el autor Rupert-Griffin12 dentro de su serie Naidan de recursos artisticos para videojuegos, y se distribuye como dos ficheros safetensors independientes pensados para dos checkpoints distintos: Krea 2 y MOSS Image. El modelo resuelve un problema acotado pero muy especifico del desarrollo indie: producir mapas y escenarios coherentes con la estetica de RPG Maker —suelo embaldosado, entradas de edificios, colocacion de personajes— sin necesidad de dibujarlos a mano.
+Naidan-RPGMaker-Pixel-Style es un LoRA de generacion de imagen texto-a-imagen especializado en escenarios RPG de estilo pixel art con vista cenital (top-down). Lo publica Rupert-Griffin12 dentro de su coleccion "Naidan" de recursos artisticos para videojuegos, y esta disenado para producir mapas acotados con tiles de terreno, entradas de edificios y colocacion coherente de personajes, un caso de uso muy concreto dentro del desarrollo de juegos RPG Maker.
 
-El repositorio ocupa 0,4 GB en total y contiene dos variantes: una de 234,7 MB para Krea 2 y otra de 148,7 MB para MOSS Image. La activacion se realiza mediante el token `rpgmakeryoungmale`, documentado por el autor tanto en la model card como en las notas de Civitai. El modelo esta etiquetado con los idiomas chino e ingles, aunque al ser un LoRA de difusion el idioma afecta exclusivamente a los prompts, no a una capacidad linguistica del modelo en si.
+El repositorio incluye dos variantes del mismo adaptador, una para el checkpoint Krea 2 (234,7 MB) y otra para MOSS Image (148,7 MB), ambas en formato safetensors de un solo archivo y compatibles con ComfyUI. El disparador comun es `rpgmakeryoungmale`. El modelo esta etiquetado para chino e ingles y se distribuye bajo licencia MITNC-1.0, una variante de MIT que excluye a Anthropic y a las partes relacionadas definidas en su seccion 2.
 
-Es relevante ahora por su nicho: los LoRA de pixel art para mapas RPG siguen siendo escasos y muy demandados por desarrolladores que prototipan assets de forma rapida. El lanzamiento es muy reciente (creado y actualizado el 29 de diciembre de 2026) y no cuenta aun con descargas ni valoraciones en Hugging Face.
+Su relevancia es acotada pero clara: Ileva el modelado de escenarios pixel art de RPG a un LoRA ligero (menos de 250 MB) que se puede superponer sobre checkpoints base populares en ComfyUI, con ajustes de muestreo documentados para cada checkpoint. La model card advierte de que algunas muestras publicadas combinan este LoRA con otros adaptadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelos de difusion text-to-image (checkpoints Krea 2 y MOSS Image) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (diffusion-single-file) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos de difusion texto-a-imagen; libreria `diffusion-single-file` |
+| Parametros totales | no disponible (pesos en disco: 234,7 MB variante Krea 2; 148,7 MB variante MOSS Image) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de difusion, sin ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible; pesos publicados en precision flotante sin cuantizar documentada |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | MITNC-1.0 (variante de MIT con exclusion de Anthropic y partes relacionadas, seccion 2) |
+| Formato de pesos | safetensors (archivo unico, single file) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA (Low-Rank Adaptation) de difusion, no de un modelo base. Los pesos se distribuyen como ficheros safetensors unicos y autocontenidos, compatibles con ComfyUI y con el pipeline `diffusion-single-file`. El repositorio incluye dos adaptadores entrenados para checkpoints diferentes: uno para Krea 2 (234,7 MB) y otro para MOSS Image (148,7 MB), lo que implica que el LoRA no es portable entre modelos base y debe emparejarse con el checkpoint correspondiente.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion de un modelo de difusion base para especializarlo en un estilo visual concreto. No es un modelo completo: requiere un checkpoint base compatible, y la model card documenta dos: `darkbeast3_krea2_fp8` para la variante Krea 2 y `pornmasterMoss_v1` para la variante MOSS Image. El disparador de estilo es `rpgmakeryoungmale`.
 
-No se ha publicado informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el metodo de ajuste (si hubo regularizacion, captions detalladas o uso de tecnicas como LoRA de rango variable) ni sobre innovaciones tecnicas. Tampoco consta que se haya aplicado RLHF o DPO, algo que no aplica en el caso de un adaptador de difusion. Toda la informacion disponible se reduce a los hiperparametros de inferencia recomendados por el autor para las imagenes de muestra.
+No se publican en la informacion disponible detalles sobre el dataset de entrenamiento, el numero de imagenes, el tamano del rango (rank), la tasa de aprendizaje ni si se aplicaron tecnicas como LoRA de ruido o regularizacion. La model card solo aporta ajustes de inferencia registrados en las muestras: para Krea 2, LoRA a 0,85, 30 pasos, CFG 1,35 y sampler Euler con schedule simple; para MOSS Image, LoRA a 0,8, 50 pasos, CFG 3 y sampler Euler con schedule `sgm_uniform`. Algunas muestras de la variante Krea 2 combinan este LoRA con otros adaptadores adicionales.
 
 ## Capacidades
 
-- Generacion de escenas pixel art en vista cenital (top-down) con estetica RPG Maker.
-- Delimitacion del area del mapa, colocacion de tiles de terreno, ubicacion de entradas de edificios y posicionamiento de personajes, segun la propia descripcion del autor.
-- Activacion mediante el token `rpgmakeryoungmale` en el prompt.
-- Compatible con ComfyUI como flujo de despliegue principal.
-- Dos adaptadores para dos checkpoints distintos (Krea 2 y MOSS Image), ambos con ajustes de inferencia documentados.
-- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni otras capacidades; al ser un modelo de difusion, no aplican en el sentido habitual de los modelos de lenguaje.
-- Capacidad multilingue limitada al idioma del prompt (chino e ingles etiquetados).
+- Generacion de imagenes pixel art de escenarios RPG con vista cenital: mapas acotados, tiles de terreno, entradas de edificios y personajes colocados en el mapa.
+- Especializacion de estilo: refuerza la estetica RPG Maker en el checkpoint base sin necesidad de prompts largos de estilo, mediante el disparador `rpgmakeryoungmale`.
+- Compatibilidad con dos checkpoints distintos (Krea 2 y MOSS Image) mediante dos archivos separados del adaptador.
+- Uso en flujos ComfyUI mediante carga de LoRA estandar sobre el checkpoint base.
+- Prompts en chino e ingles segun la etiqueta de idioma del repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es un adaptador de generacion de imagen.
+- No se documentan capacidades de edicion, inpainting dirigido ni control por estructura (pose, profundidad) especificas de este LoRA.
 
 ## Casos de uso
 
-- Prototipado rapido de mapas RPG: generar escenas cenitales para validar el diseno de niveles antes de encargar o dibujar tiles definitivos, aprovechando la capacidad de acotar el area del mapa y colocar terreno y edificios.
-- Creacion de fondos de dungeon y pueblos: usar el LoRA para producir escenarios de pueblo o mazmorra con entradas de edificios coherentes, util como base para storyboards o pitch decks de proyectos indie.
-- Generacion de assets para demos de motor: poblar escenas de prueba en Godot, Unity o RPG Maker con fondos pixel art sin depender de sprites externos.
-- Concept art para videojuegos retro: combinar el LoRA con el checkpoint Krea 2 con CFG baja (1,35) y 30 pasos para obtener variaciones estilisticas de una misma localizacion.
-- Iteracion de composicion de mapas: fijar la posicion de personajes y la distribucion del terreno con prompts controlados y variar el estilo mediante el peso del LoRA (0,8 en MOSS Image, 0,85 en Krea 2).
-- Uso conjunto con otros LoRA: la guia del autor marca con un signo las muestras que cargan LoRA adicionales, lo que indica que el adaptador se ha probado en pipelines de estilo combinado para ampliar paletas o tematicas.
-- Generacion de material para portfolios y galerias: la model card enlaza ejemplos publicados en Civitai y la galeria personal del autor, por lo que tambien sirve como pieza de referencia estetica reproducible.
+- Prototipado de mapas para RPG Maker: generar variantes rapidas de mapas cenitales con tiles consistentes para iterar sobre el diseno de niveles antes de construir el mapa definitivo en el editor.
+- Bloque de conceptos para direccion artistica: producir referencias visuales de estilo pixel art que sirvan de guia al equipo de arte al definir paleta, escala de tiles y composicion de escena.
+- Generacion de fondos para pantallas de juego 2D: crear escenas cenitales para menus, transiciones o pantallas de carga con la estetica del proyecto.
+- Creacion de material promocional y capturas conceptuales: generar imagenes de estilo RPG Maker para tiendas, redes o paginas de proyecto sin depender de capturas reales del juego.
+- Assets de referencia para disenadores de tilesets: obtener ejemplos de composicion de terreno y edificios que sirvan de inspiracion para disenar tiles reutilizables.
+- Exploracion de estilo en pipelines ComfyUI: integrar el LoRA en un grafo de generacion por lotes para producir muchas variantes de escenario con los ajustes documentados (0,85 de fuerza, 30 pasos, CFG 1,35 en Krea 2).
+- Demos y prototipos de juego independiente: equipos pequenos sin artista dedicado pueden generar escenarios de relleno para vertical slices.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de difusion, no aplican metricas estandar como MMLU, HumanEval o GSM8K, y el autor no ha incluido evaluaciones cuantitativas (FID, CLIP score, evaluaciones humanas).
-
-| Metrica | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Evaluaciones de imagen (FID, CLIP) | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score u otras) ni comparaciones numericas con otros LoRA de estilo pixel art.
 
 ## Requisitos de hardware
 
-- No se dispone de datos de VRAM especificos para estos LoRA. El requisito viene determinado por el checkpoint base emparejado (Krea 2 o MOSS Image), no por el adaptador.
-- El peso de los adaptadores es reducido (234,7 MB y 148,7 MB), por lo que la memoria adicional sobre el checkpoint base es marginal.
-- No se han publicado GPU recomendadas, ni si cabe en GPU de consumo; en general, un adaptador LoRA de este tamano se suma a los requisitos del modelo base.
-- Opciones de despliegue documentadas: ComfyUI, con los dos checkpoints indicados. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Ajustes de inferencia documentados: Krea 2 con 30 pasos, CFG 1,35, sampler Euler y schedule simple; MOSS Image con 50 pasos, CFG 3, sampler Euler y schedule sgm_uniform.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no disponible de forma especifica para el LoRA. El consumo lo determina el checkpoint base empleado (`darkbeast3_krea2_fp8` o `pornmasterMoss_v1`), no el adaptador, que ocupa 234,7 MB o 148,7 MB en disco.
+- GPU recomendadas: no disponible en la informacion del repositorio; depende del checkpoint base y de la resolucion de generacion.
+- GPU de consumo: el LoRA en si cabe en cualquier GPU que pueda cargar el modelo base; no se documenta que checkpoints base caben en GPU de consumo.
+- Despliegue: ComfyUI (etiqueta explicita del repositorio), con carga de LoRA estandar sobre el checkpoint base. No se mencionan vLLM, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponible. Los ajustes documentados implican 30 pasos (Krea 2) y 50 pasos (MOSS Image) por imagen, con los samplers Euler y CFG indicados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos de los modelos comparables en la informacion proporcionada. El propio autor enlaza tres LoRA de tematica afina que pueden servir como referencia cualitativa dentro de su misma serie:
-
-| Modelo | Categoria | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Naidan-RPGMaker-Pixel-Style | LoRA pixel art top-down RPG | no disponible | no disponible | no disponible | Hugging Face y Civitai |
-| Naidan-RealPixel-RPG | LoRA de pixel art realista RPG | no disponible | no disponible | no disponible | Hugging Face |
-| Naidan-Hand-Painted-Dungeon-Adventure-Levels | LoRA de dungeon ilustrada a mano | no disponible | no disponible | no disponible | Hugging Face |
-| Naidan-Magic-Tower-Pixel-Puzzle-Floors | LoRA de pisos pixel art de puzle | no disponible | no disponible | no disponible | Hugging Face |
+| Naidan-RPGMaker-Pixel-Style | LoRA de estilo pixel RPG (Krea 2 / MOSS Image) | 234,7 MB / 148,7 MB en disco; parametros no disponibles | no aplica | MITNC-1.0 | Hugging Face, Civitai |
+| Naidan-RealPixel-RPG | LoRA de estilo pixel RPG realista | no disponible | no aplica | no disponible | Hugging Face |
+| Naidan-Hand-Painted-Dungeon-Adventure-Levels | LoRA de escenarios de mazmorra pintados a mano | no disponible | no aplica | no disponible | Hugging Face |
+| Naidan-Magic-Tower-Pixel-Puzzle-Floors | LoRA de plantas de puzles pixel art | no disponible | no aplica | no disponible | Hugging Face |
+
+Las tres alternativas son obras del mismo autor y se enlazan desde la model card como trabajos relacionados; no se dispone de sus fichas tecnicas ni de comparaciones de rendimiento entre ellas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: el repositorio no declara una licencia clara. Las condiciones de uso remiten a la pagina de Civitai, por lo que el uso comercial requiere consultar y cumplir dichos terminos antes de integrar el LoRA en produccion.
-- Ambiguedad de la licencia base: el LoRA solo funciona sobre Krea 2 y MOSS Image, de modo que las restricciones de uso de esos checkpoints condicionan legalmente el despliegue.
-- Riesgo de alucinacion estructural en el mapa: como todo modelo de difusion, puede producir geometria incoherente (tiles desalineados, entradas de edificios en posiciones imposibles o personajes flotando); se recomienda supervision manual en assets finales.
-- Dispersion de estilos: el token `rpgmakeryoungmale` hace referencia a un personaje concreto y a un estilo; fuera de ese contexto los resultados pueden degradarse.
-- No es portable entre checkpoints: el adaptador de Krea 2 y el de MOSS Image son ficheros distintos y un mal emparejamiento producira artefactos.
-- Idiomas limitados a zh y en en lo relativo a prompts; otros idiomas pueden dar resultados impredecibles.
-- Sin madurez ni validacion comunitaria: el repositorio tiene 0 descargas y 0 likes y se publico el mismo dia de la consulta, por lo que no existe retroalimentacion de terceros.
-- Ausencia de benchmarks y de documentacion de entrenamiento: no se puede estimar el sesgo del dataset ni la necesidad de tecnicas de mitigacion.
-- Los ajustes de CFG recomendados son muy bajos en Krea 2 (1,35); reutilizar CFG altos podria provocar saturacion o distorsion.
+- Es un LoRA, no un modelo autonomo: no funciona sin un checkpoint base compatible y los resultados dependen fuertemente de cual se use.
+- La model card documenta ajustes de muestreo sobre checkpoints concretos (`darkbeast3_krea2_fp8`, `pornmasterMoss_v1`); con otros checkpoints el comportamiento puede degradarse y no esta documentado.
+- Algunas muestras publicadas combinan este LoRA con otros adaptadores, por lo que su calidad no es atribuible solo a este archivo.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre la composicion de las imagenes usadas.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar estructuras de mapa incoherentes (tiles rotos, entradas de edificios mal alineadas, personajes mal colocados) pese al objetivo declarado de acotar el mapa.
+- Idioma: los prompts estan etiquetados solo para chino e ingles; no hay garantia de buen comportamiento con prompts en castellano.
+- Licencia MITNC-1.0: permite uso amplio, pero la seccion 2 excluye a Anthropic y a las partes relacionadas definidas en ella. Conviene revisar el texto de la licencia antes de uso comercial o institucional.
+- Los derechos de terceros y las licencias upstream de los checkpoints base siguen aplicando y no quedan cubiertos por la licencia del LoRA.
+- Repositorio con muy poca traccion (37 descargas, 1 like en el momento de la consulta) y actualizado por ultima vez el 31 de diciembre de 2026: no hay evidencia de mantenimiento a largo plazo.
+- No se publican metricas de calidad ni evaluaciones objetivas; la valoracion depende de las muestras de la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style
-- Portfolio del autor: https://rupert-griffin12-naidan-portfolio.static.hf.space/
-- Serie Games: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
-- Coleccion Naidan Games en HF: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Repositorio en Hugging Face: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style
+- Licencia MITNC-1.0: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/blob/main/LICENSE
+- Checksums SHA-256: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/blob/main/SHA256SUMS.txt
+- Descarga variante Krea 2: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/resolve/main/rpgmakeryoungmale--v3395806.safetensors?download=true
+- Descarga variante MOSS Image: https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/resolve/main/rpgmakeryoungmale_moss--v3421845.safetensors?download=true
 - Guia de uso: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/guide
-- Version Krea 2 (v3395806): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3395806
-- Version MOSS Image (v3421845): https://rupert-griffin12-naidan-portfolio.static.hf.space/#/v/3421845
-- Peso Krea 2 (234,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/resolve/main/rpgmakeryoungmale--v3395806.safetensors?download=true
-- Peso MOSS Image (148,7 MB): https://huggingface.co/Rupert-Griffin12/Naidan-RPGMaker-Pixel-Style/resolve/main/rpgmakeryoungmale_moss--v3421845.safetensors?download=true
-- Civitai modelo: https://civitai.com/models/2994343
-- Civitai version Krea 2: https://civitai.com/models/2994343?modelVersionId=3395806
-- Civitai version MOSS Image: https://civitai.com/models/2994343?modelVersionId=3421845
-- Muestra en Civitai: https://civitai.com/images/146437278
-- Estadisticas de descargas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994343
-- Terminos de uso: https://civitai.com/models/2994343
-- LoRA relacionado RealPixel RPG: https://huggingface.co/Rupert-Griffin12/Naidan-RealPixel-RPG
-- LoRA relacionado Hand-Painted Dungeon: https://huggingface.co/Rupert-Griffin12/Naidan-Hand-Painted-Dungeon-Adventure-Levels
-- LoRA relacionado Magic Tower Pixel Puzzle: https://huggingface.co/Rupert-Griffin12/Naidan-Magic-Tower-Pixel-Puzzle-Floors
+- Estadisticas: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/stats?work=2994343
+- Portafolio Naidan: https://rupert-griffin12-naidan-portfolio.static.hf.space/
+- Serie de juegos: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games
+- Mundos pixel y mazmorras: https://rupert-griffin12-naidan-portfolio.static.hf.space/#/series/games/games-rpg
+- Pagina original en Civitai: https://civitai.com/models/2994343
+- Version Krea 2 en Civitai: https://civitai.com/models/2994343?modelVersionId=3395806
+- Version MOSS Image en Civitai: https://civitai.com/models/2994343?modelVersionId=3421845
+- Coleccion HF: https://huggingface.co/collections/Rupert-Griffin12/naidan-06-games-6b339d23f07f7c529304ba7d
+- Trabajo relacionado RealPixel RPG: https://huggingface.co/Rupert-Griffin12/Naidan-RealPixel-RPG
+- Trabajo relacionado Hand-Painted Dungeon Adventure Levels: https://huggingface.co/Rupert-Griffin12/Naidan-Hand-Painted-Dungeon-Adventure-Levels
+- Trabajo relacionado Magic Tower Pixel Puzzle Floors: https://huggingface.co/Rupert-Griffin12/Naidan-Magic-Tower-Pixel-Puzzle-Floors

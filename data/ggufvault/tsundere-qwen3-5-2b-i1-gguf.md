@@ -2,97 +2,93 @@
 
 ## Resumen
 
-`ggufvault/tsundere-qwen3.5-2b-i1-GGUF` es un repositorio de cuantizaciones GGUF en formato IQ (no lineal, con protección de tensores de salida y embeddings en `Q8_0`) del modelo ajustado `tinyopsec/tsundere-qwen3.5-2b`, cuya línea base es `Qwen/Qwen3.5-2B`. El modelo está especializado en conversación con personalidad "tsundere": roleplay y chat conversacional en inglés, derivado de varios datasets de chat de personalidad y anime. La cuantización la realiza ggufvault con calibración iMatrix sobre un corpus híbrido (chat, herramientas, código y cadena de pensamiento).
+`ggufvault/tsundere-qwen3.5-2b-i1-GGUF` es un repositorio de cuantizaciones GGUF en formato i1 (generadas con iMatrix) del modelo afinado `tinyopsec/tsundere-qwen3.5-2b`, a su vez derivado de la familia `Qwen/Qwen3.5-2B`. Lo publica el usuario `ggufvault` y su propósito es facilitar el despliegue local del modelo en runtimes como llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con ficheros compactos de cuantización no lineal (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) y protección de tensores de salida y embeddings en `Q8_0`.
 
-El interés práctico está en su tamaño reducido: 1,88 mil millones de parámetros permiten ejecutar el modelo en portátiles, GPUs de consumo y entornos sin GPU mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI. Aunque el modelo base anuncia una ventana de contexto de 262.144 tokens y una plantilla ChatML con soporte de tool calling, la utilidad real del ajuste se centra en diálogo de personalidad en inglés.
+El modelo subyacente tiene 1,88 mil millones de parámetros, arquitectura `Qwen3_5ForCausalLM` (etiqueta `qwen3_5_text`) y una ventana de contexto máxima declarada de 262.144 tokens. Está orientado a conversación con personalidad "tsundere": se afinó sobre tres datasets de rol y chat (`arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`), con soporte de plantilla ChatML lista para modo de razonamiento y llamada a herramientas.
 
-La relevancia ahora es doble: por un lado, ofrece un caso de uso muy específico y de nicho (compañía conversacional y roleplay) a un coste de cómputo mínimo; por otro, el repositorio demuestra un flujo de cuantización reproducible con protección de tensores sensibles y calibración estratificada, útil como referencia para quien quiera cuantizar sus propios ajustes LoRA/SFT de modelos Qwen3.5.
+Es relevante ahora porque permite ejecutar un modelo conversacional de 2B con contexto muy largo en hardware de consumo, sin depender de APIs externas, bajo licencia Apache 2.0. El repositorio acumula 4.870 descargas y un tamaño de 4,0 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, clase `Qwen3_5ForCausalLM` (`qwen3_5_text`) |
-| Parametros totales | 1,88B (según model card del repositorio) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens según model card del repositorio (contexto efectivo no verificado) |
-| Tipos de cuantizacion | GGUF IQ4_NL, IQ4_XS, IQ3_M (cuantizaciones no lineales iMatrix); los K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) están en un repositorio aparte |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | `Qwen3_5ForCausalLM` (familia Qwen 3.5, etiqueta `qwen3_5_text`), transformer causal |
+| Parámetros totales | 1,88 mil millones (según la model card) |
+| Parámetros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | `IQ4_NL`, `IQ4_XS`, `IQ3_M` (edición i1-GGUF con iMatrix y protección de tensores en `Q8_0`); las K-quants estáticas (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se distribuyen en otro repositorio |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (consumible por llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
-| Tamano del repositorio | 4,0 GB |
-| Plantilla de chat | ChatML estilo Qwen, compatible con modo "thinking" y con `--jinja` |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
-| Modelo base | `tinyopsec/tsundere-qwen3.5-2b` (relación: cuantizado); línea base `Qwen/Qwen3.5-2B` |
-| Calibración | Corpus `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool calling, código, CoT) |
-| Datasets del ajuste | `arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions`, `beyoru/psychology-tsundere-goo` |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3.5 (clase `Qwen3_5ForCausalLM`, identificador de arquitectura `qwen3_5_text`) con 1,88 mil millones de parámetros. El ajuste hereda la plantilla ChatML de Qwen y su codificación de tokens especiales, incluyendo tokens de visión en la plantilla Jinja (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`), aunque el repositorio se etiqueta como text-only y no se documenta el entrenamiento multimodal. La model card declara una ventana máxima de 262.144 tokens.
+La arquitectura es un transformer causal de la familia Qwen 3.5 (`Qwen3_5ForCausalLM`), con 1,88B de parámetros y una ventana de contexto declarada de 262.144 tokens. La plantilla de chat es ChatML de Qwen, "thinking-ready", copiada del modelo base `tinyopsec/tsundere-qwen3.5-2b` (7.755 caracteres, compatible con `--jinja`), con tokens de parada `<|im_end|>` y `<|im_start|>`. La plantilla incluye lógica para contenido multimodal (imagen y vídeo) en el formato de mensajes, aunque el repositorio se etiqueta como modelo de texto.
 
-El ajuste sobre el modelo base se realizó mediante SFT y LoRA (etiquetas `lora`, `sft`) usando tres datasets de persona: `arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`. No se documenta número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO. La cuantización i1-GGUF emplea cuantizaciones no lineales IQ con imatrix calibrada sobre un corpus híbrido de chat multi-turno, tool calling, código Python y matemáticas CoT (Bartowski `calibration_datav5.txt`, OpenHermes-2.5, GSM8K y alpaca de código), con protección de tensores de salida y embeddings en `Q8_0`.
+El ajuste fino del modelo base se realizó con SFT y LoRA (etiquetas `lora`, `sft`) sobre tres datasets de conversación con personalidad tsundere y psicología de rol. No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO. Las cuantizaciones de este repositorio se generaron con llama.cpp usando iMatrix y un corpus de calibración denominado `bartowski_v6` (mezcla híbrida de chat, herramientas, código y cadena de pensamiento: `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`), con perfil de protección de tensores `sota_protect`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con personalidad "tsundere": tono brusco, respuestas cortas y expresiones afectivas indirectas.
-- Roleplay y chat multi-turno, con instrucciones de sistema para fijar el personaje.
-- Soporte de tool calling / function calling mediante el formato `<tools>...</tools>` y `<tool_call>{...}</tool_call>` de la plantilla ChatML.
-- Compatibilidad con modo "thinking" (plantilla declarada "Thinking-Ready" y etiquetas think).
-- Razonamiento básico y matemáticas elementales: la calibración incorpora CoT y GSM8K, aunque no hay benchmarks que confirmen el rendimiento.
-- Generación de código en grado limitado; no orientada a tareas complejas de programación.
-- Sin capacidades documentadas de visión, audio ni agentes autónomos multi-paso.
+- Generación de texto conversacional en inglés con personalidad de rol (tsundere).
+- Modo de razonamiento tipo "thinking" mediante la plantilla ChatML "Thinking-Ready" (etiquetas think).
+- Llamada a herramientas y funciones (`tool_call` con JSON `{"name": ..., "arguments": ...}`) según la plantilla de chat incluida.
+- Conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens declarados).
+- Capacidad de razonamiento matemático y código derivada del corpus de calibración y del modelo base Qwen 3.5 (no se aportan métricas específicas).
+- Compatibilidad con agentes y razonamiento multi-paso mediante tool calling y cadena de pensamiento.
+- Soporte multilingüe limitado al inglés según la model card.
+- No se declaran capacidades de visión, audio ni otras modalidades, pese a que la plantilla Jinja incluye manejo de imágenes y vídeo.
 
 ## Casos de uso
 
-- Compañía conversacional y roleplay local: el modelo mantiene conversaciones con un personaje definido por prompt de sistema y funciona en portátiles con cuantización IQ3_M (~1,5-2 GB de peso), sin conexión a la nube.
-- Chatbots de personaje en aplicaciones de ocio: integración mediante Ollama o LM Studio con la plantilla ChatML y `--jinja` para fijar la personalidad y la memoria de conversación.
-- Asistentes con voz local: al ser un modelo de 1,88B, puede ejecutarse simultáneamente con un TTS ligero en la misma GPU de consumo, ofreciendo latencias bajas en respuestas cortas típicas de este estilo.
-- Ajuste fino adicional y experimentación: el repositorio sirve de base cuantizada para probar LoRA nuevos sobre Qwen3.5-2B con recursos limitados, reutilizando la plantilla y los tokens especiales de Qwen.
-- Evaluación de cuantizaciones IQ frente a K-quants: el par de repositorios (i1-GGUF frente a GGUF estándar) permite comparar calidad y tamaño con el mismo modelo base en pruebas automáticas.
-- Prototipos de tool calling en entornos embebidos: la plantilla documenta un formato de herramientas para modelos de menos de 2B, útil para validar flujos de function calling en dispositivos con poca VRAM, con la cautela de que la fiabilidad de este modelo en esa tarea no está verificada.
+- Chatbots de personaje en local: el modelo puede mantener conversaciones multi-turno con una personalidad tsundere consistente, gracias a su ajuste fino sobre datasets de rol y a su ventana de 262.144 tokens.
+- Asistentes conversacionales de escritorio con Ollama o LM Studio: al ser GGUF de 2B con cuantización IQ, cabe en equipos de consumo y permite respuestas rápidas sin conexión.
+- Integración en Open WebUI o Jan como backend de chat: la plantilla ChatML compatible con `--jinja` permite usarlo como modelo de conversación en interfaces web locales.
+- Prototipado de agentes con tool calling: la plantilla incluye formato de herramientas y `tool_call`, útil para experimentar con agentes multi-paso en entornos de desarrollo.
+- Generación de diálogos para juegos o narrativa interactiva: el modelo puede producir respuestas de personaje en inglés con contexto largo para recordar la conversación previa.
+- Evaluación de cuantizaciones IQ frente a K-quants: el repositorio permite comparar calidad y tamaño de `IQ4_NL`, `IQ4_XS` e `IQ3_M` frente a los ficheros `Q4_K_M` o `Q5_K_M` del repositorio hermano.
+- Base para ajustes adicionales en local: al tener licencia Apache 2.0 y pesos GGUF, se puede usar como punto de partida para pruebas de fine-tuning o destilación en proyectos personales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni evaluaciones de calidad conversacional para el modelo ajustado ni para las cuantizaciones IQ.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según el formato cuantizado y el contexto: aproximadamente 1,5-2,0 GB para IQ3_M, 1,8-2,3 GB para IQ4_XS y 2,0-2,5 GB para IQ4_NL, sin contar la caché KV, que crece con la longitud de la secuencia.
-- Con contexto largo (hasta 262.144 tokens) la caché KV puede superar ampliamente el tamaño de los pesos; el contexto largo completo no cabe en GPUs de consumo y requiere offload de memoria o limitar la ventana a unos pocos miles de tokens.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (GTX 1660, RTX 3060, RTX 4090 para contextos largos o lotes); también funciona en CPU con llama.cpp.
-- Cabe en GPUs de consumo: sí, en prácticamente todas las RTX con 4 GB o más, y en Apple Silicon con 8 GB unificados.
-- Opciones de despliegue: llama.cpp (con `--jinja` para la plantilla), Ollama, LM Studio, Jan y Open WebUI, tal como indica la model card.
-- Latencia y throughput estimados: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo de 1,88B en cuantizaciones IQ de 3 a 4 bits, el peso de los ficheros GGUF suele situarse en el rango de 1 a 2 GB, pero no se confirma en la información proporcionada; el tamaño total del repositorio es de 4,0 GB.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de modelo, es esperable que funcione en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, pero no hay confirmación del autor.
+- ¿Cabe en GPU de consumo?: sí es probable por el tamaño de 2B, aunque no se aporta confirmación explícita ni lista de GPUs soportadas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según la model card; también compatible con `transformers` según la librería declarada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos verificados con alternativas en la información proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Especialidad | Datos de rendimiento |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ggufvault/tsundere-qwen3.5-2b-i1-GGUF | 1,88B | 262.144 (declarado) | Apache 2.0 | Chat/roleplay en inglés | No disponible |
-| tinyopsec/tsundere-qwen3.5-2b | 1,88B | No disponible en esta búsqueda | Apache 2.0 (heredada) | Chat/roleplay en inglés | No disponible |
-| Qwen/Qwen3.5-2B | 2B (línea base) | No disponible en esta búsqueda | Apache 2.0 (heredada) | Modelo generalista | No disponible |
-| ggufvault/tsundere-qwen3.5-2b-GGUF (Q4_K_M, Q5_K_M...) | 1,88B | 262.144 (declarado) | Apache 2.0 | Cuantizaciones K estándar del mismo ajuste | No disponible |
+| `ggufvault/tsundere-qwen3.5-2b-i1-GGUF` | 1,88B | 262.144 | Apache 2.0 | Hugging Face, GGUF | Cuantización IQ i1 del modelo tsundere Qwen 3.5 2B |
+| `tinyopsec/tsundere-qwen3.5-2b` | no disponible (hereda 1,88B del base) | 262.144 | Apache 2.0 | Hugging Face | Modelo base sin cuantizar del que deriva esta ficha |
+| `Qwen/Qwen3.5-2B` | 2B (según nombre) | no disponible en la ficha | no disponible | Hugging Face | Modelo original de la familia Qwen 3.5 |
+| `ggufvault/tsundere-qwen3.5-2b-GGUF` | 1,88B | 262.144 | Apache 2.0 | Hugging Face, GGUF | K-quants estáticas (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) del mismo modelo |
+
+No se dispone de comparativas de rendimiento (benchmarks) entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos de personalidad: el ajuste SFT sobre datasets de anime y "tsundere" impone un estilo de respuesta brusco y afectivo que puede resultar inadecuado en contextos profesionales o de atención al cliente.
-- Riesgo de alucinación: modelo pequeño (1,88B) ajustado con SFT; es probable que invente hechos, fechas y citas, especialmente fuera del dominio conversacional.
-- Idioma: etiquetado únicamente como inglés (`en`); el castellano no está declarado como soportado y su rendimiento en español no está verificado.
-- Contexto: aunque la model card anuncia 262.144 tokens, no hay evidencias publicadas de que el ajuste conserve calidad en ventanas largas; además, la VRAM necesita crecer con la caché KV.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los datasets de personalidad (anime-waifu, Tsundere-AI) que pueden imponer restricciones adicionales sobre contenido o reventa.
-- Compatibilidad de visión en plantilla: la plantilla Jinja incluye tokens de imagen y vídeo heredados de Qwen, pero el repositorio es text-only; esas capacidades no deben asumirse operativas.
-- Cuantización IQ3_M: las cuantizaciones de 3 bits introducen pérdida de calidad; para producción conviene validar IQ4_NL o usar los K-quants del repositorio estándar.
-- Fiabilidad de tool calling: no está verificada para este modelo ajustado; la plantilla admite herramientas, pero el comportamiento real puede ser inestable.
+- Sesgos conocidos: no se documentan en la model card; los datasets de rol y anime pueden introducir sesgos de género, culturales o de estilo de personaje.
+- Riesgo de alucinación: al ser un modelo de 2B ajustado para conversación de rol, es esperable un riesgo alto de alucinación en tareas factuales o técnicas; no hay evaluación publicada.
+- Limitaciones de contexto e idioma: solo se declara inglés; el contexto de 262.144 tokens es la ventana máxima declarada, pero no se aportan pruebas de calidad en ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; se recomienda revisar las obligaciones de la licencia en producción.
+- Caveats para producción: los datos de parámetros aparecen como "recuento sin verificar" según la ficha de Hugging Face; las etiquetas de cuantización i1 e iMatrix son específicas de llama.cpp y pueden no ser compatibles con todos los runtimes.
+- El contenido de la plantilla Jinja incluye manejo de imagen y vídeo, pero el modelo se distribuye como texto; no asumir capacidades de visión en producción.
+- La model card cita un aviso de contenido: el modelo está orientado a roleplay y personalidad tsundere, por lo que puede generar respuestas con tono grosero o coqueto no aptas para todos los públicos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-i1-GGUF
-- Modelo base del ajuste: https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b
-- Línea base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio de cuantizaciones K-quants estándar: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Datasets usados: https://huggingface.co/datasets/arskaz/Tsundere-AI , https://huggingface.co/datasets/maomao88/anime-waifu-personality-chat-with-questions , https://huggingface.co/datasets/beyoru/psychology-tsundere-goo
+- Modelo base: https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b
+- Repositorio de K-quants: https://huggingface.co/ggufvault/tsundere-qwen3.5-2b-GGUF
+- Modelo Qwen 3.5 2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset `arskaz/Tsundere-AI`: https://huggingface.co/datasets/arskaz/Tsundere-AI
+- Dataset `maomao88/anime-waifu-personality-chat-with-questions`: https://huggingface.co/datasets/maomao88/anime-waifu-personality-chat-with-questions
+- Dataset `beyoru/psychology-tsundere-goo`: https://huggingface.co/datasets/beyoru/psychology-tsundere-goo

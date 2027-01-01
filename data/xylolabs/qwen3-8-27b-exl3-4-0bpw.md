@@ -2,109 +2,114 @@
 
 ## Resumen
 
-Qwen3.8-27B-EXL3-4.0bpw es una cuantizacion en formato EXL3 (libreria exllamav3) del modelo multimodal Qwen3.8-27B, publicada por Xylolabs. El modelo original, desarrollado por el equipo Qwen, es un modelo denso de 27.000 millones de parametros con arquitectura hibrida que combina capas de atencion lineal Gated DeltaNet con capas de atencion con compuerta (Gated Attention), e incluye un codificador de vision nativo para comprension de imagenes y videos.
+Qwen3.8-27B-EXL3-4.0bpw es una version cuantizada en formato EXL3 (ExLlamaV3) del modelo Qwen/Qwen3.8-27B, un modelo denso de 27.000 millones de parametros desarrollado por Qwen con arquitectura nativa de vision-lenguaje. La cuantizacion la publica Xylolabs, un tercero especializado en cuantizacion, y reduce el peso a 15,25 GB (4,0 bits por peso) conservando la torre de vision y la cabeza MTP del modelo original. El resultado es un checkpoint ejecutable en una unica GPU NVIDIA de 24 GB mediante TabbyAPI, con un contexto de referencia de 32.768 tokens y una divergencia KL media de 0,0183 frente a BF16.
 
-El paquete cuantizado ocupa 15,25 GB en disco y esta pensado para ejecutarse en GPUs de consumo con 24 GB de VRAM mediante TabbyAPI. Incluye la torre de vision y la cabeza MTP (Multi-Token Prediction) del modelo original. Segun la model card, su divergencia KL media frente a BF16 es de 0,0183, la mas baja de todos los archivos de hasta 16,5 GB en la comparativa publicada por el autor.
+El modelo hereda las capacidades del Qwen3.8-27B base: generacion de texto y codigo, razonamiento con modo de pensamiento configurable por peticion, ejecucion de agentes de multiples pasos y comprension nativa de imagenes y videos. La relevancia practica ahora es que permite desplegar un modelo de 27B con vision en hardware de consumo (RTX 4090, RTX 5090) o en una GPU de servidor de gama media sin perder apenas calidad: segun la tabla de precision del autor, este fichero obtiene la mejor KL media entre todos los ficheros de hasta 16,5 GB comparados, por delante de Q4_K_M (0,0134) en GGUF pese a ocupar 1,3 GB menos.
 
-Su relevancia radica en que permite desplegar un modelo vision-lenguaje de 27B con control flexible de modo de razonamiento y soporte de tareas agente de largo alcance en hardware de consumo, manteniendo una fidelidad numerica competitiva frente a alternativas GGUF de tamano similar.
+Se distribuye bajo licencia Apache-2.0, la misma del modelo original, y esta pensado para uso con exllamav3/TabbyAPI, no con Transformers ni vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido causal con codificador de vision: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), 64 capas |
-| Parametros totales | 27B (modelo base); 7.623.700.864 segun metadatos del Hub para los pesos del repo |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa max-seq-len 32768); la version alojada en Qwen Cloud anuncia 1M por defecto |
-| Tipos de cuantizacion | EXL3 a 4,0 bits por peso (bpw); el autor publica tambien GGUF Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS-imat y Q3_K_M |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal denso con codificador de vision; layout hibrido de 64 capas: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)) |
+| Parametros totales | 27B (metadatos del Hub para este repositorio cuantizado: 7.623.700.864 tensores almacenados) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible de forma oficial; el ejemplo de despliegue del autor usa 32.768 tokens (--max-seq-len 32768) |
+| Tipos de cuantizacion | EXL3 a 4,0 bits por peso (formato ExLlamaV3); el repo incluye variante publicada a 5,0 bpw separada |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Formato de pesos | safetensors (formato EXL3, libreria exllamav3) |
+
+Datos adicionales del modelo base: dimension oculta de 5120, embedding de tokens de 248.320 (con padding), 64 capas, Gated DeltaNet con 48 cabezas de atencion lineal para V y 16 para QK, dimension de cabeza de 128. La cabeza MTP (multi-token prediction) esta incluida en el checkpoint.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un modelo de lenguaje causal con codificador de vision, entrenado en dos fases (pre-entrenamiento y post-entrenamiento). El bloque de lenguaje tiene una dimension oculta de 5120, 64 capas y un vocabulario de 248.320 tokens (con padding). El layout intercala bloques de Gated DeltaNet (atencion lineal con 48 cabezas para V y 16 para QK, dimension de cabeza 128) con bloques de Gated Attention (24 cabezas Q y 4 KV, dimension de cabeza 256, RoPE de dimension 64). La red feed-forward tiene una dimension intermedia de 17.408. La cabeza MTP se entreno con multiples pasos, lo que habilita decodificacion especulativa.
+El modelo es un lenguaje causal denso de 27.000 millones de parametros con codificador de vision nativo, entrenado en dos fases (pre-entrenamiento y post-entrenamiento). Su bloque de lenguaje usa un layout hibrido peculiar: de las 64 capas, cada grupo de cuatro intercala tres capas de Gated DeltaNet (atencion lineal, 48 cabezas para V y 16 para QK, dimension 128) con una capa de atencion enrejada tradicional, y cada capa va seguida de su FFN. Este diseno combina el coste lineal de las capas DeltaNet con la precision de la atencion plena en una de cada cuatro capas.
 
-Qwen3.8 se presenta como evolucion de Qwen3.5 y Qwen3.6, con mejoras en programacion, trabajo profesional, investigacion y tareas agente de largo horizonte. Incorpora control flexible del modo de razonamiento: el modo thinking esta activo por defecto, puede desactivarse por peticion (por ejemplo, mediante `enable_thinking: false` en los kwargs de la plantilla de chat), la profundidad de razonamiento se ajusta con `reasoning_effort` y el contexto de razonamiento de mensajes historicos se conserva con `preserve_thinking`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso concreto de RLHF o DPO.
+El modelo original se destaca por mejoras en codigo, trabajo profesional, investigacion y tareas agenticas de horizonte largo, con planificacion autonoma mas robusta y mejor aprovechamiento de la retroalimentacion del entorno. Incluye control flexible del razonamiento: el modo de pensamiento esta activo por defecto, puede desactivarse por peticion, el esfuerzo de razonamiento se ajusta con `reasoning_effort` y el contexto de razonamiento historico se conserva con `preserve_thinking`. Tambien incorpora una cabeza MTP que permite decodificacion especulativa. No se dispone de datos concretos sobre numero de tokens de entrenamiento, composicion del dataset ni si se emplearon RLHF o DPO; no disponible.
 
-La cuantizacion EXL3 a 4,0 bpw reduce los pesos a 15,25 GB. El autor reporta una divergencia KL media de 0,0183 frente a BF16 (WikiText-2: 0,0133; conjunto held-out: 0,0243; chat: 0,0173) y un top-1 de coincidencia del 95,50%.
+La cuantizacion EXL3 a 4,0 bpw la realiza Xylolabs, no Qwen. Segun su tabla de precision, el resultado tiene una KL media de 0,0183 respecto a BF16 (WikiText-2: 0,0133; held-out: 0,0243; chat: 0,0173) con un top-1 del 95,50 %.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos con modo thinking configurable por peticion.
-- Comprension nativa de imagenes y videos: diagramas STEM, documentos y videos de hasta una hora de duracion.
-- Programacion y tareas profesionales: el modelo base declara mejoras en codigo, trabajo profesional y research.
-- Ejecucion de agentes: planificacion autonoma y manejo de retroalimentacion del entorno para completar tareas de extremo a extremo.
-- Soporte de tool calling y function calling (la version alojada anuncia herramientas integradas oficiales; no se detalla el formato exacto en el repo cuantizado).
-- Decodificacion especulativa mediante la cabeza MTP incluida en el paquete.
-- Control de razonamiento: desactivacion del modo thinking, ajuste de profundidad con `reasoning_effort` y retencion de contexto de razonamiento con `preserve_thinking`.
-- Compatibilidad con harnesses y herramientas de desarrollo populares segun la model card del modelo base.
+- Generacion de texto en rol conversacional, con plantilla de chat y modo de pensamiento activable o desactivable por peticion (`enable_thinking` en `chat_template_kwargs`).
+- Razonamiento de multiples pasos con profundidad ajustable mediante `reasoning_effort` y retencion del rastro de razonamiento con `preserve_thinking`.
+- Generacion y edicion de codigo, matemáticas y trabajo profesional o de investigacion, segun las mejoras declaradas para la generacion Qwen3.8.
+- Comprension nativa de imagen y video (pipeline `image-text-to-text`): diagramas tecnicos, documentos y videos de hasta una hora de duracion, segun el modelo base.
+- Ejecucion de agentes: planificacion autonoma, manejo de retroalimentacion del entorno y finalizacion de tareas de horizonte largo.
+- Compatibilidad amplia con harnesses y herramientas de desarrollo populares, segun la documentacion de Qwen.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint.
 
 ## Casos de uso
 
-- Atencion al cliente multivuelta con contexto largo: el despliegue de referencia funciona con ventanas de 32.768 tokens y 17,1 GiB de VRAM, suficiente para gestionar historiales extensos de conversacion en una sola GPU de 24 GB.
-- Analisis de documentos y diagramas tecnicos: la torre de vision permite extraer informacion de manuales, planos o graficos STEM y responder preguntas sobre ellos sin pipeline OCR separado.
-- Revision de codigo en pipelines de CI/CD: el modelo admite tool calling y puede integrarse como paso de revision automatizada que consulta el repositorio mediante herramientas y comenta los cambios.
-- Agentes autonomos de investigacion: la planificacion mejorada y el manejo de feedback del entorno permiten encadenar busquedas, lecturas y sintesis en tareas de varios pasos.
-- Analisis de video de larga duracion: el modelo base declara soporte de videos de hasta una hora, util para resumenes de reuniones, auditoria de grabaciones o extraccion de eventos.
-- Asistente de desarrollo local en estacion de trabajo: con 15,25 GB de pesos y despliegue via TabbyAPI en una RTX 4090, puede servir como backend local compatible con clientes de chat y agentes de codigo.
-- Modo sin razonamiento para tareas de baja latencia: desactivando `enable_thinking` se reduce el coste de generacion en clasificacion, extraccion de entidades o respuestas cortas.
+- Analisis de documentos y diagramas tecnicos: el modelo procesa imagenes de esquemas o capturas de documentos y devuelve explicaciones o extracciones estructuradas; al ser un modelo vision-lenguaje nativo no necesita un pipeline de OCR externo.
+- Revision de codigo asistida en local: con 27B densos y soporte de tool calling puede analizar repositorios y proponer parches dentro de un flujo de CI/CD sin enviar codigo a un servicio en la nube, algo relevante con licencia Apache-2.0.
+- Agente automatizado de tareas largas: con modo de pensamiento configurable, esfuerzo de razonamiento ajustable y retencion del contexto de razonamiento entre turnos, es adecuado para agentes que ejecutan secuencias de acciones y consumen feedback del entorno.
+- Analisis de video de larga duracion (hasta una hora segun el fabricante): resumen de reuniones grabadas, extraccion de eventos en grabaciones de camara o analisis de material formativo.
+- Asistente de investigacion: sintesis de articulos con figuras y tablas, comparacion de resultados y redaccion de borradores tecnicos, aprovechando el contexto de trabajo de 32.768 tokens configurado en el ejemplo del autor.
+- Despliegue en hardware de consumo o en una sola GPU de servidor: con 17,1 GiB de memoria a 32.768 tokens, cabe en una RTX 4090 de 24 GB, en una RTX 5090 o en cualquier GPU de 24-48 GB, lo que permite ofrecer asistencia conversacional privada en una estacion de trabajo.
+- Atencion al cliente de multiples turnos: conversacion en castellano o multilenguaje (idiomas exactos no disponibles) con contexto amplio y modo de pensamiento desactivable para reducir latencia en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica tabla publicada mide fidelidad de la cuantizacion respecto a BF16 en el modelo base:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad de la cuantizacion frente a BF16, con divergencia KL menor mejor y top-1 (coincidencia de token predicho):
 
 | Cuantizacion | Tamano | WikiText-2 | Held-out | Chat | Mean KL | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q6_K | 24,17 GB | 0,0013 | 0,0020 | 0,0024 | 0,0019 | 98,44% |
-| Xylolabs Q5_K_M | 19,87 GB | 0,0031 | 0,0061 | 0,0068 | 0,0053 | 97,46% |
-| Xylolabs Q4_K_M | 16,56 GB | 0,0075 | 0,0187 | 0,0142 | 0,0134 | 96,15% |
-| Xylolabs Q4_K_S | 15,34 GB | 0,0115 | 0,0276 | 0,0174 | 0,0188 | 95,27% |
-| Xylolabs IQ4_XS-imat | 15,31 GB | 0,0176 | 0,0327 | 0,0329 | 0,0277 | 94,18% |
-| Xylolabs EXL3 4.0 bpw | 15,25 GB | 0,0133 | 0,0243 | 0,0173 | 0,0183 | 95,50% |
-| Xylolabs Q3_K_M | 13,14 GB | 0,0245 | 0,0613 | 0,0351 | 0,0403 | 93,25% |
+| Xylolabs Q6_K | 24,17 GB | 0,0013 | 0,0020 | 0,0024 | 0,0019 | 98,44 % |
+| Xylolabs Q5_K_M | 19,87 GB | 0,0031 | 0,0061 | 0,0068 | 0,0053 | 97,46 % |
+| Xylolabs EXL3 5,0 bpw | 18,29 GB | 0,0043 | 0,0070 | 0,0065 | 0,0059 | 97,47 % |
+| Xylolabs Q4_K_M | 16,56 GB | 0,0075 | 0,0187 | 0,0142 † | 0,0134 | 96,15 % |
+| Xylolabs Q4_K_S | 15,34 GB | 0,0115 | 0,0276 | 0,0174 † | 0,0188 | 95,27 % |
+| Xylolabs IQ4_XS-imat | 15,31 GB | 0,0176 | 0,0327 | 0,0329 | 0,0277 | 94,18 % |
+| **Xylolabs EXL3 4,0 bpw** | **15,25 GB** | **0,0133** | **0,0243** | **0,0173** | **0,0183** | **95,50 %** |
+| Xylolabs Q3_K_M | 13,14 GB | 0,0245 | 0,0613 | 0,0351 † | 0,0403 | 93,25 % |
 
-La tabla completa de otros autores esta en BENCHMARKS.md y accuracy-by-size.csv del repositorio.
+† La calibracion del texto se solapa con el texto de prueba de chat. Los ficheros GGUF sin "EXL3" se ejecutan en llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM: el autor indica que se necesita una GPU NVIDIA de 24 GB; con contexto de 32.768 tokens el consumo es de 17,1 GiB. Los pesos ocupan 15,25 GB (el repositorio completo suma 15,3 GB).
-- GPU recomendadas: RTX 4090, RTX 3090 u otras tarjetas NVIDIA de 24 GB o mas; A100 o H100 para mayor contexto o concurrencia.
-- GPU de consumo: si, cabe en tarjetas de 24 GB. No hay datos para tarjetas de 16 GB.
-- Despliegue: TabbyAPI con exllamav3 (commit 263a74089a418e02405573278d215287511dbe5d en el ejemplo), con `--vision true` para habilitar la torre de vision. No esta pensado para llama.cpp, vLLM, SGLang ni Ollama, que usan otros formatos.
-- Latencia y throughput: no disponibles. La cabeza MTP incluida permite decodificacion especulativa para mejorar el throughput, pero no se publican cifras.
+- VRAM para inferencia: 17,1 GiB de memoria de GPU con 32.768 tokens de contexto y cache de 32.768, sin contar el overhead del servidor.
+- GPU recomendadas: NVIDIA H200 (referencia del autor, 81 tokens/s de escritura); cualquier GPU con 24 GB o mas, como RTX 4090 o RTX 5090, cumple el requisito de 24 GB que indica el autor.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB o superiores.
+- Despliegue: TabbyAPI (exllamav3) con `--vision true` y el commit `263a74089a418e02405573278d215287511dbe5d` indicado en la guia. No es compatible con vLLM, SGLang ni llama.cpp en este formato; para llama.cpp usar los GGUF de Xylolabs del mismo modelo.
+- Latencia y throughput: 81 tokens/s de escritura en una NVIDIA H200 con 32.768 tokens de contexto. Para otras GPU, no disponible.
+- Sobrecarga de preparacion: Python 3.10-3.14, git y una GPU NVIDIA; el arranque se hace con `./start.sh --update-deps` y `--model-name`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Tamano | Licencia | Notas |
-|---|---|---:|---|---:|---|---|
-| Xylolabs Qwen3.8-27B EXL3 4.0 bpw | 27B | No disponible (ejemplo: 32.768) | Safetensors EXL3 (exllamav3) | 15,25 GB | Apache-2.0 | KL media 0,0183 frente a BF16 |
-| Xylolabs Qwen3.8-27B Q4_K_S (GGUF) | 27B | No disponible | GGUF (llama.cpp) | 15,34 GB | Apache-2.0 | KL media 0,0188, top-1 95,27% |
-| Xylolabs Qwen3.8-27B Q4_K_M (GGUF) | 27B | No disponible | GGUF (llama.cpp) | 16,56 GB | Apache-2.0 | KL media 0,0134, top-1 96,15% |
-| Xylolabs Qwen3.8-27B IQ4_XS-imat (GGUF) | 27B | No disponible | GGUF (llama.cpp) | 15,31 GB | Apache-2.0 | KL media 0,0277, top-1 94,18% |
-| Xylolabs Qwen3.8-27B Q6_K (GGUF) | 27B | No disponible | GGUF (llama.cpp) | 24,17 GB | Apache-2.0 | KL media 0,0019, top-1 98,44% |
+| Modelo | Tamano en disco | Cuantizacion | Mean KL frente a BF16 | Top-1 | Formato | Licencia |
+|---|---:|---|---:|---:|---|---|
+| **Xylolabs Qwen3.8-27B EXL3 4,0 bpw** | 15,25 GB | EXL3 | 0,0183 | 95,50 % | safetensors (exllamav3) | Apache-2.0 |
+| Xylolabs Qwen3.8-27B EXL3 5,0 bpw | 18,29 GB | EXL3 | 0,0059 | 97,47 % | safetensors (exllamav3) | Apache-2.0 |
+| Xylolabs Qwen3.8-27B GGUF Q4_K_M | 16,56 GB | GGUF 4-bit | 0,0134 | 96,15 % | GGUF (llama.cpp) | Apache-2.0 |
+| Xylolabs Qwen3.8-27B GGUF IQ4_XS-imat | 15,31 GB | GGUF 4-bit | 0,0277 | 94,18 % | GGUF (llama.cpp) | Apache-2.0 |
 
-No se dispone de datos de modelos de otros fabricantes en la misma categoria dentro de la informacion proporcionada.
+Frente a los GGUF del mismo modelo: EXL3 4,0 bpw ocupa menos (15,25 GB) y obtiene mejor KL media que Q4_K_M (0,0134 frente a 0,0183, siendo mejor el valor mas bajo) y que IQ4_XS-imat (0,0277), aunque Q4_K_M tiene mejor top-1. Frente a EXL3 5,0 bpw, este fichero sacrifica precisión (0,0183 frente a 0,0059) a cambio de 3,04 GB menos de disco. No hay datos publicados en esta ficha para comparar con otros modelos de 27B de terceros; el autor enlaza un fichero BENCHMARKS.md con ficheros de otros fabricantes, no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4,0 bpw introduce una divergencia KL media de 0,0183 y un top-1 de 95,50% frente a BF16; tareas sensibles a precision pueden degradarse respecto al modelo original.
-- La longitud maxima de contexto del modelo base no esta documentada en la informacion disponible; el ejemplo de despliegue limita a 32.768 tokens, y el consumo de memoria crece con el contexto.
-- Sesgos y datos de entrenamiento: no se detalla la composicion del dataset ni el uso de tecnicas de alineacion (RLHF, DPO), por lo que no es posible evaluar sesgos conocidos.
-- Idiomas soportados: no disponibles. No se garantiza cobertura multilingue especifica.
-- Riesgo de alucinacion: inherente a modelos generativos de este tamano; debe validarse en tareas factuales o criticas.
-- El despliegue exige exllamav3 y TabbyAPI; otras pilas de inferencia no cargan este formato EXL3.
-- Los archivos GGUF con marca † en la tabla del autor usan texto de calibracion que se solapa con el conjunto de chat, lo que puede inflar su fidelidad en esa columna; el EXL3 no lleva marca.
-- Licencia Apache-2.0: permite uso comercial, pero el archivo NOTICE del repositorio establece condiciones adicionales que deben revisarse antes de redistribuir.
+- Sesgos conocidos: no disponibles en la model card del cuantizador; al heredar los pesos de Qwen3.8-27B, los sesgos del modelo base se trasladan.
+- Riesgo de alucinacion: no hay evaluacion publicada para esta cuantizacion; en entornos agenticos y de vision conviene validar las salidas.
+- Limitaciones de contexto o idioma: los idiomas soportados no se detallan; el ejemplo oficial fija 32.768 tokens, aunque el servicio en la nube de Qwen anuncia 1M de contexto por defecto, no verificado en este checkpoint.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificaciones, con las atribuciones habituales; revisar el fichero NOTICE del repositorio.
+- Compatibilidad: el fichero solo funciona con exllamav3/TabbyAPI; cargarlo en Transformers, vLLM o SGLang probablemente falle porque las capas estan en formato EXL3.
+- Advertencia de entorno: la guia exige un commit concreto de tabbyAPI y `--vision true` para habilitar el codificador de vision; sin esa bandera el modelo pierde soporte de imagen.
+- Degradacion por cuantizacion: es una cuantizacion de 4 bits; en tareas sensibles a tokens exactos (codigo largo, matematicas finas) se recomienda comparar con la variante de 5,0 bpw o con Q6_K antes de desplegar.
+- El modo de pensamiento esta activo por defecto; si no se desactiva con `enable_thinking: false`, aumenta el coste en latencia y tokens.
+- El modelo base advertia que el servicio alojado de Qwen Cloud "proximamente" ofreceria contexto de 1M y herramientas integradas; si se necesita esa capacidad, no esta disponible en este checkpoint local.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Xylolabs/Qwen3.8-27B-EXL3-4.0bpw
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.8-27B-EXL3-4.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante GGUF del mismo autor: https://huggingface.co/Xylolabs/Qwen3.8-27B-GGUF
-- TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Proyecto Xylolabs (imagenes del repositorio): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Página del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b
-- Accuracy por mapa KL: accuracy-kl-dark.png (en el repositorio del modelo)
-- Benchmarks comparativos: BENCHMARKS.md y accuracy-by-size.csv (en el repositorio del modelo)
-- Aviso legal: NOTICE (en el repositorio del modelo)
+- Variante EXL3 5,0 bpw: https://huggingface.co/Xylolabs/Qwen3.8-27B-EXL3-5.0bpw
+- Variante GGUF: https://huggingface.co/Xylolabs/Qwen3.8-27B-GGUF
+- Guia de ejecucion en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/qwen3.8-27b-exl3-4.0bpw/
+- Repositorio TabbyAPI: https://github.com/theroyallab/tabbyAPI
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Fichero de benchmarks de terceros: BENCHMARKS.md (dentro del repositorio)
+- CSV de precision por tamano: accuracy-by-size.csv (dentro del repositorio)
+- Aviso de licencia: NOTICE (dentro del repositorio)
+- Pagina del modelo base en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "rootlocalghost/voice-isolator-v1.5-onnx",
+  "slug": "rootlocalghost-voice-isolator-v1-5-onnx",
+  "author": "rootlocalghost",
+  "url": "https://huggingface.co/rootlocalghost/voice-isolator-v1.5-onnx",
+  "created_at": "2027-01-01T14:43:35.000Z",
+  "updated_at": "2027-01-01T14:46:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "ai-studio",
+    "base_model:inworld/voice-isolator-v1.5",
+    "base_model:quantized:inworld/voice-isolator-v1.5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 434671519,
+  "storage_human": "435 MB",
+  "context_length": null,
+  "base_model": "inworld/voice-isolator-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

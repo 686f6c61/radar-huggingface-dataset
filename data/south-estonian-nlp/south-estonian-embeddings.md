@@ -2,101 +2,115 @@
 
 ## Resumen
 
-South Estonian embeddings es un modelo de embeddings textuales desarrollado por south-estonian-nlp, un proyecto centrado en el procesamiento del estonio meridional (Võro, Seto y Mulgi). Se trata de un ajuste fino de MongoDB/voyage-4-nano, un modelo de 340 millones de parámetros y 693 MB construido sobre Qwen 3, que transforma texto en vectores de 2.048 dimensiones para tareas de búsqueda semántica, traducción y agrupación por temas.
+South Estonian Embeddings es un modelo de embeddings de frases y pasajes publicado por el grupo south-estonian-nlp, obtenido mediante fine-tuning de MongoDB/voyage-4-nano (aproximadamente 346 millones de parametros). Convierte texto en voro, seto, mulgi, estonio e ingles en vectores de 2.048 dimensiones para tareas de similitud semantica, busqueda semantica, agrupacion tematica y recuperacion de traducciones. Su relevancia radica en que cubre el estonio meridional (voro, seto y mulgi), variedades con muy pocos recursos y practicamente ausentes en los modelos de embeddings comerciales, mientras mantiene un rendimiento alto en estonio e ingles.
 
-Su relevancia radica en que cubre idiomas con recursos muy limitados, como Võro, Seto y Mulgi, donde los modelos multilingües generalistas rinden mal. Según la model card, supera a Voyage 4 Nano y a Voyage 4 Large en tareas de búsqueda y emparejamiento de oraciones en estas variedades, manteniendo un buen rendimiento en estonio y en inglés.
+El modelo se distribuye en formato safetensors dentro de la libreria sentence-transformers, con un repo de 1,4 GB y licencia Apache-2.0. Soporta dimensiones Matryoshka (2.048, 1.024, 512 y 256) y requiere el uso de prompts diferenciados para consulta y documento. Segun la model card, la version v3 supera de forma consistente a su version anterior (v2) y a Voyage 4 Nano en el benchmark especifico de estonio meridional, con una mejora de +0,76 puntos porcentuales sobre v2 en el indice compuesto primario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (embeddings, derivado de voyage-4-nano sobre Qwen 3) |
-| Parámetros totales | 346.451.968 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (entrenado y evaluado sobre los primeros 256 tokens) |
-| Tipos de cuantización | no disponible (pesos safetensors; cuantización vía sentence-transformers/text-embeddings-inference) |
-| Idiomas soportados | vro (Võro), et (estonio), en (inglés); incluye Seto y Mulgi |
+| Arquitectura | Transformer denso tipo Qwen 3 (base Voyage 4 Nano, fine-tuning para embeddings); embedding de 2.048 dimensiones |
+| Parametros totales | 346.451.968 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Ventana de entrenamiento de 2.048 tokens; evaluado hasta 8.192 tokens |
+| Tipos de cuantizacion | bfloat16 en pesos publicados; no se documentan otras cuantizaciones especificas |
+| Idiomas soportados | vro (voro), et (estonio), en (ingles); tambien seto y mulgi en la practica |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-
-Dimensiones de los vectores: 2.048, reducibles a 1.024, 512 o 256 mediante `truncate_dim`.
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Voyage 4 Nano (MongoDB), que a su vez se construye sobre Qwen 3 (Alibaba Cloud). Los pesos finales publicados son la media de los checkpoints en los pasos 1.000, 1.250 y 1.500, tras 1.500 pasos de entrenamiento con 96 pares por paso sobre un total de 144.000 pares distribuidos en siete tareas: traducciones, preguntas, resúmenes, afirmaciones verdaderas y falsas, temas, significados de palabras y sinónimos.
+El modelo parte de MongoDB/voyage-4-nano, que a su vez se construye sobre Qwen 3 de Alibaba Cloud, y se afina para producir embeddings de frases y pasajes. El entrenamiento se realizo durante 1.680 pasos con 96 pares por paso (161.280 pares en total) usando GradCache, perdida Matryoshka sobre 2.048/1.024/512/256 dimensiones, negativos duros densos en modalidad dual, negativos de consultas sin respuesta y destilacion con profesor congelado trilinguie (estonio, ingles, finlandes) para preservar la geometria de recuperacion del modelo original. Los pesos publicados corresponden a una mezcla ponderada de un 20 % del paso 1.440 y un 80 % del paso 1.680 (blend-1440-1680-20-80).
 
-Parte de los pares se mantuvo anclada al modelo original para conservar sus capacidades en estonio e inglés. Los datos proceden de periódicos, Wikipedia, ficción, folclore, páginas web y diccionarios; las preguntas, resúmenes, afirmaciones y etiquetas de tema fueron redactadas mayoritariamente por un modelo de lenguaje. Se excluyeron fuentes no comerciales, aunque muchos textos carecen de licencia declarada. El modelo usa `encode_query` para preguntas y términos de búsqueda, y `encode_document` para el resto.
+Los datos de entrenamiento proceden de periodicos, Wikipedia, ficcion, folclore, paginas web y diccionarios. Se excluyeron las fuentes solo para uso no comercial, aunque muchos textos historicos y web carecen de licencia declarada. No se distribuye ningun texto de entrenamiento en el repositorio. El modelo emplea prompts diferenciados (prompt de consulta y prompt de documento): la model card indica que debe usarse el prompt de consulta para preguntas y terminos de busqueda, y el de documento para el resto de textos, incluso al comparar dos textos del mismo tipo.
 
 ## Capacidades
 
-- Generación de embeddings de 2.048 dimensiones para búsqueda semántica y similitud entre oraciones.
-- Emparejamiento de oraciones entre Võro/Seto/Mulgi y sus traducciones al estonio y al inglés.
-- Búsqueda de respuestas: empareja una pregunta con el pasaje que la responde.
-- Agrupación (clustering) de textos por tema.
-- Búsqueda por tema en corpus en Võro y en estonio.
-- Evaluación de afirmaciones verdaderas frente a falsas.
-- Recorte de dimensionalidad a 1.024, 512 o 256.
-- Integración con `sentence-transformers` (con `trust_remote_code=True`), con South Estonian NLTK (desde la versión 0.2.0) y con Text Embeddings Inference (endpoints compatibles).
+- Generacion de embeddings de frases, pasajes y documentos largos (evaluado hasta 8.192 tokens) en voro, seto, mulgi, estonio e ingles.
+- Busqueda semantica multilingue: permite consultar textos en estonio meridional con preguntas en estonio, ingles o la propia variedad dialectal.
+- Similitud semantica entre textos, incluyendo deteccion de resumenes y oraciones verdaderas frente a falsas (NLI).
+- Recuperacion de traducciones y correspondencias entre textos (bitext) hacia estonio e ingles.
+- Agrupacion tematica y deduplicacion de documentos por similitud vectorial.
+- Compresion de dimensiones Matryoshka a 1.024, 512 o 256 sin reentrenar.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles en Hugging Face.
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades de vision o audio; es exclusivamente un modelo de extraccion de caracteristicas.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus de Võro, Seto y Mulgi: indexar textos y lanzar consultas en estonio para recuperar pasajes relevantes, aprovechando las tasas de primer acierto de la model card (81,8 % en pregunta-pasaje y 68,6 % en búsqueda temática en Võro).
-- Recuperación de textos para investigación lingüística: localizar entradas de diccionario, fragmentos de folclore o artículos por significado en lugar de por coincidencia léxica.
-- Búsqueda de traducciones: emparejar oraciones en Võro/Seto/Mulgi con sus traducciones al estonio o al inglés (97,9 % y 97,6 % de primer acierto).
-- Agrupación temática de colecciones: clusterizar periódicos, páginas web o textos de ficción en Võro u otros idiomas para explorar temas (V-measure de 36,8).
-- Sistemas de recuperación aumentada (RAG) para entornos de bajos recursos: usar el modelo como embebedor en pipelines de búsqueda de documentos por párrafos, dado su límite de 256 tokens.
-- Verificación de afirmaciones: comparar una declaración con textos fuente y discriminar afirmaciones verdaderas de falsas (88,6 % de acierto).
-- Búsqueda bilingüe Võro-estonio: consultar en estonio documentos en Võro (77,9 nDCG@10 en búsqueda temática en estonio).
+- Busqueda semantica en corpus de estonio meridional: indexar periodicos, paginas web o folclore en voro, seto o mulgi y recuperar pasajes relevantes usando preguntas en estonio, ingles o dialecto, gracias a la ventana evaluada de hasta 8.192 tokens y a la mejora de 61,6 nDCG@10 en busqueda tematica.
+- Recuperacion bilingue y traduccion asistida: localizar oraciones o pasajes equivalentes entre textos dialectales y sus traducciones al estonio o al ingles (97,3 R@1 en FLORES bitext), util para construir corpus paralelos.
+- Sistemas de preguntas y respuestas extractivas sobre documentacion dialectal: emparejar una pregunta con su pasaje de respuesta (72,3 MRR en la prueba correspondiente) mediante un indice vectorial y un recuperador.
+- Clasificacion y agrupacion tematica de archivos historicos o periodisticos: generar embeddings de documentos de 4k-8k caracteres (38,9 MRR en documentos largos) y agruparlos por tema o deduplicarlos.
+- Comprension lectora multilingue en voro: usar los embeddings para seleccionar el pasaje correcto en tareas de lectura tipo Belebele (90,2 MRR), por ejemplo en herramientas educativas de lengua y cultura del estonio meridional.
+- Enriquecimiento de diccionarios y tesauros: encontrar sinonimos y correspondencias entre entradas lexicas (23,1 R@100 en sinonimos) para apoyar la documentacion de variedades con pocos recursos.
+- Filtrado y moderacion de contenido semantica en plataformas en estonio e ingles: comparar documentos con patrones de referencia usando dimensiones reducidas a 512 o 256 para ahorrar memoria en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (medias sobre Võro, Seto y Mulgi, en porcentaje):
+South Estonian Benchmark 2 (medias de voro, seto y mulgi, en porcentaje):
 
-| Test | Este modelo | Recortado a 512 | Voyage 4 Nano | Voyage 4 Large |
+| Prueba | v3 (este modelo) | v3 a 512 dim | v2 (anterior) | Voyage 4 Nano |
 |---|---:|---:|---:|---:|
-| Oración a su traducción al estonio, primer acierto | 97,9 | 97,6 | 85,8 | 94,3 |
-| Oración a su traducción al inglés, primer acierto | 97,6 | 97,3 | 83,6 | 92,4 |
-| Pregunta al pasaje que la responde, primer acierto | 81,8 | 77,4 | 52,1 | 63,8 |
-| Resumen en estonio a su pasaje, primer acierto | 93,1 | 91,7 | 77,2 | 86,4 |
-| Afirmación verdadera más cerca que una falsa | 88,6 | 88,1 | 73,9 | 72,7 |
-| Agrupación por tema (V-measure) | 36,8 | 35,4 | 24,0 | 28,6 |
-| Búsqueda por tema en textos en Võro (nDCG@10) | 68,6 | 65,4 | 54,2 | 64,1 |
-| Búsqueda por tema en textos en estonio (nDCG@10) | 77,9 | 74,2 | 76,4 | 86,2 |
+| Compuesto primario (5 familias) | 67,85 | 65,97 | 67,09 | 52,15 |
+| Busqueda tematica, todas las consultas (nDCG@10) | 61,6 | 58,2 | 59,5 | 44,5 |
+| Busqueda con consultas en estonio | 62,4 | 60,0 | 61,6 | 46,8 |
+| Busqueda con consultas en estonio meridional | 61,0 | 57,1 | 59,5 | 42,4 |
+| Busqueda con consultas en ingles | 61,4 | 57,4 | 57,5 | 44,4 |
+| Pregunta a su pasaje (MRR) | 72,3 | 68,0 | 71,3 | 46,3 |
+| Resumen a su pasaje (MRR) | 96,0 | 95,6 | 95,6 | 84,5 |
+| Enunciado verdadero mas cercano que falso (NLI) | 87,5 | 86,9 | 87,8 | 78,7 |
+| Traduccion de palabras sin cognados (R@10) | 21,9 | 21,2 | 21,2 | 6,7 |
+| Sinonimos (R@100) | 23,1 | 23,5 | 21,5 | 11,8 |
+| Documentos largos 1k-8k caracteres (MRR) | 39,4 | 32,7 | 30,5 | 20,6 |
+| Documentos largos 4k-8k caracteres | 38,9 | 30,4 | 24,3 | 17,1 |
+| FLORES bitext hacia estonio e ingles (R@1) | 97,3 | 97,2 | 97,8 | 84,6 |
+| Belebele Voro, comprension lectora (MRR) | 90,2 | 87,7 | 88,6 | 83,8 |
 
-Advertencias de la model card: la mayoría de las preguntas, resúmenes y afirmaciones fueron generadas por un modelo de lenguaje (como en los datos de entrenamiento) y muchas traducciones al estonio meridional son automáticas; los checkpoints finales se eligieron con estas pruebas. La búsqueda temática tiene solo 32 consultas juzgadas por un modelo de lenguaje.
+La comparacion con bootstrap emparejado frente a v2 da +0,76 puntos porcentuales (IC del 95 % [+0,26, +1,24]), sin regresiones en las familias primarias.
+
+Retencion en estonio e ingles (nDCG@10 x 100, deduplicado frente a lotes de entrenamiento):
+
+| Benchmark | Idioma | v3 (este modelo) | Voyage 4 Nano (base) |
+|---|---|---:|---:|
+| EstQA (quick) | Estonio | 90,32 | 90,43 |
+| MIRACL Hard (quick) | Ingles | 92,85 | 93,02 |
+| ArguAna Hard (quick) | Ingles | 76,29 | 72,12 |
+| Media de 7 tareas de recuperacion en ingles | Ingles | 75,89 | 75,50 |
 
 ## Requisitos de hardware
 
-- Tamaño del repo: 0,7 GB (pesos de 346 millones de parámetros en safetensors), ejecutable en CPU y en GPU de consumo.
-- VRAM estimada: aproximadamente 1,4-1,8 GB en fp16/bf16; en torno a 0,7-1 GB en fp8 o cuantización de 8 bits (estimación orientativa; no publicada).
-- GPUs recomendadas: cualquier GPU con al menos 2 GB de VRAM (RTX 3060, RTX 4090, A100, H100), así como ejecución en CPU para inferencia por lotes moderados.
-- Despliegue: `sentence-transformers`, Text Embeddings Inference (endpoints compatibles), `south-estonian-nltk` 0.2.0 o superiores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 690 MB en bfloat16 solo para los pesos (346 millones de parametros); con el runtime de sentence-transformers y el tokenizador el consumo real ronda 1-2 GB, mas la memoria del indice vectorial.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para inferencia por lotes pequenos; para indexacion masiva de alta velocidad se recomienda una RTX 4090, L4, A10G, A100 o H100.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para cargas moderadas.
+- Opciones de despliegue: sentence-transformers (con `trust_remote_code=True`), Text Embeddings Inference (TEI), endpoints compatibles de Hugging Face y la libreria south-estonian-nltk (desde la version 0.2.0).
+- Latencia y throughput: no se han publicado cifras especificas; el tamano reducido del modelo y la opcion de truncar dimensiones a 256-512 permiten despliegues de baja latencia en CPU y GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de embeddings | Rendimiento en Võro/Seto/Mulgi | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| South Estonian embeddings | 346 M | 256 tokens | Mejor en la mayoría de pruebas según la model card | Apache-2.0 | Hugging Face |
-| Voyage 4 Nano (modelo base) | 340 M | 256 tokens | 52,1-85,8 % en primer acierto | Apache-2.0 (según la model card) | Hugging Face (MongoDB/voyage-4-nano) |
-| Voyage 4 Large | no disponible | 256 tokens | Mejor en búsqueda temática en estonio (86,2 nDCG@10), peor en tareas de Võro/Seto/Mulgi | no disponible | no disponible |
-| Qwen 3 (base) | no disponible (familia) | no disponible | no aplica como modelo de embeddings | Apache-2.0 (Qwen 3) | Hugging Face |
+| Modelo | Parametros | Contexto | Benchmark 2 (compuesto) | Busqueda EstQA | Licencia |
+|---|---:|---|---:|---:|---|
+| South Estonian Embeddings v3 | 346 M | 2.048 (evaluado 8.192) | 67,85 | 90,32 | Apache-2.0 |
+| Voyage 4 Nano (base) | 346 M | 2.048 | 52,15 | 90,43 | Apache-2.0 |
+| South Estonian Embeddings v2 | 346 M | 2.048 | 67,09 | no disponible | Apache-2.0 |
+| Voyage 4 Large | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La model card senala que Voyage 4 Large sigue siendo mas fuerte en busqueda tematica de documentos largos puro estonio-estonio o ingles-ingles debido al tamano del modelo. Los datos de parametros y contexto de Voyage 4 Large no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No mezclar los vectores con los de modelos Voyage 4; hay que reindexar los textos con este modelo.
-- Las palabras sueltas funcionan mucho peor que las oraciones: solo el 11 % de las palabras que difieren de su traducción al estonio encuentran esa traducción entre las diez primeras.
-- Límite de 256 tokens: es necesario dividir los textos largos en párrafos.
-- No se probaron las variedades Tartu, Lutsi, Leivu ni Kraasna.
-- Voyage 4 Large es claramente superior en búsqueda temática en estonio.
-- Riesgo de sesgo por la composición de los datos (periódicos, Wikipedia, folclore, diccionarios); muchos textos carecen de licencia declarada, aunque se excluyeron fuentes no comerciales.
-- La evaluación puede ser optimista: preguntas, resúmenes y afirmaciones generadas por un modelo de lenguaje y elección de checkpoints con las mismas pruebas.
-- Riesgo de alucinación: no disponible explícitamente; el modelo produce representaciones, no texto, pero puede devolver emparejamientos erróneos en corpus ruidosos o en palabras sueltas.
-- Licencia Apache-2.0 con obligaciones de NOTICE (hereda de Voyage 4 Nano y de Qwen 3).
+- Las busquedas reales pueden mostrar una ventaja menor que la de los benchmarks: la mayoria de las preguntas, resumenes y enunciados de Benchmark 2 fueron escritos por un modelo de lenguaje y el checkpoint final se selecciono usando estas evaluaciones.
+- Las palabras sueltas funcionan mucho peor que las frases o los pares palabra + glosa (21,9 % R@10 en no cognados; los falsos amigos siguen siendo dificiles con un 11,6 %).
+- Entrenado con ventana de 2.048 tokens y evaluado hasta 8.192; los documentos muy largos deben dividirse en pasajes.
+- Tartu, Lutsi, Leivu y Kraasna no se evaluaron directamente en Benchmark 2.
+- No mezclar los vectores de este modelo con los de Voyage 4: hay que reindexar los textos.
+- Riesgo de alucinacion no aplica directamente por ser un modelo de embeddings, pero si el riesgo de recuperar documentos semanticamente proximos pero incorrectos en tareas de QA.
+- Muchos textos historicos y web de entrenamiento carecen de licencia declarada, aunque se excluyeron fuentes solo para uso no comercial; los pesos se publican bajo Apache-2.0 como el modelo base.
+- Requiere descargar codigo remoto (`trust_remote_code=True`) con sentence-transformers y usar los prompts de consulta y documento de forma consistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/south-estonian-nlp/south-estonian-embeddings
-- Modelo base: https://huggingface.co/MongoDB/voyage-4-nano
-- Repositorio South Estonian NLTK: https://github.com/south-estonian-nlp/south-estonian-nltk
-- Cita (BibTeX): Pala, Leo-Martin (2026), South Estonian Embeddings, https://huggingface.co/south-estonian-nlp/south-estonian-embeddings
+- Modelo en Hugging Face: https://huggingface.co/south-estonian-nlp/south-estonian-embeddings
+- Modelo base Voyage 4 Nano: https://huggingface.co/MongoDB/voyage-4-nano
+- Libreria South Estonian NLTK: https://github.com/south-estonian-nlp/south-estonian-nltk
+- Repositorio del autor: https://huggingface.co/south-estonian-nlp

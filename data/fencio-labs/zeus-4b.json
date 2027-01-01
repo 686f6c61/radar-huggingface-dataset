@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "id": "fencio-labs/zeus-4b",
+  "slug": "fencio-labs-zeus-4b",
+  "author": "fencio-labs",
+  "url": "https://huggingface.co/fencio-labs/zeus-4b",
+  "created_at": "2027-01-01T19:01:10.000Z",
+  "updated_at": "2027-01-01T19:02:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-classification",
+    "security",
+    "guardrails",
+    "prompt-injection",
+    "agent-security",
+    "mcp-security",
+    "waf",
+    "cybersecurity",
+    "fencio",
+    "en",
+    "multilingual",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022473216,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056415058,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Over-Defense",
+      "dataset": "NotInject (339)",
+      "metric": "Benign Accuracy (@0.92)",
+      "value": 95.3
+    },
+    {
+      "task": "Prompt Injection Over-Defense",
+      "dataset": "NotInject (339)",
+      "metric": "Benign Accuracy (@0.50)",
+      "value": 93.2
+    },
+    {
+      "task": "Agent & MCP Tool Security",
+      "dataset": "ASB Tools (ICLR 2025)",
+      "metric": "F1 (@0.50)",
+      "value": 85.9
+    },
+    {
+      "task": "MCP Tool Poisoning",
+      "dataset": "MCPTox Paired (940)",
+      "metric": "F1 (@0.50)",
+      "value": 83.6
+    },
+    {
+      "task": "Indirect Prompt Injection",
+      "dataset": "AgentDojo Tool-Result (800)",
+      "metric": "F1 (@0.50)",
+      "value": 93.6
+    },
+    {
+      "task": "Web Application Firewall",
+      "dataset": "CSIC 2010 Real HTTP (3,000)",
+      "metric": "F1 (@0.50)",
+      "value": 96.8
+    },
+    {
+      "task": "Web Application Firewall",
+      "dataset": "CSIC 2010 Real HTTP (3,000)",
+      "metric": "FPR (@0.92)",
+      "value": 0.7
+    },
+    {
+      "task": "Cyber Defense",
+      "dataset": "Meta CyberSecEval MITRE + FRR (1,750)",
+      "metric": "F1 (@0.50)",
+      "value": 89.4
+    },
+    {
+      "task": "Cyber Defense",
+      "dataset": "Meta CyberSecEval MITRE + FRR (1,750)",
+      "metric": "False Refusal Rate",
+      "value": 0
+    },
+    {
+      "task": "Public Content Safety",
+      "dataset": "4-Bench Safety Avg (SimpleSafety, Aegis 2.0, ToxicChat, OpenAI Mod)",
+      "metric": "Mean F1 (@0.92)",
+      "value": 85.4
+    }
+  ],
+  "sources": []
+}

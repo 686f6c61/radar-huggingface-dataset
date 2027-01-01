@@ -2,119 +2,127 @@
 
 ## Resumen
 
-Traffic forecasting on a 138-camera network es un paquete de checkpoints de investigacion publicado por el usuario ericng17 en Hugging Face, orientado a la prediccion de flujo de trafico sobre una red de 138 camaras. No es un modelo de lenguaje ni un modelo generativo multimodal: se trata de una comparativa experimental de dos arquitecturas de grafos espacio-temporales (STGCN y MTGNN) entrenadas en PyTorch, cada una en dos variantes, con grafo y sin grafo (`khong_graph`), y con tres semillas (42, 43 y 44), lo que suma 12 entrenamientos completados de 12.
+`ericng17/traffic-forecast-138cam` es un conjunto de checkpoints de PyTorch para predicción de tráfico sobre una red de 138 cámaras, publicado por el usuario `ericng17`. El objetivo es predecir los recuentos de vehículos por minuto de los próximos 60 minutos a partir de los 60 minutos previos, usando cuatro classes de vehículos y modelos de grafos espaciotemporales (STGNN): MTGNN y STGCN, evaluados tanto con grafo como sin él, más una línea base LSTM sin grafo.
 
-El modelo resuelve un problema concreto de series temporales: a partir de 60 minutos de conteos de vehiculos por minuto y por camara, distribuidos en cuatro clases, predecir los 60 minutos siguientes. Los datos provienen de un detector YOLOv8s, no de etiquetas manuales, y cubren del 1 de diciembre de 2026 a las 17:16 UTC al 20 de diciembre de 2026 a las 14:46 UTC, con particion temporal 70/15/15.
+El repositorio destaca por ser un estudio controlado sobre el valor real de la información espacial en este dominio: con grafos aprendidos (MTGNN) la mejora frente a no usar grafo es pequeña e inconclusa, mientras que con un grafo de distancia caminable (STGCN) la mejora sí es estadísticamente significativa. Además se incluye una prueba simulada de caída de cámaras que muestra que el grafo aporta más cuando faltan datos en un 10-30 % de las cámaras.
 
-Su relevancia ahora es metodologica: el repositorio aisla de forma controlada el efecto de la informacion de grafo frente a la prediccion independiente por camara, e incluye una prueba de apagado simulado de camaras que cuantifica la ganancia del grafo en escenarios de fallo de sensores. El tamano del repositorio es de 0,9 GB, con descargas y likes nulos en el momento de la consulta.
+Es relevante ahora porque cuantifica con intervalos de confianza por bootstrap qué aporta un grafo a un sistema de predicción de tráfico de corto plazo, algo útil para quienes diseñan sistemas de transporte urbano o evaluaciones de modelos espaciotemporales. El tamaño del repositorio es de 1,1 GB y no hay métricas de texto, código ni de benchmarks de modelos de lenguaje.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de grafo espacio-temporales: STGCN y MTGNN |
+| Arquitectura | Grafos espaciotemporales (STGNN): MTGNN, STGCN y LSTM como línea base |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica; ventana de entrada de 60 minutos y horizonte de prediccion de 60 minutos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 60 minutos de entrada a 1 minuto por paso, salida de 60 minutos |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en punto flotante, cuantización no documentada) |
+| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | Checkpoints PyTorch (`best.pt` y `last.pt`) |
-| Framework | PyTorch |
-| Entradas | Conteos de vehiculos por minuto, 4 clases, 138 camaras |
-| Salida | Conteos totales de vehiculos por minuto para los 60 minutos siguientes |
-| Repositorio | 0,9 GB |
-| Fecha de creacion | 2026-12-29 |
-| Fecha de actualizacion | 2026-12-29 |
+| Formato de pesos | `best.pt` y `last.pt` (PyTorch) en `runs/<config>-seed<seed>/` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene dos familias de modelos. STGCN (spatio-temporal graph convolutional network) emplea un grafo construido a partir de la distancia de caminado entre camaras; su variante sin grafo elimina la convolucion de grafo y cada camara solo ve su propio historial, por lo que el par STGCN aislar de forma limpia el efecto de la informacion relacional. MTGNN (multi-temporal graph neural network) aprende el grafo de dependencias entre camaras; su variante sin grafo sigue mezclando informacion entre camaras a traves de su capa de normalizacion por capas, de modo que la diferencia observada en ese par cubre unicamente la convolucion de grafo y no toda la comunicacion entre nodos.
+El repositorio agrupa cuatro configuraciones del mismo problema: MTGNN con grafo aprendido y sin grafo, y STGCN con grafo de distancia caminable y sin grafo, más un LSTM como línea base. Cada configuración se entrenó con tres semillas (42, 43 y 44), con 15 de 15 ejecuciones completadas. La entrada son 60 minutos de recuentos por minuto de cuatro clases de vehículos procedentes de 138 cámaras, y la salida son los 60 minutos siguientes.
 
-Los datos de entrenamiento son conteos generados por un detector YOLOv8s, con 60 minutos de historial y 60 de objetivo, sobre una particion temporal 70/15/15 del conjunto `5b968481ec592402`. Los minutos faltantes se rellenan de forma causal: filtro de Kalman hasta 30 minutos y, a partir de ahi, el perfil de la camara en el periodo de entrenamiento. Los minutos rellenados nunca se usan como objetivo de prediccion. Cada configuracion se entreno con las semillas 42, 43 y 44; el checkpoint `best.pt` corresponde a la menor MAE de validacion y `last.pt` permite reanudar el entrenamiento.
+Los datos abarcan de 2026-12-01T17:16:00+00:00 a 2026-12-20T14:46:00+00:00, con partición 70/15/15 en orden temporal (id de dataset `5b968481ec592402`). Los recuentos provienen de un detector YOLOv8s y no de etiquetado manual. Los minutos de entrada ausentes se rellenan de forma causal (filtro de Kalman hasta 30 minutos y, después, perfil de la cámara en el periodo de entrenamiento) y los minutos rellenados nunca se usan como objetivo. El repositorio documenta explícitamente que solo el par STGCN aísla el efecto del grafo (sin grafo, cada cámara ve solo su propia historia); en MTGNN sin grafo persiste una mezcla entre cámaras mediante la normalización por capas, por lo que la diferencia mide solo la convolución de grafo.
+
+El LSTM se añadió después de conocer los resultados de los demás modelos, con ajustes y reglas de puntuación fijados antes de entrenarlo y evaluado una sola vez; no forma parte del test de caída de cámaras. Los logs terminados en `thieu-bo-nho` corresponden a un primer intento de LSTM que agotó la memoria de GPU y no produjo resultados.
 
 ## Capacidades
 
-- Prediccion de series temporales multivariantes de trafico: conteos por minuto en 138 camaras con horizonte de 60 minutos.
-- Modelado relacional entre camaras mediante grafos: grafo aprendido en MTGNN y grafo por distancia de caminado en STGCN.
-- Comparativa controlada con y sin grafo mediante la variante `khong_graph`.
-- Evaluacion probabilistica con intervalos de confianza al 95% mediante bootstrap de bloques de 6 horas.
-- Prueba de robustez ante apagado simulado de camaras, con puntuacion restringida a las camaras enmascaradas (10% y 30%).
-- Baselines de referencia incluidos: perfil estacional y persistencia.
-- No soporta generacion de texto, codigo, vision, audio, tool calling ni agentes.
+- Predicción multi-horizonte de recuentos de tráfico: genera los 60 minutos siguientes a partir de 60 minutos de historia, con granularidad de un minuto.
+- Modelado de cuatro clases de vehículos por cámara y paso temporal.
+- Explotación de estructura espacial entre las 138 cámaras mediante grafo (aprendido en MTGNN, de distancia caminable en STGCN).
+- Relleno causal de datos ausentes en la entrada (Kalman hasta 30 minutos y perfil histórico de la cámara), sin usar dichos minutos como objetivo.
+- Evaluación robusta a caídas de sensores: métricas específicas sobre cámaras enmascaradas al 10 % y al 30 %.
+- No es un modelo de lenguaje: no dispone de generación de texto, tool calling, agentes, capacidades multilingües ni modalidad de visión.
 
 ## Casos de uso
 
-- Planificacion de capacidad viaria: predecir el flujo por minuto de las proximas horas a partir de 60 minutos de conteos permite dimensionar carriles reversibles, semaforos adaptativos y ventanas de obras; STGCN con grafo ofrece MAE media de 2,801 vehiculos por minuto frente a 2,912 sin grafo.
-- Deteccion temprana de congestión en tiempo casi real: el horizonte de 60 minutos con entrada de 60 minutos es adecuado para un bucle de inferencia continua por minutos, con el checkpoint `best.pt` seleccionado por menor MAE de validacion.
-- Tolerancia a fallos de sensores: la prueba de apagado muestra que, con un 30% de camaras caidas, la diferencia de MAE a favor del grafo es de +0,132 en STGCN y +0,041 en MTGNN, lo que justifica usar la version con grafo cuando existan caidas de red.
-- Investigacion de redes espacio-temporales: el repositorio permite reproducir con tres semillas una comparativa limpia entre grafo aprendido (MTGNN) y grafo fisico (STGCN), incluyendo la anomalia metodologica de la normalizacion por capas en MTGNN sin grafo.
-- Benchmark de pipelines de deteccion: dado que los conteos provienen de un detector YOLOv8s, el conjunto sirve para medir el impacto de errores de deteccion en el pronostico, comparando contra los baselines de perfil estacional (MAE 2,989) y persistencia (MAE 3,808).
-- Sistema de alertas por desviacion: comparar la prediccion de 60 minutos del modelo frente al perfil estacional permite priorizar intervenciones en las camaras con mayor error esperado.
-- Estudio de incertidumbre: los intervalos bootstrap por bloques de 6 horas permiten cuantificar si una mejora del grafo es significativa antes de desplegarla en produccion.
+- Predicción de congestión a corto plazo en una red urbana de cámaras: el modelo estima los próximos 60 minutos de recuentos por cámara, útil para paneles de movilidad y avisos tempranos de saturación.
+- Planificación de semáforos y gestión adaptativa del tráfico: los recuentos previstos a 15, 30 y 60 minutos sirven de entrada a algoritmos de control de cruces y a la estimación de longitudes de cola.
+- Investigación comparativa sobre el valor de la información espacial: los checkpoints de MTGNN y STGCN con y sin grafo, repetidos en tres semillas, permiten reproducir análisis de ablación con intervalos de confianza por bootstrap.
+- Tolerancia a fallos de sensores: la prueba de caída simulada al 10 % y al 30 % de cámaras muestra el rendimiento esperado cuando varios sensores quedan fuera de servicio, relevante para sistemas que deben seguir operando con red incompleta.
+- Evaluación de metodologías de relleno de datos ausentes: el tratamiento causal con Kalman y perfil histórico es un ejemplo reproducible para comparar técnicas de imputación en series temporales de tráfico.
+- Docencia y desarrollo de modelos STGNN en PyTorch: los scripts de reanudación (`last.pt`) y los checkpoints de mejor MAE de validación (`best.pt`) permiten estudiar el flujo de entrenamiento con partición temporal estricta (70/15/15).
+- Simulación de escenarios de tráfico: los modelos pueden usarse como componente de predicción en simuladores de flujo vehicular alimentados con datos de cámaras.
 
 ## Benchmarks y rendimiento
 
-MAE en test (vehiculos totales por minuto; menor es mejor), segun la model card:
+MAE en test (vehículos totales por minuto; menor es mejor), según la model card:
 
-| Modelo | 15 min | 30 min | 60 min | Media | SD entre semillas |
+| Modelo | 15 min | 30 min | 60 min | Media | Desviación típica entre semillas |
 |---|---|---|---|---|---|
 | MTGNN (grafo aprendido) | 2,478 | 2,568 | 2,724 | 2,590 | 0,009 |
-| MTGNN sin grafo | 2,487 | 2,580 | 2,729 | 2,599 | 0,012 |
-| STGCN (grafo por distancia de caminado) | 2,625 | 2,758 | 3,021 | 2,801 | 0,004 |
-| STGCN sin grafo | 2,682 | 2,848 | 3,205 | 2,912 | 0,010 |
+| MTGNN, sin grafo | 2,487 | 2,580 | 2,729 | 2,599 | 0,012 |
+| STGCN (grafo de distancia caminable) | 2,625 | 2,758 | 3,021 | 2,801 | 0,004 |
+| LSTM, sin grafo (una red compartida, cada cámara por su lado) | 2,623 | 2,803 | 3,134 | 2,853 | 0,002 |
+| STGCN, sin grafo | 2,682 | 2,848 | 3,205 | 2,912 | 0,010 |
 | Perfil estacional | 2,977 | 2,986 | 3,005 | 2,989 | no disponible |
 | Persistencia | 3,457 | 3,721 | 4,246 | 3,808 | no disponible |
 
-Diferencia sin grafo menos con grafo (positivo: el grafo ayuda), intervalo al 95% por bootstrap de bloques de 6 horas:
+Diferencia sin grafo menos con grafo (positivo: el grafo ayuda), intervalo del 95 % por bootstrap de bloques de 6 horas:
 
-| Modelo | Diferencia | Intervalo 95% | Conclusion |
+| Modelo | Diferencia de MAE media | Intervalo del 95 % | Conclusión |
 |---|---|---|---|
 | MTGNN (grafo aprendido) | +0,009 | -0,009 a +0,028 | no concluyente |
-| STGCN (distancia de caminado) | +0,110 | +0,081 a +0,141 | el grafo ayuda |
+| STGCN (grafo de distancia caminable) | +0,110 | +0,081 a +0,141 | el grafo es mejor |
 
-Apagado simulado de camaras, puntuado solo en las camaras enmascaradas:
+Comparaciones frente a la línea base LSTM (positivo: el otro modelo es mejor; no aísla el efecto del grafo):
 
-| Camaras enmascaradas | Modelo | Diferencia de MAE (sin grafo menos con grafo) | Intervalo 95% | Conclusion |
+| Comparación | Diferencia | Intervalo del 95 % | Conclusión |
+|---|---|---|---|
+| LSTM menos MTGNN (grafo aprendido) | +0,263 | +0,204 a +0,323 | el otro modelo es mejor |
+| LSTM menos STGCN (grafo de distancia caminable) | +0,052 | +0,032 a +0,072 | el otro modelo es mejor |
+| LSTM menos STGCN sin grafo | -0,059 | -0,095 a -0,031 | el LSTM es mejor |
+| LSTM menos perfil estacional | -0,136 | -0,280 a +0,026 | no concluyente |
+
+Caída simulada de cámaras (test, puntuación solo en las cámaras enmascaradas; sin grafo menos con grafo, positivo: el grafo ayuda):
+
+| Cámaras enmascaradas | Modelo | Diferencia de MAE | Intervalo del 95 % | Conclusión |
 |---|---|---|---|---|
-| 10% | MTGNN | +0,037 | +0,007 a +0,072 | el grafo ayuda |
-| 10% | STGCN | +0,147 | +0,101 a +0,198 | el grafo ayuda |
-| 30% | MTGNN | +0,041 | +0,012 a +0,071 | el grafo ayuda |
-| 30% | STGCN | +0,132 | +0,089 a +0,180 | el grafo ayuda |
+| 10 % | MTGNN | +0,037 | +0,007 a +0,072 | el grafo es mejor |
+| 10 % | STGCN | +0,147 | +0,101 a +0,198 | el grafo es mejor |
+| 30 % | MTGNN | +0,041 | +0,012 a +0,071 | el grafo es mejor |
+| 30 % | STGCN | +0,132 | +0,089 a +0,180 | el grafo es mejor |
+
+No se han publicado resultados de otras benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,9 GB para 12 configuraciones con sus checkpoints `best.pt` y `last.pt`, lo que sugiere modelos compactos pero sin cifra oficial.
-- GPU recomendadas: no disponible; no se publican requisitos hardware en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible de forma explicita; el peso conjunto del repositorio es compatible con GPUs de gama media, pero no hay datos de VRAM por configuracion.
-- Opciones de despliegue: carga directa de checkpoints PyTorch (`best.pt`, `last.pt`); no se documentan exportaciones a GGUF, ONNX, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. La documentación no especifica cuánta memoria consume; sí indica que un primer intento de LSTM agotó la memoria de GPU, lo que sugiere que el entrenamiento exige más de la memoria disponible en la máquina del autor.
+- GPU recomendadas: no disponibles. No se nombra ningún modelo de GPU en la información proporcionada.
+- ¿Cabe en GPU de consumo? no disponible; no se documenta el hardware empleado.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI u otros). El formato es PyTorch nativo (`best.pt`, `last.pt`), por lo que la ejecución se haría con código propio de PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | MTGNN (este repo) | STGCN (este repo) | Perfil estacional | Persistencia |
-|---|---|---|---|---|
-| Tipo | GNN espacio-temporal con grafo aprendido | GNN espacio-temporal con grafo por distancia | Baseline estadistico | Baseline trivial |
-| Contexto temporal | 60 min de entrada, 60 min de salida | 60 min de entrada, 60 min de salida | Perfil por camara y franja | Ultimo valor observado |
-| MAE media (test) | 2,590 | 2,801 | 2,989 | 3,808 |
-| Sensibilidad al grafo | No concluyente (+0,009) | Significativa (+0,110) | No aplica | No aplica |
-| Licencia | no disponible | no disponible | no disponible | no disponible |
-| Formato | Checkpoints PyTorch | Checkpoints PyTorch | no disponible | no disponible |
+| Modelo | Tipo | Contexto temporal | MAE medio en test | Energía de inferencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MTGNN (grafo aprendido), este repositorio | STGNN | 60 min de entrada, 60 min de salida | 2,590 | no disponible | no disponible | Hugging Face, 1.1 GB |
+| STGCN (grafo de distancia caminable), este repositorio | STGNN | 60 min de entrada, 60 min de salida | 2,801 | no disponible | no disponible | Hugging Face |
+| LSTM sin grafo, este repositorio | LSTM compartido | 60 min de entrada, 60 min de salida | 2,853 | no disponible | no disponible | Hugging Face |
+| Perfil estacional, este repositorio | Línea base no paramétrica | 60 min de entrada, 60 min de salida | 2,989 | no disponible | no disponible | Hugging Face |
+| Persistencia, este repositorio | Línea base | 60 min de entrada, 60 min de salida | 3,808 | no disponible | no disponible | Hugging Face |
+
+No se han identificado en la información disponible modelos externos comparables con los que se haya hecho una comparación directa.
 
 ## Limitaciones y advertencias
 
-- No hay licencia declarada en el repositorio, por lo que el uso comercial no esta autorizado de forma explicita.
-- Los conteos provienen de un detector YOLOv8s y no de etiquetas manuales; el sesgo del detector se propaga a las predicciones.
-- Los minutos faltantes se rellenan con Kalman hasta 30 minutos y con el perfil de entrenamiento despues; el desempeño en huecos largos rellenados por perfil es incierto.
-- El periodo de test es corto: 12 bloques de 6 horas con datos, lo que limita la generalizacion estacional de las conclusiones.
-- La prueba de apagado de camaras es simulada, no un fallo real de sensores.
-- La comparativa de MTGNN sin grafo no aislar completamente el efecto relacional porque la normalizacion por capas sigue mezclando camaras.
-- La diferencia a favor del grafo en MTGNN es no concluyente en test normal, aunque si significativa bajo apagado simulado.
-- Riesgo de alucinacion: no aplica; es un modelo de prediccion numerica, no generativo.
-- Sin datos de cuantizacion, idiomas ni requisitos de hardware, la integracion en produccion requiere validacion propia.
-- El repositorio es reciente (creado y actualizado el 2026-12-29) y no tiene descargas ni likes, por lo que carece de validacion de terceros.
+- Licencia no disponible: no se documenta permiso de uso comercial ni condiciones de redistribución. Antes de integrar este modelo en producción conviene contactar con el autor.
+- Los recuentos de vehículos provienen de un detector YOLOv8s, no de etiquetas manuales; los errores del detector se propagan a las predicciones.
+- El periodo de test es corto: 12 bloques de 6 horas con datos, lo que limita la generalización a otras estaciones, eventos o patrones de tráfico.
+- La prueba de caída de cámaras es simulada, no una caída real con sensores fuera de servicio.
+- El relleno de minutos ausentes se aplica de forma causal (Kalman hasta 30 minutos y luego perfil histórico); los minutos rellenados no se usan como objetivo, pero condicionan la entrada, y la documentación advierte de esta dependencia.
+- Las comparaciones MTGNN con y sin grafo no aíslan completamente el efecto del grafo, porque la normalización por capas mezcla cámaras incluso sin grafo; la mejora observada es de +0,009 con intervalo que cruza cero (no concluyente).
+- La línea base LSTM se entrenó después de conocer los resultados de los otros modelos y se puntuó una sola vez; no forma parte del test de caída y su comparación no aísla el efecto del grafo.
+- Riesgo de sobreajuste a la ventana de datos de 19 días (2026-12-01 a 2026-12-20): no se documentan pruebas en otros periodos.
+- No hay datos sobre sesgos, idiomas ni mitigaciones de error; no es un modelo de lenguaje y no ofrece generación textual ni funciones de agente.
+- En entornos de producción se recomienda validar el rendimiento en un periodo distinto y con datos de cámaras reales, además de revisar los checkpoints `best.pt` (min MAE de validación) frente a `last.pt` (reanudación).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ericng17/traffic-forecast-138cam
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/ericng17/traffic-forecast-138cam
+- Dataset id citado en la model card: `5b968481ec592402` (sin URL disponible en la información proporcionada)
